@@ -5,7 +5,8 @@ import { isAuthorizedSmokeRequest } from "@/lib/db-smoke-auth.mjs";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  if (!isAuthorizedSmokeRequest(request, env.DB_SMOKE_TEST_TOKEN)) {
+  const smokeToken = (env as typeof env & { DB_SMOKE_TEST_TOKEN?: string }).DB_SMOKE_TEST_TOKEN;
+  if (!isAuthorizedSmokeRequest(request, smokeToken)) {
     return new Response("Not found", { status: 404 });
   }
 
