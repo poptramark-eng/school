@@ -144,7 +144,8 @@ export async function returnCouncilSubmission(formData: FormData): Promise<void>
     }, { isolationLevel: "Serializable" });
 
     revalidatePath("/workspace/councils/" + councilId + "/assessments/" + assessmentId);
-    redirectToAssessment(councilId, assessmentId, "review=" + outcome);
+    if (outcome === "success") redirectToAssessment(councilId, assessmentId, "review=success");
+    redirectToAssessment(councilId, assessmentId, "error=" + outcome);
   } catch (caught) {
     if (caught && typeof caught === "object" && "digest" in caught) throw caught;
     const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
@@ -194,7 +195,8 @@ export async function acceptCouncilSubmission(formData: FormData): Promise<void>
     }, { isolationLevel: "Serializable" });
 
     revalidatePath("/workspace/councils/" + councilId + "/assessments/" + assessmentId);
-    redirectToAssessment(councilId, assessmentId, "review=" + outcome);
+    if (outcome === "success") redirectToAssessment(councilId, assessmentId, "review=success");
+    redirectToAssessment(councilId, assessmentId, "error=" + outcome);
   } catch (caught) {
     if (caught && typeof caught === "object" && "digest" in caught) throw caught;
     const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
