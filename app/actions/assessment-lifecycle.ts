@@ -114,6 +114,16 @@ export async function openCouncilAssessment(formData: FormData): Promise<void> {
           node: { select: { id: true, level: true, code: true, name: true, sourceVersion: true, parentId: true } }
         }
       });
+      const geographyNodeIds = [...new Set(geographyAssignments.map((assignment) => assignment.node.id))].sort();
+      for (const nodeId of geographyNodeIds) {
+        await tx.$queryRaw`SELECT id FROM geography_node WHERE id = ${nodeId}::uuid FOR SHARE`;
+      }
+      const geographyNodes = geographyNodeIds.length ? await tx.geographyNode.findMany({
+        where: { id: { in: geographyNodeIds } },
+        select: { id: true, code: true, name: true, sourceVersion: true, parentId: true }
+      }) : [];
+      const geographyNodeById = new Map(geographyNodes.map((node) => [node.id, node]));
+
       const assignmentsBySchool = new Map<string, typeof geographyAssignments>();
       for (const assignment of geographyAssignments) {
         const current = assignmentsBySchool.get(assignment.schoolId) ?? [];
@@ -133,10 +143,10 @@ export async function openCouncilAssessment(formData: FormData): Promise<void> {
             assignmentId: assignment.id,
             nodeId: assignment.node.id,
             level: assignment.level,
-            code: assignment.node.code,
-            name: assignment.node.name,
-            sourceVersion: assignment.node.sourceVersion,
-            parentNodeId: assignment.node.parentId,
+            code: geographyNodeById.get(assignment.node.id)?.code ?? assignment.node.code,
+            name: geographyNodeById.get(assignment.node.id)?.name ?? assignment.node.name,
+            sourceVersion: geographyNodeById.get(assignment.node.id)?.sourceVersion ?? assignment.node.sourceVersion,
+            parentNodeId: geographyNodeById.get(assignment.node.id)?.parentId ?? assignment.node.parentId,
             validFrom: assignment.validFrom,
             validTo: assignment.validTo
           }))
