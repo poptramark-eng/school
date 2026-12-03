@@ -12,7 +12,8 @@ Provide a controlled way for platform administrators to load the shared Region â
 ## Scope and accepted rules
 
 - The workflow is available only to active platform administrators with `platform.geography.manage`.
-- The import uses one UTF-8 CSV row per active registered school. The row includes the school official code, optional school name, one source version, effective start/end dates and code/name pairs for all five hierarchy levels.
+- Bulk import uses one UTF-8 CSV row per active registered school. The row includes the school official code, optional school name, one source version, effective start/end dates and code/name pairs for all five hierarchy levels.
+- A single-school manual form accepts the same fields for one school and submits them through the same CSV parser, server validation, transaction and audit path. It can create/reuse the five hierarchy nodes as well as assign the school.
 - `school_code` must resolve to exactly one active school using its normalized official code or exact registered official code. If `school_name` is supplied, it must match the registered school name.
 - All five geography levels are explicit and required. Parent relationships are derived only from the row's adjacent levels and are checked against existing nodes.
 - One file contains exactly one `source_version`. A geography node's level, code, name, source version and parent are treated as stable within that version. If an existing node conflicts, the import fails; use a new source version for a changed hierarchy.
@@ -41,7 +42,7 @@ The repository template is `public/templates/school-geography-import.csv`.
 
 - Authorization is checked server-side both before and inside the import transaction.
 - Only active registered schools can receive assignments; this workflow does not create schools or council affiliations.
-- The import does not expose a general-purpose node editor or allow changing a node in place under the same source version.
+- The workflow does not expose a general-purpose node editor or allow changing a node in place under the same source version.
 - No new Prisma model, migration, database schema or dependency is required.
 - The access permission is added to `prisma/seed-access.ts` for `PLATFORM_ADMIN`, but the access seed is not run against Aiven.
 - No Aiven migration/seed, Hyperdrive or Cloudflare Worker configuration change, deployment or production data mutation occurs in this increment.
@@ -52,12 +53,12 @@ The repository template is `public/templates/school-geography-import.csv`.
 - CI database tests continue to cover existing PostgreSQL constraints and migration integrity.
 - No real council geography file or representative anonymised school register has been supplied. Compatibility with the council's source data and the resulting live geography distribution therefore remain unverified.
 - The workflow expects a normalized CSV. Converting a source workbook into this contract may require a one-time mapping step after reviewing an anonymised representative source file.
-- Manual single-school editing, geography export and school creation/onboarding remain out of scope.
+- Geography export and school creation/onboarding remain out of scope.
 
 ## Acceptance criteria
 
 1. Only authorized platform administrators can open or submit geography imports.
-2. The workspace provides a header-only CSV template and a client-side preview.
+2. The workspace provides a header-only CSV template, a client-side CSV preview and a manual one-school entry form.
 3. The server repeats parsing, identity, node hierarchy and date validation before writes.
 4. All five node levels are created/reused in parent-first order without mutating an existing source-version node.
 5. School assignments are effective-dated, idempotent for already covered periods and safe for future changes.
