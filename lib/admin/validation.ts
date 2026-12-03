@@ -43,13 +43,13 @@ export function parseSchoolAdminProvisionInput(input: {
   reason: unknown;
 }): SchoolAdminProvisionInput | null {
   const authUserId = String(input.authUserId ?? "").trim();
-  const displayName = String(input.displayName ?? "").trim().replace(/\\s+/g, " ");
+  const displayName = String(input.displayName ?? "").trim().replace(/\s+/g, " ");
   const email = String(input.email ?? "").trim().toLowerCase();
   const schoolId = String(input.schoolId ?? "").trim();
   const reason = String(input.reason ?? "").trim();
   if (!UUID_PATTERN.test(authUserId) || !UUID_PATTERN.test(schoolId)) return null;
   if (displayName.length < 2 || displayName.length > 120) return null;
-  if (email.length > 254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return null;
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return null;
   if (reason.length < 8 || reason.length > 500) return null;
   return { authUserId, displayName, email, schoolId, reason };
 }
