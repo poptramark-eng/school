@@ -56,7 +56,8 @@ const openInput = () => ({
 test("assessment opening requires accepted active school participation and complete grade coverage", () => {
   assert.equal(getAssessmentOpenBlocker(openInput()), null);
   assert.equal(getAssessmentOpenBlocker({ ...openInput(), participants: [{ ...openInput().participants[0], status: "INVITED" }] }), "schools_pending");
-  assert.equal(getAssessmentOpenBlocker({ ...openInput(), participants: [{ ...openInput().participants[0], status: "DECLINED" }] }), "school_declined");
+  assert.equal(getAssessmentOpenBlocker({ ...openInput(), participants: [{ ...openInput().participants[0], status: "DECLINED" }] }), "no_required_schools");
+  assert.equal(getAssessmentOpenBlocker({ ...openInput(), participants: [{ ...openInput().participants[0], status: "DECLINED" }, { ...openInput().participants[1], gradeIds: ["g1", "g2"] }] }), null);
   assert.equal(getAssessmentOpenBlocker({ ...openInput(), participants: [{ ...openInput().participants[0], affiliationActive: false }] }), "inactive_affiliation");
   assert.equal(getAssessmentOpenBlocker({ ...openInput(), participants: [{ ...openInput().participants[0], gradeIds: [] }] }), "incomplete_grade_coverage");
 });
