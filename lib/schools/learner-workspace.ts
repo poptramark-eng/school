@@ -1,0 +1,66 @@
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createApplicationPrisma } from "@/lib/db/prisma";
+import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
+import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
+
+function nairobiToday(): Date {
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Nairobi", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return new Date(Date.UTC(Number(values.year), Number(values.month) - 1, Number(values.day)));
+}
+
+export type SchoolLearnersWorkspace =
+  | { kind: "unauthenticated" | "profile_missing" | "forbidden" | "not_found" | "unavailable" }
+  | { kind: "ready"; school: { id: string; name: string; officialCode: string | null }; actorName: string; learners: Array<{ enrolmentId: string; learnerId: string; learnerIdentifier: string; displayName: string; startsOn: Date }>; streams: Array<{ id: string; code: string; name: string }> };
+
+export async function getSchoolLearnersWorkspace(schoolId: string): Promise<SchoolLearnersWorkspace> {
+  let authUserId: string;
+  try {
+    const supabase = await createSupabaseServerClient();
+    const result = await supabase.auth.getUser();
+    if (result.error || !result.data.user) return { kind: "unauthenticated" };
+    authUserId = result.data.user.id;
+  } catch {
+    return { kind: "unavailable" };
+  }
+
+  const prisma = createApplicationPrisma();
+  try {
+    const profile = await findAccessProfile(prisma, authUserId);
+    if (!profile) return { kind: "profile_missing" };
+    const context = resolveAccessContext(toAccessUser(profile), { type: "SCHOOL", schoolId });
+    if (!context || !hasPermission(context, "school.learners.manage")) return { kind: "forbidden" };
+
+    const school = await prisma.school.findUnique({ where: { id: schoolId }, select: { id: true, name: true, officialCode: true, status: true } });
+    if (!school) return { kind: "not_found" };
+    if (school.status !== "ACTIVE") return { kind: "forbidden" };
+
+    const today = nairobiToday();
+    const [enrolments, streams] = await Promise.all([
+      prisma.schoolEnrolment.findMany({
+        where: { schoolId, status: "ACTIVE", startsOn: { lte: today }, OR: [{ endsOn: null }, { endsOn: { gt: today } }] },
+        orderBy: { learner: { displayName: "asc" } },
+        take: 1000,
+        select: { id: true, startsOn: true, learner: { select: { id: true, learnerIdentifier: true, displayName: true } } }
+      }),
+      prisma.schoolStream.findMany({ where: { schoolId, status: "ACTIVE" }, orderBy: { name: "asc" }, select: { id: true, code: true, name: true } })
+    ]);
+
+    return {
+      kind: "ready",
+      school: { id: school.id, name: school.name, officialCode: school.officialCode },
+      actorName: profile.displayName,
+      learners: enrolments.map((item) => ({
+        enrolmentId: item.id, learnerId: item.learner.id, learnerIdentifier: item.learner.learnerIdentifier,
+        displayName: item.learner.displayName, startsOn: item.startsOn
+      })),
+      streams
+    };
+  } catch (error) {
+    const value = error && typeof error === "object" ? error as { name?: unknown; code?: unknown } : {};
+    console.error("School learner workspace query failed", { name: typeof value.name === "string" ? value.name : "UnknownError", code: typeof value.code === "string" ? value.code : undefined });
+    return { kind: "unavailable" };
+  } finally {
+    await prisma.$disconnect().catch(() => undefined);
+  }
+}
