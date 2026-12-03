@@ -14,12 +14,13 @@ const prisma = new PrismaClient({
 const permissions = [
   { code: "council.workspace.read", description: "View the council administration overview and its assessment summary." },
   { code: "council.assessments.create", description: "Create draft assessments within the assigned council." },
+  { code: "council.assessments.configure", description: "Configure dates, learning areas and participating school grades before opening an assessment." },
   { code: "platform.workspace.read", description: "View the platform administration workspace." },
   { code: "platform.users.provision", description: "Provision application profiles and council administrator memberships." }
 ] as const;
 
 const roles = [
-  { code: "COUNCIL_ADMIN", name: "Council Administrator", description: "Can view the council workspace and create draft assessments.", permissionCodes: ["council.workspace.read", "council.assessments.create"] },
+  { code: "COUNCIL_ADMIN", name: "Council Administrator", description: "Can view the council workspace and create draft assessments.", permissionCodes: ["council.workspace.read", "council.assessments.create", "council.assessments.configure"] },
   { code: "PLATFORM_ADMIN", name: "Platform Administrator", description: "Can access platform administration and provision council administrator memberships.", permissionCodes: ["platform.workspace.read", "platform.users.provision"] }
 ] as const;
 
