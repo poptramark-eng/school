@@ -406,3 +406,43 @@ The Library also contains older CBE School and Assessment Management Platform co
 
 **Evidence inventory started:** the source workbook, consolidated workbook and Grade 6 PDF report have been located and structurally inspected.  
 **Still required:** map workbook sheets to their roles, reconcile school source → consolidated result → PDF report, independently verify formulas and denominators, document grading versions and exceptions, and confirm unresolved operational rules with authoritative council evidence. No domain schema or migration should be generated yet.
+
+
+## 10. Phase 1 workbook-role and source-to-report findings — 2026-12-03
+
+A second read-only inspection was performed against the original workbook bytes. The inventory below records structure and formula behaviour only; learner names and marks are intentionally excluded.
+
+### 10.1 Source workbook ↔ Grade 6 PDF
+
+- The source workbook has one worksheet named `SCHOOL`, 125 rows × 27 columns, 778 formulas and 11 merged ranges. It contains 5 learning-area mark columns, corresponding performance-level columns, a total out of 500, an overall performance label and a rank.
+- The workbook title identifies a Grade 6 Term 2 2026 assessment. Its learner-level performance formulas use a four-level sequence with boundaries at 75, 49 and 25 (the lowest band covers 24 and below). Its overall total formula uses four named bands with boundaries visible at 371, 195 and 120.
+- The 38-page Grade 6 PDF is titled as the same Term 2 2026 assessment and uses the same five learning areas, total out of 500, performance labels and rank.
+- A privacy-preserving internal name-key comparison found all 88 non-empty source learner-name entries represented in the PDF text. This supports that the source workbook is a school subset of the PDF cohort; it does not by itself validate every score, formula, rank or aggregate.
+- The source workbook contains 87 rows with five numeric learning-area values and one additional non-empty learner-name row without a complete five-mark tuple. This is a concrete exception to investigate: determine whether the row is an intentional incomplete record, a blank/placeholder, a withdrawn learner or a data-quality error. Do not infer the correct treatment.
+
+### 10.2 Consolidated workbook is not yet reconciled to those artefacts
+
+- `COMBINED RESULT 2026.xlsx` has 63 visible worksheets, 12,151 rows, 306,528 populated cells, 125,937 formulas and 828 merged ranges.
+- The 63 tabs structurally group into 32 `STUDENT NAME` result-layout tabs, 18 `LEARNERS NAME` result-layout tabs, one alternate `NAMES` layout, eight combined/filter extracts, two analysis/ranking extracts and two other tabs (one is a one-cell `Table1` placeholder).
+- The repeated result layouts use nine learning-area columns and a total out of 900. Their performance formulas include an eight-level sequence (90, 75, 58, 41, 31, 21, 11 and 10); overall total formulas include eight named bands.
+- This differs materially from the five-learning-area, 500-point Grade 6 source workbook and PDF. The consolidated workbook also contains Grade 9-labelled tabs and different worksheet layouts. The files therefore cannot yet be treated as one proven source → master → report chain. They may represent a different assessment/configuration, a different grade, a different reporting cycle, or a mixed workbook with multiple assessment populations.
+- No assumption should be made that the 63 tabs are 63 school submissions. The eight combined/filter tabs and two analysis/ranking tabs are derived views, not independent sources. The role of each remaining tab still requires explicit mapping.
+- The exact title/date/assessment scope, school/grade membership and transformation relationship of the consolidated workbook must be established before using its formula thresholds as rules for the Grade 6 PDF.
+
+### 10.3 Formula and layout observations
+
+- Source workbook per-learning-area formulas map numeric percentages to four levels; the total formula maps the 500-point aggregate into four named bands. The rank formula references a bounded row range in the same worksheet.
+- The consolidated workbook repeats formulas across nine learning areas, uses total maximum 900, and has separate formula families for learning-area levels and total bands. The workbook contains `IF`, `SUM`, `RANK`, `COUNTIF` and `AVERAGE` families; analysis tabs also contain manually structured ranking extracts.
+- Formula presence is not proof of formula correctness. Cached values, blank handling, boundary inclusivity, rank population, tie handling and aggregate denominators still need independent verification.
+- Several source and consolidated layouts use merged headings and multi-row headers. Some sheets differ in column placement and header wording. A parser must inspect worksheet-level structure and use a reviewed mapping rather than infer a universal column layout.
+
+### 10.4 Required evidence follow-up
+
+1. Obtain the council's confirmation of whether `COMBINED RESULT 2026.xlsx` belongs to the same Term 2 2026 Grade 6 assessment, or identify its exact assessment/grade/period.
+2. Classify all 63 tabs by source/derived role, grade, school/cluster, population and relationship to the eight combined/filter and two analysis tabs.
+3. Find the corresponding five-learning-area consolidated workbook (if separate) or the source workbook set that feeds the nine-learning-area, 900-point master.
+4. Reconcile a sample of anonymised learner records and all school-level totals from source to master to PDF; then verify complete counts and aggregate figures.
+5. Independently recalculate source and report totals, performance bands, ranking population/ties, averages, denominators, pass definitions and learning-area distributions.
+6. Resolve the incomplete source row and document treatment of zero, missing, exempt, not assessed, withdrawn, duplicate and corrected records using council evidence.
+
+**Status:** Source workbook ↔ Grade 6 PDF is strongly linked by assessment title, structure and learner-record presence; score-level reconciliation remains incomplete. The 63-tab consolidated workbook is structurally inspected but its relationship to that source/PDF is unresolved. Grading remains unresolved across configurations. No domain schema or migration has been created.
