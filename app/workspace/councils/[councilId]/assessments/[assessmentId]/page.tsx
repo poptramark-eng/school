@@ -21,7 +21,6 @@ const messages: Record<string, string> = {
   invalid_grade: "The selected grade does not belong to this assessment.",
   duplicate_area: "That learning area already exists for this grade.",
   invalid_area: "Enter a valid learning area name. Names must contain between 2 and 100 characters.",
-  no_changes: "No new school-grade selections were added.",
   invalid_selection: "Select at least one active affiliated school and an eligible assessment grade.",
   participation_conflict: "A selected school previously declined or withdrew from this assessment. Its participation cannot be silently reactivated.",
   invalid_window: "Enter valid opening and closing date-times in the council timezone. Closing must be later than opening.",
@@ -60,7 +59,7 @@ export default async function AssessmentConfigurationPage({
             </tbody></table></div>
           </section>
           {query.configured === "1" ? <p className="form-notice" role="status">Assessment configuration is complete. The assessment remains closed and has not been opened.</p> : null}
-          {query.saved ? <p className="form-notice" role="status">{query.saved === "area" ? "Learning area saved." : query.saved === "window" ? "Assessment window saved." : "Participating school-grade selections saved."}</p> : null}
+          {query.saved ? <p className="form-notice" role="status">{query.saved === "area" ? "Learning area saved." : query.saved === "window" ? "Assessment window saved." : query.saved === "unchanged" ? "No new school-grade selections were needed; existing selections remain unchanged." : "Participating school-grade selections saved."}</p> : null}
           {query.error && messages[query.error] ? <p className="form-alert" role="alert">{messages[query.error]}</p> : null}
           {result.assessment.status === "DRAFT" && result.canConfigure ? (
             <>
