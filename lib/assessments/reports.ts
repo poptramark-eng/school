@@ -25,6 +25,14 @@ export type CouncilReportAggregate = {
   value: string | null;
 };
 
+export type SelectedCouncilReportRun = {
+  id: string; status: string; startedAt: Date | null; sourceManifest: Record<string, unknown>;
+  snapshotHash: string; populationCount: number;
+  candidates: CouncilReportCandidate[];
+  aggregates: CouncilReportAggregate[];
+  candidateRowsTotal: number;
+};
+
 export type CouncilConsolidationWorkspace =
   | { kind: "unauthenticated" | "profile_missing" | "forbidden" | "not_found" | "unavailable" }
   | {
@@ -32,13 +40,7 @@ export type CouncilConsolidationWorkspace =
       council: { id: string; name: string };
       assessment: { id: string; title: string; periodLabel: string; status: string };
       runs: Array<{ id: string; status: string; startedAt: Date | null; populationCount: number | null; snapshotHash: string | null }>;
-      selectedRun: null | {
-        id: string; status: string; startedAt: Date | null; sourceManifest: Record<string, unknown>;
-        snapshotHash: string; populationCount: number;
-        candidates: CouncilReportCandidate[];
-        aggregates: CouncilReportAggregate[];
-        candidateRowsTotal: number;
-      };
+      selectedRun: SelectedCouncilReportRun | null;
     };
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -83,7 +85,7 @@ export async function getCouncilConsolidationWorkspace(
       select: { id: true, status: true, startedAt: true, snapshot: { select: { populationCount: true, snapshotHash: true } } }
     });
     const chosenId = selectedRunId ?? runs[0]?.id;
-    let selectedRun: CouncilConsolidationWorkspace extends { kind: "ready"; selectedRun: infer T } ? T : never = null as never;
+    let selectedRun: SelectedCouncilReportRun | null = null;
     if (chosenId) {
       const run = await prisma.reportRun.findFirst({
         where: { id: chosenId, assessmentId, definition: { reportType: "COUNCIL_CONSOLIDATION" } },
@@ -135,7 +137,7 @@ export async function getCouncilConsolidationWorkspace(
           denominator: aggregate.denominator,
           value: aggregate.value?.toString() ?? null
         }))
-      } as never;
+      };
     }
 
     return {
