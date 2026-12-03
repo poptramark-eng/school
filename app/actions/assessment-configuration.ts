@@ -126,10 +126,13 @@ export async function addAssessmentSchools(formData: FormData): Promise<void> {
       const grouped = new Map<string, string[]>();
       for (const selection of selections) grouped.set(selection.councilSchoolId, [...(grouped.get(selection.councilSchoolId) ?? []), selection.assessmentGradeId]);
       for (const [councilSchoolId, gradeIds] of grouped) {
-        const participation = await tx.assessmentSchool.upsert({
+        const existingParticipation = await tx.assessmentSchool.findUnique({
           where: { assessmentId_councilSchoolId: { assessmentId, councilSchoolId } },
-          create: { assessmentId, councilId, councilSchoolId, status: "INVITED", invitedAt: now, requiredSubmission: true },
-          update: {},
+          select: { id: true, status: true }
+        });
+        if (existingParticipation && (existingParticipation.status === "DECLINED" || existingParticipation.status === "WITHDRAWN")) return "participation_conflict" as const;
+        const participation = existingParticipation ?? await tx.assessmentSchool.create({
+          data: { assessmentId, councilId, councilSchoolId, status: "INVITED", invitedAt: now, requiredSubmission: true },
           select: { id: true }
         });
         await tx.assessmentSchoolGrade.createMany({
