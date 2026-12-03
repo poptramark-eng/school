@@ -28,6 +28,12 @@ export function stableJson(value: unknown): string {
   return JSON.stringify(stableValue(value));
 }
 
+function decimal3(value: string | null): string | null {
+  if (value === null) return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed.toFixed(3) : value;
+}
+
 export function canonicalSnapshotPayload(
   sourceManifest: Record<string, unknown>,
   rows: SnapshotHashRow[],
@@ -35,8 +41,11 @@ export function canonicalSnapshotPayload(
 ): Record<string, unknown> {
   return {
     sourceManifest,
-    rows: [...rows].sort((left, right) => left.candidateId.localeCompare(right.candidateId)),
-    aggregates: [...aggregates].sort((left, right) =>
+    rows: rows.map((row) => ({ ...row, total: decimal3(row.total) }))
+      .sort((left, right) => left.candidateId.localeCompare(right.candidateId)),
+    aggregates: aggregates.map((row) => ({
+      ...row, numerator: decimal3(row.numerator), value: decimal3(row.value)
+    })).sort((left, right) =>
       stableJson(left.groupingKey).localeCompare(stableJson(right.groupingKey)) ||
       left.measureCode.localeCompare(right.measureCode)
     )
