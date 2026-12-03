@@ -16,6 +16,7 @@ const permissions = [
   { code: "council.assessments.create", description: "Create draft assessments within the assigned council." },
   { code: "council.assessments.configure", description: "Configure dates, learning areas and participating school grades before opening an assessment." },
   { code: "council.assessments.open", description: "Open a configured assessment after its scheduled start and school participation acceptance." },
+  { code: "council.assessments.submissions.review", description: "Verify, return or accept school submissions within the assigned council." },
   { code: "school.workspace.read", description: "View the school workspace and its assessment participation." },
   { code: "school.assessments.respond", description: "Accept or decline configured assessment invitations for the assigned school." },
   { code: "school.learners.manage", description: "Maintain the active learner register for the assigned school." },
@@ -26,7 +27,7 @@ const permissions = [
 ] as const;
 
 const roles = [
-  { code: "COUNCIL_ADMIN", name: "Council Administrator", description: "Can administer council workspaces, create and configure draft assessments, and open assessments after readiness checks.", permissionCodes: ["council.workspace.read", "council.assessments.create", "council.assessments.configure", "council.assessments.open"] },
+  { code: "COUNCIL_ADMIN", name: "Council Administrator", description: "Can administer council workspaces, create and configure draft assessments, and open assessments after readiness checks.", permissionCodes: ["council.workspace.read", "council.assessments.create", "council.assessments.configure", "council.assessments.open", "council.assessments.submissions.review"] },
   { code: "PLATFORM_ADMIN", name: "Platform Administrator", description: "Can access platform administration and provision organisation administrator memberships.", permissionCodes: ["platform.workspace.read", "platform.users.provision"] },
   { code: "SCHOOL_ADMIN", name: "School Administrator", description: "Can manage the school learner register, respond to assessment invitations, select candidates and enter draft results.", permissionCodes: ["school.workspace.read", "school.assessments.respond", "school.learners.manage", "school.assessments.candidates.manage", "school.assessments.results.enter"] }
 ] as const;
@@ -59,7 +60,7 @@ try {
     }
   }
 
-  process.stdout.write("Access reference data ready: PLATFORM_ADMIN, COUNCIL_ADMIN and SCHOOL_ADMIN roles, including learner and draft-result permissions.\n");
+  process.stdout.write("Access reference data ready: PLATFORM_ADMIN, COUNCIL_ADMIN and SCHOOL_ADMIN roles, including learner, draft-result and council submission-review permissions.\n");
 } finally {
   await prisma.$disconnect();
 }
