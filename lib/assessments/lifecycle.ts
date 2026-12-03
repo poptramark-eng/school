@@ -31,7 +31,7 @@ export function getAssessmentOpenBlocker(input: {
   if (input.now.getTime() < input.startsAt.getTime() || input.now.getTime() >= input.closesAt.getTime()) return "outside_window";
   if (!input.gradeIds.length || input.gradeIds.some((id) => !input.gradeIdsWithAreas.has(id))) return "missing_learning_areas";
 
-  const required = input.participants.filter((participant) => participant.requiredSubmission && participant.status !== "WITHDRAWN");
+  const required = input.participants.filter((participant) => participant.requiredSubmission && participant.status !== "WITHDRAWN" && participant.status !== "DECLINED");
   if (!required.length) return "no_required_schools";
   if (required.some((participant) => !participant.affiliationActive || !participant.schoolActive)) return "inactive_affiliation";
   if (required.some((participant) => participant.status === "DECLINED")) return "school_declined";
