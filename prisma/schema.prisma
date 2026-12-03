@@ -278,6 +278,7 @@ model AssessmentLearningArea {
   status AccountStatus @default(ACTIVE)
   grade AssessmentGrade @relation(fields:[assessmentGradeId], references:[id], onDelete:Restrict)
   results LearningAreaResult[]
+  stagedResults StagedResult[]
   @@unique([assessmentGradeId,code])
   @@unique([id,assessmentGradeId])
   @@map("assessment_learning_area")
