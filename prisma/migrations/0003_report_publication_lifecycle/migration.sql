@@ -1,0 +1,94 @@
+-- Enforce append-only council report review evidence and immutable published versions.
+-- A publication may only change status from PUBLISHED to SUPERSEDED; no report content or identity may change.
+
+CREATE OR REPLACE FUNCTION guard_publication_mutation()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    RAISE EXCEPTION 'Publication records cannot be deleted' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+
+  IF OLD.status = 'PUBLISHED'::publication_status
+     AND NEW.status = 'SUPERSEDED'::publication_status
+     AND NEW.id IS NOT DISTINCT FROM OLD.id
+     AND NEW.published_snapshot_id IS NOT DISTINCT FROM OLD.published_snapshot_id
+     AND NEW.version IS NOT DISTINCT FROM OLD.version
+     AND NEW.published_by IS NOT DISTINCT FROM OLD.published_by
+     AND NEW.published_at IS NOT DISTINCT FROM OLD.published_at
+     AND NEW.supersedes_publication_id IS NOT DISTINCT FROM OLD.supersedes_publication_id THEN
+    RETURN NEW;
+  END IF;
+
+  RAISE EXCEPTION 'Publication content is immutable; only PUBLISHED to SUPERSEDED is permitted'
+    USING ERRCODE = 'insufficient_privilege';
+END;
+$$;
+
+CREATE TRIGGER publication_immutable_trg
+BEFORE UPDATE OR DELETE ON publication
+FOR EACH ROW EXECUTE FUNCTION guard_publication_mutation();
+
+CREATE OR REPLACE FUNCTION reject_publication_approval_mutation()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION 'Publication review decisions are append-only' USING ERRCODE = 'insufficient_privilege';
+END;
+$$;
+
+CREATE TRIGGER publication_approval_append_only_trg
+BEFORE UPDATE OR DELETE ON publication_approval
+FOR EACH ROW EXECUTE FUNCTION reject_publication_approval_mutation();
+
+-- A snapshot can be published once, and a publication can have at most one successor.
+CREATE UNIQUE INDEX publication_snapshot_once_uq ON publication(published_snapshot_id);
+CREATE UNIQUE INDEX publication_single_successor_uq
+  ON publication(supersedes_publication_id)
+  WHERE supersedes_publication_id IS NOT NULL;
+
+CREATE OR REPLACE FUNCTION guard_published_report_run_mutation()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP = 'DELETE' AND OLD.status = 'PUBLISHED' THEN
+    RAISE EXCEPTION 'Published report runs cannot be deleted' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF TG_OP = 'UPDATE' AND OLD.status = 'PUBLISHED' AND (
+    NEW.status IS DISTINCT FROM OLD.status
+    OR NEW.id IS DISTINCT FROM OLD.id
+    OR NEW.assessment_id IS DISTINCT FROM OLD.assessment_id
+    OR NEW.report_definition_id IS DISTINCT FROM OLD.report_definition_id
+    OR NEW.source_manifest IS DISTINCT FROM OLD.source_manifest
+    OR NEW.requested_by IS DISTINCT FROM OLD.requested_by
+    OR NEW.started_at IS DISTINCT FROM OLD.started_at
+    OR NEW.completed_at IS DISTINCT FROM OLD.completed_at
+  ) THEN
+    RAISE EXCEPTION 'Published report runs are immutable' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+END;
+$$;
+
+CREATE TRIGGER published_report_run_immutable_trg
+BEFORE UPDATE OR DELETE ON report_run
+FOR EACH ROW EXECUTE FUNCTION guard_published_report_run_mutation();
+
+CREATE OR REPLACE FUNCTION guard_published_report_content()
+RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE run_status text;
+DECLARE run_id uuid;
+BEGIN
+  run_id := CASE WHEN TG_OP = 'DELETE' THEN OLD.report_run_id ELSE NEW.report_run_id END;
+  SELECT status INTO run_status FROM report_run WHERE id = run_id;
+  IF run_status = 'PUBLISHED' THEN
+    RAISE EXCEPTION 'Published report content is immutable' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+END;
+$$;
+
+CREATE TRIGGER published_report_artifact_guard_trg
+BEFORE INSERT OR UPDATE OR DELETE ON report_artifact
+FOR EACH ROW EXECUTE FUNCTION guard_published_report_content();
+
+CREATE TRIGGER published_report_narrative_guard_trg
+BEFORE INSERT OR UPDATE OR DELETE ON report_narrative_revision
+FOR EACH ROW EXECUTE FUNCTION guard_published_report_content();
