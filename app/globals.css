@@ -111,3 +111,28 @@ tbody tr:last-child th,tbody tr:last-child td { border-bottom:0; }
   .grade-fieldset { grid-column:auto; }
   .grade-options { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+
+
+/* Assessment configuration workspace */
+.grade-config { padding:18px 0; border-bottom:1px solid var(--line); }
+.grade-config:last-child { border-bottom:0; }
+.grade-config-heading { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin-bottom:12px; }
+.grade-config-heading h3 { margin:0; font-size:15px; font-weight:700; }
+.grade-config-heading span { color:var(--muted); font-size:12px; }
+.inline-admin-form { display:grid; grid-template-columns:minmax(170px,220px) minmax(180px,1fr) auto; align-items:end; gap:10px; margin-top:14px; }
+.inline-admin-form label { font-size:13px; font-weight:650; }
+.inline-admin-form input { width:100%; min-height:42px; padding:9px 11px; border:1px solid #aebbc9; border-radius:3px; font:inherit; }
+.secondary-button { min-height:42px; padding:8px 14px; border:1px solid var(--accent); border-radius:3px; background:white; color:var(--accent); font:inherit; font-weight:650; cursor:pointer; }
+.secondary-button:hover { background:#edf2f6; }
+.school-participation-form { display:grid; gap:12px; }
+.school-grade-fieldset { min-width:0; margin:0; padding:14px 16px; border:1px solid var(--line); }
+.school-grade-fieldset legend { padding:0 6px; font-size:14px; font-weight:650; }
+.school-grade-fieldset .grade-options { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.grade-option input:disabled { opacity:.65; }
+.participation-summary { margin-top:22px; }
+.workspace-section--spaced { margin-top:24px; }
+@media (max-width:640px) {
+  .inline-admin-form { grid-template-columns:1fr; }
+  .inline-admin-form button { width:100%; }
+  .school-grade-fieldset .grade-options { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
