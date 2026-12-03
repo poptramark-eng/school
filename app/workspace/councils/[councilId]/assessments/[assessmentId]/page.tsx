@@ -163,6 +163,32 @@ export default async function AssessmentConfigurationPage({
                 ) : <p className="empty-state">You do not have the council assessment opening permission.</p>}
               </div>
             </section>
+            <section className="workspace-section workspace-section--spaced" aria-labelledby="participation-update-title">
+              <div className="section-heading"><h2 id="participation-update-title">School participation and grade eligibility</h2><p>Review responses and add replacement coverage</p></div>
+              <div className="admin-form-wrap">
+                <div className="table-scroll"><table><thead><tr><th scope="col">School</th><th scope="col">Participation</th><th scope="col">Eligible grades</th></tr></thead><tbody>
+                  {result.assessment.participations.map((item) => <tr key={item.id}><th scope="row">{item.schoolName}</th><td>{item.status.toLowerCase()}</td><td>{item.grades.map((pair) => result.assessment.grades.find((grade) => grade.id === pair.assessmentGradeId)?.gradeLabel ?? "Unknown grade").join(", ")}</td></tr>)}
+                </tbody></table></div>
+                <p className="form-help">A declined or withdrawn school cannot be silently reactivated. Add another active affiliated school to replace any missing grade coverage. If an already accepted school is assigned an additional grade, its response is reset to INVITED so it must accept the updated scope again.</p>
+                {result.canConfigure && result.schools.length && result.assessment.grades.length ? (
+                  <form className="school-participation-form" action={addAssessmentSchools}>
+                    <input type="hidden" name="councilId" value={councilId} /><input type="hidden" name="assessmentId" value={assessmentId} />
+                    {result.schools.map((school) => {
+                      const participation = result.assessment.participations.find((item) => item.councilSchoolId === school.id);
+                      const existingGrades = new Set(participation?.grades.map((item) => item.assessmentGradeId) ?? []);
+                      const closedParticipation = participation?.status === "DECLINED" || participation?.status === "WITHDRAWN";
+                      return <fieldset className="school-grade-fieldset" key={school.id}><legend>{school.schoolName}{school.officialCode ? " · " + school.officialCode : ""}{closedParticipation ? " · " + participation?.status.toLowerCase() : ""}</legend><div className="grade-options">
+                        {result.assessment.grades.map((grade) => {
+                          const selected = existingGrades.has(grade.id);
+                          return <label className="grade-option" key={grade.id}><input type="checkbox" name="schoolGradePairs" value={`${school.id}:${grade.id}`} defaultChecked={selected} disabled={selected || closedParticipation} /><span>{grade.gradeLabel}{selected ? " · added" : ""}</span></label>;
+                        })}
+                      </div></fieldset>;
+                    })}
+                    <button className="primary-button" type="submit">Add school-grade selections</button>
+                  </form>
+                ) : <p className="empty-state">You do not have permission to configure school participation, or no active affiliated schools and grades are available.</p>}
+              </div>
+            </section>
           ) : result.assessment.status === "OPEN" ? (
             <section className="workspace-message workspace-message--subtle"><h2>Assessment is open</h2><p>The assessment lifecycle status is OPEN. Learner selection, score entry and workbook submission are separate workflows and are not enabled by this increment.</p></section>
           ) : (
