@@ -8,27 +8,9 @@ import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 import { buildConsolidationSnapshot, type ConsolidationCandidateInput, type ConsolidationMarkState } from "@/lib/assessments/consolidation";
 import type { Prisma } from "@/generated/prisma/client";
+import { calculateSnapshotHash } from "@/lib/assessments/snapshot-hash";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-function stableValue(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(stableValue);
-  if (value && typeof value === "object") {
-    return Object.fromEntries(Object.entries(value as Record<string, unknown>)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([key, child]) => [key, stableValue(child)]));
-  }
-  return value;
-}
-
-function stableJson(value: unknown): string {
-  return JSON.stringify(stableValue(value));
-}
-
-async function sha256(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
 
 export async function createCouncilConsolidationPreview(formData: FormData): Promise<void> {
   const councilId = String(formData.get("councilId") ?? "");
@@ -234,6 +216,7 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
       const sourceManifest = {
         assessmentId, councilId, assessmentTitle: assessment.title, periodLabel: assessment.periodLabel,
         generatedAt: generatedAt.toISOString(),
+        snapshotHashVersion: 2,
         reportDefinition: { id: reportDefinition.id, type: reportType, version: reportDefinition.version, templateVersion: reportDefinition.templateVersion },
         calculationVersions,
         rankingDefinition: { id: rankingDefinition.id, version: rankingDefinition.version, scope: "COUNCIL_GRADE", tieMethod: rankingDefinition.tieMethod },
@@ -254,12 +237,23 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
         provisional: calculated.summary.outstandingRequiredSchoolCount > 0,
         rules: reportRules
       };
-      const snapshotPayload = {
+      const snapshotHash = await calculateSnapshotHash(
         sourceManifest,
-        rows: calculated.rows,
-        aggregates: calculated.aggregates
-      };
-      const snapshotHash = await sha256(stableJson(snapshotPayload));
+        calculated.rows.map((row) => ({
+          candidateId: row.candidateId,
+          total: row.total,
+          completenessState: row.completenessState,
+          rankValues: row.rankValues,
+          resultSnapshot: row.resultSnapshot
+        })),
+        calculated.aggregates.map((aggregate) => ({
+          groupingKey: aggregate.groupingKey,
+          measureCode: aggregate.measureCode,
+          numerator: aggregate.numerator,
+          denominator: aggregate.denominator,
+          value: aggregate.value
+        }))
+      );
       const status = calculated.summary.outstandingRequiredSchoolCount > 0 ? "PREVIEW_INCOMPLETE" : "PREVIEW_COMPLETE";
       const run = await tx.reportRun.create({
         data: {
