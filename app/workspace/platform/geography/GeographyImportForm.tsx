@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { importSchoolGeography } from "@/app/actions/geography";
-import { getGeographyCsvPreview, parseGeographyCsv, type GeographyImportRow } from "@/lib/geography/import";
+import { GEOGRAPHY_IMPORT_HEADERS, getGeographyCsvPreview, parseGeographyCsv, type GeographyImportRow } from "@/lib/geography/import";
 import { INITIAL_GEOGRAPHY_IMPORT_STATE } from "@/lib/geography/import-state";
 
 type Preview = {
@@ -94,6 +94,46 @@ export function GeographyImportForm() {
         </button>
         <p className="form-help">The import is all-or-nothing. If any school, hierarchy, source-version or effective-date conflict is found, no records are committed.</p>
       </form>
+
+      <section className="workspace-section workspace-section--spaced" aria-labelledby="manual-geography-title">
+        <div className="section-heading"><h3 id="manual-geography-title">Enter one school manually</h3><p>One school and its five-level path</p></div>
+        <p className="form-help">Use this when a school needs an initial assignment or a correction without preparing a CSV. The same server-side checks, effective-date rules and audit logging apply.</p>
+        <form className="admin-form" onSubmit={(event) => {
+          event.preventDefault();
+          const values = new FormData(event.currentTarget);
+          const csv = [
+            GEOGRAPHY_IMPORT_HEADERS.join(","),
+            GEOGRAPHY_IMPORT_HEADERS.map((header) => {
+              const value = String(values.get(header) ?? "");
+              return '"' + value.replace(/"/g, '""') + '"';
+            }).join("\n")
+          ].join("\n");
+          const payload = new FormData();
+          payload.set("file", new File([csv], "manual-school-geography.csv", { type: "text/csv" }));
+          formAction(payload);
+        }}>
+          <label htmlFor="manual-school-code">Registered school code</label>
+          <input id="manual-school-code" name="school_code" required maxLength={64} />
+          <label htmlFor="manual-school-name">Registered school name (optional check)</label>
+          <input id="manual-school-name" name="school_name" maxLength={160} />
+          <label htmlFor="manual-source-version">Geography source version</label>
+          <input id="manual-source-version" name="source_version" required maxLength={64} placeholder="e.g. KE-GEO-2026" />
+          <label htmlFor="manual-valid-from">Effective from</label>
+          <input id="manual-valid-from" name="valid_from" type="date" required />
+          <label htmlFor="manual-valid-to">Effective until (optional, exclusive)</label>
+          <input id="manual-valid-to" name="valid_to" type="date" />
+          {(["region", "county", "subcounty", "zone", "cluster"] as const).map((level) => (
+            <fieldset className="school-grade-fieldset" key={level}>
+              <legend>{level.charAt(0).toUpperCase() + level.slice(1)}</legend>
+              <label htmlFor={"manual-" + level + "-code"}>Code</label>
+              <input id={"manual-" + level + "-code"} name={level + "_code"} required maxLength={64} />
+              <label htmlFor={"manual-" + level + "-name"}>Name</label>
+              <input id={"manual-" + level + "-name"} name={level + "_name"} required maxLength={120} />
+            </fieldset>
+          ))}
+          <button className="secondary-button" type="submit" disabled={pending}>{pending ? "Validating and saving…" : "Save school geography"}</button>
+        </form>
+      </section>
     </div>
   );
 }
