@@ -7,7 +7,8 @@ on:
       - "package.json"
       - "app/**"
       - "prisma/**"
-      - "scripts/prepare-cloudflare.mjs"
+      - "tests/**"
+      - "scripts/**"
       - ".github/workflows/bootstrap-cloudflare.yml"
 
 permissions:
@@ -32,9 +33,16 @@ jobs:
             exit 0
           fi
           npm install --ignore-scripts
-          npx --yes vinext@1.4.7 init --platform=cloudflare --ignore-wrangler-config --name=softflix-assessment --cdn-cache=none --data-cache=none --image-optimization=none --skip-check --force
+          npx --yes vinext@1.4.7 init --platform=cloudflare --ignore-wrangler-config --name=softflix-assessment --cdn-cache=none --data-cache=none --image-optimization=none --force
           node scripts/prepare-cloudflare.mjs
+          npm install-scripts approve @prisma/engines prisma workerd
           npm install
+          npx cf workers types
+          npm run db:validate
+          npm run db:generate
+          npm audit --json > /tmp/npm-audit.json || true
+          npm audit --omit=dev --json > /tmp/npm-audit-prod.json || true
+          node -e 'const a=require("/tmp/npm-audit.json"); console.log("FULL AUDIT",JSON.stringify(a.metadata?.vulnerabilities)); for(const [n,v] of Object.entries(a.vulnerabilities||{})) console.log("AUDIT",n,v.severity,"direct="+v.isDirect,"fix="+JSON.stringify(v.fixAvailable)); const p=require("/tmp/npm-audit-prod.json"); console.log("PRODUCTION AUDIT",JSON.stringify(p.metadata?.vulnerabilities));'
           npm run lint
           npm run typecheck
           npm test
