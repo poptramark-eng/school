@@ -759,3 +759,18 @@ Key architecture choices in the conceptual model:
 Created [Logical Relational Model & Permission Matrix](../architecture/2026-12-03-logical-data-model-and-permissions.md). It defines the proposed table catalogue, key constraints, index/query paths, scoped permission matrix, separation-of-duties defaults and transaction boundaries for import, submission, verification and publication.
 
 **Status:** Logical design drafted; no Prisma domain models, SQL migrations or database writes have been made. The next gate is a consistency review of the conceptual and logical models, followed by a physical Prisma schema proposal. Database backup/restore and migration rollback readiness must be established before applying the first migration.
+
+## 24. Phase 3 — physical PostgreSQL design drafted — 2026-12-03
+
+Created [Physical PostgreSQL Design](../architecture/2026-12-03-physical-database-design.md). The proposal maps the logical entities to PostgreSQL 18.7 types, UUID keys, timestamp and numeric conventions, enum-backed state, tenancy constraints, mark-state checks, indexes, deletion/retention controls, Prisma-versus-SQL migration responsibilities, and backup/restore and migration gates.
+
+The consistency pass makes several physical constraints explicit:
+- Council ownership of an assessment and council-school affiliation must be enforced with composite foreign keys, not application checks alone.
+- Assessment-school-grade, candidate-grade and result-learning-area relationships must prove they belong to the same assessment/grade.
+- Membership scope and mark-state/value combinations require PostgreSQL CHECK constraints.
+- Effective-dated geography/enrolment overlaps and immutable historical records require PostgreSQL-specific constraints/triggers or controlled transaction paths.
+- Prisma owns ordinary relational structure; reviewed SQL migrations own PostgreSQL-specific checks, partial indexes, exclusion constraints and triggers that Prisma cannot represent.
+
+**Status:** Physical database design proposal committed and readback-verified. CI run 47106167979 was in progress at the time of this update; its result must be checked before claiming green. No Prisma domain models, migrations, tables, or database writes have been created. No production migration is authorized by this design step.
+
+**Next gate:** resolve the open physical decisions (identifier normalization, mark precision, retention, RLS suitability with Hyperdrive, and cross-grade composite FK implementation), then implement and validate the Prisma schema and SQL constraints against a disposable PostgreSQL 18.7 database. Verify backup/restore before any migration against the existing Aiven service.
