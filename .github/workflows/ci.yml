@@ -32,6 +32,8 @@ jobs:
         run: npm audit --audit-level=high
       - name: Lint
         run: npm run lint
+      - name: Generate Cloudflare Worker binding types
+        run: npx cf workers types
       - name: Type check
         run: npm run typecheck
       - name: Test
