@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 
 const hyperdriveId = "00068cedaef84d42a0431d6963f2587c";
+const workerName = "school";
 const packagePath = new URL("../package.json", import.meta.url);
 const lockPath = new URL("../package-lock.json", import.meta.url);
 const configPath = new URL("../cloudflare.config.ts", import.meta.url);
@@ -8,6 +9,7 @@ const configPath = new URL("../cloudflare.config.ts", import.meta.url);
 const packageJson = JSON.parse(readFileSync(packagePath, "utf8"));
 const lock = JSON.parse(readFileSync(lockPath, "utf8"));
 packageJson.type = "module";
+packageJson.name = workerName;
 
 // Pin every direct dependency to the exact version resolved by npm in this run.
 for (const section of ["dependencies", "devDependencies"]) {
