@@ -295,7 +295,7 @@ export async function importSchoolGeography(
     revalidatePath("/workspace/platform");
     return {
       status: "success",
-      message: "Geography import committed. Assessment-time snapshots already captured remain unchanged.",
+      message: "Geography changes saved. Assessment-time snapshots already captured remain unchanged.",
       issues: [],
       summary
     };
