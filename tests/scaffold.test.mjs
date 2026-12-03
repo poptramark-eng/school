@@ -32,3 +32,25 @@ test("documents placeholders rather than real credentials", () => {
   assert.match(envExample, /USER:PASSWORD@HOST:PORT/);
   assert.doesNotMatch(envExample, /pg-2f25e04d|avnadmin|poptramark/);
 });
+
+import { isAuthorizedSmokeRequest } from "../lib/db-smoke-auth.mjs";
+
+test("protects the read-only database smoke endpoint with a bearer token", () => {
+  const token = "test-token-with-enough-entropy";
+  const authorized = new Request("https://example.test/api/db-smoke", {
+    method: "POST",
+    headers: { authorization: "Bearer " + token }
+  });
+  const missing = new Request("https://example.test/api/db-smoke", { method: "POST" });
+  const wrong = new Request("https://example.test/api/db-smoke", {
+    method: "POST",
+    headers: { authorization: "Bearer wrong-token" }
+  });
+  const queryToken = new Request("https://example.test/api/db-smoke?token=" + token, { method: "POST" });
+
+  assert.equal(isAuthorizedSmokeRequest(authorized, token), true);
+  assert.equal(isAuthorizedSmokeRequest(missing, token), false);
+  assert.equal(isAuthorizedSmokeRequest(wrong, token), false);
+  assert.equal(isAuthorizedSmokeRequest(queryToken, token), false);
+  assert.equal(isAuthorizedSmokeRequest(authorized, ""), false);
+});
