@@ -43,6 +43,6 @@ test("rejects macro-enabled workbooks", () => {
 test("rejects archive expansion beyond the processing limit", () => {
   const large = zipSync({
     "large.txt": strToU8("A".repeat(33 * 1024 * 1024))
-  });
+  }, { level: 6 });
   assert.throws(() => parseXlsxWorkbook(large), (error) => error instanceof WorkbookParseError && error.code === "ARCHIVE_LIMIT");
 });
