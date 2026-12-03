@@ -155,7 +155,7 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
       const reportRules = {
         code: "SOFTFLIX_COUNCIL_CONSOLIDATION_V1",
         population: "CURRENT_ACCEPTED_SUBMISSION_REVISIONS",
-        totals: "SUM_RECORDED_MARKS_FOR_COMPLETE_CANDIDATES",
+        totals: "SUM_REQUIRED_RECORDED_MARKS_FOR_COMPLETE_CANDIDATES",
         completeness: "ALL_REQUIRED_AREAS_RECORDED_EXEMPT_OR_NOT_ASSESSED",
         areaMean: "RECORDED_MARKS_ONLY",
         rankPopulation: "ALL_REQUIRED_AREAS_RECORDED",
@@ -190,7 +190,7 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
               assessmentGradeId: grade.id,
               version: 1,
               ruleDefinition: {
-                code: "SOFTFLIX_RECORDED_SUM_V1",
+                code: "SOFTFLIX_REQUIRED_RECORDED_SUM_V1",
                 completeness: "REQUIRED_RECORDED_EXEMPT_NOT_ASSESSED",
                 partialTotal: "DISPLAY_ONLY",
                 precision: 3
@@ -199,7 +199,7 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
             select: { id: true, version: true, ruleDefinition: true }
           });
         }
-        if ((calculation.ruleDefinition as { code?: unknown } | null)?.code !== "SOFTFLIX_RECORDED_SUM_V1") throw new Error("calculation_definition_conflict");
+        if ((calculation.ruleDefinition as { code?: unknown } | null)?.code !== "SOFTFLIX_REQUIRED_RECORDED_SUM_V1") throw new Error("calculation_definition_conflict");
         calculationVersions.push({ gradeId: grade.id, version: calculation.version });
       }
 
