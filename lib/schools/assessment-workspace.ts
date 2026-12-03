@@ -147,7 +147,8 @@ export async function getSchoolAssessmentWorkspace(schoolId: string, assessmentI
     }))) : "NO_CANDIDATES";
     const canSubmitResults = assessmentOpen && !!participation.submission && participation.submission.status === "DRAFT" && currentRevision?.status === "DRAFT" &&
       hasPermission(context, "school.assessments.submit") && submissionBlocker === null;
-    const canImportResults = assessmentOpen && candidates.length > 0 && hasPermission(context, "school.assessments.results.import") &&
+    const hasPendingImport = importRows.some((item) => !["COMMITTED", "FAILED", "REJECTED"].includes(item.status));
+    const canImportResults = assessmentOpen && candidates.length > 0 && !hasPendingImport && hasPermission(context, "school.assessments.results.import") &&
       (!participation.submission || (participation.submission.status === "DRAFT" && currentRevision?.status === "DRAFT" && (currentRevision?.candidateResults.length ?? 0) === 0));
 
     return {
