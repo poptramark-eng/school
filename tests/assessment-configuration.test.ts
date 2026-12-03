@@ -67,3 +67,13 @@ test("assessment opening is restricted to its configured submission window", () 
   assert.equal(getAssessmentOpenBlocker({ ...openInput(), now: new Date("2027-01-15T06:00:00.000Z") }), "outside_window");
   assert.equal(getAssessmentOpenBlocker({ ...openInput(), now: new Date("2027-01-15T13:00:00.000Z") }), "outside_window");
 });
+
+
+test("optional invited schools do not block opening when required schools cover every grade", () => {
+  const base = openInput();
+  const participants = [
+    ...base.participants,
+    { status: "INVITED" as const, requiredSubmission: false, affiliationActive: true, schoolActive: true, gradeIds: ["g1", "g2"] }
+  ];
+  assert.equal(getAssessmentOpenBlocker({ ...base, participants }), null);
+});
