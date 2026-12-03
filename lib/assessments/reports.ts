@@ -26,7 +26,8 @@ export type CouncilReportAggregate = {
 };
 
 export type SelectedCouncilReportRun = {
-  id: string; status: string; startedAt: Date | null; sourceManifest: Record<string, unknown>;
+  id: string; status: string; requestedBy: string; startedAt: Date | null; sourceManifest: Record<string, unknown>;
+  approvals: Array<{ id: string; decision: string; reason: string | null; approvedBy: string; approvedAt: Date; sourceManifestHash: string }>;
   snapshotHash: string; populationCount: number;
   candidates: CouncilReportCandidate[];
   aggregates: CouncilReportAggregate[];
@@ -45,6 +46,10 @@ export type CouncilConsolidationWorkspace =
       assessment: { id: string; title: string; periodLabel: string; status: string };
       runs: Array<{ id: string; status: string; startedAt: Date | null; populationCount: number | null; snapshotHash: string | null }>;
       selectedRun: SelectedCouncilReportRun | null;
+      canConsolidate: boolean;
+      canApprove: boolean;
+      canPublish: boolean;
+      publications: Array<{ id: string; version: number; status: string; publishedBy: string | null; publishedAt: Date | null; supersedesPublicationId: string | null; reportRunId: string; snapshotHash: string }>;
     };
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -74,7 +79,11 @@ export async function getCouncilConsolidationWorkspace(
     const profile = await findAccessProfile(prisma, authUserId);
     if (!profile) return { kind: "profile_missing" };
     const context = resolveAccessContext(toAccessUser(profile), { type: "COUNCIL", councilId });
-    if (!context || !hasPermission(context, "council.reports.consolidate")) return { kind: "forbidden" };
+    if (!context) return { kind: "forbidden" };
+    const canConsolidate = hasPermission(context, "council.reports.consolidate");
+    const canApprove = hasPermission(context, "council.reports.approve");
+    const canPublish = hasPermission(context, "council.reports.publish");
+    if (!canConsolidate && !canApprove && !canPublish) return { kind: "forbidden" };
 
     const assessment = await prisma.assessment.findFirst({
       where: { id: assessmentId, councilId, council: { status: "ACTIVE" } },
@@ -94,7 +103,8 @@ export async function getCouncilConsolidationWorkspace(
       const run = await prisma.reportRun.findFirst({
         where: { id: chosenId, assessmentId, definition: { is: { reportType: "COUNCIL_CONSOLIDATION" } } },
         select: {
-          id: true, status: true, startedAt: true, sourceManifest: true,
+          id: true, status: true, requestedBy: true, startedAt: true, sourceManifest: true,
+          publicationApprovals: { orderBy: { approvedAt: "desc" }, select: { id: true, decision: true, reason: true, approvedBy: true, approvedAt: true, sourceManifestHash: true } },
           snapshot: {
             select: {
               snapshotHash: true, populationCount: true,
@@ -129,8 +139,9 @@ export async function getCouncilConsolidationWorkspace(
         };
       });
       selectedRun = {
-        id: run.id, status: run.status, startedAt: run.startedAt,
+        id: run.id, status: run.status, requestedBy: run.requestedBy, startedAt: run.startedAt,
         sourceManifest: asRecord(run.sourceManifest),
+        approvals: run.publicationApprovals,
         snapshotHash: run.snapshot.snapshotHash,
         populationCount: run.snapshot.populationCount,
         candidates,
@@ -144,8 +155,29 @@ export async function getCouncilConsolidationWorkspace(
       };
     }
 
+    const allReportRuns = await prisma.reportRun.findMany({
+      where: { assessmentId, definition: { is: { reportType: "COUNCIL_CONSOLIDATION" } } },
+      select: { snapshot: { select: { id: true } } }
+    });
+    const snapshotIds = allReportRuns.flatMap((item) => item.snapshot ? [item.snapshot.id] : []);
+    const publications = snapshotIds.length ? await prisma.publication.findMany({
+      where: { publishedSnapshotId: { in: snapshotIds } },
+      orderBy: { version: "desc" },
+      select: {
+        id: true, version: true, status: true, publishedBy: true, publishedAt: true,
+        supersedesPublicationId: true,
+        snapshot: { select: { reportRunId: true, snapshotHash: true } }
+      }
+    }) : [];
+
     return {
       kind: "ready",
+      canConsolidate, canApprove, canPublish,
+      publications: publications.map((item) => ({
+        id: item.id, version: item.version, status: item.status, publishedBy: item.publishedBy,
+        publishedAt: item.publishedAt, supersedesPublicationId: item.supersedesPublicationId,
+        reportRunId: item.snapshot.reportRunId, snapshotHash: item.snapshot.snapshotHash
+      })),
       council: assessment.council,
       assessment: { id: assessment.id, title: assessment.title, periodLabel: assessment.periodLabel, status: assessment.status },
       runs: runs.map((run) => ({
