@@ -7,8 +7,23 @@ import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 import { getAssessmentCloseBlocker, getAssessmentOpenBlocker } from "@/lib/assessments/lifecycle";
+import { buildSchoolGeographySnapshot, GEOGRAPHY_LEVELS } from "@/lib/geography/snapshot";
+import type { Prisma } from "@/generated/prisma/client";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+async function lockSchoolGeographyAssignments(
+  tx: Prisma.TransactionClient,
+  schoolIds: string[]
+): Promise<void> {
+  for (const schoolId of [...new Set(schoolIds)].sort()) {
+    for (const level of GEOGRAPHY_LEVELS) {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(
+        hashtextextended('school_geography:' || ${schoolId}::text || ':' || ${level}::text, 0)
+      )`;
+    }
+  }
+}
 
 export async function openCouncilAssessment(formData: FormData): Promise<void> {
   const councilId = String(formData.get("councilId") ?? "");
@@ -33,7 +48,7 @@ export async function openCouncilAssessment(formData: FormData): Promise<void> {
       const context = resolveAccessContext(toAccessUser(actor), { type: "COUNCIL", councilId });
       if (!context || !hasPermission(context, "council.assessments.open")) return "forbidden" as const;
 
-      const assessment = await tx.assessment.findFirst({
+      const now = new Date();\n      const assessment = await tx.assessment.findFirst({
         where: { id: assessmentId, councilId },
         select: {
           id: true, status: true, startsAt: true, closesAt: true,
@@ -43,11 +58,11 @@ export async function openCouncilAssessment(formData: FormData): Promise<void> {
           },
           participations: {
             select: {
-              status: true, requiredSubmission: true,
+              id: true, status: true, requiredSubmission: true, geographySnapshot: true,
               grades: { select: { assessmentGradeId: true } },
               councilSchool: {
                 select: {
-                  status: true, startsAt: true, endsAt: true,
+                  schoolId: true, status: true, startsAt: true, endsAt: true,
                   school: { select: { status: true } }
                 }
               }
@@ -78,6 +93,62 @@ export async function openCouncilAssessment(formData: FormData): Promise<void> {
       });
       if (blocker) return blocker;
 
+      const participatingSchools = assessment.participations.filter((item) =>
+        item.status === "ACCEPTED" || item.status === "ACTIVE"
+      );
+      if (participatingSchools.some((item) => item.geographySnapshot !== null)) return "geography_snapshot_conflict" as const;
+
+      await lockSchoolGeographyAssignments(
+        tx,
+        participatingSchools.map((item) => item.councilSchool.schoolId)
+      );
+      const schoolIds = [...new Set(participatingSchools.map((item) => item.councilSchool.schoolId))];
+      const geographyAssignments = await tx.schoolGeography.findMany({
+        where: {
+          schoolId: { in: schoolIds },
+          validFrom: { lte: now },
+          OR: [{ validTo: null }, { validTo: { gt: now } }]
+        },
+        select: {
+          id: true, schoolId: true, level: true, validFrom: true, validTo: true,
+          node: { select: { id: true, level: true, code: true, name: true, sourceVersion: true, parentId: true } }
+        }
+      });
+      const assignmentsBySchool = new Map<string, typeof geographyAssignments>();
+      for (const assignment of geographyAssignments) {
+        const current = assignmentsBySchool.get(assignment.schoolId) ?? [];
+        current.push(assignment);
+        assignmentsBySchool.set(assignment.schoolId, current);
+      }
+
+      const geographySnapshotCounts: Record<string, number> = {
+        COMPLETE: 0, INCOMPLETE: 0, UNASSIGNED: 0, INVALID: 0
+      };
+      for (const participation of participatingSchools) {
+        const schoolAssignments = assignmentsBySchool.get(participation.councilSchool.schoolId) ?? [];
+        const geographySnapshot = buildSchoolGeographySnapshot({
+          effectiveAt: now,
+          capturedAt: now,
+          assignments: schoolAssignments.map((assignment) => ({
+            assignmentId: assignment.id,
+            nodeId: assignment.node.id,
+            level: assignment.level,
+            code: assignment.node.code,
+            name: assignment.node.name,
+            sourceVersion: assignment.node.sourceVersion,
+            parentNodeId: assignment.node.parentId,
+            validFrom: assignment.validFrom,
+            validTo: assignment.validTo
+          }))
+        });
+        const saved = await tx.assessmentSchool.updateMany({
+          where: { id: participation.id, assessmentId, status: participation.status },
+          data: { geographySnapshot: geographySnapshot as Prisma.InputJsonValue }
+        });
+        if (saved.count !== 1) return "geography_snapshot_conflict" as const;
+        geographySnapshotCounts[geographySnapshot.status] += 1;
+      }
+
       const changed = await tx.assessment.updateMany({
         where: { id: assessmentId, councilId, status: "CONFIGURED" },
         data: { status: "OPEN" }
@@ -93,14 +164,14 @@ export async function openCouncilAssessment(formData: FormData): Promise<void> {
           action: "ASSESSMENT_OPENED",
           resourceType: "ASSESSMENT",
           resourceId: assessmentId,
-          reason: "Configured assessment opened after scheduled-window, active-affiliation, learning-area, grade-coverage and required-school acceptance checks.",
+          reason: "Configured assessment opened after scheduled-window, active-affiliation, learning-area, grade-coverage and required-school acceptance checks. Accepted participations received immutable effective-dated geography snapshots.",
           beforeRef: { status: "CONFIGURED" },
           afterRef: {
             status: "OPEN",
             startsAt: assessment.startsAt?.toISOString(),
             closesAt: assessment.closesAt?.toISOString(),
             requiredSchoolCount: acceptedRequired.length,
-            gradeCount: assessment.grades.length
+            gradeCount: assessment.grades.length,\n            geographySnapshotSchemaVersion: 1,\n            geographySnapshotEffectiveAt: now.toISOString(),\n            geographySnapshotCounts
           }
         }
       });
