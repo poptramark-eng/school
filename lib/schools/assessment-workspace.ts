@@ -29,7 +29,7 @@ export type SchoolAssessmentWorkspace =
       submission: { id: string; status: string; revisionId: string | null; revisionNumber: number | null; revisionStatus: string | null; revisionReason: string | null } | null;
       canSelectCandidates: boolean;
       canEnterResults: boolean;
-      canSubmitResults: boolean;\n      canSubmitResults: boolean;
+      canSubmitResults: boolean;
     };
 
 export async function getSchoolAssessmentWorkspace(schoolId: string, assessmentId: string): Promise<SchoolAssessmentWorkspace> {
@@ -113,7 +113,7 @@ export async function getSchoolAssessmentWorkspace(schoolId: string, assessmentI
     ]);
 
     const currentRevision = participation.submission?.currentRevision ?? null;
-    const candidateCount = await prisma.assessmentCandidate.count({ where: { assessmentSchoolId: participation.id } });\n    const candidateCount = await prisma.assessmentCandidate.count({ where: { assessmentSchoolId: participation.id } });
+    const candidateCount = await prisma.assessmentCandidate.count({ where: { assessmentSchoolId: participation.id } });
     const resultsByCandidate = new Map((currentRevision?.candidateResults ?? []).map((item) => [item.assessmentCandidateId, item]));
     const selectedLearnerIds = new Set(candidateRows.map((item) => item.learnerId));
     const candidates = candidateRows.map((item) => {
