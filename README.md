@@ -33,7 +33,7 @@ Requirements: Node.js 24 LTS (24.11+), npm.
 2. Fill in the local development values in your private environment file.
 3. Install dependencies with `npm ci`.
 4. Generate Prisma Client with `npm run db:generate`.
-5. After the approved development database migration, run `npm run db:seed:access` to create the `PLATFORM_ADMIN` and `COUNCIL_ADMIN` roles and their permissions.
+5. After the approved development database migration, run `npm run db:seed:access` to create the `PLATFORM_ADMIN`, `COUNCIL_ADMIN` and `SCHOOL_ADMIN` roles and their permissions.
 6. For a controlled first-admin bootstrap only, set `PLATFORM_ADMIN_AUTH_USER_ID`, `PLATFORM_ADMIN_NAME` and `PLATFORM_ADMIN_EMAIL` for an already-existing Supabase Auth identity, then run `npm run db:bootstrap:platform-admin`.
 7. Start the app with `npm run dev`.
 
@@ -65,11 +65,13 @@ Use Cloudflare Worker Secrets for private runtime values and GitHub Actions secr
 - Protected council workspace routes enforce council permissions on the server.
 - Protected platform administration workspace enforces `platform.workspace.read` and `platform.users.provision`.
 - Explicit first-platform-admin bootstrap maps an existing Supabase Auth UUID to an AppUser and PLATFORM membership; it does not create Supabase Auth identities.
-- Platform administrators can provision an existing application identity as a Council Administrator for one active council, with audit events written in the same transaction.
+- Platform administrators can provision an existing application identity as a Council Administrator for one active council or a School Administrator for one active school, with audit events written in the same transaction.
 - Council administrators can create draft assessments with a selected subset of Grades 1–9; assessment and grade rows plus the audit event are committed atomically.
 - Assessment configuration lets authorised council users add manually approved learning areas to each selected grade (max mark 100), set opening/closing date-times in the council timezone, and add active affiliated schools with explicit grade eligibility.
 - Configuration changes are audited. A DRAFT can transition to CONFIGURED only after every grade has a learning area, each selected school has at least one grade, every assessment grade is covered by a participating school, and a valid date window is present. CONFIGURED does not open the assessment or send school invitations.
-- Idempotent access reference-data seed defines PLATFORM_ADMIN and COUNCIL_ADMIN roles with their currently implemented permissions.
+- School administrators can view configured invitations for their own active school and accept or decline once, before the scheduled opening time. The response is scoped to the school membership, updates the participation record and writes an audit event atomically.
+- Council administrators can explicitly open a CONFIGURED assessment only inside its scheduled window, after all required schools accept, all required affiliations and schools remain active, every grade has learning areas and grade coverage is complete. The OPEN transition is permission-gated and audited atomically.
+- Idempotent access reference-data seed defines PLATFORM_ADMIN, COUNCIL_ADMIN and SCHOOL_ADMIN roles with their currently implemented permissions.
 - Formal, restrained and responsive authentication and workspace styling.
 - Prisma domain schema and committed migration history, validated on disposable PostgreSQL 18.7 through Prisma Migrate in CI.
 - CI checks the committed baseline against the Prisma schema and does not push generated files to the repository.
@@ -80,11 +82,12 @@ Use Cloudflare Worker Secrets for private runtime values and GitHub Actions secr
 - Applying the committed migration history and access seed to Aiven. This requires a separate approved migration/recovery step.
 - Supabase Auth project configuration and deployed sign-in verification.
 - Supabase private Storage bucket and policies.
-- Assessment opening/closing lifecycle actions, actual school notifications/acceptance, later participation changes and school-side workspaces.
+- Actual school email notifications, invitation reissue/replacement and later participation changes.
+- Assessment closing, learner selection, score entry, workbook submission, import and reporting workflows.
 - School affiliation management and broader staff administration workflows.
 - Excel upload, mapping, staging, validation, correction, atomic commit and reporting workflows.
 
-The workspace selector, platform administration, council overview and assessment configuration routes are protected by server-side application membership and permission checks. A signed-in Supabase identity without an AppUser profile or active membership receives no organisation data. Platform provisioning, council draft creation and assessment configuration are implemented but cannot be exercised against the live Aiven database until the separately approved migration and reference-data seed have been applied.
+The workspace selector, platform administration, council overview, assessment configuration, school workspace and assessment lifecycle actions are protected by server-side application membership and permission checks. A signed-in Supabase identity without an AppUser profile or active membership receives no organisation data. Platform provisioning, council draft creation and assessment configuration are implemented but cannot be exercised against the live Aiven database until the separately approved migration and reference-data seed have been applied.
 
 ## Security and release boundaries
 
