@@ -7,6 +7,7 @@ import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 import { parseManualResultInput, normalizeLearnerIdentifier, getCandidateCompleteness } from "@/lib/schools/validation";
 import { parseXlsxWorkbook, XLSX_LIMITS, type WorkbookCell } from "@/lib/imports/xlsx";
+import { parseWorkbookMark } from "@/lib/imports/validation";
 import type { Prisma } from "@/generated/prisma/client";
 
 const BUCKET = "school-assessment-imports";
@@ -72,27 +73,6 @@ function cellValue(cell: WorkbookCell | undefined): string | null {
   if (!cell) return null;
   if (cell.type === "formula") return cell.cachedValueText;
   return cell.rawText;
-}
-
-function parseWorkbookMark(cell: WorkbookCell | undefined, maxMark: string): {
-  markState: "RECORDED" | "MISSING" | "EXEMPT" | "NOT_ASSESSED" | "INVALID";
-  numericMark: string | null;
-} {
-  if (!cell || cell.type === "blank" || cell.rawText === null || cell.rawText.trim() === "") {
-    return { markState: "MISSING", numericMark: null };
-  }
-  if (cell.type === "error" || (cell.type === "formula" && cell.cachedValueText === null)) {
-    return { markState: "INVALID", numericMark: null };
-  }
-  const raw = (cellValue(cell) ?? "").trim();
-  const state = raw.toUpperCase().replace(/[\s-]+/g, "_");
-  if (state === "MISSING") return { markState: "MISSING", numericMark: null };
-  if (state === "EXEMPT") return { markState: "EXEMPT", numericMark: null };
-  if (state === "NOT_ASSESSED") return { markState: "NOT_ASSESSED", numericMark: null };
-  if (!/^\d+(?:\.\d{1,3})?$/.test(raw)) return { markState: "INVALID", numericMark: null };
-  const value = Number(raw);
-  if (!Number.isFinite(value) || value < 0 || value > Number(maxMark)) return { markState: "INVALID", numericMark: null };
-  return { markState: "RECORDED", numericMark: value.toFixed(3).replace(/\.?(0+)$/, "") };
 }
 
 function nameKey(value: string): string {
@@ -493,6 +473,10 @@ export async function correctSchoolWorkbookResult(formData: FormData): Promise<v
           data: { status: "RESOLVED", resolution: "Staged result corrected by school administrator.", resolvedBy: access.actorId, resolvedAt: new Date() }
         });
       }
+      await tx.validationIssue.updateMany({
+        where: { importBatchId: batchId, importRowReference: ref, code: "INVALID_MARK_" + staged.assessmentLearningAreaId, status: "OPEN" },
+        data: { status: "RESOLVED", resolution: "Staged mark corrected by school administrator.", resolvedBy: access.actorId, resolvedAt: new Date() }
+      });
       const requiredRows = await tx.stagedResult.findMany({
         where: { stagedCandidateId: staged.stagedCandidateId, learningArea: { required: true, status: "ACTIVE" } },
         select: { markState: true }
