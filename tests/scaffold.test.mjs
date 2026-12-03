@@ -23,7 +23,7 @@ test("declares the accepted application integrations", () => {
   }
 });
 
-test("configures Prisma Client for the Cloudflare Workers runtime without inventing domain models", () => {
+test("configures Prisma Client and defines the physical assessment domain", () => {
   const schema = read("../prisma/schema.prisma");
   assert.match(schema, /provider\s*=\s*"postgresql"/);
   assert.match(schema, /provider\s*=\s*"prisma-client"/);
@@ -31,7 +31,7 @@ test("configures Prisma Client for the Cloudflare Workers runtime without invent
   assert.doesNotMatch(schema, /^model\s+\w+\s*\{/m);
 });
 
-test("generates Prisma Client before local development and production builds", () => {
+test("defines reviewed PostgreSQL-only integrity constraints", () => {\n  const sql = read("../prisma/sql/physical_constraints.sql");\n  for (const invariant of ["membership_scope_ck", "staged_result_mark_state_ck", "learning_area_result_mark_state_ck", "enforce_learning_area_max_mark", "geography_parent_level_trg", "school_geography_no_overlap_trg", "school_enrolment_no_overlap_trg", "audit_event_append_only_trg"]) {\n    assert.ok(sql.includes(invariant), "Missing SQL invariant: " + invariant);\n  }\n});\n\ntest("generates Prisma Client before local development and production builds", () => {
   assert.equal(packageJson.scripts.predev, "npm run db:generate");
   assert.equal(packageJson.scripts.prebuild, "npm run db:generate");
 });
