@@ -78,7 +78,7 @@ export async function getSchoolImportWorkspace(schoolId: string, assessmentId: s
       where: { id: batchId, assessmentId, assessmentSchoolId: participation.id },
       include: {
         sourceFile: true, sheets: true, commit: true,
-        issues: { orderBy: [{ severity: "desc" }, { createdAt: "asc" }], select: { id: true, code: true, severity: true, message: true, importRowReference: true, status: true } },
+        issues: { orderBy: [{ severity: "desc" }], select: { id: true, code: true, severity: true, message: true, importRowReference: true, status: true } },
         stagedCandidates: {
           orderBy: [{ gradeCode: "asc" }, { row: { rowNumber: "asc" } }],
           include: {
@@ -89,7 +89,7 @@ export async function getSchoolImportWorkspace(schoolId: string, assessmentId: s
       }
     });
     if (!batch) return { kind: "not_found" };
-    let sheets: ImportWorkspace extends { kind: "ready"; sheets: infer T } ? T : never = [] as never;
+    let sheets: Array<{ index: number; name: string; hidden: boolean; rows: Array<{ rowNumber: number; cells: Array<{ reference: string; value: string; type: string }> }> }> = [];
     if (batch.status === "RECEIVED") {
       const supabase = await createSupabaseServerClient();
       const download = await supabase.storage.from(BUCKET).download(batch.sourceFile.storageKey);
