@@ -61,10 +61,9 @@ export async function saveSchoolAssessmentResult(formData: FormData): Promise<vo
       if (!participation) return "assessment_unavailable" as const;
 
       const candidate = await tx.assessmentCandidate.findFirst({
-        where: { id: candidateId, assessmentId, assessmentSchoolId: participationId, assessmentGradeId: gradeId },
+        where: { id: candidateId, assessmentId, assessmentSchoolId: participationId, assessmentGradeId: gradeId, grade: { is: { status: "ACTIVE" } } },
         select: {
           id: true, assessmentGradeId: true,
-          grade: { is: { status: "ACTIVE" } },
           grade: { select: { areas: { where: { id: areaId, status: "ACTIVE" }, select: { id: true, maxMark: true, required: true } } } }
         }
       });
