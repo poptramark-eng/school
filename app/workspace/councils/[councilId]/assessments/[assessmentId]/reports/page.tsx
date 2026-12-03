@@ -26,8 +26,8 @@ function measure(aggregates: CouncilReportAggregate[], scope: string, key: strin
   return item?.value ?? "—";
 }
 
-function displayDate(value: Date | null): string {
-  return value ? new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Nairobi" }).format(value) : "—";
+function displayDate(value: Date | null, timeZone: string): string {
+  return value ? new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeStyle: "short", timeZone }).format(value) : "—";
 }
 
 export default async function CouncilConsolidationPage({
@@ -90,7 +90,7 @@ export default async function CouncilConsolidationPage({
         <section className="workspace-section workspace-section--spaced" aria-labelledby="history-title">
           <div className="section-heading"><h2 id="history-title">Preview history</h2><p>Immutable report runs</p></div>
           <div className="table-scroll"><table><thead><tr><th scope="col">Generated</th><th scope="col">Status</th><th scope="col">Candidates</th><th scope="col">Snapshot</th></tr></thead><tbody>
-            {result.runs.map((item) => <tr key={item.id}><th scope="row"><Link className="table-link" href={`?run=${item.id}`}>{displayDate(item.startedAt)}</Link></th><td>{item.status.replaceAll("_", " ").toLowerCase()}</td><td>{item.populationCount?.toLocaleString("en-KE") ?? "—"}</td><td><code>{item.snapshotHash?.slice(0, 12) ?? "—"}</code></td></tr>)}
+            {result.runs.map((item) => <tr key={item.id}><th scope="row"><Link className="table-link" href={`?run=${item.id}`}>{displayDate(item.startedAt, result.council.timezone)}</Link></th><td>{item.status.replaceAll("_", " ").toLowerCase()}</td><td>{item.populationCount?.toLocaleString("en-KE") ?? "—"}</td><td><code>{item.snapshotHash?.slice(0, 12) ?? "—"}</code></td></tr>)}
           </tbody></table></div>
         </section>
       ) : <p className="empty-state">No consolidation previews have been generated for this assessment.</p>}
@@ -100,7 +100,7 @@ export default async function CouncilConsolidationPage({
           <section className="workspace-section workspace-section--spaced" aria-labelledby="preview-title">
             <div className="section-heading"><h2 id="preview-title">Selected preview</h2><span className="status-pill">{run.status.replaceAll("_", " ").toLowerCase()}</span></div>
             <div className="table-scroll"><table className="overview-table"><tbody>
-              <tr><th scope="row">Generated</th><td>{displayDate(run.startedAt)}</td></tr>
+              <tr><th scope="row">Generated</th><td>{displayDate(run.startedAt, result.council.timezone)}</td></tr>
               <tr><th scope="row">Accepted school revisions</th><td>{sources.length.toLocaleString("en-KE")}</td></tr>
               <tr><th scope="row">Required schools</th><td>{String(manifest.requiredSchoolCount ?? "—")}</td></tr>
               <tr><th scope="row">Accepted required schools</th><td>{String(manifest.acceptedRequiredSchoolCount ?? "—")}</td></tr>
