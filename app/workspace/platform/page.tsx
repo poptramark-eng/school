@@ -84,7 +84,7 @@ export default async function PlatformWorkspacePage({
           <section className="workspace-section workspace-section--spaced" aria-labelledby="school-provision-title">
             <div className="section-heading"><h2 id="school-provision-title">Provision a school administrator</h2><p>Requires an existing Supabase Auth identity and an active school</p></div>
             <div className="admin-form-wrap">
-              <p className="form-help">This links an existing Supabase Auth identity to an active school and grants the School Administrator role. It does not create a login, send an email or change credentials. School administrators can view their school's configured assessment invitations and accept or decline participation.</p>
+              <p className="form-help">This links an existing Supabase Auth identity to an active school and grants the School Administrator role. It does not create a login, send an email or change credentials. School administrators can view their school&apos;s configured assessment invitations and accept or decline participation.</p>
               {result.schools.length > 0 ? (
                 <form className="admin-form" action={provisionSchoolAdministrator}>
                   <label htmlFor="schoolAuthUserId">Supabase Auth user UUID</label>
