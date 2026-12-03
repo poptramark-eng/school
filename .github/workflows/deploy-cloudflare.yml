@@ -40,3 +40,64 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "8c18dba23f63bd897b29628ebb67a661"
         run: npx cf deploy --no-provision --message "Staging deployment from ${{ github.event.workflow_run.head_sha }}"
+      - name: Run one-time read-only Hyperdrive connectivity check
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "8c18dba23f63bd897b29628ebb67a661"
+        run: |
+          node --input-type=module <<'NODE'
+          import { randomBytes } from "node:crypto";
+
+          const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
+          const apiToken = process.env.CLOUDFLARE_API_TOKEN;
+          const api = `https://api.cloudflare.com/client/v4/accounts/${accountId}/workers/scripts/school/secrets`;
+          const smokeToken = randomBytes(32).toString("hex");
+          const headers = {
+            Authorization: `Bearer ${apiToken}`,
+            "Content-Type": "application/json"
+          };
+
+          const put = await fetch(api, {
+            method: "PUT",
+            headers,
+            body: JSON.stringify({
+              name: "DB_SMOKE_TEST_TOKEN",
+              type: "secret_text",
+              text: smokeToken
+            })
+          });
+          const putBody = await put.json();
+          if (!put.ok || !putBody.success) {
+            throw new Error("Could not configure temporary smoke-test secret: " + JSON.stringify(putBody.errors ?? []));
+          }
+
+          let smokeError;
+          try {
+            const response = await fetch("https://school.poptramark.workers.dev/api/db-smoke", {
+              method: "POST",
+              headers: { Authorization: `Bearer ${smokeToken}` }
+            });
+            const result = await response.json();
+            console.log(JSON.stringify({
+              httpStatus: response.status,
+              status: result.status,
+              check: result.check,
+              database: result.database,
+              result: result.result
+            }));
+            if (!response.ok || result.status !== "ok" || result.result !== 1) {
+              smokeError = new Error("Read-only Hyperdrive connectivity check failed.");
+            }
+          } finally {
+            const deletion = await fetch(api + "/DB_SMOKE_TEST_TOKEN", {
+              method: "DELETE",
+              headers: { Authorization: `Bearer ${apiToken}` }
+            });
+            const deletionBody = await deletion.json();
+            if (!deletion.ok || !deletionBody.success) {
+              console.error("Temporary smoke-test secret cleanup failed.");
+              smokeError ??= new Error("Temporary smoke-test secret cleanup failed.");
+            }
+          }
+          if (smokeError) throw smokeError;
+          NODE
