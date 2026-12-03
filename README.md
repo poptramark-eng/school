@@ -33,7 +33,10 @@ Requirements: Node.js 24 LTS (24.11+), npm.
 2. Fill in the local development values in your private environment file.
 3. Install dependencies with `npm ci`.
 4. Generate Prisma Client with `npm run db:generate`.
-5. Start the app with `npm run dev`.
+5. After the approved development database migration, run `npm run db:seed:access` to create the initial `COUNCIL_ADMIN` role and `council.workspace.read` permission.
+6. Start the app with `npm run dev`.
+
+The access seed requires an explicit `DATABASE_URL` and is not run automatically. It creates reference role/permission data only; it does not create application users, memberships or grant a role to anyone.
 
 Do not use production credentials or production learner data for local development. The Cloudflare Hyperdrive binding is configured for deployed Workers; local Worker development requires a separate development PostgreSQL connection string.
 
