@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
 import { addAssessmentLearningArea, addAssessmentSchools, configureAssessment, saveAssessmentWindow } from "@/app/actions/assessment-configuration";
 import { getCouncilAssessmentWorkspace } from "@/lib/assessments/server";
+import { openCouncilAssessment } from "@/app/actions/assessment-lifecycle";
 
 export const metadata: Metadata = { title: "Assessment configuration" };
 
@@ -25,12 +26,23 @@ const messages: Record<string, string> = {
   participation_conflict: "A selected school previously declined or withdrew from this assessment. Its participation cannot be silently reactivated.",
   invalid_window: "Enter valid opening and closing date-times in the council timezone. Closing must be later than opening.",
   configuration_incomplete: "Configuration is incomplete. Every assessment grade needs at least one learning area, every participating school needs at least one selected grade, every assessment grade must be covered by a school, and an assessment window is required.",
+  forbidden: "Your assessment permission is no longer active.",
+  not_configured: "Only a configured assessment can be opened.",
+  invalid_window: "The assessment does not have a valid opening and closing window.",
+  outside_window: "The assessment can only be opened during its scheduled window. It must have reached its opening time and remain before its closing time.",
+  no_required_schools: "At least one required participating school is needed before opening.",
+  inactive_affiliation: "A required participating school or its council affiliation is no longer active.",
+  school_declined: "A required school declined the invitation. Resolve its participation before opening the assessment.",
+  schools_pending: "Every required school must accept its invitation before the assessment can be opened.",
+  missing_learning_areas: "Every selected grade must have at least one active learning area.",
+  incomplete_grade_coverage: "Every selected assessment grade must be covered by an accepted participating school.",
+  open_failed: "The assessment could not be opened. No success was recorded; check the application logs.",
   save_failed: "The change could not be saved. No success was recorded; check the application logs.",
 };
 
 export default async function AssessmentConfigurationPage({
   params, searchParams
-}: { params: Promise<{ councilId: string; assessmentId: string }>; searchParams: Promise<{ error?: string; saved?: string; configured?: string }> }) {
+}: { params: Promise<{ councilId: string; assessmentId: string }>; searchParams: Promise<{ error?: string; saved?: string; configured?: string; opened?: string }> }) {
   const [{ councilId, assessmentId }, query] = await Promise.all([params, searchParams]);
   const result = await getCouncilAssessmentWorkspace(councilId, assessmentId);
   if (result.kind === "unauthenticated") redirect("/login");
@@ -59,6 +71,7 @@ export default async function AssessmentConfigurationPage({
             </tbody></table></div>
           </section>
           {query.configured === "1" ? <p className="form-notice" role="status">Assessment configuration is complete. The assessment remains closed and has not been opened.</p> : null}
+          {query.opened === "1" ? <p className="form-notice" role="status">Assessment opened. The transition and readiness checks have been recorded in the council audit log.</p> : null}
           {query.saved ? <p className="form-notice" role="status">{query.saved === "area" ? "Learning area saved." : query.saved === "window" ? "Assessment window saved." : query.saved === "unchanged" ? "No new school-grade selections were needed; existing selections remain unchanged." : "Participating school-grade selections saved."}</p> : null}
           {query.error && messages[query.error] ? <p className="form-alert" role="alert">{messages[query.error]}</p> : null}
           {result.assessment.status === "DRAFT" && result.canConfigure ? (
