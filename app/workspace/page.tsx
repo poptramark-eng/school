@@ -35,6 +35,13 @@ export default async function WorkspacePage() {
         </section>
       ) : null}
 
+      {result.kind === "account_inactive" ? (
+        <section className="workspace-message workspace-message--error" role="alert">
+          <h2>Application account unavailable</h2>
+          <p>Your application profile is currently inactive. Contact an authorised platform administrator if you believe this is incorrect.</p>
+        </section>
+      ) : null}
+
       {result.kind === "no_active_memberships" ? (
         <section className="workspace-message" role="status">
           <h2>No active organisation memberships</h2>
