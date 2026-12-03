@@ -6,7 +6,7 @@ const area = (id: string, markState: "RECORDED" | "MISSING" | "EXEMPT" | "NOT_AS
   id, code: id, name: id, required, maxMark: "100.000", markState, numericMark
 });
 const candidate = (id: string, total: string, overrides: Partial<ConsolidationCandidateInput> = {}): ConsolidationCandidateInput => ({
-  id, gradeId: "grade-6", gradeCode: "GRADE_6", gradeLabel: "Grade 6",
+  id, learnerId: "learner-" + id, gradeId: "grade-6", gradeCode: "GRADE_6", gradeLabel: "Grade 6",
   schoolId: "school-1", schoolName: "School One", learnerName: "Learner " + id,
   candidateNumber: null, areas: [area("math", "RECORDED", total)], ...overrides
 });
