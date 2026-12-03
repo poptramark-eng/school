@@ -345,7 +345,8 @@ export async function stageSchoolWorkbookImport(formData: FormData): Promise<voi
       const totalStagedRows = preparedRows.length + missingCandidates.length;
       const stagedCellCount = preparedRows.reduce((sum, row) => sum + row.cells.length, 0) +
         missingCandidates.reduce((sum, candidate) => sum + candidate.grade.areas.length, 0);
-      if (totalStagedRows > MAX_STAGED_ROWS || stagedCellCount > 30_000) return "row_limit";
+      if (totalStagedRows > MAX_STAGED_ROWS) return "row_limit";
+      if (stagedCellCount > 30_000) return "cell_limit";
 
       await tx.importBatch.update({ where: { id: batch.id }, data: { status: "PARSING" } });
       const profile = await tx.importProfile.create({
