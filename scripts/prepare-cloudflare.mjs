@@ -32,6 +32,7 @@ packageJson.scripts = {
 writeFileSync(packagePath, JSON.stringify(packageJson, null, 2) + "\n");
 
 let config = readFileSync(configPath, "utf8");
+config = config.replace('name: "softflix-assessment"', 'name: "school"');
 if (!config.includes("bindings.hyperdrive(")) {
   const envPattern = /env:\s*\{/;
   if (!envPattern.test(config)) throw new Error("Expected an env binding object in generated Cloudflare config.");
