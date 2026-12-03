@@ -176,6 +176,7 @@ test("keeps unassigned, invalid and legacy candidates visible instead of inferri
     acceptedRequiredSchoolCount: 4
   });
   const groups = result.aggregates.filter((item) => item.groupingKey.scope === "GEOGRAPHY_UNCLASSIFIED_GRADE" && item.measureCode === "candidate_count");
-  assert.deepEqual(groups.map((item) => item.groupingKey.geographyStatus).sort(), ["INVALID", "INVALID", "LEGACY_UNAVAILABLE", "UNASSIGNED"].sort());
+  assert.deepEqual(groups.map((item) => item.groupingKey.geographyStatus).sort(), ["INVALID", "LEGACY_UNAVAILABLE", "UNASSIGNED"].sort());
+  assert.equal(groups.find((item) => item.groupingKey.geographyStatus === "INVALID")?.value, "2");
   assert.equal(result.aggregates.some((item) => item.groupingKey.scope === "ZONE_GRADE" || item.groupingKey.scope === "CLUSTER_GRADE"), false);
 });
