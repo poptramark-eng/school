@@ -101,8 +101,8 @@ jobs:
           createdb school_replay
           psql -v ON_ERROR_STOP=1 -d school_replay -f prisma/migrations/0001_initial/migration.sql
           psql -v ON_ERROR_STOP=1 -d school_replay -f prisma/sql/physical_constraints.sql
-          pg_dump --schema-only --no-owner --no-privileges school_test > /tmp/test-schema.sql
-          pg_dump --schema-only --no-owner --no-privileges school_replay > /tmp/replay-schema.sql
+          pg_dump --schema-only --no-owner --no-privileges school_test | sed '/^\\\\restrict /d; /^\\\\unrestrict /d' > /tmp/test-schema.sql
+          pg_dump --schema-only --no-owner --no-privileges school_replay | sed '/^\\\\restrict /d; /^\\\\unrestrict /d' > /tmp/replay-schema.sql
           diff -u /tmp/test-schema.sql /tmp/replay-schema.sql
       - name: Verify backup and restore recovery
         run: |
