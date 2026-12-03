@@ -1,0 +1,146 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { signOut } from "@/app/actions/auth";
+import { addAssessmentLearningArea, addAssessmentSchools, configureAssessment, saveAssessmentWindow } from "@/app/actions/assessment-configuration";
+import { getCouncilAssessmentWorkspace } from "@/lib/assessments/server";
+
+export const metadata: Metadata = { title: "Assessment configuration" };
+
+function localDateTime(value: Date | null, timeZone: string): string {
+  if (!value) return "";
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(value);
+  const fields = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${fields.year}-${fields.month}-${fields.day}T${fields.hour}:${fields.minute}`;
+}
+
+const messages: Record<string, string> = {
+  forbidden: "Your assessment configuration permission is not active.",
+  not_found: "The assessment or council could not be found.",
+  locked: "This assessment is no longer a draft. Its configuration is locked.",
+  invalid_grade: "The selected grade does not belong to this assessment.",
+  duplicate_area: "That learning area already exists for this grade.",
+  invalid_window: "Enter valid opening and closing date-times in the council timezone. Closing must be later than opening.",
+  invalid_selection: "Select at least one active affiliated school and an eligible assessment grade.",
+  configuration_incomplete: "Configuration is incomplete. Every assessment grade needs at least one learning area, every participating school needs at least one selected grade, every assessment grade must be covered by a school, and an assessment window is required.",
+  save_failed: "The change could not be saved. No success was recorded; check the application logs.",
+};
+
+export default async function AssessmentConfigurationPage({
+  params, searchParams
+}: { params: Promise<{ councilId: string; assessmentId: string }>; searchParams: Promise<{ error?: string; saved?: string; configured?: string }> }) {
+  const [{ councilId, assessmentId }, query] = await Promise.all([params, searchParams]);
+  const result = await getCouncilAssessmentWorkspace(councilId, assessmentId);
+  if (result.kind === "unauthenticated") redirect("/login");
+  if (result.kind === "profile_missing") redirect("/workspace");
+  if (result.kind === "forbidden" || result.kind === "not_found") notFound();
+
+  return (
+    <main className="page-shell">
+      <header className="topbar">
+        <Link className="wordmark" href="/" aria-label="Softflix Assessment Platform home">SOFTFLIX</Link>
+        <span className="product-label">Assessment configuration</span>
+        <form className="topbar-action" action={signOut}><button className="text-button" type="submit">Sign out</button></form>
+      </header>
+      {result.kind === "unavailable" ? (
+        <section className="page-heading"><p className="eyebrow">ASSESSMENT CONFIGURATION</p><h1>Workspace unavailable</h1><p className="intro">Assessment details could not be loaded. No records have been displayed.</p></section>
+      ) : (
+        <>
+          <nav className="breadcrumb" aria-label="Breadcrumb"><Link href="/workspace">Your workspaces</Link><span>/</span><Link href={`/workspace/councils/${councilId}`}>{result.council.name}</Link><span>/</span><span>{result.assessment.title}</span></nav>
+          <section className="page-heading"><p className="eyebrow">ASSESSMENT SETUP · {result.assessment.periodLabel}</p><h1>{result.assessment.title}</h1><p className="intro">Configure learning areas, participating schools and the assessment window. All date-times use {result.council.timezone}.</p></section>
+          <section className="workspace-section" aria-label="Assessment details">
+            <div className="table-scroll"><table className="overview-table"><tbody>
+              <tr><th scope="row">Assessment status</th><td><span className="status-pill">{result.assessment.status.toLowerCase().replaceAll("_", " ")}</span></td></tr>
+              <tr><th scope="row">Council</th><td>{result.council.name}</td></tr>
+              <tr><th scope="row">Time zone</th><td>{result.council.timezone}</td></tr>
+              <tr><th scope="row">Participating grades</th><td>{result.assessment.grades.map((grade) => grade.gradeLabel).join(", ") || "None"}</td></tr>
+            </tbody></table></div>
+          </section>
+          {query.configured === "1" ? <p className="form-notice" role="status">Assessment configuration is complete. The assessment remains closed and has not been opened.</p> : null}
+          {query.saved ? <p className="form-notice" role="status">{query.saved === "area" ? "Learning area saved." : query.saved === "window" ? "Assessment window saved." : "Participating school-grade selections saved."}</p> : null}
+          {query.error && messages[query.error] ? <p className="form-alert" role="alert">{messages[query.error]}</p> : null}
+          {result.assessment.status === "DRAFT" && result.canConfigure ? (
+            <>
+              <section className="workspace-section workspace-section--spaced" aria-labelledby="window-title">
+                <div className="section-heading"><h2 id="window-title">Assessment window</h2><p>Required before configuration</p></div>
+                <div className="admin-form-wrap">
+                  <p className="form-help">Choose when the assessment is scheduled to open and close. These dates do not open submissions; a separate authorised lifecycle action will do that later.</p>
+                  <form className="admin-form" action={saveAssessmentWindow}>
+                    <input type="hidden" name="councilId" value={councilId} /><input type="hidden" name="assessmentId" value={assessmentId} />
+                    <label htmlFor="startsAt">Opens at ({result.council.timezone})</label>
+                    <input id="startsAt" name="startsAt" type="datetime-local" required defaultValue={localDateTime(result.assessment.startsAt, result.council.timezone)} />
+                    <label htmlFor="closesAt">Closes at ({result.council.timezone})</label>
+                    <input id="closesAt" name="closesAt" type="datetime-local" required defaultValue={localDateTime(result.assessment.closesAt, result.council.timezone)} />
+                    <button className="primary-button" type="submit">Save assessment window</button>
+                  </form>
+                </div>
+              </section>
+
+              <section className="workspace-section workspace-section--spaced" aria-labelledby="areas-title">
+                <div className="section-heading"><h2 id="areas-title">Learning areas by grade</h2><p>Manually configured · maximum mark 100</p></div>
+                <div className="admin-form-wrap">
+                  <p className="form-help">Enter the learning areas approved for this assessment and grade. Names are not prefilled from an assumed curriculum. Each learning area is required and scored out of 100.</p>
+                  {result.assessment.grades.map((grade) => (
+                    <section className="grade-config" key={grade.id} aria-labelledby={`grade-${grade.id}`}>
+                      <div className="grade-config-heading"><h3 id={`grade-${grade.id}`}>{grade.gradeLabel}</h3><span>{grade.areas.length} learning areas</span></div>
+                      {grade.areas.length ? (
+                        <div className="table-scroll"><table><thead><tr><th scope="col">Learning area</th><th scope="col">Code</th><th scope="col">Maximum mark</th><th scope="col">Required</th></tr></thead><tbody>
+                          {grade.areas.map((area) => <tr key={area.id}><th scope="row">{area.name}</th><td>{area.code}</td><td>{area.maxMark}</td><td>{area.required ? "Yes" : "No"}</td></tr>)}
+                        </tbody></table></div>
+                      ) : <p className="empty-state">No learning areas have been added for this grade.</p>}
+                      <form className="inline-admin-form" action={addAssessmentLearningArea}>
+                        <input type="hidden" name="councilId" value={councilId} /><input type="hidden" name="assessmentId" value={assessmentId} /><input type="hidden" name="gradeId" value={grade.id} />
+                        <label htmlFor={`area-${grade.id}`}>Add learning area</label>
+                        <input id={`area-${grade.id}`} name="name" required minLength={2} maxLength={100} placeholder="Enter approved learning area name" />
+                        <button className="secondary-button" type="submit">Add area</button>
+                      </form>
+                    </section>
+                  ))}
+                </div>
+              </section>
+
+              <section className="workspace-section workspace-section--spaced" aria-labelledby="schools-title">
+                <div className="section-heading"><h2 id="schools-title">Participating schools and grade eligibility</h2><p>Active council affiliations only</p></div>
+                <div className="admin-form-wrap">
+                  <p className="form-help">Select the grade levels each affiliated school will participate in. Existing selections are retained; this step adds eligible school-grade pairs. No email or external invitation is sent at this stage.</p>
+                  {result.schools.length && result.assessment.grades.length ? (
+                    <form className="school-participation-form" action={addAssessmentSchools}>
+                      <input type="hidden" name="councilId" value={councilId} /><input type="hidden" name="assessmentId" value={assessmentId} />
+                      {result.schools.map((school) => {
+                        const participation = result.assessment.participations.find((item) => item.councilSchoolId === school.id);
+                        const existingGrades = new Set(participation?.grades.map((item) => item.assessmentGradeId) ?? []);
+                        return <fieldset className="school-grade-fieldset" key={school.id}><legend>{school.schoolName}{school.officialCode ? ` · ${school.officialCode}` : ""}</legend><div className="grade-options">
+                          {result.assessment.grades.map((grade) => {
+                            const selected = existingGrades.has(grade.id);
+                            return <label className="grade-option" key={grade.id}><input type="checkbox" name="schoolGradePairs" value={`${school.id}:${grade.id}`} defaultChecked={selected} disabled={selected} /><span>{grade.gradeLabel}{selected ? " · added" : ""}</span>{selected ? <input type="hidden" name="schoolGradePairs" value={`${school.id}:${grade.id}`} /> : null}</label>;
+                          })}
+                        </div></fieldset>;
+                      })}
+                      <button className="primary-button" type="submit">Save school-grade selections</button>
+                    </form>
+                  ) : <p className="empty-state">At least one active affiliated school and one assessment grade are required.</p>}
+                  {result.assessment.participations.length ? (
+                    <div className="table-scroll participation-summary"><table><thead><tr><th scope="col">Participating school</th><th scope="col">Participation status</th><th scope="col">Eligible grades</th></tr></thead><tbody>
+                      {result.assessment.participations.map((item) => <tr key={item.id}><th scope="row">{item.schoolName}</th><td>{item.status.toLowerCase()}</td><td>{item.grades.map((pair) => result.assessment.grades.find((grade) => grade.id === pair.assessmentGradeId)?.gradeLabel ?? "Unknown grade").join(", ")}</td></tr>)}
+                    </tbody></table></div>
+                  ) : null}
+                </div>
+              </section>
+
+              <section className="workspace-section workspace-section--spaced" aria-labelledby="complete-title">
+                <div className="section-heading"><h2 id="complete-title">Complete configuration</h2><p>Validation before the assessment can be opened</p></div>
+                <div className="admin-form-wrap">
+                  <p className="form-help">The system checks that every selected grade has at least one learning area, participating schools cover the assessment grades, and the assessment window is valid.</p>
+                  <form action={configureAssessment}><input type="hidden" name="councilId" value={councilId} /><input type="hidden" name="assessmentId" value={assessmentId} /><button className="primary-button" type="submit">Validate and mark as configured</button></form>
+                </div>
+              </section>
+            </>
+          ) : (
+            <section className="workspace-message workspace-message--subtle"><h2>Configuration locked</h2><p>This assessment is {result.assessment.status.toLowerCase().replaceAll("_", " ")}. The current workflow only allows changes while an assessment is in DRAFT. Configured does not mean open; opening requires a separate lifecycle permission and action.</p></section>
+          )}
+          <footer className="page-footer"><span>Softflix Assessment Platform</span><Link href={`/workspace/councils/${councilId}`}>Back to council workspace</Link></footer>
+        </>
+      )}
+    </main>
+  );
+}
