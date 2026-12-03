@@ -218,6 +218,8 @@ model Assessment {
   participations AssessmentSchool[]
   scopes MembershipAssessmentScope[]
   imports ImportBatch[]
+  importProfiles ImportProfile[]
+  publicationApprovals PublicationApproval[]
   rankingDefinitions RankingDefinition[]
   reportDefinitions ReportDefinition[]
   reportRuns ReportRun[]
@@ -235,6 +237,8 @@ model AssessmentGrade {
   areas AssessmentLearningArea[]
   schoolGrades AssessmentSchoolGrade[]
   candidates AssessmentCandidate[]
+  rubrics RubricVersion[]
+  calculations CalculationVersion[]
   @@unique([assessmentId,gradeCode])
   @@unique([id,assessmentId])
   @@map("assessment_grade")
@@ -292,6 +296,8 @@ model Learner {
   dateOfBirth DateTime? @map("date_of_birth") @db.Date
   enrolments SchoolEnrolment[]
   candidates AssessmentCandidate[]
+  stagedCandidates StagedCandidate[]
+  identityReviews CandidateIdentityReview[]
   @@map("learner")
 }
 model SchoolEnrolment {
@@ -323,6 +329,7 @@ model AssessmentCandidate {
   learner Learner @relation(fields:[learnerId], references:[id], onDelete:Restrict)
   stream SchoolStream? @relation(fields:[schoolStreamId], references:[id], onDelete:Restrict)
   results CandidateResult[]
+  identityReviews CandidateIdentityReview[]
   @@unique([assessmentSchoolId,assessmentGradeId,learnerId])
   @@unique([id,assessmentId,assessmentGradeId])
   @@index([assessmentId,assessmentSchoolId,assessmentGradeId])
@@ -370,6 +377,7 @@ model ImportSheet {
   dimensions Json?
   batch ImportBatch @relation(fields:[importBatchId], references:[id], onDelete:Restrict)
   rows ImportRow[]
+  stagedCandidates StagedCandidate[]
   @@unique([importBatchId,sheetIndex])
   @@map("import_sheet")
 }
@@ -403,12 +411,14 @@ model StagedResult {
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   importBatchId String @map("import_batch_id") @db.Uuid
   assessmentCandidateId String? @map("assessment_candidate_id") @db.Uuid
+  stagedCandidateId String @map("staged_candidate_id") @db.Uuid
   assessmentLearningAreaId String @map("assessment_learning_area_id") @db.Uuid
   sourceCellValueId String @map("source_cell_value_id") @db.Uuid
   markState MarkState @map("mark_state")
   numericMark Decimal? @map("numeric_mark") @db.Decimal(8,3)
   batch ImportBatch @relation(fields:[importBatchId], references:[id], onDelete:Restrict)\n  sourceCell ImportCellValue @relation(fields:[sourceCellValueId], references:[id], onDelete:Restrict)
   learningArea AssessmentLearningArea @relation(fields:[assessmentLearningAreaId], references:[id], onDelete:Restrict)
+  @@unique([stagedCandidateId,assessmentLearningAreaId])
   @@index([importBatchId])
   @@map("staged_result")
 }
@@ -419,7 +429,7 @@ model AssessmentSubmission {
   currentRevisionId String? @unique @map("current_revision_id") @db.Uuid
   participation AssessmentSchool @relation(fields:[assessmentSchoolId], references:[id], onDelete:Restrict)
   revisions SubmissionRevision[] @relation("RevisionOwner")
-  currentRevision SubmissionRevision? @relation("CurrentRevision",fields:[currentRevisionId], references:[id], onDelete:Restrict)
+  currentRevision SubmissionRevision? @relation("CurrentRevision",fields:[currentRevisionId,id], references:[id,assessmentSubmissionId], onDelete:Restrict)
   @@map("assessment_submission")
 }
 model SubmissionRevision {
@@ -541,6 +551,7 @@ model ReportRun {
   assessment Assessment @relation(fields:[assessmentId], references:[id], onDelete:Restrict)
   definition ReportDefinition @relation(fields:[reportDefinitionId], references:[id], onDelete:Restrict)
   snapshot PublishedSnapshot?
+  publicationApprovals PublicationApproval[]
   narratives ReportNarrativeRevision[]
   artifacts ReportArtifact[]
   @@index([assessmentId,status])
@@ -617,6 +628,107 @@ model Publication {
   @@unique([publishedSnapshotId,version])
   @@map("publication")
 }
+
+model ImportProfile {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  councilId String? @map("council_id") @db.Uuid
+  name String
+  format String @default("XLSX")
+  status AccountStatus @default(ACTIVE)
+  council Council? @relation(fields:[councilId], references:[id], onDelete:Restrict)
+  versions ImportProfileVersion[]
+  @@map("import_profile")
+}
+model ImportProfileVersion {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  importProfileId String @map("import_profile_id") @db.Uuid
+  version Int
+  mappingDefinition Json @map("mapping_definition")
+  parserVersion String @map("parser_version")
+  status AccountStatus @default(ACTIVE)
+  profile ImportProfile @relation(fields:[importProfileId], references:[id], onDelete:Restrict)
+  batches ImportBatch[]
+  @@unique([importProfileId,version])
+  @@map("import_profile_version")
+}
+model StagedCandidate {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  importBatchId String @map("import_batch_id") @db.Uuid
+  importRowId String @map("import_row_id") @db.Uuid
+  matchedLearnerId String? @map("matched_learner_id") @db.Uuid
+  gradeCode String @map("grade_code")
+  identityStatus String @map("identity_status")
+  batch ImportBatch @relation(fields:[importBatchId], references:[id], onDelete:Restrict)
+  row ImportRow @relation(fields:[importRowId], references:[id], onDelete:Restrict)
+  learner Learner? @relation(fields:[matchedLearnerId], references:[id], onDelete:Restrict)
+  results StagedResult[]
+  @@unique([importBatchId,importRowId])
+  @@map("staged_candidate")
+}
+model CandidateIdentityReview {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assessmentCandidateId String @map("assessment_candidate_id") @db.Uuid
+  proposedLearnerId String? @map("proposed_learner_id") @db.Uuid
+  issueCode String @map("issue_code")
+  decision String
+  reason String?
+  decidedBy String? @map("decided_by") @db.Uuid
+  decidedAt DateTime? @map("decided_at") @db.Timestamptz(6)
+  candidate AssessmentCandidate @relation(fields:[assessmentCandidateId], references:[id], onDelete:Restrict)
+  proposedLearner Learner? @relation(fields:[proposedLearnerId], references:[id], onDelete:Restrict)
+  @@index([assessmentCandidateId])
+  @@map("candidate_identity_review")
+}
+model RubricVersion {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assessmentGradeId String @map("assessment_grade_id") @db.Uuid
+  version Int
+  status AccountStatus @default(ACTIVE)
+  effectiveFrom DateTime? @map("effective_from") @db.Timestamptz(6)
+  effectiveTo DateTime? @map("effective_to") @db.Timestamptz(6)
+  grade AssessmentGrade @relation(fields:[assessmentGradeId], references:[id], onDelete:Restrict)
+  bands RubricBand[]
+  @@unique([assessmentGradeId,version])
+  @@map("rubric_version")
+}
+model RubricBand {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  rubricVersionId String @map("rubric_version_id") @db.Uuid
+  code String
+  label String
+  lowerBound Decimal @map("lower_bound") @db.Decimal(8,3)
+  upperBound Decimal? @map("upper_bound") @db.Decimal(8,3)
+  displayOrder Int @map("display_order")
+  rubric RubricVersion @relation(fields:[rubricVersionId], references:[id], onDelete:Restrict)
+  @@unique([rubricVersionId,code])
+  @@unique([rubricVersionId,displayOrder])
+  @@map("rubric_band")
+}
+model CalculationVersion {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assessmentGradeId String @map("assessment_grade_id") @db.Uuid
+  version Int
+  ruleDefinition Json @map("rule_definition")
+  status AccountStatus @default(ACTIVE)
+  grade AssessmentGrade @relation(fields:[assessmentGradeId], references:[id], onDelete:Restrict)
+  @@unique([assessmentGradeId,version])
+  @@map("calculation_version")
+}
+model PublicationApproval {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assessmentId String @map("assessment_id") @db.Uuid
+  reportRunId String @map("report_run_id") @db.Uuid
+  sourceManifestHash String @map("source_manifest_hash") @db.Char(64)
+  approvedBy String @map("approved_by") @db.Uuid
+  decision ReviewDecision
+  reason String?
+  approvedAt DateTime @default(now()) @map("approved_at") @db.Timestamptz(6)
+  assessment Assessment @relation(fields:[assessmentId], references:[id], onDelete:Restrict)
+  reportRun ReportRun @relation(fields:[reportRunId], references:[id], onDelete:Restrict)
+  @@index([assessmentId,approvedAt])
+  @@map("publication_approval")
+}
+
 model AuditEvent {
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   actorUserId String? @map("actor_user_id") @db.Uuid
