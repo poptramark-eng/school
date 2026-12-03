@@ -76,7 +76,7 @@ export async function enrolSchoolLearner(formData: FormData): Promise<void> {
         });
       }
 
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('school_enrolment:' || ${learner.id}::text, 0))`;
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended('school_enrolment:' || ${learner.id}::text, 0))`;
 
       const existing = await tx.schoolEnrolment.findMany({
         where: { learnerId: learner.id, OR: [{ endsOn: null }, { endsOn: { gt: today } }] },
