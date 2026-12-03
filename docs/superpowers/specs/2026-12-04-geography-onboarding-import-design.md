@@ -1,7 +1,7 @@
 # Administrative geography onboarding and CSV import — design
 
 **Date:** 2026-12-04  
-**Status:** Implemented on feature branch; CI verification pending  
+**Status:** Implemented, merged to main, and PR plus main-branch CI verified on 2026-12-04; not deployed or activated against Aiven  
 **Project:** Softflix Assessment Platform  
 **Repository:** `poptramark-eng/school`
 
@@ -71,4 +71,21 @@ The repository template is `public/templates/school-geography-import.csv`.
 
 ## Delivery
 
-Pending CI and merge evidence.
+- Pull request: [#8 — Add platform geography onboarding and CSV import](https://github.com/poptramark-eng/school/pull/8) — merged.
+- Main merge commit: [5e9b7c222aa04740f0ce805376cc405dceaba4d0](https://github.com/poptramark-eng/school/commit/5e9b7c222aa04740f0ce805376cc405dceaba4d0).
+- PR CI: [run 47222015857](https://github.com/poptramark-eng/school/actions/runs/47222015857) — passed lint, typecheck, unit tests, production build, PostgreSQL 18.7 migration/integrity, clean replay and backup/restore.
+- Main-branch CI: [run 47222432982](https://github.com/poptramark-eng/school/actions/runs/47222432982) — passed the same checks.
+- No Aiven migration or access seed, Hyperdrive/Cloudflare Worker configuration change, deployment or production data mutation was performed.
+
+## Representative data validation status
+
+The existing Library geography CSV `navakholo_council_geography.csv` contains two hierarchy paths (Region, County, Subcounty, Zone, Cluster), but has no school official codes, stable geography codes, source version or effective dates. It cannot be imported directly into the school-assignment contract without authoritative identifiers and dates.
+
+The available Excel workbooks `CHEBUYUSI MUSLIM 6.xlsx` and `COMBINED RESULT 2026.xlsx` contain populated name-like fields and are not demonstrably anonymised. They were not used for real-data validation. A representative anonymised workbook plus an authoritative school-code/geography mapping and source version are still required.
+
+## Operational boundaries
+
+- The feature is merged and CI-verified but is not live until the separately approved access seed and Cloudflare deployment are completed.
+- No production geography records have been imported.
+- The import supports both bulk CSV and manual one-school entry; both paths use the same server-side validation and transaction.
+
