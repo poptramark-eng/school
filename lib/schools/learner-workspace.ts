@@ -10,7 +10,11 @@ function nairobiToday(): Date {
 }
 
 export type SchoolLearnersWorkspace =
-  | { kind: "unauthenticated" | "profile_missing" | "forbidden" | "not_found" | "unavailable" }
+  | { kind: "unauthenticated" }
+  | { kind: "profile_missing" }
+  | { kind: "forbidden" }
+  | { kind: "not_found" }
+  | { kind: "unavailable" }
   | { kind: "ready"; school: { id: string; name: string; officialCode: string | null }; actorName: string; learners: Array<{ enrolmentId: string; learnerId: string; learnerIdentifier: string; displayName: string; startsOn: Date }>; streams: Array<{ id: string; code: string; name: string }> };
 
 export async function getSchoolLearnersWorkspace(schoolId: string): Promise<SchoolLearnersWorkspace> {
