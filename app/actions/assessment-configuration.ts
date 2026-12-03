@@ -173,7 +173,7 @@ export async function configureAssessment(formData: FormData): Promise<void> {
         select: {
           id: true, status: true, startsAt: true, closesAt: true,
           grades: { where: { status: "ACTIVE" }, select: { id: true, areas: { where: { status: "ACTIVE" }, select: { id: true } } } },
-          participations: { where: { status: { not: "WITHDRAWN" } }, select: { councilSchoolId: true, grades: { select: { assessmentGradeId: true } } } }
+          participations: { where: { status: { in: ["INVITED", "ACCEPTED", "ACTIVE"] } }, select: { councilSchoolId: true, grades: { select: { assessmentGradeId: true } } } }
         }
       });
       if (!assessment) return "not_found" as const;
