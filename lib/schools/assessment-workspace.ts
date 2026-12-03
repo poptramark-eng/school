@@ -30,6 +30,8 @@ export type SchoolAssessmentWorkspace =
       canSelectCandidates: boolean;
       canEnterResults: boolean;
       canSubmitResults: boolean;
+      canImportResults: boolean;
+      imports: Array<{ id: string; status: string; createdAt: Date; originalName: string }>;
     };
 
 export async function getSchoolAssessmentWorkspace(schoolId: string, assessmentId: string): Promise<SchoolAssessmentWorkspace> {
@@ -114,6 +116,11 @@ export async function getSchoolAssessmentWorkspace(schoolId: string, assessmentI
 
     const currentRevision = participation.submission?.currentRevision ?? null;
     const candidateCount = await prisma.assessmentCandidate.count({ where: { assessmentSchoolId: participation.id } });
+    const importRows = await prisma.importBatch.findMany({
+      where: { assessmentId, assessmentSchoolId: participation.id },
+      orderBy: { createdAt: "desc" }, take: 20,
+      select: { id: true, status: true, createdAt: true, sourceFile: { select: { originalName: true } } }
+    });
     const resultsByCandidate = new Map((currentRevision?.candidateResults ?? []).map((item) => [item.assessmentCandidateId, item]));
     const selectedLearnerIds = new Set(candidateRows.map((item) => item.learnerId));
     const candidates = candidateRows.map((item) => {
@@ -140,6 +147,8 @@ export async function getSchoolAssessmentWorkspace(schoolId: string, assessmentI
     }))) : "NO_CANDIDATES";
     const canSubmitResults = assessmentOpen && !!participation.submission && participation.submission.status === "DRAFT" && currentRevision?.status === "DRAFT" &&
       hasPermission(context, "school.assessments.submit") && submissionBlocker === null;
+    const canImportResults = assessmentOpen && candidates.length > 0 && hasPermission(context, "school.assessments.results.import") &&
+      (!participation.submission || (participation.submission.status === "DRAFT" && currentRevision?.status === "DRAFT" && (currentRevision?.candidateResults.length ?? 0) === 0));
 
     return {
       kind: "ready",
@@ -161,7 +170,9 @@ export async function getSchoolAssessmentWorkspace(schoolId: string, assessmentI
       } : null,
       canSelectCandidates,
       canEnterResults,
-      canSubmitResults
+      canSubmitResults,
+      canImportResults,
+      imports: importRows.map((item) => ({ id: item.id, status: item.status, createdAt: item.createdAt, originalName: item.sourceFile.originalName }))
     };
   } catch (error) {
     const value = error && typeof error === "object" ? error as { name?: unknown; code?: unknown } : {};
