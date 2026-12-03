@@ -5,6 +5,7 @@ import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 
 export const PLATFORM_WORKSPACE_READ = "platform.workspace.read";
 export const PLATFORM_USERS_PROVISION = "platform.users.provision";
+export const PLATFORM_GEOGRAPHY_MANAGE = "platform.geography.manage";
 
 export type PlatformWorkspace =
   | { kind: "unauthenticated" }
@@ -87,6 +88,133 @@ export async function getPlatformWorkspace(): Promise<PlatformWorkspace> {
   } catch (error) {
     const value = error && typeof error === "object" ? error as { name?: unknown; code?: unknown } : {};
     console.error("Platform workspace query failed", {
+      name: typeof value.name === "string" ? value.name : "UnknownError",
+      code: typeof value.code === "string" ? value.code : undefined
+    });
+    return { kind: "unavailable" };
+  } finally {
+    await prisma.$disconnect().catch(() => undefined);
+  }
+}
+
+export type PlatformGeographyWorkspace =
+  | { kind: "unauthenticated" }
+  | { kind: "forbidden" }
+  | { kind: "unavailable" }
+  | {
+      kind: "ready";
+      actorName: string;
+      schoolCount: number;
+      fullyAssignedSchoolCount: number;
+      partiallyAssignedSchoolCount: number;
+      invalidAssignedSchoolCount: number;
+      unassignedSchoolCount: number;
+      nodesByLevel: Record<string, number>;
+      schools: Array<{
+        id: string;
+        name: string;
+        officialCode: string | null;
+        levels: Record<string, { code: string; name: string } | null>;
+      }>;
+    };
+
+export async function getPlatformGeographyWorkspace(): Promise<PlatformGeographyWorkspace> {
+  let authUser;
+  try {
+    const supabase = await createSupabaseServerClient();
+    const result = await supabase.auth.getUser();
+    if (result.error || !result.data.user) return { kind: "unauthenticated" };
+    authUser = result.data.user;
+  } catch {
+    return { kind: "unavailable" };
+  }
+
+  const prisma = createApplicationPrisma();
+  try {
+    const profile = await findAccessProfile(prisma, authUser.id);
+    if (!profile || profile.status !== "ACTIVE") return { kind: "forbidden" };
+    const context = resolveAccessContext(toAccessUser(profile), { type: "PLATFORM" });
+    if (!context || !hasPermission(context, PLATFORM_GEOGRAPHY_MANAGE)) return { kind: "forbidden" };
+
+    const now = new Date();
+    const [schoolCount, activeAssignments, nodeCounts, schools] = await Promise.all([
+      prisma.school.count({ where: { status: "ACTIVE" } }),
+      prisma.schoolGeography.findMany({
+        where: {
+          school: { status: "ACTIVE" },
+          validFrom: { lte: now },
+          OR: [{ validTo: null }, { validTo: { gt: now } }]
+        },
+        select: { schoolId: true, level: true, geographyNodeId: true, node: { select: { parentId: true } } }
+      }),
+      prisma.geographyNode.groupBy({ by: ["level"], _count: { _all: true } }),
+      prisma.school.findMany({
+        where: { status: "ACTIVE" },
+        orderBy: { name: "asc" },
+        take: 100,
+        select: {
+          id: true, name: true, officialCode: true,
+          geography: {
+            where: { validFrom: { lte: now }, OR: [{ validTo: null }, { validTo: { gt: now } }] },
+            select: { level: true, node: { select: { code: true, name: true } } }
+          }
+        }
+      })
+    ]);
+
+    const assignmentsBySchool = new Map<string, Map<string, { nodeId: string; parentId: string | null }>>();
+    for (const assignment of activeAssignments) {
+      const levels = assignmentsBySchool.get(assignment.schoolId) ?? new Map();
+      levels.set(assignment.level, { nodeId: assignment.geographyNodeId, parentId: assignment.node.parentId });
+      assignmentsBySchool.set(assignment.schoolId, levels);
+    }
+    let fullyAssignedSchoolCount = 0;
+    let partiallyAssignedSchoolCount = 0;
+    let invalidAssignedSchoolCount = 0;
+    for (const levels of assignmentsBySchool.values()) {
+      if (levels.size < 5) {
+        partiallyAssignedSchoolCount += 1;
+        continue;
+      }
+      const region = levels.get("REGION");
+      const county = levels.get("COUNTY");
+      const subcounty = levels.get("SUBCOUNTY");
+      const zone = levels.get("ZONE");
+      const cluster = levels.get("CLUSTER");
+      const valid = region?.parentId === null &&
+        county?.parentId === region?.nodeId &&
+        subcounty?.parentId === county?.nodeId &&
+        zone?.parentId === subcounty?.nodeId &&
+        cluster?.parentId === zone?.nodeId;
+      if (valid) fullyAssignedSchoolCount += 1;
+      else invalidAssignedSchoolCount += 1;
+    }
+    const assignedSchoolCount = assignmentsBySchool.size;
+    const unassignedSchoolCount = Math.max(0, schoolCount - assignedSchoolCount);
+
+    const nodesByLevel: Record<string, number> = { REGION: 0, COUNTY: 0, SUBCOUNTY: 0, ZONE: 0, CLUSTER: 0 };
+    for (const item of nodeCounts) nodesByLevel[item.level] = item._count._all;
+
+    return {
+      kind: "ready",
+      actorName: profile.displayName,
+      schoolCount,
+      fullyAssignedSchoolCount,
+      partiallyAssignedSchoolCount,
+      invalidAssignedSchoolCount,
+      unassignedSchoolCount,
+      nodesByLevel,
+      schools: schools.map((school) => {
+        const levels: Record<string, { code: string; name: string } | null> = {
+          REGION: null, COUNTY: null, SUBCOUNTY: null, ZONE: null, CLUSTER: null
+        };
+        for (const assignment of school.geography) levels[assignment.level] = assignment.node;
+        return { id: school.id, name: school.name, officialCode: school.officialCode, levels };
+      })
+    };
+  } catch (error) {
+    const value = error && typeof error === "object" ? error as { name?: unknown; code?: unknown } : {};
+    console.error("Platform geography workspace query failed", {
       name: typeof value.name === "string" ? value.name : "UnknownError",
       code: typeof value.code === "string" ? value.code : undefined
     });

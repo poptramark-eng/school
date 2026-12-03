@@ -55,6 +55,12 @@ export default async function PlatformWorkspacePage({
           {query.schoolProvisioned === "1" ? <p className="form-notice" role="status">School administrator membership provisioned and recorded in the audit log.</p> : null}
           {query.error && errorMessages[query.error] ? <p className="form-alert" role="alert">{errorMessages[query.error]}</p> : null}
 
+          <section className="workspace-section" aria-labelledby="geography-admin-title">
+            <div className="section-heading"><h2 id="geography-admin-title">Administrative geography</h2><p>Shared school location hierarchy</p></div>
+            <p className="form-help">Import and review the Region, County, Subcounty, Zone and Cluster hierarchy and effective-dated school assignments. Assessment-time snapshots remain immutable.</p>
+            <p><Link className="primary-link" href="/workspace/platform/geography">Manage geography</Link></p>
+          </section>
+
           <section className="workspace-section" aria-labelledby="provision-title">
             <div className="section-heading"><h2 id="provision-title">Provision a council administrator</h2><p>Requires an existing Supabase Auth identity</p></div>
             <div className="admin-form-wrap">
