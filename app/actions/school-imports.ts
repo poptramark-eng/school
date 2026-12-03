@@ -1,6 +1,5 @@
 "use server";
 
-import { createHash } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createApplicationPrisma } from "@/lib/db/prisma";
@@ -152,7 +151,8 @@ export async function completeSchoolWorkbookUpload(input: {
   try { workbook = parseXlsxWorkbook(bytes); }
   catch (error) { return { ok: false, error: error instanceof Error ? error.message : "invalid_workbook" }; }
   if (!workbook.sheets.some((sheet) => !sheet.hidden && sheet.rows.length > 0)) return { ok: false, error: "no_visible_sheets" };
-  const digest = createHash("sha256").update(bytes).digest("hex");
+  const hash = await crypto.subtle.digest("SHA-256", bytes);
+  const digest = [...new Uint8Array(hash)].map((value) => value.toString(16).padStart(2, "0")).join("");
   const prisma = createApplicationPrisma();
   try {
     const created = await prisma.$transaction(async (tx) => {
@@ -328,8 +328,8 @@ export async function stageSchoolWorkbookImport(formData: FormData): Promise<voi
             });
             const parsed = parseWorkbookMark(sourceCell, area.maxMark.toString());
             resultPayload.push({ assessmentLearningAreaId: area.id, sourceCellValueId: cell.id, ...parsed });
-            if (parsed.markState === "INVALID") issueData.push({ importBatchId: batch.id, importRowReference: ref, code: "INVALID_MARK", severity: "ERROR", message: "The value for " + area.name + " is not a valid mark within the configured maximum." });
-            if (area.required && (parsed.markState === "MISSING" || parsed.markState === "INVALID")) issueData.push({ importBatchId: batch.id, importRowReference: ref, code: "REQUIRED_MARK_MISSING", severity: "ERROR", message: "A valid result is required for " + area.name + "." });
+            if (parsed.markState === "INVALID") issueData.push({ importBatchId: batch.id, importRowReference: ref, code: "INVALID_MARK_" + area.id, severity: "ERROR", message: "The value for " + area.name + " is not a valid mark within the configured maximum." });
+            if (area.required && (parsed.markState === "MISSING" || parsed.markState === "INVALID")) issueData.push({ importBatchId: batch.id, importRowReference: ref, code: "REQUIRED_MARK_MISSING_" + area.id, severity: "ERROR", message: "A valid result is required for " + area.name + "." });
           }
           if (identityStatus !== "MATCHED") {
             const messages: Record<string, string> = {
@@ -340,7 +340,7 @@ export async function stageSchoolWorkbookImport(formData: FormData): Promise<voi
             issueData.push({ importBatchId: batch.id, importRowReference: ref, code: identityStatus, severity: "ERROR", message: messages[identityStatus] ?? "Learner identity requires review." });
           }
           await tx.stagedCandidate.create({
-            data: { importBatchId: batch.id, importRowId: row.id, matchedLearnerId: identityStatus === "MATCHED" ? matched?.learnerId ?? null : null,
+            data: { importBatchId: batch.id, importRowId: row.id, matchedLearnerId: ["MATCHED", "NAME_MISMATCH"].includes(identityStatus) ? matched?.learnerId ?? null : null,
               gradeCode: grade.gradeCode, identityStatus, results: { create: resultPayload } }
           });
         }
@@ -420,7 +420,7 @@ export async function resolveSchoolWorkbookCandidate(formData: FormData): Promis
       });
       if (!staged) return "row_unavailable";
       if (action === "IGNORE") {
-        if (staged.identityStatus !== "DUPLICATE") return "ignore_not_allowed";
+        if (!["DUPLICATE", "NOT_SELECTED", "MISSING_IDENTIFIER", "GRADE_MISMATCH"].includes(staged.identityStatus)) return "ignore_not_allowed";
         await tx.stagedCandidate.update({ where: { id: staged.id }, data: { identityStatus: "IGNORED_DUPLICATE", matchedLearnerId: null } });
       } else {
         const candidate = await tx.assessmentCandidate.findFirst({
@@ -478,18 +478,29 @@ export async function correctSchoolWorkbookResult(formData: FormData): Promise<v
       const before = { markState: staged.markState, numericMark: staged.numericMark?.toString() ?? null };
       await tx.stagedResult.update({ where: { id: staged.id }, data: { markState: parsed.markState, numericMark: parsed.numericMark } });
       const ref = rowReference(staged.candidate.row.sheet.sheetIndex, staged.candidate.row.rowNumber);
-      const resolved = parsed.markState === "INVALID" ? false : parsed.markState === "MISSING" && staged.learningArea.required ? false : true;
-      if (resolved) {
+      const requiredIssueCode = "REQUIRED_MARK_MISSING_" + staged.assessmentLearningAreaId;
+      if (parsed.markState === "MISSING" && staged.learningArea.required) {
+        const existingIssue = await tx.validationIssue.findFirst({ where: { importBatchId: batchId, importRowReference: ref, code: requiredIssueCode } });
+        if (existingIssue) {
+          await tx.validationIssue.update({ where: { id: existingIssue.id }, data: { status: "OPEN", resolution: null, resolvedBy: null, resolvedAt: null } });
+        } else {
+          await tx.validationIssue.create({ data: { importBatchId: batchId, importRowReference: ref, code: requiredIssueCode, severity: "ERROR", message: "A valid result is required for this learning area." } });
+        }
+      } else {
         await tx.validationIssue.updateMany({
-          where: { importBatchId: batchId, importRowReference: ref, code: { in: ["INVALID_MARK", "REQUIRED_MARK_MISSING", "CANDIDATE_NOT_IN_WORKBOOK"] }, status: "OPEN" },
+          where: { importBatchId: batchId, importRowReference: ref, code: requiredIssueCode, status: "OPEN" },
           data: { status: "RESOLVED", resolution: "Staged result corrected by school administrator.", resolvedBy: access.actorId, resolvedAt: new Date() }
         });
-      } else if (parsed.markState === "MISSING" && staged.learningArea.required) {
-        await tx.validationIssue.upsert({
-          where: { id: "00000000-0000-0000-0000-000000000000" },
-          create: { importBatchId: batchId, importRowReference: ref, code: "REQUIRED_MARK_MISSING", severity: "ERROR", message: "A valid result is required for this learning area." },
-          update: {}
-        }).catch(async () => undefined);
+      }
+      const requiredRows = await tx.stagedResult.findMany({
+        where: { stagedCandidateId: staged.stagedCandidateId, learningArea: { required: true, status: "ACTIVE" } },
+        select: { markState: true }
+      });
+      if (requiredRows.length && requiredRows.every((row) => ["RECORDED", "EXEMPT", "NOT_ASSESSED"].includes(row.markState))) {
+        await tx.validationIssue.updateMany({
+          where: { importBatchId: batchId, importRowReference: ref, code: "CANDIDATE_NOT_IN_WORKBOOK", status: "OPEN" },
+          data: { status: "RESOLVED", resolution: "All required results were entered for this missing workbook candidate.", resolvedBy: access.actorId, resolvedAt: new Date() }
+        });
       }
       const issueCount = await tx.validationIssue.count({ where: { importBatchId: batchId, status: "OPEN", severity: "ERROR" } });
       await tx.importBatch.update({ where: { id: batchId }, data: { status: issueCount ? "NEEDS_REVIEW" : "READY_TO_COMMIT" } });
