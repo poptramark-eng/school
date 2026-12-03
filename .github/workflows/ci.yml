@@ -93,7 +93,7 @@ jobs:
       - name: Apply baseline migration
         run: psql -v ON_ERROR_STOP=1 -d school_test -f prisma/migrations/0001_initial/migration.sql
       - name: Apply PostgreSQL-specific constraints and triggers
-        run: psql -v ON_ERROR_STOP=1 -d school_test -f prisma/sql/physical_constraints.sql
+        run: psql -v ON_ERROR_STOP=1 -d school_test -f prisma/migrations/0002_physical_constraints/migration.sql
       - name: Test tenant, grade, mark, revision and publication invariants
         run: psql -v ON_ERROR_STOP=1 -d school_test -f prisma/tests/physical_constraints.integration.sql
       - name: Test concurrent geography and enrolment conflicts
@@ -102,7 +102,7 @@ jobs:
         run: |
           createdb school_replay
           psql -v ON_ERROR_STOP=1 -d school_replay -f prisma/migrations/0001_initial/migration.sql
-          psql -v ON_ERROR_STOP=1 -d school_replay -f prisma/sql/physical_constraints.sql
+          psql -v ON_ERROR_STOP=1 -d school_replay -f prisma/migrations/0002_physical_constraints/migration.sql
           pg_dump --schema-only --no-owner --no-privileges school_test | sed '/^\\restrict /d; /^\\unrestrict /d' > /tmp/test-schema.sql
           pg_dump --schema-only --no-owner --no-privileges school_replay | sed '/^\\restrict /d; /^\\unrestrict /d' > /tmp/replay-schema.sql
           diff -u /tmp/test-schema.sql /tmp/replay-schema.sql
