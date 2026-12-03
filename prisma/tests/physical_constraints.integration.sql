@@ -155,13 +155,13 @@ SELECT pg_temp.expect_rejected(
   $q$INSERT INTO assessment_school(id,assessment_id,council_id,council_school_id,status) VALUES ('60000000-0000-0000-0000-000000000005','40000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000004','ACCEPTED')$q$,
   'participations cannot be added after assessment opens'
 );
-DO $
+DO $geo_snapshot_test$
 BEGIN
   IF (SELECT geography_snapshot->'levels'->'REGION'->>'nodeId'
       FROM assessment_school WHERE id='60000000-0000-0000-0000-000000000001')
      <> '11000000-0000-0000-0000-000000000001' THEN
     RAISE EXCEPTION 'Assessment geography snapshot changed after source assignment deletion';
   END IF;
-END $;
+END $geo_snapshot_test$;
 
 COMMIT;
