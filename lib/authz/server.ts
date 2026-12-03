@@ -10,6 +10,7 @@ import {
 } from "@/lib/authz/access";
 
 export const COUNCIL_WORKSPACE_READ = "council.workspace.read";
+export const SCHOOL_WORKSPACE_READ = "school.workspace.read";
 
 export type WorkspaceMembership = {
   id: string;
@@ -137,7 +138,8 @@ export async function getWorkspaceOverview(): Promise<WorkspaceOverview> {
         status: membership.status,
         canOpenWorkspace:
           (scope.type === "COUNCIL" && hasPermission(context, COUNCIL_WORKSPACE_READ)) ||
-          (scope.type === "PLATFORM" && hasPermission(context, "platform.workspace.read"))
+          (scope.type === "PLATFORM" && hasPermission(context, "platform.workspace.read")) ||
+          (scope.type === "SCHOOL" && hasPermission(context, SCHOOL_WORKSPACE_READ))
       });
     }
 
