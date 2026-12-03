@@ -35,6 +35,7 @@ const messages: Record<string, string> = {
   missing_learning_areas: "Every selected grade must have at least one active learning area.",
   incomplete_grade_coverage: "Every selected assessment grade must be covered by an accepted participating school.",
   open_failed: "The assessment could not be opened. No success was recorded; check the application logs.",
+  geography_snapshot_conflict: "A geography snapshot already exists for a participating school. Refresh the assessment; it was not opened.",
   not_open: "Only an open assessment can be closed.",
   missing_close_time: "The assessment has no configured closing time. It cannot be closed automatically.",
   before_close: "The scheduled closing time has not been reached. The assessment remains open.",
@@ -207,6 +208,25 @@ export default async function AssessmentConfigurationPage({
           ) : (
             <section className="workspace-message workspace-message--subtle"><h2>Configuration locked</h2><p>This assessment is {result.assessment.status.toLowerCase().replaceAll("_", " ")}. Configuration and opening actions are unavailable in this state.</p>{result.assessment.status === "CLOSED_TO_SUBMISSIONS" ? <p>School intake is closed. Existing submissions remain available for council review; closure does not accept, reject or publish any school result.</p> : null}</section>
           )}
+          {result.assessment.status !== "DRAFT" && result.assessment.status !== "CONFIGURED" ? (
+            <section className="workspace-section workspace-section--spaced" aria-labelledby="geography-snapshot-title">
+              <div className="section-heading"><h2 id="geography-snapshot-title">Assessment-time geography</h2><p>Captured when the assessment opened</p></div>
+              <p className="form-help">These records preserve each participating school's geography at assessment opening. Missing or inconsistent assignments remain explicit; historical reports will not substitute a school's current location.</p>
+              <div className="table-scroll">
+                <table>
+                  <thead><tr><th scope="col">School</th><th scope="col">Snapshot status</th><th scope="col">Missing levels</th><th scope="col">Validation issues</th></tr></thead>
+                  <tbody>{result.assessment.participations.map((item) => (
+                    <tr key={item.id}>
+                      <th scope="row">{item.schoolName}</th>
+                      <td>{item.geographySnapshotStatus ? item.geographySnapshotStatus.toLowerCase() : item.status === "ACCEPTED" || item.status === "ACTIVE" ? "not available" : "not captured"}</td>
+                      <td>{item.geographyMissingLevels.length ? item.geographyMissingLevels.map((level) => level.toLowerCase()).join(", ") : "—"}</td>
+                      <td>{item.geographySnapshotIssues.length ? item.geographySnapshotIssues.map((issue) => issue.toLowerCase().replaceAll("_", " ")).join(", ") : "—"}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            </section>
+          ) : null}
           {result.canConsolidate && result.assessment.status === "CLOSED_TO_SUBMISSIONS" ? <section className="workspace-section workspace-section--spaced" aria-labelledby="consolidation-title"><div className="section-heading"><h2 id="consolidation-title">Council consolidation and reporting</h2><p>Accepted revisions only</p></div><div className="admin-form-wrap"><p className="form-help">Build an auditable, immutable preview from explicitly accepted school submissions. Outstanding required schools and incomplete candidates remain visible; preview creation does not approve or publish results.</p><Link className="primary-button" href={`/workspace/councils/${councilId}/assessments/${assessmentId}/reports`}>Open consolidation and reports</Link></div></section> : null}
           <section className="workspace-section workspace-section--spaced" aria-labelledby="submissions-title">
             <div className="section-heading"><h2 id="submissions-title">School submissions</h2><p>Verification and acceptance</p></div>
