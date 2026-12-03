@@ -130,16 +130,14 @@ export async function getSchoolAssessmentWorkspace(schoolId: string, assessmentI
     });
     const assessmentOpen = participation.assessment.status === "OPEN" && !!participation.assessment.closesAt && participation.assessment.closesAt > now;
     const canSelectCandidates = assessmentOpen && !participation.submission && hasPermission(context, "school.assessments.candidates.manage");
-    const correctionDraft = participation.submission?.status === "DRAFT" && currentRevision?.status === "DRAFT" && !!currentRevision.revisionReason;
-    const resultWindowAvailable = assessmentOpen || correctionDraft;
-    const canEnterResults = resultWindowAvailable && candidates.length > 0 &&
+    const canEnterResults = assessmentOpen && candidates.length > 0 &&
       hasPermission(context, "school.assessments.results.enter") &&
       (!participation.submission || (participation.submission.status === "DRAFT" && currentRevision?.status === "DRAFT"));
     const submissionBlocker = currentRevision ? getSubmissionBlocker(candidateCount, currentRevision.candidateResults.map((candidate) => ({
       completenessState: candidate.completenessState,
       requiredMarkStates: candidate.learningAreaResults.filter((item) => item.learningArea.required && item.learningArea.status === "ACTIVE").map((item) => item.markState)
     }))) : "NO_CANDIDATES";
-    const canSubmitResults = resultWindowAvailable && !!participation.submission && participation.submission.status === "DRAFT" && currentRevision?.status === "DRAFT" &&
+    const canSubmitResults = assessmentOpen && !!participation.submission && participation.submission.status === "DRAFT" && currentRevision?.status === "DRAFT" &&
       hasPermission(context, "school.assessments.submit") && submissionBlocker === null;
 
     return {
