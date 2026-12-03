@@ -2,21 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getWorkspaceOverview } from "@/lib/authz/server";
 
-export const metadata: Metadata = { title: "Account access" };
+export const metadata: Metadata = { title: "Your workspaces" };
 
 export default async function WorkspacePage() {
-  const supabase = await createSupabaseServerClient();
-  const { data: { user }, error } = await supabase.auth.getUser();
-
-  if (error || !user) redirect("/login");
-
-  const displayName =
-    user.user_metadata?.full_name ??
-    user.user_metadata?.name ??
-    user.email ??
-    "Authenticated user";
+  const result = await getWorkspaceOverview();
+  if (result.kind === "unauthenticated") redirect("/login");
 
   return (
     <main className="page-shell">
@@ -29,32 +21,80 @@ export default async function WorkspacePage() {
       </header>
 
       <section className="page-heading" aria-labelledby="page-title">
-        <p className="eyebrow">ACCOUNT ACCESS</p>
-        <h1 id="page-title">Identity verified</h1>
-        <p className="intro">You are signed in to the Softflix Assessment Platform.</p>
+        <p className="eyebrow">SECURE WORKSPACE</p>
+        <h1 id="page-title">Your workspaces</h1>
+        <p className="intro">Choose an organisation you are authorised to administer. Access is checked against your current application membership on the server.</p>
       </section>
 
-      <section className="workspace-section" aria-labelledby="account-title">
-        <div className="section-heading">
-          <h2 id="account-title">Signed-in account</h2>
-          <span className="status-pill">Authenticated</span>
-        </div>
-        <div className="account-details">
-          <dl>
-            <div><dt>Account</dt><dd>{displayName}</dd></div>
-            <div><dt>Email</dt><dd>{user.email ?? "Not supplied"}</dd></div>
-            <div><dt>Identity provider</dt><dd>Supabase Auth</dd></div>
-          </dl>
-        </div>
-      </section>
+      {result.kind === "profile_missing" ? (
+        <section className="workspace-message" role="status">
+          <h2>Application profile not provisioned</h2>
+          <p>Your sign-in was successful, but this identity does not yet have an application profile. Signing in does not create an account or grant organisation access.</p>
+          <p>Ask an authorised platform administrator to provision your application account.</p>
+          {result.email ? <p className="muted-line">Signed in as {result.email}</p> : null}
+        </section>
+      ) : null}
 
-      <section className="access-notice" aria-labelledby="access-notice-title">
-        <h2 id="access-notice-title">Application permissions are a separate step</h2>
-        <p>Signing in confirms your identity; it does not grant access to council, school, assessment or learner records. Those permissions must be assigned through an active application membership.</p>
-        <p>The organisation and membership administration workflow is the next implementation step. No assessment records are exposed on this page.</p>
-      </section>
+      {result.kind === "no_active_memberships" ? (
+        <section className="workspace-message" role="status">
+          <h2>No active organisation memberships</h2>
+          <p>Your application profile is present, but it has no active membership available for this workspace. An authorised administrator must invite or activate the appropriate membership.</p>
+        </section>
+      ) : null}
 
-      <footer className="page-footer"><span>Softflix Assessment Platform</span><span>Private account area</span></footer>
+      {result.kind === "unavailable" ? (
+        <section className="workspace-message workspace-message--error" role="alert">
+          <h2>Workspace data is temporarily unavailable</h2>
+          <p>We could not load your application profile and memberships. No organisation data has been displayed. Please try again later.</p>
+        </section>
+      ) : null}
+
+      {result.kind === "ready" ? (
+        <>
+          <section className="workspace-section" aria-labelledby="account-title">
+            <div className="section-heading">
+              <h2 id="account-title">Signed-in account</h2>
+              <span className="status-pill">Authenticated</span>
+            </div>
+            <div className="account-details">
+              <dl>
+                <div><dt>Account</dt><dd>{result.displayName}</dd></div>
+                <div><dt>Email</dt><dd>{result.email ?? "Not supplied"}</dd></div>
+                <div><dt>Identity provider</dt><dd>Supabase Auth</dd></div>
+              </dl>
+            </div>
+          </section>
+
+          <section className="workspace-section workspace-section--spaced" aria-labelledby="memberships-title">
+            <div className="section-heading">
+              <h2 id="memberships-title">Active memberships</h2>
+              <p>{result.memberships.length} organisation context{result.memberships.length === 1 ? "" : "s"}</p>
+            </div>
+            <div className="table-scroll">
+              <table>
+                <thead><tr><th scope="col">Organisation</th><th scope="col">Membership scope</th><th scope="col">Access</th></tr></thead>
+                <tbody>
+                  {result.memberships.map((membership) => (
+                    <tr key={membership.id}>
+                      <th scope="row">{membership.organisationName}</th>
+                      <td>{membership.scope.toLowerCase()}</td>
+                      <td>
+                        {membership.canOpenWorkspace && membership.scope === "COUNCIL" && membership.organisationId ? (
+                          <Link className="table-link" href={`/workspace/councils/${membership.organisationId}`}>Open council workspace</Link>
+                        ) : (
+                          <span className="status-text">No available workspace permission</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </>
+      ) : null}
+
+      <footer className="page-footer"><span>Softflix Assessment Platform</span><span>Organisation-scoped access</span></footer>
     </main>
   );
 }
