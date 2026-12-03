@@ -255,7 +255,7 @@ Before the first migration:
 
 ## 12. Executable Prisma and SQL implementation — 2026-12-03
 
-The physical proposal has now been translated into `prisma/schema.prisma` (54 Prisma models and 16 mapped PostgreSQL enums) and `prisma/sql/physical_constraints.sql` (PostgreSQL-specific CHECK constraints, validation triggers, overlap guards and immutability triggers).
+The physical proposal has now been translated into `prisma/schema.prisma` (54 Prisma models and 16 mapped PostgreSQL enums) and `prisma/migrations/0002_physical_constraints/migration.sql` (PostgreSQL-specific CHECK constraints, validation triggers, overlap guards and immutability triggers).
 
 The schema includes identity/membership, councils/schools, geography, assessment/grade/learning-area configuration, learner/enrolment/candidates, import profiles and staging, submission revisions/results, verification, rubric/calculation/ranking/report definitions, snapshots, publication approvals and audit events.
 
