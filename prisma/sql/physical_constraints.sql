@@ -88,7 +88,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 CREATE TRIGGER candidate_result_submission_scope_trg
 BEFORE INSERT OR UPDATE OF submission_revision_id, assessment_candidate_id
 ON candidate_result FOR EACH ROW
