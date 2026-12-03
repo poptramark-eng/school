@@ -71,7 +71,7 @@ ALTER TABLE snapshot_aggregate
 -- submission revision's owning submission. This cross-table invariant cannot
 -- be expressed as a simple foreign key in the current normalized shape.
 CREATE OR REPLACE FUNCTION enforce_candidate_result_submission_scope()
-RETURNS trigger LANGUAGE plpgsql AS $
+RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE submission_school uuid;
 DECLARE candidate_school uuid;
 BEGIN
@@ -166,7 +166,7 @@ FOR EACH ROW EXECUTE FUNCTION enforce_geography_parent_level();
 
 -- Prevent overlapping effective-dated assignments without requiring btree_gist.
 CREATE OR REPLACE FUNCTION prevent_school_geography_overlap()
-RETURNS trigger LANGUAGE plpgsql AS $
+RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   PERFORM pg_advisory_xact_lock(
     hashtextextended('school_geography:' || NEW.school_id::text || ':' || NEW.level::text, 0)
@@ -187,7 +187,7 @@ BEFORE INSERT OR UPDATE OF school_id, level, valid_from, valid_to ON school_geog
 FOR EACH ROW EXECUTE FUNCTION prevent_school_geography_overlap();
 
 CREATE OR REPLACE FUNCTION prevent_school_enrolment_overlap()
-RETURNS trigger LANGUAGE plpgsql AS $
+RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   PERFORM pg_advisory_xact_lock(
     hashtextextended('school_enrolment:' || NEW.learner_id::text, 0)
