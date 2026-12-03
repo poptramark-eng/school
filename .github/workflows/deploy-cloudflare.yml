@@ -43,6 +43,8 @@ jobs:
           import { appendFileSync } from "node:fs";
 
           const token = randomBytes(32).toString("hex");
+          // Mask immediately so later step environment summaries cannot expose it.
+          process.stdout.write(`::add-mask::${token}\n`);
           const api = `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/workers/scripts/school/secrets`;
           const response = await fetch(api, {
             method: "PUT",
