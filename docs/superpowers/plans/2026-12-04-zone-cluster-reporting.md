@@ -21,11 +21,11 @@
 - [x] Add tests for grouping, denominators, malformed snapshots and no fallback to current geography.
 - [x] Expose geography dimensions through the report query type.
 - [x] Add table-first zone, cluster, school coverage and unclassified candidate sections to the council report workspace.
-- [ ] Run PR CI: lint, typecheck, unit tests, production build, PostgreSQL 18.7 migration/integrity/replay/backup-restore.
-- [ ] Review diff and CI evidence; merge only after all required checks pass.
-- [ ] Update existing Softflix Notion project record with implementation and delivery evidence.
-- [ ] Keep Aiven activation and Cloudflare deployment as separately approved operational gates.
+- [x] Run PR CI: lint, typecheck, unit tests, production build, PostgreSQL 18.7 migration/integrity/replay/backup-restore.
+- [x] Review diff and CI evidence; merge only after all required checks pass.
+- [x] Update existing Softflix Notion project record with implementation and delivery evidence.
+- [x] Keep Aiven activation and Cloudflare deployment as separately approved operational gates.
 
 ## Delivery
 
-Feature branch: `feat/zone-cluster-reporting`. CI and merge evidence pending.
+**Delivery:** [PR #7](https://github.com/poptramark-eng/school/pull/7) merged as [f197de34f91b6824e7a13866a8e3bfba401a8526](https://github.com/poptramark-eng/school/commit/f197de34f91b6824e7a13866a8e3bfba401a8526). PR CI [47216578598](https://github.com/poptramark-eng/school/actions/runs/47216578598) and main CI [47216808860](https://github.com/poptramark-eng/school/actions/runs/47216808860) passed. No Aiven migration/seed, Hyperdrive change, deployment or production data change was performed.
