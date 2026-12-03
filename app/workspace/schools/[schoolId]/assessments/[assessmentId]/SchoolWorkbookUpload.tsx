@@ -39,7 +39,7 @@ export function SchoolWorkbookUpload({ schoolId, assessmentId }: { schoolId: str
       if (!url || !key) throw new Error("Storage client configuration is unavailable.");
       const supabase = createBrowserClient(url, key);
       const uploaded = await supabase.storage.from("school-assessment-imports")
-        .uploadToSignedUrl(signed.path, signed.token, file, { contentType: MIME, upsert: false });
+        .uploadToSignedUrl(signed.path, signed.token, file, { contentType: MIME });
       if (uploaded.error) throw new Error("The workbook upload did not complete.");
       setMessage("Checking workbook structure…");
       const completed = await completeSchoolWorkbookUpload({
