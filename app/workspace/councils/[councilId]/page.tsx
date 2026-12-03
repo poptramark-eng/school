@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
+import { createCouncilAssessment } from "@/app/actions/assessments";
+import { hasPermission } from "@/lib/authz/access";
+import { ASSESSMENT_GRADE_OPTIONS } from "@/lib/assessments/validation";
 import { getCouncilWorkspace } from "@/lib/authz/server";
 
 export const metadata: Metadata = { title: "Council workspace" };
@@ -15,11 +18,13 @@ function formatDate(value: Date | null, timeZone: string): string {
 }
 
 export default async function CouncilWorkspacePage({
-  params
+  params,
+  searchParams
 }: {
   params: Promise<{ councilId: string }>;
+  searchParams: Promise<{ created?: string; error?: string }>;
 }) {
-  const { councilId } = await params;
+  const [{ councilId }, query] = await Promise.all([params, searchParams]);
   const result = await getCouncilWorkspace(councilId);
 
   if (result.kind === "unauthenticated") redirect("/login");
@@ -80,6 +85,44 @@ export default async function CouncilWorkspacePage({
             </div>
           </section>
 
+          {query.created === "1" ? <p className="form-notice" role="status">Draft assessment created and recorded in the council audit log.</p> : null}
+          {query.error === "duplicate_assessment" ? <p className="form-alert" role="alert">An assessment with the same title and period already exists in this council.</p> : null}
+          {query.error === "forbidden" ? <p className="form-alert" role="alert">Your assessment creation permission is no longer active.</p> : null}
+          {query.error === "council_unavailable" ? <p className="form-alert" role="alert">This council is not active and cannot create assessments.</p> : null}
+          {query.error === "assessment_create_failed" ? <p className="form-alert" role="alert">The draft assessment could not be created. No success was recorded.</p> : null}
+
+          {hasPermission(result.context, "council.assessments.create") ? (
+            <section className="workspace-section workspace-section--spaced" aria-labelledby="create-assessment-title">
+              <div className="section-heading">
+                <h2 id="create-assessment-title">Create assessment</h2>
+                <p>New assessments start as drafts</p>
+              </div>
+              <div className="admin-form-wrap">
+                <p className="form-help">Create the assessment record and select the participating grade levels. Learning areas, school participation and submission windows can be configured in the next assessment setup steps.</p>
+                <form className="admin-form" action={createCouncilAssessment}>
+                  <input type="hidden" name="councilId" value={result.council.id} />
+                  <label htmlFor="assessmentTitle">Assessment title</label>
+                  <input id="assessmentTitle" name="title" required minLength={3} maxLength={120} placeholder="e.g. Term 1 Assessment" />
+                  <label htmlFor="assessmentPeriod">Assessment period</label>
+                  <input id="assessmentPeriod" name="periodLabel" required minLength={2} maxLength={80} placeholder="e.g. 2027 Term 1" />
+                  <fieldset className="grade-fieldset">
+                    <legend>Participating grades</legend>
+                    <div className="grade-options">
+                      {ASSESSMENT_GRADE_OPTIONS.map((grade) => (
+                        <label className="grade-option" key={grade.code}>
+                          <input type="checkbox" name="gradeCodes" value={grade.code} />
+                          <span>{grade.label}</span>
+                        </label>
+                      ))}
+                    </div>
+                    <p className="field-hint">Select at least one grade. You can choose any combination from Grade 1 to Grade 9.</p>
+                  </fieldset>
+                  <button className="primary-button" type="submit">Create draft assessment</button>
+                </form>
+              </div>
+            </section>
+          ) : null}
+
           <section className="workspace-section workspace-section--spaced" aria-labelledby="assessments-title">
             <div className="section-heading">
               <h2 id="assessments-title">Recent assessments</h2>
@@ -111,7 +154,7 @@ export default async function CouncilWorkspacePage({
 
           <section className="workspace-message workspace-message--subtle">
             <h2>Administration workspace</h2>
-            <p>This is the first operational council view. Assessment creation, school affiliation management, staff administration and workbook intake will be added as protected workflows. No inactive or other-council records are included here.</p>
+            <p>This is the first council administration increment. Draft assessment creation is available to users with the dedicated permission. School affiliation management, staff administration, learning-area configuration and workbook intake remain separate protected workflows. No inactive or other-council records are included here.</p>
             <p className="muted-line">Signed in as {result.displayName}{result.email ? ` · ${result.email}` : ""}</p>
           </section>
         </>
