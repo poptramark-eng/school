@@ -274,3 +274,20 @@ Additional cross-row checks are handled in SQL, including result/submission part
 **Migration boundary:** `prisma/migrations/README.md` documents how to generate the baseline SQL with `prisma migrate diff`. No initial migration has been generated or applied. The SQL constraint file is a post-baseline layer, not a standalone initial migration. No database was modified.
 
 **Next gate:** generate and review the baseline migration; test baseline plus SQL constraints on a disposable PostgreSQL 18.7 instance; execute negative and concurrency tests; prove backup/restore before touching the existing Aiven database.
+
+
+## 13. Disposable PostgreSQL 18.7 execution results — 2026-12-03
+
+The physical schema has now been executed against a disposable PostgreSQL 18.7 service in GitHub Actions.
+
+- Baseline: `prisma/migrations/0001_initial/migration.sql`, generated from the Prisma schema and committed.
+- PostgreSQL-specific layer: `prisma/migrations/0002_physical_constraints/migration.sql`, committed as the second deployable migration.
+- Integration fixtures: `prisma/tests/physical_constraints.integration.sql`.
+- Concurrent race checks: `prisma/tests/concurrent_overlap.mjs`.
+- CI run: [47112787842](https://github.com/poptramark-eng/school/actions/runs/47112787842).
+
+**Verified:** baseline and PostgreSQL-specific migration apply cleanly; invalid cross-council, cross-grade and cross-school writes are rejected; mark-state/value and maximum-mark rules hold; submitted revisions and published snapshots resist mutation; concurrent geography and enrolment overlaps are rejected; clean replay matches the schema; backup restore reproduces schema and selected row counts.
+
+The disposable database is created and destroyed by the workflow. No connection to Aiven or Hyperdrive is used, and no existing application database or production data is changed.
+
+**Remaining boundary:** this is migration and invariant validation, not production migration approval. Aiven target backup/restore, connectivity, rollout and rollback gates remain separate.
