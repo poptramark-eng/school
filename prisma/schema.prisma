@@ -369,7 +369,9 @@ model AssessmentSchoolGrade {
   assessmentId String @map("assessment_id") @db.Uuid
   assessmentGradeId String @map("assessment_grade_id") @db.Uuid
   school AssessmentSchool @relation(fields:[assessmentSchoolId,assessmentId], references:[id,assessmentId], onDelete:Restrict)
+  schoolGrade AssessmentSchoolGrade @relation(fields:[assessmentSchoolId,assessmentGradeId], references:[assessmentSchoolId,assessmentGradeId], onDelete:Restrict)
   grade AssessmentGrade @relation(fields:[assessmentGradeId,assessmentId], references:[id,assessmentId], onDelete:Restrict)
+  candidates AssessmentCandidate[]
   @@id([assessmentSchoolId,assessmentGradeId])
   @@map("assessment_school_grade")
 }
@@ -523,7 +525,7 @@ model StagedResult {
   sourceCellValueId String @map("source_cell_value_id") @db.Uuid
   markState MarkState @map("mark_state")
   numericMark Decimal? @map("numeric_mark") @db.Decimal(8,3)
-  candidate StagedCandidate @relation(fields:[stagedCandidateId], references:[id], onDelete:Restrict)
+  candidate StagedCandidate @relation(fields:[stagedCandidateId,importBatchId], references:[id,importBatchId], onDelete:Restrict)
   batch ImportBatch @relation(fields:[importBatchId], references:[id], onDelete:Restrict)
   sourceCell ImportCellValue @relation(fields:[sourceCellValueId], references:[id], onDelete:Restrict)
   learningArea AssessmentLearningArea @relation(fields:[assessmentLearningAreaId], references:[id], onDelete:Restrict)
@@ -773,6 +775,7 @@ model StagedCandidate {
   learner Learner? @relation(fields:[matchedLearnerId], references:[id], onDelete:Restrict)
   results StagedResult[]
   @@unique([importBatchId,importRowId])
+  @@unique([id,importBatchId])
   @@map("staged_candidate")
 }
 model CandidateIdentityReview {
