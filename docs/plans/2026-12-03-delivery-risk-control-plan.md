@@ -654,3 +654,37 @@ The two previously identified master-to-cluster mark differences were traced to 
 - The two differences therefore have different causes: one is a blank-versus-zero status issue; the other is a nonnumeric text value versus a numeric mark. Both remain open pending confirmation of the authoritative submitted record/version.
 
 **Status:** Candidate school-tab coverage now accounts for all 1,402 master records across 25 distinct schools. The 42-candidate gap is closed. One mark discrepancy is corroborated by a second school-named copy but remains unapproved; the other requires missing-versus-zero confirmation. The 20 other school-named tabs remain provenance-ambiguous. No domain schema or migrations have been created.
+## 18. Phase 1 — correction: Grade 6 and Grade 9 report populations must remain separate — 2026-12-03
+
+**Correction to the interpretation in section 13:** page 24 is part of the Grade 9 results section. Page 25 begins the Grade 6 results section, and pages 38–41 are Grade 6 summaries. Therefore page 41's counts must not be described as alternative Grade 9 population totals or compared directly with the 1,402 Grade 9 candidates on page 24. The earlier cross-page Grade 9 interpretation is superseded by this section.
+
+### 18.1 Grade 6 figures observed in the combined 41-page report
+
+- Pages 38–39 list private-school entry counts totalling 105 and public-school entry counts totalling 1,362. The listed school entries therefore sum to 1,467 (derived arithmetic; not a printed overall total).
+- Page 40's gender summary reports 688 boys and 718 girls, totalling 1,406.
+- Page 40's cluster-ranking table lists entries of 203, 278, 385, 377 and 165, which sum to 1,408.
+- Page 41's category table reports 1,301 public and 105 private, totalling 1,406.
+- Page 41's cluster performance-level table lists 164, 278, 385, 203 and 375, which sum to 1,405. Its performance-level counts (48, 572, 718 and 67) also sum to 1,405.
+- The page 40 and page 41 cluster counts differ: the Muchesima count differs by 2 and the Sisiluma count by 1. Page 41's cluster total is 3 lower than page 40's cluster-ranking total.
+
+### 18.2 Separate Grade 6 marklist population
+
+- The standalone 38-page Grade 6 marklist explicitly reports a final total of 1,466 candidates. Its final summary reports 1,466 for each learning-area rubric distribution and 1,466 overall; its candidate rank sequence reaches 1,466.
+- This differs from the combined report's Grade 6 page 40/41 gender/category total of 1,406 by 60. The combined report's page 38/39 school-entry sum is 1,467, one above the standalone marklist total. The report's cluster tables add further differences (1,408 and 1,405).
+- The evidence does not establish whether these are different processing snapshots, inclusion rules, exclusions, late additions, duplicated entries or report errors. Do not select one population as authoritative without council confirmation.
+
+### 18.3 Grade-specific interpretation and evidence chain
+
+- Grade 9 page 24: 1,402 candidates, with its own nine-learning-area/900-point aggregate. This remains the population reconciled to the Grade 9 master and cluster rollups, subject to the two mark-level differences and the published overall-mean issue.
+- Grade 6 pages 25–41: five-learning-area/500-point report section. Its internal summary counts are inconsistent as described above.
+- Standalone Grade 6 marklist: 1,466 candidates. The Chebuyusi Muslim Grade 6 source workbook's 88 records reconcile exactly to this marklist on all five marks, five performance levels, total and overall band; this does not validate the entire zone population or the combined report's Grade 6 aggregate tables.
+
+### 18.4 Required council confirmation
+
+1. Confirm which Grade 6 population is approved for the published report: standalone marklist 1,466, combined-report school-entry sum 1,467, gender/category total 1,406, or another corrected figure.
+2. Explain the page 38–39 school-entry sum versus page 40 gender/category totals.
+3. Explain the page 40 cluster-ranking total (1,408) versus page 41 cluster/rubric total (1,405), including the Muchesima and Sisiluma differences.
+4. Identify the source workbook versions, cut-off date, candidate inclusion rules and sign-off record for each Grade 6 output.
+5. Keep Grade 6 and Grade 9 populations, learning-area structures, scoring and report definitions separate in the requirements and future data model.
+
+**Status:** The earlier section 13 interpretation that treated page 41 as a Grade 9 comparison is superseded. Page 24's 1,402 is Grade 9; page 41's inconsistent totals belong to Grade 6. Grade 6's 88-record school-source reconciliation to the standalone marklist remains valid, while zone-wide Grade 6 population reconciliation is open. No domain schema or migrations have been created.
