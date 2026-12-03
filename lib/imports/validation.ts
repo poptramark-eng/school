@@ -6,13 +6,12 @@ export type ImportedMark = {
 };
 
 export function parseWorkbookMark(cell: WorkbookCell | undefined, maxMark: string): ImportedMark {
-  if (!cell || cell.type === "blank" || cell.rawText === null || cell.rawText.trim() === "") {
-    return { markState: "MISSING", numericMark: null };
-  }
-  if (cell.type === "error" || (cell.type === "formula" && cell.cachedValueText === null)) {
-    return { markState: "INVALID", numericMark: null };
-  }
-  const raw = (cell.type === "formula" ? cell.cachedValueText : cell.rawText)?.trim() ?? "";
+  if (!cell || cell.type === "blank") return { markState: "MISSING", numericMark: null };
+  if (cell.type === "error") return { markState: "INVALID", numericMark: null };
+  const rawValue = cell.type === "formula" ? cell.cachedValueText : cell.rawText;
+  if (rawValue === null) return { markState: cell.type === "formula" ? "INVALID" : "MISSING", numericMark: null };
+  const raw = rawValue.trim();
+  if (!raw) return { markState: cell.type === "formula" ? "INVALID" : "MISSING", numericMark: null };
   const state = raw.toUpperCase().replace(/[\s-]+/g, "_");
   if (state === "MISSING") return { markState: "MISSING", numericMark: null };
   if (state === "EXEMPT") return { markState: "EXEMPT", numericMark: null };
