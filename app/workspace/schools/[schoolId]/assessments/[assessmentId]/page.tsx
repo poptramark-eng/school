@@ -23,8 +23,7 @@ const errors: Record<string, string> = {
   grade_unavailable: "The selected assessment grade is no longer available.",
   learner_not_enrolled: "Only learners with a current active enrolment at this school can be selected.",
   stream_unavailable: "The selected stream is not active at this school.",
-  already_selected: "This learner is already selected for this assessment.",
-  candidate_selection_failed: "The learner could not be selected. No success was recorded; try again."
+  already_selected: "This learner is already selected for this assessment."
 };
 
 function formatDate(value: Date | null): string {
