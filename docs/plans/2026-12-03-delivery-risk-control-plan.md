@@ -778,7 +778,7 @@ The consistency pass makes several physical constraints explicit:
 
 ## 25. Phase 3 — executable physical schema and PostgreSQL constraints implemented — 2026-12-03
 
-Created the executable Prisma domain schema in `prisma/schema.prisma` (54 models, 16 mapped enums), reviewed PostgreSQL-specific integrity rules in `prisma/sql/physical_constraints.sql`, and documented the safe migration workflow in `prisma/migrations/README.md`.
+Created the executable Prisma domain schema in `prisma/schema.prisma` (54 models, 16 mapped enums), reviewed PostgreSQL-specific integrity rules in `prisma/migrations/0002_physical_constraints/migration.sql`, and documented the safe migration workflow in `prisma/migrations/README.md`.
 
 Resolved implementation defaults:
 - Learner identifiers are preserved verbatim and uniquely indexed by a canonical uppercase, whitespace-stripped representation. Collisions require explicit identity review; no automatic merges.
