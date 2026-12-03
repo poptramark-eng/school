@@ -20,7 +20,7 @@ Provide a controlled way for platform administrators to load the shared Region â
 - If an imported assignment changes a school's current node, the prior overlapping assignment is end-dated exactly at the new `valid_from`. Same-node assignments that already cover the imported period are unchanged; same-node assignments with a shorter period may be extended. Backdated changes and multiple overlapping assignments are rejected.
 - Every school row is validated and applied in one serializable transaction. Any invalid school, source node, hierarchy or date conflict rolls back the entire file.
 - Each school change is recorded in the append-only audit log with before/after assignment references and the source version.
-- CSV content is processed in memory and is not persisted as an uploaded source file. Files are limited to 2 MiB and 250 school rows per import.
+- CSV content is processed in memory and is not persisted as an uploaded source file. Files are limited to 1 MiB and 250 school rows per import.
 - The workspace shows active-school coverage, valid five-level hierarchy counts, invalid parent chains, and a sample of current assignments.
 - No change to assessment snapshot behaviour: previously captured assessment-time snapshots are immutable and are not backfilled or rewritten.
 
