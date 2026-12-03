@@ -19,7 +19,7 @@ export type CouncilReportCandidate = {
 };
 
 export type CouncilReportAggregate = {
-  groupingKey: { scope?: string; gradeCode?: string; gradeLabel?: string; schoolName?: string; areaCode?: string; areaName?: string };
+  groupingKey: { scope?: string; gradeId?: string; gradeCode?: string; gradeLabel?: string; schoolId?: string; schoolName?: string; areaId?: string; areaCode?: string; areaName?: string };
   measureCode: string;
   denominator: number | null;
   value: string | null;
@@ -88,7 +88,7 @@ export async function getCouncilConsolidationWorkspace(
     let selectedRun: SelectedCouncilReportRun | null = null;
     if (chosenId) {
       const run = await prisma.reportRun.findFirst({
-        where: { id: chosenId, assessmentId, definition: { reportType: "COUNCIL_CONSOLIDATION" } },
+        where: { id: chosenId, assessmentId, definition: { is: { reportType: "COUNCIL_CONSOLIDATION" } } },
         select: {
           id: true, status: true, startedAt: true, sourceManifest: true,
           snapshot: {
