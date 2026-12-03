@@ -754,3 +754,8 @@ Key architecture choices in the conceptual model:
 - All access is enforced server-side by scoped membership and capability checks.
 
 **Status:** Conceptual model drafted; not yet a physical Prisma schema. Next deliverable is the logical relational model, uniqueness/constraint catalogue and permission matrix. No migrations or database writes have been made.
+## 23. Phase 3 — logical relational model and access matrix drafted — 2026-12-03
+
+Created [Logical Relational Model & Permission Matrix](../architecture/2026-12-03-logical-data-model-and-permissions.md). It defines the proposed table catalogue, key constraints, index/query paths, scoped permission matrix, separation-of-duties defaults and transaction boundaries for import, submission, verification and publication.
+
+**Status:** Logical design drafted; no Prisma domain models, SQL migrations or database writes have been made. The next gate is a consistency review of the conceptual and logical models, followed by a physical Prisma schema proposal. Database backup/restore and migration rollback readiness must be established before applying the first migration.
