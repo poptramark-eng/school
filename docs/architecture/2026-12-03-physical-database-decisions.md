@@ -47,7 +47,7 @@ The schema is the first executable domain baseline, not permission to skip the r
 
 ## Executed validation status — 2026-12-03
 
-The implementation defaults above have passed execution-level validation on disposable PostgreSQL 18.7 in GitHub Actions run [47112787842](https://github.com/poptramark-eng/school/actions/runs/47112787842).
+The implementation defaults above have passed execution-level validation on disposable PostgreSQL 18.7 in GitHub Actions run [47113052365](https://github.com/poptramark-eng/school/actions/runs/47113052365).
 
 The generated Prisma baseline is committed at `prisma/migrations/0001_initial/migration.sql`; PostgreSQL-only constraints and triggers are committed at `prisma/migrations/0002_physical_constraints/migration.sql`. Tests cover cross-council, cross-grade and cross-school integrity, mark-state/value and maximum-mark enforcement, revision/snapshot immutability, concurrent overlap races, clean replay and backup/restore.
 
