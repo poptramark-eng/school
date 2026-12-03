@@ -15,13 +15,17 @@ const permissions = [
   { code: "council.workspace.read", description: "View the council administration overview and its assessment summary." },
   { code: "council.assessments.create", description: "Create draft assessments within the assigned council." },
   { code: "council.assessments.configure", description: "Configure dates, learning areas and participating school grades before opening an assessment." },
+  { code: "council.assessments.open", description: "Open a configured assessment after its scheduled start and school participation acceptance." },
+  { code: "school.workspace.read", description: "View the school workspace and its assessment participation." },
+  { code: "school.assessments.respond", description: "Accept or decline configured assessment invitations for the assigned school." },
   { code: "platform.workspace.read", description: "View the platform administration workspace." },
   { code: "platform.users.provision", description: "Provision application profiles and council administrator memberships." }
 ] as const;
 
 const roles = [
   { code: "COUNCIL_ADMIN", name: "Council Administrator", description: "Can view the council workspace and create draft assessments.", permissionCodes: ["council.workspace.read", "council.assessments.create", "council.assessments.configure"] },
-  { code: "PLATFORM_ADMIN", name: "Platform Administrator", description: "Can access platform administration and provision council administrator memberships.", permissionCodes: ["platform.workspace.read", "platform.users.provision"] }
+  { code: "PLATFORM_ADMIN", name: "Platform Administrator", description: "Can access platform administration and provision organisation administrator memberships.", permissionCodes: ["platform.workspace.read", "platform.users.provision"] },
+  { code: "SCHOOL_ADMIN", name: "School Administrator", description: "Can view the school workspace and respond to assessment participation invitations.", permissionCodes: ["school.workspace.read", "school.assessments.respond"] }
 ] as const;
 
 try {
