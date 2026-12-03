@@ -45,7 +45,7 @@ const messages: Record<string, string> = {
 
 export default async function AssessmentConfigurationPage({
   params, searchParams
-}: { params: Promise<{ councilId: string; assessmentId: string }>; searchParams: Promise<{ error?: string; saved?: string; configured?: string; opened?: string }> }) {
+}: { params: Promise<{ councilId: string; assessmentId: string }>; searchParams: Promise<{ error?: string; saved?: string; configured?: string; opened?: string; review?: string }> }) {
   const [{ councilId, assessmentId }, query] = await Promise.all([params, searchParams]);
   const result = await getCouncilAssessmentWorkspace(councilId, assessmentId);
   if (result.kind === "unauthenticated") redirect("/login");
