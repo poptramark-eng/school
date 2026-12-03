@@ -13,12 +13,12 @@ export function parseWorkbookMark(cell: WorkbookCell | undefined, maxMark: strin
     return { markState: "INVALID", numericMark: null };
   }
   const raw = (cell.type === "formula" ? cell.cachedValueText : cell.rawText)?.trim() ?? "";
-  const state = raw.toUpperCase().replace(/[\\s-]+/g, "_");
+  const state = raw.toUpperCase().replace(/[\s-]+/g, "_");
   if (state === "MISSING") return { markState: "MISSING", numericMark: null };
   if (state === "EXEMPT") return { markState: "EXEMPT", numericMark: null };
   if (state === "NOT_ASSESSED") return { markState: "NOT_ASSESSED", numericMark: null };
-  if (!/^\\d+(?:\\.\\d{1,3})?$/.test(raw)) return { markState: "INVALID", numericMark: null };
+  if (!/^\d+(?:\.\d{1,3})?$/.test(raw)) return { markState: "INVALID", numericMark: null };
   const value = Number(raw);
   if (!Number.isFinite(value) || value < 0 || value > Number(maxMark)) return { markState: "INVALID", numericMark: null };
-  return { markState: "RECORDED", numericMark: value.toFixed(3).replace(/\\.?(0+)$/, "") };
+  return { markState: "RECORDED", numericMark: value.toFixed(3).replace(/\.?(0+)$/, "") };
 }
