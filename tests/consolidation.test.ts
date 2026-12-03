@@ -87,3 +87,16 @@ test("labels missing required school coverage in the summary", () => {
   });
   assert.equal(result.summary.outstandingRequiredSchoolCount, 2);
 });
+
+test("excludes optional learning areas from comparable required-area totals", () => {
+  const result = buildConsolidationSnapshot({
+    candidates: [
+      candidate("a", "80", { areas: [area("core", "RECORDED", "80"), area("optional", "RECORDED", "20", false)] }),
+      candidate("b", "80", { areas: [area("core", "RECORDED", "80"), area("optional", "MISSING", null, false)] })
+    ],
+    requiredSchoolCount: 1, acceptedRequiredSchoolCount: 1
+  });
+  assert.equal(result.rows[0].total, "80.000");
+  assert.equal(result.rows[1].total, "80.000");
+  assert.deepEqual(result.rows.map((row) => row.rankValues.rank), [1, 1]);
+});
