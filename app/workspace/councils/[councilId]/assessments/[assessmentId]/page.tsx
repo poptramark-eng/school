@@ -121,10 +121,11 @@ export default async function AssessmentConfigurationPage({
                       {result.schools.map((school) => {
                         const participation = result.assessment.participations.find((item) => item.councilSchoolId === school.id);
                         const existingGrades = new Set(participation?.grades.map((item) => item.assessmentGradeId) ?? []);
-                        return <fieldset className="school-grade-fieldset" key={school.id}><legend>{school.schoolName}{school.officialCode ? ` · ${school.officialCode}` : ""}</legend><div className="grade-options">
+                        const closedParticipation = participation?.status === "DECLINED" || participation?.status === "WITHDRAWN";
+                        return <fieldset className="school-grade-fieldset" key={school.id}><legend>{school.schoolName}{school.officialCode ? ` · ${school.officialCode}` : ""}{closedParticipation ? " · " + participation?.status.toLowerCase() : ""}</legend><div className="grade-options">
                           {result.assessment.grades.map((grade) => {
                             const selected = existingGrades.has(grade.id);
-                            return <label className="grade-option" key={grade.id}><input type="checkbox" name="schoolGradePairs" value={`${school.id}:${grade.id}`} defaultChecked={selected} disabled={selected} /><span>{grade.gradeLabel}{selected ? " · added" : ""}</span>{selected ? <input type="hidden" name="schoolGradePairs" value={`${school.id}:${grade.id}`} /> : null}</label>;
+                            return <label className="grade-option" key={grade.id}><input type="checkbox" name="schoolGradePairs" value={`${school.id}:${grade.id}`} defaultChecked={selected} disabled={selected || closedParticipation} /><span>{grade.gradeLabel}{selected ? " · added" : ""}</span>{selected ? <input type="hidden" name="schoolGradePairs" value={`${school.id}:${grade.id}`} /> : null}</label>;
                           })}
                         </div></fieldset>;
                       })}
