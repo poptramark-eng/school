@@ -34,7 +34,11 @@ export type SelectedCouncilReportRun = {
 };
 
 export type CouncilConsolidationWorkspace =
-  | { kind: "unauthenticated" | "profile_missing" | "forbidden" | "not_found" | "unavailable" }
+  | { kind: "unauthenticated" }
+  | { kind: "profile_missing" }
+  | { kind: "forbidden" }
+  | { kind: "not_found" }
+  | { kind: "unavailable" }
   | {
       kind: "ready";
       council: { id: string; name: string; timezone: string };
