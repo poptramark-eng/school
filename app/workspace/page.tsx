@@ -88,6 +88,8 @@ export default async function WorkspacePage() {
                       <td>
                         {membership.canOpenWorkspace && membership.scope === "COUNCIL" && membership.organisationId ? (
                           <Link className="table-link" href={`/workspace/councils/${membership.organisationId}`}>Open council workspace</Link>
+                        ) : membership.canOpenWorkspace && membership.scope === "SCHOOL" && membership.organisationId ? (
+                          <Link className="table-link" href={`/workspace/schools/${membership.organisationId}`}>Open school workspace</Link>
                         ) : membership.canOpenWorkspace && membership.scope === "PLATFORM" ? (
                           <Link className="table-link" href="/workspace/platform">Open platform workspace</Link>
                         ) : (
