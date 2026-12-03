@@ -11,6 +11,10 @@ on:
       - "scripts/**"
       - ".github/workflows/bootstrap-cloudflare.yml"
 
+concurrency:
+  group: bootstrap-cloudflare-main
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -19,38 +23,34 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: "24.22.1"
       - name: Pin npm
         run: npm install --global npm@12.2.1
       - name: Configure, install, verify and commit
         run: |
-          if [ -f cloudflare.config.ts ]; then
-            echo "Cloudflare adapter is already configured; bootstrap is a no-op."
-            exit 0
+          if [ ! -f cloudflare.config.ts ]; then
+            npm install --ignore-scripts
+            npx --yes vinext@1.4.7 init --platform=cloudflare --ignore-wrangler-config --name=softflix-assessment --cdn-cache=none --data-cache=none --image-optimization=none --force
+            node scripts/prepare-cloudflare.mjs
+            npm install-scripts approve @prisma/engines prisma workerd
           fi
-          npm install --ignore-scripts
-          npx --yes vinext@1.4.7 init --platform=cloudflare --ignore-wrangler-config --name=softflix-assessment --cdn-cache=none --data-cache=none --image-optimization=none --force
-          node scripts/prepare-cloudflare.mjs
-          npm install-scripts approve @prisma/engines prisma workerd
           npm install
           npx cf workers types
           npm run db:validate
           npm run db:generate
-          npm audit --json > /tmp/npm-audit.json || true
-          npm audit --omit=dev --json > /tmp/npm-audit-prod.json || true
-          node -e 'const a=require("/tmp/npm-audit.json"); console.log("FULL AUDIT",JSON.stringify(a.metadata?.vulnerabilities)); for(const [n,v] of Object.entries(a.vulnerabilities||{})) console.log("AUDIT",n,v.severity,"direct="+v.isDirect,"fix="+JSON.stringify(v.fixAvailable)); const p=require("/tmp/npm-audit-prod.json"); console.log("PRODUCTION AUDIT",JSON.stringify(p.metadata?.vulnerabilities));'
+          npm audit --audit-level=high
           npm run lint
           npm run typecheck
           npm test
           npm run build
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package.json package-lock.json vite.config.ts cloudflare.config.ts
+          git add .gitignore package.json package-lock.json vite.config.ts cloudflare.config.ts
           if ! git diff --cached --quiet; then
-            git commit -m "chore: configure Cloudflare vinext runtime and npm lockfile"
+            git commit -m "chore: sync npm lockfile and verify Cloudflare scaffold"
             git push
           fi
