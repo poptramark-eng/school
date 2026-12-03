@@ -184,11 +184,18 @@ export async function configureAssessment(formData: FormData): Promise<void> {
       });
       if (!assessment) return "not_found" as const;
       if (assessment.status !== "DRAFT") return "locked" as const;
-      const pairs = assessment.participations.flatMap((participation) => participation.grades.map((grade) => ({ councilSchoolId: participation.councilSchoolId, assessmentGradeId: grade.assessmentGradeId })));
+      const now = new Date();
+      const activeAffiliations = await tx.councilSchool.findMany({
+        where: { councilId, status: "ACTIVE", school: { status: "ACTIVE" }, AND: [{ OR: [{ startsAt: null }, { startsAt: { lte: now } }] }, { OR: [{ endsAt: null }, { endsAt: { gt: now } }] }] },
+        select: { id: true }
+      });
+      const activeSchoolIds = new Set(activeAffiliations.map((item) => item.id));
+      const eligibleParticipations = assessment.participations.filter((item) => activeSchoolIds.has(item.councilSchoolId));
+      const pairs = eligibleParticipations.flatMap((participation) => participation.grades.map((grade) => ({ councilSchoolId: participation.councilSchoolId, assessmentGradeId: grade.assessmentGradeId })));
       const complete = isAssessmentConfigurationComplete({
         gradeIds: assessment.grades.map((grade) => grade.id),
         gradeIdsWithAreas: new Set(assessment.grades.filter((grade) => grade.areas.length > 0).map((grade) => grade.id)),
-        schoolIds: assessment.participations.map((participation) => participation.councilSchoolId),
+        schoolIds: eligibleParticipations.map((participation) => participation.councilSchoolId),
         schoolGradePairs: pairs, startsAt: assessment.startsAt, closesAt: assessment.closesAt
       });
       if (!complete) return "configuration_incomplete" as const;
