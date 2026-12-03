@@ -1,0 +1,43 @@
+{
+  "name": "softflix-assessment-platform",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "npm@12.2.1",
+  "engines": {
+    "node": ">=24.11.0",
+    "npm": ">=12.2.1"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test",
+    "db:generate": "prisma generate",
+    "db:validate": "prisma validate",
+    "db:migrate:dev": "prisma migrate dev",
+    "db:migrate:deploy": "prisma migrate deploy"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.120.0",
+    "dotenv": "17.2.3",
+    "next": "16.4.6",
+    "pg": "8.16.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "@types/pg": "^8.15.5",
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
+    "eslint": "^9.39.1",
+    "eslint-config-next": "16.4.6",
+    "prisma": "7.10.1",
+    "typescript": "^5.9.3"
+  }
+}

@@ -1,0 +1,34 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+const packageJson = JSON.parse(read("../package.json"));
+
+test("uses the approved npm and Node.js toolchain", () => {
+  assert.equal(packageJson.packageManager, "npm@12.2.1");
+  assert.equal(packageJson.engines.node, ">=24.11.0");
+  assert.equal(packageJson.engines.npm, ">=12.2.1");
+  assert.equal(packageJson.scripts.test, "node --test");
+});
+
+test("declares the accepted application integrations", () => {
+  for (const dependency of ["next","react","react-dom","@prisma/client","@prisma/adapter-pg","@supabase/ssr","@supabase/supabase-js"]) {
+    assert.ok(packageJson.dependencies[dependency], "Missing dependency: " + dependency);
+  }
+});
+
+test("keeps Prisma relational and avoids invented business models", () => {
+  const schema = read("../prisma/schema.prisma");
+  assert.match(schema, /provider\\s*=\\s*"postgresql"/);
+  assert.match(schema, /provider\\s*=\\s*"prisma-client"/);
+  assert.doesNotMatch(schema, /^model\\s+\\w+\\s*\\{/m);
+});
+
+test("documents placeholders rather than real credentials", () => {
+  const envExample = read("../.env.example");
+  assert.match(envExample, /your-project-ref/);
+  assert.match(envExample, /sb_publishable_replace_me/);
+  assert.match(envExample, /USER:PASSWORD@HOST:PORT/);
+  assert.doesNotMatch(envExample, /postgresql:\\/\\/[^\\s:]+:[^\\s@]+@[^\\s]+/);
+});

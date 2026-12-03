@@ -1,0 +1,11 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Keep the application domain schema model-free until its tenancy, lifecycle
+// and audit invariants are reviewed. Do not apply migrations in the scaffold.

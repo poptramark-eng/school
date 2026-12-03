@@ -1,0 +1,56 @@
+name: Bootstrap Cloudflare runtime
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "package.json"
+      - "app/**"
+      - "prisma/**"
+      - "scripts/prepare-cloudflare.mjs"
+      - ".github/workflows/bootstrap-cloudflare.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  configure:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.1"
+      - name: Pin npm
+        run: npm install --global npm@12.2.1
+      - name: Configure, install, verify and commit
+        run: |
+          if [ -f cloudflare.config.ts ]; then
+            echo "Cloudflare adapter is already configured; bootstrap is a no-op."
+            exit 0
+          fi
+          npm install --ignore-scripts
+          npx --yes vinext@1.4.7 init \\
+            --platform=cloudflare \\
+            --ignore-wrangler-config \\
+            --name=softflix-assessment \\
+            --cdn-cache=none \\
+            --data-cache=none \\
+            --image-optimization=none \\
+            --skip-check \\
+            --force
+          node scripts/prepare-cloudflare.mjs
+          npm install
+          npm run lint
+          npm run typecheck
+          npm test
+          npm run build
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json vite.config.ts cloudflare.config.ts
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: configure Cloudflare vinext runtime and npm lockfile"
+            git push
+          fi
