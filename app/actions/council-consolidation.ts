@@ -88,7 +88,7 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
       ).length;
 
       const candidateInputs: ConsolidationCandidateInput[] = [];
-      const sourceRevisions: Array<{ participationId: string; schoolId: string; schoolName: string; submissionId: string; revisionId: string; revisionNumber: number; submittedAt: string | null; geographySnapshot: unknown }> = [];
+      const sourceRevisions: Array<{ participationId: string; schoolId: string; schoolName: string; submissionId: string; revisionId: string; revisionNumber: number; submittedAt: string | null }> = [];
       for (const participation of acceptedParticipations) {
         const submission = participation.submission;
         const revision = submission?.currentRevision;
@@ -100,8 +100,7 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
           submissionId: submission.id,
           revisionId: revision.id,
           revisionNumber: revision.revisionNumber,
-          submittedAt: revision.submittedAt?.toISOString() ?? null,
-          geographySnapshot: participation.geographySnapshot
+          submittedAt: revision.submittedAt?.toISOString() ?? null
         });
         for (const result of revision.candidateResults) {
           const candidate = result.candidate;
@@ -225,6 +224,16 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
         calculationVersions,
         rankingDefinition: { id: rankingDefinition.id, version: rankingDefinition.version, scope: "COUNCIL_GRADE", tieMethod: rankingDefinition.tieMethod },
         sourceRevisions,
+        participationGeographySnapshots: assessment.participations
+          .filter((participation) => participation.status === "ACCEPTED" || participation.status === "ACTIVE")
+          .sort((a, b) => a.councilSchool.schoolId.localeCompare(b.councilSchool.schoolId))
+          .map((participation) => ({
+            participationId: participation.id,
+            schoolId: participation.councilSchool.schoolId,
+            schoolName: participation.councilSchool.school.name,
+            participationStatus: participation.status,
+            geographySnapshot: participation.geographySnapshot
+          })),
         requiredSchoolCount: requiredParticipations.length,
         acceptedRequiredSchoolCount,
         outstandingRequiredSchools: requiredParticipations.filter((participation) =>
