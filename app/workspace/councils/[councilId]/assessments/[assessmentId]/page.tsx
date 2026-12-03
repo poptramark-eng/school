@@ -125,7 +125,7 @@ export default async function AssessmentConfigurationPage({
                         return <fieldset className="school-grade-fieldset" key={school.id}><legend>{school.schoolName}{school.officialCode ? ` · ${school.officialCode}` : ""}{closedParticipation ? " · " + participation?.status.toLowerCase() : ""}</legend><div className="grade-options">
                           {result.assessment.grades.map((grade) => {
                             const selected = existingGrades.has(grade.id);
-                            return <label className="grade-option" key={grade.id}><input type="checkbox" name="schoolGradePairs" value={`${school.id}:${grade.id}`} defaultChecked={selected} disabled={selected || closedParticipation} /><span>{grade.gradeLabel}{selected ? " · added" : ""}</span>{selected ? <input type="hidden" name="schoolGradePairs" value={`${school.id}:${grade.id}`} /> : null}</label>;
+                            return <label className="grade-option" key={grade.id}><input type="checkbox" name="schoolGradePairs" value={`${school.id}:${grade.id}`} defaultChecked={selected} disabled={selected || closedParticipation} /><span>{grade.gradeLabel}{selected ? " · added" : ""}</span>{selected && !closedParticipation ? <input type="hidden" name="schoolGradePairs" value={`${school.id}:${grade.id}`} /> : null}</label>;
                           })}
                         </div></fieldset>;
                       })}
