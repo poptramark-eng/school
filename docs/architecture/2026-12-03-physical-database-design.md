@@ -284,7 +284,7 @@ The physical schema has now been executed against a disposable PostgreSQL 18.7 s
 - PostgreSQL-specific layer: `prisma/migrations/0002_physical_constraints/migration.sql`, committed as the second deployable migration.
 - Integration fixtures: `prisma/tests/physical_constraints.integration.sql`.
 - Concurrent race checks: `prisma/tests/concurrent_overlap.mjs`.
-- CI run: [47112787842](https://github.com/poptramark-eng/school/actions/runs/47112787842).
+- CI run: [47113052365](https://github.com/poptramark-eng/school/actions/runs/47113052365).
 
 **Verified:** baseline and PostgreSQL-specific migration apply cleanly; invalid cross-council, cross-grade and cross-school writes are rejected; mark-state/value and maximum-mark rules hold; submitted revisions and published snapshots resist mutation; concurrent geography and enrolment overlaps are rejected; clean replay matches the schema; backup restore reproduces schema and selected row counts.
 
