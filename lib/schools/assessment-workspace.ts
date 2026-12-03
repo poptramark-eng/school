@@ -173,7 +173,7 @@ export async function getSchoolAssessmentWorkspace(schoolId: string, assessmentI
       canEnterResults,
       canSubmitResults,
       canImportResults,
-      imports: importRows.map((item) => ({ id: item.id, status: item.status, createdAt: item.createdAt, originalName: item.sourceFile.originalName }))
+      imports: hasPermission(context, "school.assessments.results.import") ? importRows.map((item) => ({ id: item.id, status: item.status, createdAt: item.createdAt, originalName: item.sourceFile.originalName })) : []
     };
   } catch (error) {
     const value = error && typeof error === "object" ? error as { name?: unknown; code?: unknown } : {};
