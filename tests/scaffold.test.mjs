@@ -23,11 +23,17 @@ test("declares the accepted application integrations", () => {
   }
 });
 
-test("keeps Prisma relational and avoids invented business models", () => {
+test("configures Prisma Client for the Cloudflare Workers runtime without inventing domain models", () => {
   const schema = read("../prisma/schema.prisma");
   assert.match(schema, /provider\s*=\s*"postgresql"/);
   assert.match(schema, /provider\s*=\s*"prisma-client"/);
+  assert.match(schema, /runtime\s*=\s*"workerd"/);
   assert.doesNotMatch(schema, /^model\s+\w+\s*\{/m);
+});
+
+test("generates Prisma Client before local development and production builds", () => {
+  assert.equal(packageJson.scripts.predev, "npm run db:generate");
+  assert.equal(packageJson.scripts.prebuild, "npm run db:generate");
 });
 
 test("documents placeholders rather than real credentials", () => {
