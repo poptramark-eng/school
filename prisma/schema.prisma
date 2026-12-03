@@ -8,22 +8,108 @@ datasource db {
   provider = "postgresql"
 }
 
-enum AccountStatus {\n  ACTIVE\n  INACTIVE\n  SUSPENDED\n  PENDING\n}
-enum MembershipScope {\n  PLATFORM\n  COUNCIL\n  SCHOOL\n}
-enum MembershipStatus {\n  INVITED\n  ACTIVE\n  SUSPENDED\n  REVOKED\n  EXPIRED\n}
-enum OverrideEffect {\n  ALLOW\n  DENY\n}
-enum SchoolType {\n  PUBLIC\n  PRIVATE\n}
-enum GeographyLevel {\n  REGION\n  COUNTY\n  SUBCOUNTY\n  ZONE\n  CLUSTER\n}
-enum AssessmentStatus {\n  DRAFT\n  CONFIGURED\n  OPEN\n  CLOSED_TO_SUBMISSIONS\n  UNDER_REVIEW\n  APPROVED\n  PUBLISHED\n  ARCHIVED\n}
-enum ParticipationStatus {\n  INVITED\n  ACCEPTED\n  DECLINED\n  ACTIVE\n  WITHDRAWN\n}
-enum MarkState {\n  RECORDED\n  MISSING\n  EXEMPT\n  NOT_ASSESSED\n  INVALID\n}
-enum SubmissionStatus {\n  DRAFT\n  SUBMITTED\n  RETURNED\n  VERIFIED\n  REJECTED\n  ACCEPTED\n}
-enum RevisionStatus {\n  DRAFT\n  SUBMITTED\n  SUPERSEDED\n}
-enum ImportStatus {\n  RECEIVED\n  PARSING\n  VALIDATING\n  NEEDS_REVIEW\n  READY_TO_COMMIT\n  COMMITTED\n  FAILED\n  REJECTED\n}
-enum IssueSeverity {\n  INFO\n  WARNING\n  ERROR\n}
-enum IssueStatus {\n  OPEN\n  RESOLVED\n  WAIVED\n}
-enum ReviewDecision {\n  APPROVED\n  RETURNED\n  REJECTED\n}
-enum PublicationStatus {\n  DRAFT\n  APPROVED\n  PUBLISHED\n  SUPERSEDED\n  WITHDRAWN\n}
+enum AccountStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  PENDING
+}
+enum MembershipScope {
+  PLATFORM
+  COUNCIL
+  SCHOOL
+}
+enum MembershipStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+  REVOKED
+  EXPIRED
+}
+enum OverrideEffect {
+  ALLOW
+  DENY
+}
+enum SchoolType {
+  PUBLIC
+  PRIVATE
+}
+enum GeographyLevel {
+  REGION
+  COUNTY
+  SUBCOUNTY
+  ZONE
+  CLUSTER
+}
+enum AssessmentStatus {
+  DRAFT
+  CONFIGURED
+  OPEN
+  CLOSED_TO_SUBMISSIONS
+  UNDER_REVIEW
+  APPROVED
+  PUBLISHED
+  ARCHIVED
+}
+enum ParticipationStatus {
+  INVITED
+  ACCEPTED
+  DECLINED
+  ACTIVE
+  WITHDRAWN
+}
+enum MarkState {
+  RECORDED
+  MISSING
+  EXEMPT
+  NOT_ASSESSED
+  INVALID
+}
+enum SubmissionStatus {
+  DRAFT
+  SUBMITTED
+  RETURNED
+  VERIFIED
+  REJECTED
+  ACCEPTED
+}
+enum RevisionStatus {
+  DRAFT
+  SUBMITTED
+  SUPERSEDED
+}
+enum ImportStatus {
+  RECEIVED
+  PARSING
+  VALIDATING
+  NEEDS_REVIEW
+  READY_TO_COMMIT
+  COMMITTED
+  FAILED
+  REJECTED
+}
+enum IssueSeverity {
+  INFO
+  WARNING
+  ERROR
+}
+enum IssueStatus {
+  OPEN
+  RESOLVED
+  WAIVED
+}
+enum ReviewDecision {
+  APPROVED
+  RETURNED
+  REJECTED
+}
+enum PublicationStatus {
+  DRAFT
+  APPROVED
+  PUBLISHED
+  SUPERSEDED
+  WITHDRAWN
+}
 
 model AppUser {
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -418,7 +504,8 @@ model StagedResult {
   sourceCellValueId String @map("source_cell_value_id") @db.Uuid
   markState MarkState @map("mark_state")
   numericMark Decimal? @map("numeric_mark") @db.Decimal(8,3)
-  batch ImportBatch @relation(fields:[importBatchId], references:[id], onDelete:Restrict)\n  sourceCell ImportCellValue @relation(fields:[sourceCellValueId], references:[id], onDelete:Restrict)
+  batch ImportBatch @relation(fields:[importBatchId], references:[id], onDelete:Restrict)
+  sourceCell ImportCellValue @relation(fields:[sourceCellValueId], references:[id], onDelete:Restrict)
   learningArea AssessmentLearningArea @relation(fields:[assessmentLearningAreaId], references:[id], onDelete:Restrict)
   @@unique([stagedCandidateId,assessmentLearningAreaId])
   @@index([importBatchId])
