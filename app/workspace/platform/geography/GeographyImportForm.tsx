@@ -23,7 +23,7 @@ export function GeographyImportForm() {
     setPreview(null);
     if (!file) return;
     if (!file.name.toLowerCase().endsWith(".csv") || file.size === 0 || file.size > 2 * 1024 * 1024) {
-      setPreview({ rowCount: 0, schoolCount: 0, sourceVersion: "", nodeCounts: {}, rows: [], error: "Choose a non-empty CSV file no larger than 2 MiB." });
+      setPreview({ rowCount: 0, schoolCount: 0, sourceVersion: "", nodeCounts: {}, rows: [], error: "Choose a non-empty CSV file no larger than 2 MiB and no more than 250 school rows." });
       return;
     }
     try {
@@ -48,7 +48,7 @@ export function GeographyImportForm() {
 
   return (
     <div className="admin-form-wrap">
-      <p className="form-help">Upload one row per active school. The importer matches school_code to the registered official code, validates all five hierarchy levels, and records effective dates. Existing assignments that overlap a later change are end-dated at the new valid_from date. The CSV is processed in memory and is not retained as an uploaded file.</p>
+      <p className="form-help">Upload one row per active school. The importer matches school_code to the registered official code, validates all five hierarchy levels, and records effective dates. Existing assignments that overlap a later change are end-dated at the new valid_from date. Each file is limited to 250 school rows. The CSV is processed in memory and is not retained as an uploaded file.</p>
       <p><a className="text-button" href="/templates/school-geography-import.csv" download>Download CSV template</a></p>
       <form action={formAction} className="admin-form">
         <label htmlFor="geographyCsv">Geography CSV file</label>
