@@ -108,7 +108,7 @@ export default async function SchoolWorkspacePage({
           </section>
           <section className="workspace-message workspace-message--subtle">
             <h2>Participation controls</h2>
-            <p>Only a school administrator with the appropriate school membership can respond. Responses are accepted only while the assessment remains CONFIGURED and before its scheduled opening time. Once a response is recorded, it cannot be changed through this workflow. This workspace does not yet provide learner selection, score entry or submission upload.</p>
+            <p>Only a school administrator with the appropriate school membership can respond. Responses are accepted only while the assessment remains CONFIGURED and before its scheduled closing time. This allows schools to respond after the scheduled start if the council has not yet opened the assessment. Once a response is recorded, it cannot be changed through this workflow. This workspace does not yet provide learner selection, score entry or submission upload.</p>
           </section>
         </>
       )}
