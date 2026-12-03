@@ -7,7 +7,7 @@ export const GEOGRAPHY_IMPORT_HEADERS = [
 
 const REQUIRED_HEADERS = GEOGRAPHY_IMPORT_HEADERS.filter((header) => header !== "school_name" && header !== "valid_to");
 const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
-const MAX_IMPORT_ROWS = 1000;
+const MAX_IMPORT_ROWS = 250;
 
 export type GeographyImportRow = {
   rowNumber: number;
@@ -76,7 +76,7 @@ function parseRecords(input: string): { records: string[][]; error: string | nul
       record = [];
       field = "";
       closedQuote = false;
-      if (records.length > MAX_IMPORT_ROWS + 1) return { records: [], error: "The CSV exceeds the 1,000-row import limit." };
+      if (records.length > MAX_IMPORT_ROWS + 1) return { records: [], error: "The CSV exceeds the 250-school import limit." };
     } else {
       if (closedQuote && (character === " " || character === "\t")) continue;
       if (character === '"') return { records: [], error: "A quote appears inside an unquoted CSV field." };
