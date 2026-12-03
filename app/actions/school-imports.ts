@@ -418,9 +418,20 @@ export async function resolveSchoolWorkbookCandidate(formData: FormData): Promis
         });
         if (!candidate) return "candidate_unavailable";
         const alreadyMatched = await tx.stagedCandidate.findFirst({
-          where: { importBatchId: batchId, matchedLearnerId: candidate.learnerId, id: { not: staged.id }, identityStatus: "MATCHED" }
+          where: { importBatchId: batchId, matchedLearnerId: candidate.learnerId, id: { not: staged.id }, identityStatus: "MATCHED" },
+          include: { row: { include: { sheet: true } }, results: true }
         });
-        if (alreadyMatched) return "candidate_already_matched";
+        if (alreadyMatched) {
+          const isEmptyPlaceholder = alreadyMatched.row.rowKind === "MANUAL_MISSING_CANDIDATE" &&
+            alreadyMatched.results.every((item) => item.markState === "MISSING" && item.numericMark === null);
+          if (!isEmptyPlaceholder) return "candidate_already_matched";
+          const placeholderRef = rowReference(alreadyMatched.row.sheet.sheetIndex, alreadyMatched.row.rowNumber);
+          await tx.stagedCandidate.update({ where: { id: alreadyMatched.id }, data: { matchedLearnerId: null, identityStatus: "IGNORED_DUPLICATE" } });
+          await tx.validationIssue.updateMany({
+            where: { importBatchId: batchId, importRowReference: placeholderRef, status: "OPEN" },
+            data: { status: "RESOLVED", resolution: "The source workbook row was matched to this selected learner; the empty placeholder was retired.", resolvedBy: access.actorId, resolvedAt: new Date() }
+          });
+        }
         await tx.stagedCandidate.update({ where: { id: staged.id }, data: { matchedLearnerId: candidate.learnerId, identityStatus: "MATCHED" } });
       }
       const ref = rowReference(staged.row.sheet.sheetIndex, staged.row.rowNumber);
