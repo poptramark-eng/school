@@ -6,6 +6,7 @@ import { selectLearnerForAssessment } from "@/app/actions/school-learners";
 import { saveSchoolAssessmentResult } from "@/app/actions/school-results";
 import { startSchoolSubmissionCorrection, submitSchoolAssessment } from "@/app/actions/school-submission";
 import { getSchoolAssessmentWorkspace } from "@/lib/schools/assessment-workspace";
+import { SchoolWorkbookUpload } from "./SchoolWorkbookUpload";
 
 export const metadata: Metadata = { title: "Assessment learner selection and results" };
 
@@ -185,6 +186,26 @@ export default async function SchoolAssessmentPage({
             )}
             {result.submission ? <p className="workspace-message workspace-message--subtle">Submission status: {result.submission.status.toLowerCase()}. Revision status: {(result.submission.revisionStatus ?? "unavailable").toLowerCase()}. Saving marks does not submit the school&apos;s results or release them to the council.</p> : null}
           </section>
+          <section className="workspace-section workspace-section--spaced" aria-labelledby="workbook-import-title">
+            <div className="section-heading"><h2 id="workbook-import-title">Excel workbook import</h2><p>{result.imports.length} recent batches</p></div>
+            {result.canImportResults ? (
+              <>
+                <p className="field-hint">Upload a school workbook, preview its worksheets, map learner identifiers and configured learning areas, then correct staged rows before committing to the draft revision.</p>
+                <SchoolWorkbookUpload schoolId={schoolId} assessmentId={assessmentId} />
+              </>
+            ) : (
+              <p className="empty-state">Workbook import is available while the assessment is open, candidates are selected, and the school draft has no manually entered results. This prevents an import from silently overwriting existing draft marks.</p>
+            )}
+            {result.imports.length ? (
+              <div className="table-scroll"><table><thead><tr><th>Workbook</th><th>Status</th><th>Uploaded</th><th>Action</th></tr></thead>
+                <tbody>{result.imports.map((item) => (
+                  <tr key={item.id}><th scope="row">{item.originalName}</th><td>{item.status.toLowerCase().replaceAll("_", " ")}</td><td>{formatDate(item.createdAt)}</td>
+                    <td><Link href={"/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "/imports/" + item.id}>Open import</Link></td></tr>
+                ))}</tbody>
+              </table></div>
+            ) : <p className="empty-state">No workbook imports have been uploaded for this assessment.</p>}
+          </section>
+
           <section className="workspace-section workspace-section--spaced" aria-labelledby="submit-results-title">
             <div className="section-heading"><h2 id="submit-results-title">School submission</h2><p>{result.submission ? "Revision " + (result.submission.revisionNumber ?? "—") : "Not started"}</p></div>
             {result.canSubmitResults ? (
