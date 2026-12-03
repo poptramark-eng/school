@@ -109,3 +109,24 @@ test("resolves an active school membership independently", () => {
   assert.ok(context);
   assert.equal(context.scope.type, "SCHOOL");
 });
+
+
+test("resolves platform membership separately from organisation memberships", () => {
+  const platformMembership = membership({
+    scope: "PLATFORM",
+    councilId: null,
+    schoolId: null,
+    council: null,
+    school: null,
+    roles: [{ permissions: [{ code: "platform.workspace.read" }] }]
+  });
+  const context = resolveAccessContext(
+    user({ memberships: [platformMembership] }),
+    { type: "PLATFORM" },
+    now
+  );
+  assert.ok(context);
+  assert.equal(context.scope.type, "PLATFORM");
+  assert.equal(hasPermission(context, "platform.workspace.read"), true);
+  assert.equal(resolveAccessContext(user(), { type: "PLATFORM" }, now), null);
+});
