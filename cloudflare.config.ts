@@ -2,7 +2,7 @@ import { bindings, defineConfig, defineWorker } from "cf/config";
 
 export default defineConfig({
   worker: defineWorker({
-    name: "softflix-assessment",
+    name: "school",
     entrypoint: "vinext/server/fetch-handler",
     compatibilityDate: "2026-12-03",
     compatibilityFlags: ["nodejs_compat"],
