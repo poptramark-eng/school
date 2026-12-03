@@ -114,7 +114,7 @@ The council reporting workspace creates an immutable, auditable preview from sch
 
 - The assessment must be `CLOSED_TO_SUBMISSIONS` before a new preview can be generated.
 - Required schools without an accepted current revision are listed as outstanding. The preview is labelled `PREVIEW_INCOMPLETE` while any required school is outstanding; otherwise it is `PREVIEW_COMPLETE`. Both statuses are previews, not approvals or publications.
-- Candidate totals are calculated from recorded numeric marks. Incomplete candidates have no complete total or rank; a partial recorded total is separately labelled for review.
+- Candidate totals are calculated from recorded numeric marks in required learning areas; optional areas remain visible in subject analysis but do not change the comparable required-area total. Incomplete candidates have no complete total or rank; a partial recorded total is separately labelled for review.
 - A candidate is complete when every required learning area is RECORDED, EXEMPT or NOT_ASSESSED. Candidate ranking is more restrictive: every required area must be RECORDED so totals are comparable. Rankings are per grade, descending, using standard competition ties (1, 1, 3).
 - Learning-area means use RECORDED marks only. Recorded, exempt, not-assessed, missing and invalid counts remain separate; zero is a valid recorded mark.
 - Grade and school summaries use complete-candidate totals and disclose the denominator. The snapshot manifest identifies exact accepted submission revisions, calculation/report/ranking versions, coverage and exclusions. A SHA-256 hash identifies the candidate and aggregate snapshot.
