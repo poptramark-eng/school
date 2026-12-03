@@ -76,7 +76,7 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
                         select: {
                           candidate: {
                             select: {
-                              id: true, assessmentGradeId: true, learnerNameSnapshot: true, schoolNameSnapshot: true, candidateNumber: true,
+                              id: true, learnerId: true, assessmentGradeId: true, learnerNameSnapshot: true, schoolNameSnapshot: true, candidateNumber: true,
                               grade: { select: { id: true, gradeCode: true, gradeLabel: true, areas: { where: { status: "ACTIVE" }, orderBy: { displayOrder: "asc" }, select: { id: true, code: true, name: true, required: true, maxMark: true } } } }
                             }
                           },
