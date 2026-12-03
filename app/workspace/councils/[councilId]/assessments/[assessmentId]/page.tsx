@@ -40,7 +40,8 @@ const messages: Record<string, string> = {
   submission_not_verified: "Only a verified submission can be accepted.",
   assessment_not_returnable: "A submission can be returned for correction only while the assessment is OPEN and before its closing time.",
   invalid_return_reason: "Enter a return reason between 10 and 500 characters.",
-  review_failed: "The council review action could not be completed. No success was recorded; try again."
+  review_failed: "The council review action could not be completed. No success was recorded; try again.",
+  forbidden: "Your council membership does not permit submission review."
 };
 
 export default async function AssessmentConfigurationPage({
@@ -74,7 +75,8 @@ export default async function AssessmentConfigurationPage({
             </tbody></table></div>
           </section>
           {query.configured === "1" ? <p className="form-notice" role="status">Assessment configuration is complete. The assessment remains closed and has not been opened.</p> : null}
-          {query.opened === "1" ? <p className="form-notice" role="status">Assessment opened. The transition and readiness checks have been recorded in the council audit log.</p> : null}\n          {query.review === "success" ? <p className="form-notice" role="status">Council submission review action saved and audited.</p> : null}
+          {query.opened === "1" ? <p className="form-notice" role="status">Assessment opened. The transition and readiness checks have been recorded in the council audit log.</p> : null}
+          {query.review === "success" ? <p className="form-notice" role="status">Council submission review action saved and audited.</p> : null}
           {query.saved ? <p className="form-notice" role="status">{query.saved === "area" ? "Learning area saved." : query.saved === "window" ? "Assessment window saved." : query.saved === "unchanged" ? "No new school-grade selections were needed; existing selections remain unchanged." : "Participating school-grade selections saved."}</p> : null}
           {query.error && messages[query.error] ? <p className="form-alert" role="alert">{messages[query.error]}</p> : null}
           {result.assessment.status === "DRAFT" && result.canConfigure ? (
