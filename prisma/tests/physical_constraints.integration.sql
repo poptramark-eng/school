@@ -97,6 +97,7 @@ SELECT pg_temp.expect_rejected($q$UPDATE publication SET version=9 WHERE id='f40
 SELECT pg_temp.expect_rejected($q$DELETE FROM publication WHERE id='f4000000-0000-0000-0000-000000000001'$q$,'published publication delete');
 UPDATE publication SET status='SUPERSEDED'
 WHERE id='f4000000-0000-0000-0000-000000000001';
+SELECT pg_temp.expect_rejected($q$INSERT INTO publication(id,published_snapshot_id,status,version,published_by,published_at,supersedes_publication_id) VALUES ('f4000000-0000-0000-0000-000000000003','f2000000-0000-0000-0000-000000000002','PUBLISHED',3,gen_random_uuid(),now(),'f4000000-0000-0000-0000-000000000001')$q$,'publication version must be sequential');
 INSERT INTO publication(id,published_snapshot_id,status,version,published_by,published_at,supersedes_publication_id)
 VALUES ('f4000000-0000-0000-0000-000000000002','f2000000-0000-0000-0000-000000000002','PUBLISHED',2,gen_random_uuid(),now(),'f4000000-0000-0000-0000-000000000001');
 
