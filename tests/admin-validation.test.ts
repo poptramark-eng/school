@@ -24,3 +24,25 @@ test("normalises name and email", () => {
   assert.equal(parsed?.displayName, "Jane Doe");
   assert.equal(parsed?.email, "jane@example.org");
 });
+
+import { parseSchoolAdminProvisionInput } from "../lib/admin/validation.ts";
+
+const validSchool = {
+  authUserId: "550e8400-e29b-41d4-a716-446655440000",
+  displayName: "A School Administrator",
+  email: "schooladmin@example.org",
+  schoolId: "550e8400-e29b-41d4-a716-446655440002",
+  reason: "Approved appointment as the initial school administrator"
+};
+
+test("accepts and normalises a valid school administrator assignment", () => {
+  const parsed = parseSchoolAdminProvisionInput({ ...validSchool, displayName: "  School   Admin ", email: " ADMIN@EXAMPLE.ORG " });
+  assert.equal(parsed?.displayName, "School Admin");
+  assert.equal(parsed?.email, "admin@example.org");
+  assert.equal(parsed?.schoolId, validSchool.schoolId);
+});
+
+test("rejects invalid school administrator identifiers and reasons", () => {
+  assert.equal(parseSchoolAdminProvisionInput({ ...validSchool, schoolId: "invalid" }), null);
+  assert.equal(parseSchoolAdminProvisionInput({ ...validSchool, reason: "short" }), null);
+});
