@@ -45,7 +45,7 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
           },
           participations: {
             select: {
-              id: true, status: true, requiredSubmission: true,
+              id: true, status: true, requiredSubmission: true, geographySnapshot: true,
               councilSchool: { select: { schoolId: true, school: { select: { name: true } } } },
               submission: {
                 select: {
@@ -114,6 +114,7 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
             schoolName: candidate.schoolNameSnapshot || participation.councilSchool.school.name,
             learnerName: candidate.learnerNameSnapshot,
             candidateNumber: candidate.candidateNumber,
+            geographySnapshot: participation.geographySnapshot as Record<string, unknown> | null,
             areas: candidate.grade.areas.map((area) => {
               const saved = result.learningAreaResults.find((item) => item.assessmentLearningAreaId === area.id);
               return {
@@ -217,10 +218,22 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
         assessmentId, councilId, assessmentTitle: assessment.title, periodLabel: assessment.periodLabel,
         generatedAt: generatedAt.toISOString(),
         snapshotHashVersion: 2,
+        geographySnapshotSchemaVersion: 1,
+        geographyCapturePoint: "ASSESSMENT_OPENED",
         reportDefinition: { id: reportDefinition.id, type: reportType, version: reportDefinition.version, templateVersion: reportDefinition.templateVersion },
         calculationVersions,
         rankingDefinition: { id: rankingDefinition.id, version: rankingDefinition.version, scope: "COUNCIL_GRADE", tieMethod: rankingDefinition.tieMethod },
         sourceRevisions,
+        participationGeographySnapshots: assessment.participations
+          .filter((participation) => participation.status === "ACCEPTED" || participation.status === "ACTIVE")
+          .sort((a, b) => a.councilSchool.schoolId.localeCompare(b.councilSchool.schoolId))
+          .map((participation) => ({
+            participationId: participation.id,
+            schoolId: participation.councilSchool.schoolId,
+            schoolName: participation.councilSchool.school.name,
+            participationStatus: participation.status,
+            geographySnapshot: participation.geographySnapshot
+          })),
         requiredSchoolCount: requiredParticipations.length,
         acceptedRequiredSchoolCount,
         outstandingRequiredSchools: requiredParticipations.filter((participation) =>

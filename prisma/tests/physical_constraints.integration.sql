@@ -110,4 +110,58 @@ UPDATE report_run SET status='PUBLISHED' WHERE id='f1000000-0000-0000-0000-00000
 SELECT pg_temp.expect_rejected($q$UPDATE report_run SET source_manifest='{"tampered":true}' WHERE id='f1000000-0000-0000-0000-000000000002'$q$,'published report manifest update');
 SELECT pg_temp.expect_rejected($q$INSERT INTO report_artifact(report_run_id,format,storage_key,sha256) VALUES ('f1000000-0000-0000-0000-000000000002','PDF','reports/test.pdf',repeat('c',64))$q$,'published report artifact insert');
 
+
+-- Assessment-time geography snapshots are required for accepted participants before opening.
+SELECT pg_temp.expect_rejected(
+  $q$UPDATE assessment_school SET geography_snapshot='{"schemaVersion":1,"status":"COMPLETE"}'::jsonb WHERE id='60000000-0000-0000-0000-000000000001'$q$,
+  'geography snapshot cannot be written while assessment is DRAFT'
+);
+UPDATE assessment SET status='CONFIGURED' WHERE id='40000000-0000-0000-0000-000000000001';
+INSERT INTO school_geography(id,school_id,geography_node_id,level,valid_from,valid_to)
+VALUES ('12000000-0000-0000-0000-000000000003','20000000-0000-0000-0000-000000000001','11000000-0000-0000-0000-000000000001','REGION',now() - interval '1 day',NULL);
+SELECT pg_temp.expect_rejected(
+  $q$UPDATE assessment SET status='OPEN' WHERE id='40000000-0000-0000-0000-000000000001'$q$,
+  'assessment cannot open while an accepted participation lacks a geography snapshot'
+);
+UPDATE assessment_school
+SET geography_snapshot='{"schemaVersion":1,"status":"COMPLETE","levels":{"REGION":{"nodeId":"11000000-0000-0000-0000-000000000001","name":"Region"}}}'::jsonb
+WHERE id='60000000-0000-0000-0000-000000000001';
+UPDATE assessment_school
+SET geography_snapshot='{"schemaVersion":1,"status":"UNASSIGNED","levels":{}}'::jsonb
+WHERE id='60000000-0000-0000-0000-000000000003';
+SELECT pg_temp.expect_rejected(
+  $q$UPDATE assessment_school SET geography_snapshot='{"schemaVersion":1,"status":"INVALID"}'::jsonb WHERE id='60000000-0000-0000-0000-000000000001'$q$,
+  'geography snapshot is append-only even before assessment opens'
+);
+UPDATE assessment SET status='OPEN' WHERE id='40000000-0000-0000-0000-000000000001';
+SELECT pg_temp.expect_rejected(
+  $q$UPDATE assessment_school SET geography_snapshot=NULL WHERE id='60000000-0000-0000-0000-000000000001'$q$,
+  'geography snapshot cannot be cleared after opening'
+);
+SELECT pg_temp.expect_rejected(
+  $q$UPDATE assessment_school SET geography_snapshot='{"schemaVersion":1,"status":"COMPLETE"}'::jsonb WHERE id='60000000-0000-0000-0000-000000000001'$q$,
+  'geography snapshot cannot be rewritten after opening'
+);
+SELECT pg_temp.expect_rejected(
+  $q$DELETE FROM assessment_school WHERE id='60000000-0000-0000-0000-000000000003'$q$,
+  'assessment participation cannot be deleted after opening'
+);
+DELETE FROM school_geography WHERE id='12000000-0000-0000-0000-000000000003';
+INSERT INTO school (id,name,school_type) VALUES
+ ('20000000-0000-0000-0000-000000000003','School C','PUBLIC');
+INSERT INTO council_school (id,council_id,school_id) VALUES
+ ('30000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000003');
+SELECT pg_temp.expect_rejected(
+  $q$INSERT INTO assessment_school(id,assessment_id,council_id,council_school_id,status) VALUES ('60000000-0000-0000-0000-000000000005','40000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000004','ACCEPTED')$q$,
+  'participations cannot be added after assessment opens'
+);
+DO $geo_snapshot_test$
+BEGIN
+  IF (SELECT geography_snapshot->'levels'->'REGION'->>'nodeId'
+      FROM assessment_school WHERE id='60000000-0000-0000-0000-000000000001')
+     <> '11000000-0000-0000-0000-000000000001' THEN
+    RAISE EXCEPTION 'Assessment geography snapshot changed after source assignment deletion';
+  END IF;
+END $geo_snapshot_test$;
+
 COMMIT;

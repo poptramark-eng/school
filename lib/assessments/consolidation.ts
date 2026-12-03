@@ -20,6 +20,7 @@ export type ConsolidationCandidateInput = {
   schoolName: string;
   learnerName: string;
   candidateNumber: string | null;
+  geographySnapshot?: Record<string, unknown> | null;
   areas: ConsolidationAreaInput[];
 };
 
@@ -135,6 +136,7 @@ export function buildConsolidationSnapshot(input: {
         learnerName: candidate.learnerName,
         schoolId: candidate.schoolId,
         schoolName: candidate.schoolName,
+        geographySnapshot: candidate.geographySnapshot ?? null,
         gradeId: candidate.gradeId,
         gradeCode: candidate.gradeCode,
         gradeLabel: candidate.gradeLabel,

@@ -100,3 +100,23 @@ test("excludes optional learning areas from comparable required-area totals", ()
   assert.equal(result.rows[1].total, "80.000");
   assert.deepEqual(result.rows.map((row) => row.rankValues.rank), [1, 1]);
 });
+
+test("preserves the assessment-time geography snapshot in each candidate result snapshot", () => {
+  const geographySnapshot = {
+    schemaVersion: 1,
+    status: "COMPLETE",
+    levels: {
+      REGION: { nodeId: "region-1", name: "Region One" },
+      COUNTY: { nodeId: "county-1", name: "County One" },
+      SUBCOUNTY: { nodeId: "subcounty-1", name: "Subcounty One" },
+      ZONE: { nodeId: "zone-1", name: "Zone One" },
+      CLUSTER: { nodeId: "cluster-1", name: "Cluster One" }
+    }
+  };
+  const result = buildConsolidationSnapshot({
+    candidates: [candidate("a", "90", { geographySnapshot })],
+    requiredSchoolCount: 1,
+    acceptedRequiredSchoolCount: 1
+  });
+  assert.deepEqual(result.rows[0].resultSnapshot.geographySnapshot, geographySnapshot);
+});

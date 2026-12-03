@@ -354,6 +354,7 @@ model AssessmentSchool {
   invitedAt DateTime? @map("invited_at") @db.Timestamptz(6)
   acceptedAt DateTime? @map("accepted_at") @db.Timestamptz(6)
   requiredSubmission Boolean @default(true) @map("required_submission")
+  geographySnapshot Json? @map("geography_snapshot")
   assessment Assessment @relation(fields:[assessmentId,councilId], references:[id,councilId], onDelete:Restrict)
   councilSchool CouncilSchool @relation(fields:[councilSchoolId,councilId], references:[id,councilId], onDelete:Restrict)
   grades AssessmentSchoolGrade[]
