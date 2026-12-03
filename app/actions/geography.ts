@@ -11,7 +11,7 @@ import { planGeographyAssignment } from "@/lib/geography/assignment-plan";
 import type { GeographyImportActionState } from "@/lib/geography/import-state";
 import type { Prisma } from "@/generated/prisma/client";
 
-const MAX_FILE_BYTES = 2 * 1024 * 1024;
+const MAX_FILE_BYTES = 1 * 1024 * 1024;
 
 class GeographyImportFailure extends Error {
   constructor(readonly issues: GeographyImportIssue[]) {
@@ -43,7 +43,7 @@ export async function importSchoolGeography(
 ): Promise<GeographyImportActionState> {
   const file = formData.get("file");
   if (!(file instanceof File) || !file.name.toLowerCase().endsWith(".csv") || file.size === 0 || file.size > MAX_FILE_BYTES) {
-    return { status: "error", message: "Choose a non-empty CSV file no larger than 2 MiB.", issues: [], summary: null };
+    return { status: "error", message: "Choose a non-empty CSV file no larger than 1 MiB.", issues: [], summary: null };
   }
 
   let parsed;
