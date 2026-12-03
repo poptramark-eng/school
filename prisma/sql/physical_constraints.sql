@@ -65,13 +65,8 @@ ALTER TABLE snapshot_aggregate
   ADD CONSTRAINT snapshot_aggregate_denominator_ck CHECK (denominator IS NULL OR denominator >= 0);
 
 
--- Candidate grade must be among the grades selected for its school participation.
-ALTER TABLE assessment_candidate
-  ADD CONSTRAINT assessment_candidate_school_grade_fk
-  FOREIGN KEY (assessment_school_id, assessment_grade_id)
-  REFERENCES assessment_school_grade (assessment_school_id, assessment_grade_id)
-  ON DELETE RESTRICT;
-
+-- Candidate-to-selected-school-grade and staged-candidate-to-import-batch
+-- composite foreign keys are represented directly in prisma/schema.prisma.
 -- A candidate result must belong to the same school participation as the
 -- submission revision's owning submission. This cross-table invariant cannot
 -- be expressed as a simple foreign key in the current normalized shape.
