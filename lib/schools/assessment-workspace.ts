@@ -10,7 +10,11 @@ function nairobiToday(): Date {
 }
 
 export type SchoolAssessmentWorkspace =
-  | { kind: "unauthenticated" | "profile_missing" | "forbidden" | "not_found" | "unavailable" }
+  | { kind: "unauthenticated" }
+  | { kind: "profile_missing" }
+  | { kind: "forbidden" }
+  | { kind: "not_found" }
+  | { kind: "unavailable" }
   | {
       kind: "ready";
       actorName: string;
