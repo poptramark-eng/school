@@ -12,7 +12,6 @@ export type AssessmentOpenBlocker =
   | "outside_window"
   | "no_required_schools"
   | "inactive_affiliation"
-  | "school_declined"
   | "schools_pending"
   | "missing_learning_areas"
   | "incomplete_grade_coverage";
