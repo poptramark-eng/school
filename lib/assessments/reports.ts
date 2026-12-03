@@ -37,7 +37,7 @@ export type CouncilConsolidationWorkspace =
   | { kind: "unauthenticated" | "profile_missing" | "forbidden" | "not_found" | "unavailable" }
   | {
       kind: "ready";
-      council: { id: string; name: string };
+      council: { id: string; name: string; timezone: string };
       assessment: { id: string; title: string; periodLabel: string; status: string };
       runs: Array<{ id: string; status: string; startedAt: Date | null; populationCount: number | null; snapshotHash: string | null }>;
       selectedRun: SelectedCouncilReportRun | null;
@@ -74,7 +74,7 @@ export async function getCouncilConsolidationWorkspace(
 
     const assessment = await prisma.assessment.findFirst({
       where: { id: assessmentId, councilId, council: { status: "ACTIVE" } },
-      select: { id: true, title: true, periodLabel: true, status: true, council: { select: { id: true, name: true } } }
+      select: { id: true, title: true, periodLabel: true, status: true, council: { select: { id: true, name: true, timezone: true } } }
     });
     if (!assessment) return { kind: "not_found" };
 
