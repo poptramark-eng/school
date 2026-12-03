@@ -136,3 +136,13 @@ tbody tr:last-child th,tbody tr:last-child td { border-bottom:0; }
   .inline-admin-form button { width:100%; }
   .school-grade-fieldset .grade-options { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+
+
+/* School assessment invitation decisions */
+.invitation-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-width:150px; }
+.invitation-actions form { margin:0; }
+.invitation-actions .primary-button,
+.invitation-actions .secondary-button { min-height:36px; padding:7px 12px; font-size:12px; }
+@media (max-width:640px) {
+  .invitation-actions { min-width:0; }
+}
