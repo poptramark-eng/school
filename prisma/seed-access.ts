@@ -18,6 +18,8 @@ const permissions = [
   { code: "council.assessments.open", description: "Open a configured assessment after its scheduled start and school participation acceptance." },
   { code: "council.assessments.close", description: "Close an open assessment to further school submissions after its scheduled closing time." },
   { code: "council.reports.consolidate", description: "Generate and view council assessment consolidation previews from accepted school revisions." },
+  { code: "council.reports.approve", description: "Submit consolidation reports for review and independently approve, return or reject report runs within the assigned council." },
+  { code: "council.reports.publish", description: "Publish approved council reports and supersede an existing publication with a corrected version." },
   { code: "council.assessments.submissions.review", description: "Verify, return or accept school submissions within the assigned council." },
   { code: "school.workspace.read", description: "View the school workspace and its assessment participation." },
   { code: "school.assessments.respond", description: "Accept or decline configured assessment invitations for the assigned school." },
@@ -31,7 +33,7 @@ const permissions = [
 ] as const;
 
 const roles = [
-  { code: "COUNCIL_ADMIN", name: "Council Administrator", description: "Can administer council workspaces, create and configure draft assessments, and open assessments after readiness checks.", permissionCodes: ["council.workspace.read", "council.assessments.create", "council.assessments.configure", "council.assessments.open", "council.assessments.close", "council.reports.consolidate", "council.assessments.submissions.review"] },
+  { code: "COUNCIL_ADMIN", name: "Council Administrator", description: "Can administer council workspaces, create and configure draft assessments, and open assessments after readiness checks.", permissionCodes: ["council.workspace.read", "council.assessments.create", "council.assessments.configure", "council.assessments.open", "council.assessments.close", "council.reports.consolidate", "council.reports.approve", "council.reports.publish", "council.assessments.submissions.review"] },
   { code: "PLATFORM_ADMIN", name: "Platform Administrator", description: "Can access platform administration and provision organisation administrator memberships.", permissionCodes: ["platform.workspace.read", "platform.users.provision"] },
   { code: "SCHOOL_ADMIN", name: "School Administrator", description: "Can manage the school learner register, respond to assessment invitations, select candidates and enter draft results.", permissionCodes: ["school.workspace.read", "school.assessments.respond", "school.learners.manage", "school.assessments.candidates.manage", "school.assessments.results.enter", "school.assessments.results.import", "school.assessments.submit"] }
 ] as const;

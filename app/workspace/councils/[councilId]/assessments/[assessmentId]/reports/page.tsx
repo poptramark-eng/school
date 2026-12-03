@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
 import { createCouncilConsolidationPreview } from "@/app/actions/council-consolidation";
+import { decideCouncilReportReview, publishCouncilReport, submitCouncilReportForReview } from "@/app/actions/council-report-publication";
 import { getCouncilConsolidationWorkspace, type CouncilReportAggregate } from "@/lib/assessments/reports";
 
 export const metadata: Metadata = { title: "Council consolidation and reports" };
@@ -16,7 +17,31 @@ const messages: Record<string, string> = {
   report_definition_conflict: "The existing report definition differs from this calculation version. No preview was created.",
   calculation_definition_conflict: "The assessment has a different calculation definition. No preview was created.",
   ranking_definition_conflict: "The assessment has a different ranking definition. No preview was created.",
-  preview_failed: "The consolidation preview could not be generated. No success was recorded."
+  preview_failed: "The consolidation preview could not be generated. No success was recorded.",
+  report_not_ready_for_review: "Only a complete, verified preview can be submitted for review.",
+  report_state_conflict: "The report changed while this action was being processed. Refresh and try again.",
+  report_not_awaiting_review: "This report is no longer awaiting a review decision.",
+  creator_cannot_approve: "The person who generated this report cannot approve it. Another council administrator must review it.",
+  reason_required: "A reason of at least five characters is required for a return or rejection.",
+  reason_too_long: "The reason must be no longer than 1,000 characters.",
+  supersession_reason_required: "A correction reason is required when superseding a published report.",
+  report_not_approved: "Only an independently approved report can be published.",
+  valid_independent_approval_missing: "A valid independent approval for this exact snapshot was not found.",
+  supersession_target_changed: "The current publication changed. Refresh the report history before publishing.",
+  supersession_target_not_current: "The selected publication is no longer the current version.",
+  publication_history_conflict: "More than one current publication exists. Publication is blocked for data integrity.",
+  report_already_released: "This report run has already been published and cannot be published again.",
+  supersession_conflict: "The current publication changed during this operation. Refresh the page and retry.",
+  snapshot_integrity_failed: "The stored report snapshot did not match its integrity hash. Publication is blocked.",
+  regenerate_preview: "This older preview uses a previous hash format. Generate a fresh preview before submitting it for review.",
+  assessment_not_found: "The assessment was not found in this council.",
+  invalid_decision: "The requested review decision is invalid.",
+  invalid_supersession_target: "The supersession reference is invalid.",
+  report_not_found: "The report run was not found.",
+  publication_failed: "The report could not be published. No publication was recorded.",
+  review_decision_failed: "The review decision could not be recorded.",
+  review_submission_failed: "The report could not be submitted for review.",
+  already_published: "This report has already been published."
 };
 
 function measure(aggregates: CouncilReportAggregate[], scope: string, key: string, code: string): string {
@@ -34,7 +59,7 @@ export default async function CouncilConsolidationPage({
   params, searchParams
 }: {
   params: Promise<{ councilId: string; assessmentId: string }>;
-  searchParams: Promise<{ run?: string; error?: string }>;
+  searchParams: Promise<{ run?: string; error?: string; notice?: string }>;
 }) {
   const [{ councilId, assessmentId }, query] = await Promise.all([params, searchParams]);
   const result = await getCouncilConsolidationWorkspace(councilId, assessmentId, query.run);
@@ -48,6 +73,7 @@ export default async function CouncilConsolidationPage({
 
   const run = result.selectedRun;
   const manifest = run?.sourceManifest ?? {};
+  const currentPublication = result.publications.find((item) => item.status === "PUBLISHED") ?? null;
   const outstanding = Array.isArray(manifest.outstandingRequiredSchools) ? manifest.outstandingRequiredSchools as Array<Record<string, unknown>> : [];
   const sources = Array.isArray(manifest.sourceRevisions) ? manifest.sourceRevisions as Array<Record<string, unknown>> : [];
   const grades = run?.aggregates.filter((item) => item.groupingKey.scope === "GRADE") ?? [];
@@ -72,17 +98,18 @@ export default async function CouncilConsolidationPage({
         <p className="intro">Reproducible candidate and school summaries calculated from explicitly accepted school revisions.</p>
       </section>
       {query.error && messages[query.error] ? <p className="form-alert" role="alert">{messages[query.error]}</p> : null}
+      {query.notice ? <p className="form-notice" role="status">{query.notice.replaceAll("_", " ")}</p> : null}
       <section className="workspace-section" aria-labelledby="status-title">
         <div className="section-heading"><h2 id="status-title">Consolidation status</h2><span className="status-pill">{result.assessment.status.toLowerCase().replaceAll("_", " ")}</span></div>
         <div className="admin-form-wrap">
           <p className="form-help">A preview is not an approval or publication. It uses only school submissions explicitly accepted by the council. Required schools without accepted revisions are listed as outstanding and keep the preview provisional.</p>
-          {result.assessment.status === "CLOSED_TO_SUBMISSIONS" ? (
+          {result.canConsolidate && result.assessment.status === "CLOSED_TO_SUBMISSIONS" ? (
             <form action={createCouncilConsolidationPreview}>
               <input type="hidden" name="councilId" value={councilId} />
               <input type="hidden" name="assessmentId" value={assessmentId} />
               <button className="primary-button" type="submit">Generate consolidation preview</button>
             </form>
-          ) : <p className="empty-state">The assessment must be closed to submissions before a new consolidation preview can be generated.</p>}
+          ) : result.canConsolidate ? <p className="empty-state">The assessment must be closed to submissions before a new consolidation preview can be generated.</p> : <p className="form-help">Your current council role can review or publish reports but cannot generate a new consolidation preview.</p>}
         </div>
       </section>
 
@@ -94,6 +121,21 @@ export default async function CouncilConsolidationPage({
           </tbody></table></div>
         </section>
       ) : <p className="empty-state">No consolidation previews have been generated for this assessment.</p>}
+
+      {result.publications.length ? (
+        <section className="workspace-section workspace-section--spaced" aria-labelledby="publication-history-title">
+          <div className="section-heading"><h2 id="publication-history-title">Publication history</h2><p>Official, versioned council reports</p></div>
+          <div className="table-scroll"><table><thead><tr><th scope="col">Version</th><th scope="col">Status</th><th scope="col">Published</th><th scope="col">Report run</th><th scope="col">Supersedes</th><th scope="col">Reason</th><th scope="col">Snapshot</th></tr></thead><tbody>
+            {result.publications.map((item) => <tr key={item.id}>
+              <th scope="row">v{item.version}</th><td>{item.status.toLowerCase().replaceAll("_", " ")}</td>
+              <td>{displayDate(item.publishedAt, result.council.timezone)}</td>
+              <td><Link className="table-link" href={`?run=${item.reportRunId}`}>{item.reportRunId.slice(0, 8)}</Link></td>
+              <td>{item.supersedesPublicationId ? item.supersedesPublicationId.slice(0, 8) : "—"}</td>
+              <td>{item.reason ?? "—"}</td><td><code>{item.snapshotHash.slice(0, 12)}</code></td>
+            </tr>)}
+          </tbody></table></div>
+        </section>
+      ) : null}
 
       {run ? (
         <>
@@ -111,7 +153,96 @@ export default async function CouncilConsolidationPage({
               <tr><th scope="row">Rank eligible</th><td>{String(manifest.rankEligibleCount ?? "—")}</td></tr>
               <tr><th scope="row">Snapshot SHA-256</th><td><code>{run.snapshotHash}</code></td></tr>
             </tbody></table></div>
-            <p className="form-notice" role="status">This report run and its candidate snapshot are immutable. No Publication or PublicationApproval record was created.</p>
+            <p className="form-notice" role="status">The candidate snapshot is immutable. Review decisions bind to its verified SHA-256 hash.</p>
+          </section>
+
+          <section className="workspace-section workspace-section--spaced" aria-labelledby="report-lifecycle-title">
+            <div className="section-heading"><h2 id="report-lifecycle-title">Review and publication</h2><span className="status-pill">{run.status.replaceAll("_", " ").toLowerCase()}</span></div>
+            <div className="table-scroll"><table className="overview-table"><tbody>
+              <tr><th scope="row">Generated by</th><td><code>{run.requestedBy.slice(0, 8)}</code></td></tr>
+              <tr><th scope="row">Review decisions</th><td>{run.approvals.length.toLocaleString("en-KE")}</td></tr>
+              <tr><th scope="row">Current official version</th><td>{currentPublication ? `v${currentPublication.version}` : "Not yet published"}</td></tr>
+            </tbody></table></div>
+
+            {run.status === "PREVIEW_COMPLETE" && result.canApprove ? (
+              <form action={submitCouncilReportForReview} className="admin-form-wrap">
+                <input type="hidden" name="councilId" value={councilId} />
+                <input type="hidden" name="assessmentId" value={assessmentId} />
+                <input type="hidden" name="reportRunId" value={run.id} />
+                <p className="form-help">Submit this complete snapshot for independent review. The person who generated it cannot approve it.</p>
+                <button className="primary-button" type="submit">Submit for council review</button>
+              </form>
+            ) : null}
+
+            {run.status === "SUBMITTED_FOR_REVIEW" && run.canReviewSelectedRun ? (
+              <div className="admin-form-wrap">
+                <p className="form-help">Review the source coverage, candidate results and snapshot hash above before deciding. You did not generate this report.</p>
+                <form action={decideCouncilReportReview}>
+                  <input type="hidden" name="councilId" value={councilId} />
+                  <input type="hidden" name="assessmentId" value={assessmentId} />
+                  <input type="hidden" name="reportRunId" value={run.id} />
+                  <input type="hidden" name="decision" value="APPROVED" />
+                  <button className="primary-button" type="submit">Approve report</button>
+                </form>
+                <form action={decideCouncilReportReview} className="admin-form-wrap">
+                  <input type="hidden" name="councilId" value={councilId} />
+                  <input type="hidden" name="assessmentId" value={assessmentId} />
+                  <input type="hidden" name="reportRunId" value={run.id} />
+                  <input type="hidden" name="decision" value="RETURNED" />
+                  <label className="form-label" htmlFor="return-reason">Reason for returning</label>
+                  <textarea id="return-reason" name="reason" minLength={5} maxLength={1000} required rows={3} />
+                  <button className="secondary-button" type="submit">Return for correction</button>
+                </form>
+                <form action={decideCouncilReportReview} className="admin-form-wrap">
+                  <input type="hidden" name="councilId" value={councilId} />
+                  <input type="hidden" name="assessmentId" value={assessmentId} />
+                  <input type="hidden" name="reportRunId" value={run.id} />
+                  <input type="hidden" name="decision" value="REJECTED" />
+                  <label className="form-label" htmlFor="reject-reason">Reason for rejection</label>
+                  <textarea id="reject-reason" name="reason" minLength={5} maxLength={1000} required rows={3} />
+                  <button className="secondary-button" type="submit">Reject report</button>
+                </form>
+              </div>
+            ) : null}
+
+            {run.status === "SUBMITTED_FOR_REVIEW" && result.canApprove && !run.canReviewSelectedRun ? (
+              <p className="form-help">You generated this report. Another council administrator must make the approval decision.</p>
+            ) : null}
+
+            {run.status === "APPROVED" && result.canPublish ? (
+              <form action={publishCouncilReport} className="admin-form-wrap">
+                <input type="hidden" name="councilId" value={councilId} />
+                <input type="hidden" name="assessmentId" value={assessmentId} />
+                <input type="hidden" name="reportRunId" value={run.id} />
+                {currentPublication ? <input type="hidden" name="supersedesPublicationId" value={currentPublication.id} /> : null}
+                {currentPublication ? (
+                  <>
+                    <p className="form-help">Publishing this corrected report will replace current version v{currentPublication.version}. The previous version remains available as a superseded record.</p>
+                    <label className="form-label" htmlFor="supersession-reason">Correction and supersession reason</label>
+                    <textarea id="supersession-reason" name="reason" minLength={5} maxLength={1000} required rows={3} />
+                  </>
+                ) : (
+                  <>
+                    <p className="form-help">This will make the approved snapshot the official council report, version 1.</p>
+                    <label className="form-label" htmlFor="publication-reason">Publication note (optional)</label>
+                    <textarea id="publication-reason" name="reason" maxLength={1000} rows={2} />
+                  </>
+                )}
+                <button className="primary-button" type="submit">Publish official report</button>
+              </form>
+            ) : null}
+
+            {run.approvals.length ? (
+              <div className="table-scroll">
+                <h3>Review decision history</h3>
+                <table><thead><tr><th scope="col">Decision</th><th scope="col">Reviewer</th><th scope="col">Date</th><th scope="col">Reason</th><th scope="col">Snapshot hash</th></tr></thead><tbody>
+                  {run.approvals.map((approval) => <tr key={approval.id}>
+                    <th scope="row">{approval.decision.toLowerCase()}</th><td><code>{approval.approvedBy.slice(0, 8)}</code></td>
+                    <td>{displayDate(approval.approvedAt, result.council.timezone)}</td><td>{approval.reason ?? "—"}</td><td><code>{approval.sourceManifestHash.slice(0, 12)}</code></td>
+                  </tr>)}
+                </tbody></table>
+              </div>
+            ) : null}
           </section>
 
           {outstanding.length ? (
