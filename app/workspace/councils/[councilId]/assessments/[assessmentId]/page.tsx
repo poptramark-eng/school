@@ -32,7 +32,6 @@ const messages: Record<string, string> = {
   outside_window: "The assessment can only be opened during its scheduled window. It must have reached its opening time and remain before its closing time.",
   no_required_schools: "At least one required participating school is needed before opening.",
   inactive_affiliation: "A required participating school or its council affiliation is no longer active.",
-  school_declined: "A required school declined the invitation. Resolve its participation before opening the assessment.",
   schools_pending: "Every required school must accept its invitation before the assessment can be opened.",
   missing_learning_areas: "Every selected grade must have at least one active learning area.",
   incomplete_grade_coverage: "Every selected assessment grade must be covered by an accepted participating school.",
