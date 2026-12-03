@@ -251,3 +251,26 @@ Before the first migration:
 - A clean PostgreSQL 18.7 database can receive all migrations from zero.
 - Restore and migration recovery procedures are demonstrated before any production migration.
 - No production data, tables or schema are changed during design review.
+
+
+## 12. Executable Prisma and SQL implementation — 2026-12-03
+
+The physical proposal has now been translated into `prisma/schema.prisma` (54 Prisma models and 16 mapped PostgreSQL enums) and `prisma/sql/physical_constraints.sql` (PostgreSQL-specific CHECK constraints, validation triggers, overlap guards and immutability triggers).
+
+The schema includes identity/membership, councils/schools, geography, assessment/grade/learning-area configuration, learner/enrolment/candidates, import profiles and staging, submission revisions/results, verification, rubric/calculation/ranking/report definitions, snapshots, publication approvals and audit events.
+
+The schema enforces composite relationships for:
+- Assessment to its owning council.
+- Assessment participation to the council-school affiliation.
+- Participating school to configured assessment grades.
+- Candidate to its assessment, school participation and grade.
+- Candidate result to the candidate grade and learning-area result to that same grade.
+- Staged candidate to its import batch.
+
+Additional cross-row checks are handled in SQL, including result/submission participation consistency and configured maximum mark enforcement.
+
+**Validation:** GitHub Actions run [47109003760](https://github.com/poptramark-eng/school/actions/runs/47109003760) passed Prisma Client generation, security audit, lint, Worker binding type generation, TypeScript typecheck, tests and production build for schema commit `1739dde82f0cdff2c5a49783877c5426439d78dd`. A subsequent SQL cleanup removed a redundant FK that is already Prisma-managed. The SQL constraint script itself has not yet been executed against PostgreSQL.
+
+**Migration boundary:** `prisma/migrations/README.md` documents how to generate the baseline SQL with `prisma migrate diff`. No initial migration has been generated or applied. The SQL constraint file is a post-baseline layer, not a standalone initial migration. No database was modified.
+
+**Next gate:** generate and review the baseline migration; test baseline plus SQL constraints on a disposable PostgreSQL 18.7 instance; execute negative and concurrency tests; prove backup/restore before touching the existing Aiven database.
