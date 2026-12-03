@@ -28,7 +28,8 @@ export type SchoolAssessmentWorkspace =
       candidates: Array<{ id: string; learnerId: string; learnerName: string; gradeId: string; gradeLabel: string; streamName: string | null; completenessState: string | null; results: Array<{ id: string; areaId: string; markState: string; numericMark: string | null }> }>;
       submission: { id: string; status: string; revisionId: string | null; revisionNumber: number | null; revisionStatus: string | null; revisionReason: string | null } | null;
       canSelectCandidates: boolean;
-      canEnterResults: boolean;\n      canSubmitResults: boolean;
+      canEnterResults: boolean;
+      canSubmitResults: boolean;\n      canSubmitResults: boolean;
     };
 
 export async function getSchoolAssessmentWorkspace(schoolId: string, assessmentId: string): Promise<SchoolAssessmentWorkspace> {
@@ -77,7 +78,7 @@ export async function getSchoolAssessmentWorkspace(schoolId: string, assessmentI
             id: true, status: true, currentRevisionId: true,
             currentRevision: {
               select: {
-                id: true, revisionNumber: true, status: true, revisionReason: true,
+                id: true, revisionNumber: true, status: true, revisionReason: true, revisionReason: true,
                 candidateResults: {
                   select: {
                     id: true, assessmentCandidateId: true, completenessState: true,
@@ -111,7 +112,8 @@ export async function getSchoolAssessmentWorkspace(schoolId: string, assessmentI
       })
     ]);
 
-    const currentRevision = participation.submission?.currentRevision ?? null;\n    const candidateCount = await prisma.assessmentCandidate.count({ where: { assessmentSchoolId: participation.id } });
+    const currentRevision = participation.submission?.currentRevision ?? null;
+    const candidateCount = await prisma.assessmentCandidate.count({ where: { assessmentSchoolId: participation.id } });\n    const candidateCount = await prisma.assessmentCandidate.count({ where: { assessmentSchoolId: participation.id } });
     const resultsByCandidate = new Map((currentRevision?.candidateResults ?? []).map((item) => [item.assessmentCandidateId, item]));
     const selectedLearnerIds = new Set(candidateRows.map((item) => item.learnerId));
     const candidates = candidateRows.map((item) => {
@@ -128,9 +130,17 @@ export async function getSchoolAssessmentWorkspace(schoolId: string, assessmentI
     });
     const assessmentOpen = participation.assessment.status === "OPEN" && !!participation.assessment.closesAt && participation.assessment.closesAt > now;
     const canSelectCandidates = assessmentOpen && !participation.submission && hasPermission(context, "school.assessments.candidates.manage");
-    const canEnterResults = assessmentOpen && candidates.length > 0 &&
+    const correctionDraft = participation.submission?.status === "DRAFT" && currentRevision?.status === "DRAFT" && !!currentRevision.revisionReason;
+    const resultWindowAvailable = assessmentOpen || correctionDraft;
+    const canEnterResults = resultWindowAvailable && candidates.length > 0 &&
       hasPermission(context, "school.assessments.results.enter") &&
       (!participation.submission || (participation.submission.status === "DRAFT" && currentRevision?.status === "DRAFT"));
+    const submissionBlocker = currentRevision ? getSubmissionBlocker(candidateCount, currentRevision.candidateResults.map((candidate) => ({
+      completenessState: candidate.completenessState,
+      requiredMarkStates: candidate.learningAreaResults.filter((item) => item.learningArea.required && item.learningArea.status === "ACTIVE").map((item) => item.markState)
+    }))) : "NO_CANDIDATES";
+    const canSubmitResults = resultWindowAvailable && !!participation.submission && participation.submission.status === "DRAFT" && currentRevision?.status === "DRAFT" &&
+      hasPermission(context, "school.assessments.submit") && submissionBlocker === null;
 
     return {
       kind: "ready",
@@ -148,10 +158,11 @@ export async function getSchoolAssessmentWorkspace(schoolId: string, assessmentI
       submission: participation.submission ? {
         id: participation.submission.id, status: participation.submission.status,
         revisionId: currentRevision?.id ?? null, revisionNumber: currentRevision?.revisionNumber ?? null,
-        revisionStatus: currentRevision?.status ?? null
+        revisionStatus: currentRevision?.status ?? null, revisionReason: currentRevision?.revisionReason ?? null
       } : null,
       canSelectCandidates,
-      canEnterResults
+      canEnterResults,
+      canSubmitResults
     };
   } catch (error) {
     const value = error && typeof error === "object" ? error as { name?: unknown; code?: unknown } : {};
