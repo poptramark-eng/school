@@ -174,7 +174,8 @@ FOR EACH ROW EXECUTE FUNCTION prevent_school_enrolment_overlap();
 -- Submitted revisions and their result rows are immutable. Draft rows remain editable.
 CREATE OR REPLACE FUNCTION guard_submitted_revision_mutation()
 RETURNS trigger LANGUAGE plpgsql AS $$
-DECLARE revision_status revision_status;
+DECLARE revision_state revision_status;
+DECLARE revision_id uuid;
 BEGIN
   IF TG_TABLE_NAME = 'submission_revision' THEN
     IF TG_OP = 'DELETE' AND OLD.status <> 'DRAFT' THEN
@@ -184,9 +185,15 @@ BEGIN
       RAISE EXCEPTION 'Submitted revisions are immutable' USING ERRCODE = 'insufficient_privilege';
     END IF;
   ELSE
-    SELECT status INTO revision_status FROM submission_revision
-      WHERE id = COALESCE(OLD.submission_revision_id, NEW.submission_revision_id);
-    IF revision_status <> 'DRAFT' THEN
+    IF TG_TABLE_NAME = 'candidate_result' THEN
+      revision_id := COALESCE(OLD.submission_revision_id, NEW.submission_revision_id);
+    ELSE
+      SELECT submission_revision_id INTO revision_id
+        FROM candidate_result
+        WHERE id = COALESCE(OLD.candidate_result_id, NEW.candidate_result_id);
+    END IF;
+    SELECT status INTO revision_state FROM submission_revision WHERE id = revision_id;
+    IF revision_state IS DISTINCT FROM 'DRAFT'::revision_status THEN
       RAISE EXCEPTION 'Results in submitted revisions are immutable' USING ERRCODE = 'insufficient_privilege';
     END IF;
   END IF;
@@ -197,10 +204,10 @@ CREATE TRIGGER submission_revision_immutable_trg
 BEFORE UPDATE OR DELETE ON submission_revision
 FOR EACH ROW EXECUTE FUNCTION guard_submitted_revision_mutation();
 CREATE TRIGGER candidate_result_revision_guard_trg
-BEFORE UPDATE OR DELETE ON candidate_result
+BEFORE INSERT OR UPDATE OR DELETE ON candidate_result
 FOR EACH ROW EXECUTE FUNCTION guard_submitted_revision_mutation();
 CREATE TRIGGER learning_area_result_revision_guard_trg
-BEFORE UPDATE OR DELETE ON learning_area_result
+BEFORE INSERT OR UPDATE OR DELETE ON learning_area_result
 FOR EACH ROW EXECUTE FUNCTION guard_submitted_revision_mutation();
 
 -- Source evidence, published snapshots, snapshot rows and audit events are append-only.
