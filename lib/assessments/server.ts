@@ -15,6 +15,7 @@ export type CouncilAssessmentWorkspace =
       canConfigure: boolean;
       canOpen: boolean;
       canClose: boolean;
+      canConsolidate: boolean;
       canReviewSubmissions: boolean;
       council: { id: string; name: string; timezone: string };
       assessment: {
@@ -95,6 +96,7 @@ export async function getCouncilAssessmentWorkspace(councilId: string, assessmen
       canConfigure: hasPermission(context, "council.assessments.configure"),
       canOpen: hasPermission(context, "council.assessments.open"),
       canClose: hasPermission(context, "council.assessments.close"),
+      canConsolidate: hasPermission(context, "council.reports.consolidate"),
       canReviewSubmissions: hasPermission(context, "council.assessments.submissions.review"),
       council: { id: council.id, name: council.name, timezone: council.timezone },
       assessment: {
