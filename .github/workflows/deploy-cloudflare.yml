@@ -70,7 +70,6 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "8c18dba23f63bd897b29628ebb67a661"
-          DB_SMOKE_TEST_TOKEN: ${{ env.DB_SMOKE_TEST_TOKEN }}
         run: |
           node --input-type=module <<'NODE'
           const api = `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/workers/scripts/school/secrets/DB_SMOKE_TEST_TOKEN`;
