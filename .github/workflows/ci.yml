@@ -90,10 +90,10 @@ jobs:
           mkdir -p prisma/migrations/0001_initial
           npx prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script > prisma/migrations/0001_initial/migration.sql
           test -s prisma/migrations/0001_initial/migration.sql
-      - name: Apply baseline migration
-        run: psql -v ON_ERROR_STOP=1 -d school_test -f prisma/migrations/0001_initial/migration.sql
-      - name: Apply PostgreSQL-specific constraints and triggers
-        run: psql -v ON_ERROR_STOP=1 -d school_test -f prisma/migrations/0002_physical_constraints/migration.sql
+      - name: Deploy committed migration history with Prisma Migrate
+        run: |
+          npx prisma migrate deploy
+          npx prisma migrate status
       - name: Test tenant, grade, mark, revision and publication invariants
         run: psql -v ON_ERROR_STOP=1 -d school_test -f prisma/tests/physical_constraints.integration.sql
       - name: Test concurrent geography and enrolment conflicts
@@ -101,8 +101,8 @@ jobs:
       - name: Verify clean migration replay
         run: |
           createdb school_replay
-          psql -v ON_ERROR_STOP=1 -d school_replay -f prisma/migrations/0001_initial/migration.sql
-          psql -v ON_ERROR_STOP=1 -d school_replay -f prisma/migrations/0002_physical_constraints/migration.sql
+          DATABASE_URL=postgresql://postgres:postgres@localhost:5432/school_replay?schema=public npx prisma migrate deploy
+          DATABASE_URL=postgresql://postgres:postgres@localhost:5432/school_replay?schema=public npx prisma migrate status
           pg_dump --schema-only --no-owner --no-privileges school_test | sed '/^\\restrict /d; /^\\unrestrict /d' > /tmp/test-schema.sql
           pg_dump --schema-only --no-owner --no-privileges school_replay | sed '/^\\restrict /d; /^\\unrestrict /d' > /tmp/replay-schema.sql
           diff -u /tmp/test-schema.sql /tmp/replay-schema.sql
