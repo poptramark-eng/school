@@ -369,7 +369,6 @@ model AssessmentSchoolGrade {
   assessmentId String @map("assessment_id") @db.Uuid
   assessmentGradeId String @map("assessment_grade_id") @db.Uuid
   school AssessmentSchool @relation(fields:[assessmentSchoolId,assessmentId], references:[id,assessmentId], onDelete:Restrict)
-  schoolGrade AssessmentSchoolGrade @relation(fields:[assessmentSchoolId,assessmentGradeId], references:[assessmentSchoolId,assessmentGradeId], onDelete:Restrict)
   grade AssessmentGrade @relation(fields:[assessmentGradeId,assessmentId], references:[id,assessmentId], onDelete:Restrict)
   candidates AssessmentCandidate[]
   @@id([assessmentSchoolId,assessmentGradeId])
@@ -429,6 +428,7 @@ model AssessmentCandidate {
   schoolNameSnapshot String @map("school_name_snapshot")
   geographySnapshot Json? @map("geography_snapshot")
   school AssessmentSchool @relation(fields:[assessmentSchoolId,assessmentId], references:[id,assessmentId], onDelete:Restrict)
+  schoolGrade AssessmentSchoolGrade @relation(fields:[assessmentSchoolId,assessmentGradeId], references:[assessmentSchoolId,assessmentGradeId], onDelete:Restrict)
   grade AssessmentGrade @relation(fields:[assessmentGradeId,assessmentId], references:[id,assessmentId], onDelete:Restrict)
   learner Learner @relation(fields:[learnerId], references:[id], onDelete:Restrict)
   stream SchoolStream? @relation(fields:[schoolStreamId], references:[id], onDelete:Restrict)
