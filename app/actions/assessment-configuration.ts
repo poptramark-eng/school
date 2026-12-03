@@ -12,9 +12,13 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3
 const CONFIGURE_PERMISSION = "council.assessments.configure";
 
 async function authenticatedUserId(): Promise<string | null> {
-  const supabase = await createSupabaseServerClient();
-  const { data: { user }, error } = await supabase.auth.getUser();
-  return error || !user ? null : user.id;
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { data: { user }, error } = await supabase.auth.getUser();
+    return error || !user ? null : user.id;
+  } catch {
+    return null;
+  }
 }
 
 function assessmentPath(councilId: string, assessmentId: string, query: string): string {
