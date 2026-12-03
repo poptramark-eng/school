@@ -12,6 +12,7 @@ export type ConsolidationAreaInput = {
 
 export type ConsolidationCandidateInput = {
   id: string;
+  learnerId: string;
   gradeId: string;
   gradeCode: string;
   gradeLabel: string;
