@@ -147,6 +147,14 @@ SELECT pg_temp.expect_rejected(
   'assessment participation cannot be deleted after opening'
 );
 DELETE FROM school_geography WHERE id='12000000-0000-0000-0000-000000000003';
+INSERT INTO school (id,name,school_type) VALUES
+ ('20000000-0000-0000-0000-000000000003','School C','PUBLIC');
+INSERT INTO council_school (id,council_id,school_id) VALUES
+ ('30000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000003');
+SELECT pg_temp.expect_rejected(
+  $q$INSERT INTO assessment_school(id,assessment_id,council_id,council_school_id,status) VALUES ('60000000-0000-0000-0000-000000000005','40000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000004','ACCEPTED')$q$,
+  'participations cannot be added after assessment opens'
+);
 DO $
 BEGIN
   IF (SELECT geography_snapshot->'levels'->'REGION'->>'nodeId'
