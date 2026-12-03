@@ -163,7 +163,7 @@ export async function addAssessmentSchools(formData: FormData): Promise<void> {
       });
       return "success" as const;
     }, { isolationLevel: "Serializable" });
-    if (outcome === "success") { revalidatePath(`/workspace/councils/${councilId}/assessments/${assessmentId}`); redirect(assessmentPath(councilId, assessmentId, "saved=schools")); }
+    if (outcome === "success" || outcome === "no_changes") { revalidatePath(`/workspace/councils/${councilId}/assessments/${assessmentId}`); redirect(assessmentPath(councilId, assessmentId, outcome === "success" ? "saved=schools" : "saved=unchanged")); }
     redirect(assessmentPath(councilId, assessmentId, "error=" + outcome));
   } catch (caught) {
     if (caught && typeof caught === "object" && "digest" in caught) throw caught;
