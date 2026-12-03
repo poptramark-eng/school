@@ -1,0 +1,176 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { signOut } from "@/app/actions/auth";
+import { selectLearnerForAssessment } from "@/app/actions/school-learners";
+import { saveSchoolAssessmentResult } from "@/app/actions/school-results";
+import { getSchoolAssessmentWorkspace } from "@/lib/schools/assessment-workspace";
+
+export const metadata: Metadata = { title: "Assessment learner selection and results" };
+
+const errors: Record<string, string> = {
+  invalid_result: "The result values are invalid. Recorded marks must be numeric and within the learning-area maximum.",
+  assessment_unavailable: "The assessment is no longer open for this school.",
+  candidate_or_area_unavailable: "The selected learner or learning area is not available for this assessment.",
+  submission_locked: "This submission is no longer a draft and cannot be edited.",
+  candidate_result_unavailable: "The draft result row could not be found.",
+  result_row_unavailable: "The learning-area result row could not be found.",
+  result_save_failed: "The result could not be saved. No success was recorded; try again or contact support.",
+  candidate_selection_failed: "The learner could not be selected. No success was recorded; try again.",
+  candidate_selection_locked: "Learner selection is locked because result intake has already started."
+};
+
+function formatDate(value: Date | null): string {
+  if (!value) return "Not scheduled";
+  return new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Nairobi" }).format(value);
+}
+
+export default async function SchoolAssessmentPage({
+  params,
+  searchParams
+}: {
+  params: Promise<{ schoolId: string; assessmentId: string }>;
+  searchParams: Promise<{ error?: string; candidate?: string; result?: string }>;
+}) {
+  const [{ schoolId, assessmentId }, query] = await Promise.all([params, searchParams]);
+  const result = await getSchoolAssessmentWorkspace(schoolId, assessmentId);
+  if (result.kind === "unauthenticated") redirect("/login");
+  if (result.kind === "profile_missing") redirect("/workspace");
+  if (result.kind === "forbidden" || result.kind === "not_found") notFound();
+
+  return (
+    <main className="page-shell">
+      <header className="topbar">
+        <Link className="wordmark" href="/" aria-label="Softflix Assessment Platform home">SOFTFLIX</Link>
+        <span className="product-label">School assessment</span>
+        <form className="topbar-action" action={signOut}><button className="text-button" type="submit">Sign out</button></form>
+      </header>
+      {result.kind === "unavailable" ? (
+        <>
+          <section className="page-heading"><p className="eyebrow">SCHOOL ASSESSMENT</p><h1>Assessment unavailable</h1><p className="intro">Assessment records could not be loaded. No school data has been displayed.</p></section>
+          <section className="workspace-message workspace-message--error" role="alert"><h2>Application data unavailable</h2><p>Check the application database connection and try again.</p></section>
+        </>
+      ) : (
+        <>
+          <nav className="breadcrumb" aria-label="Breadcrumb"><Link href="/workspace">Your workspaces</Link><span>/</span><Link href={"/workspace/schools/" + schoolId}>{result.school.name}</Link><span>/</span><span>{result.assessment.title}</span></nav>
+          <section className="page-heading">
+            <p className="eyebrow">SCHOOL ASSESSMENT</p>
+            <h1>{result.assessment.title}</h1>
+            <p className="intro">{result.school.name} · {result.assessment.periodLabel}</p>
+          </section>
+          <section className="workspace-section" aria-label="Assessment details">
+            <div className="table-scroll"><table className="overview-table"><tbody>
+              <tr><th scope="row">Assessment status</th><td>{result.assessment.status.toLowerCase().replaceAll("_", " ")}</td></tr>
+              <tr><th scope="row">Participation</th><td>{result.participation.status.toLowerCase()}</td></tr>
+              <tr><th scope="row">Submission deadline</th><td>{formatDate(result.assessment.closesAt)}</td></tr>
+              <tr><th scope="row">Assigned grades</th><td>{result.grades.map((grade) => grade.gradeLabel).join(", ") || "No grades assigned"}</td></tr>
+            </tbody></table></div>
+          </section>
+          {query.candidate === "success" ? <p className="form-notice" role="status">Learner selected for this assessment. The selection has been recorded in the audit log.</p> : null}
+          {query.candidate === "already_selected" ? <p className="form-notice" role="status">This learner is already selected for that grade.</p> : null}
+          {query.result === "success" ? <p className="form-notice" role="status">Draft result saved and audited. The school submission has not been submitted.</p> : null}
+          {query.error && errors[query.error] ? <p className="form-alert" role="alert">{errors[query.error]}</p> : null}
+
+          <section className="workspace-section workspace-section--spaced" aria-labelledby="candidate-title">
+            <div className="section-heading"><h2 id="candidate-title">Learner selection</h2><p>{result.candidates.length} selected</p></div>
+            {result.canSelectCandidates ? (
+              <>
+                <p className="field-hint">Select learners from this school&apos;s active register and assign each to one of the grades accepted for this assessment. Selection closes when draft result intake begins.</p>
+                {result.learners.length ? (
+                  <div className="table-scroll">
+                    <table>
+                      <thead><tr><th scope="col">Learner identifier</th><th scope="col">Learner name</th><th scope="col">Grade</th><th scope="col">Stream</th><th scope="col">Action</th></tr></thead>
+                      <tbody>{result.learners.map((learner) => (
+                        <tr key={learner.id}>
+                          <td>{learner.learnerIdentifier}</td><th scope="row">{learner.displayName}</th>
+                          <td>
+                            <form id={"candidate-" + learner.id} action={selectLearnerForAssessment}>
+                              <input type="hidden" name="schoolId" value={schoolId} />
+                              <input type="hidden" name="assessmentId" value={assessmentId} />
+                              <input type="hidden" name="learnerId" value={learner.id} />
+                              <select name="assessmentGradeId" required defaultValue=""><option value="" disabled>Select grade</option>{result.grades.map((grade) => <option key={grade.id} value={grade.id}>{grade.gradeLabel}</option>)}</select>
+                            </form>
+                          </td>
+                          <td><select name="streamId" form={"candidate-" + learner.id} defaultValue=""><option value="">No stream</option>{result.streams.map((stream) => <option key={stream.id} value={stream.id}>{stream.name}</option>)}</select></td>
+                          <td><button className="primary-button" type="submit" form={"candidate-" + learner.id}>Select learner</button></td>
+                        </tr>
+                      ))}</tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p className="empty-state">The school register is empty. <Link href={"/workspace/schools/" + schoolId + "/learners"}>Add learners to the school register</Link> before selecting assessment candidates.</p>
+                )}
+              </>
+            ) : (
+              <p className="empty-state">{result.submission ? "Candidate selection is locked because draft result intake has started." : "Candidate selection is available only while the assessment is OPEN, the school participation is accepted and the deadline has not passed."}</p>
+            )}
+            {result.candidates.length ? (
+              <div className="table-scroll">
+                <table>
+                  <thead><tr><th scope="col">Learner</th><th scope="col">Grade</th><th scope="col">Stream</th><th scope="col">Result completeness</th></tr></thead>
+                  <tbody>{result.candidates.map((candidate) => <tr key={candidate.id}><th scope="row">{candidate.learnerName}</th><td>{candidate.gradeLabel}</td><td>{candidate.streamName ?? "—"}</td><td>{candidate.completenessState?.toLowerCase().replaceAll("_", " ") ?? "Not entered"}</td></tr>)}</tbody>
+                </table>
+              </div>
+            ) : <p className="empty-state">No learners have been selected for this assessment yet.</p>}
+          </section>
+
+          <section className="workspace-section workspace-section--spaced" aria-labelledby="results-title">
+            <div className="section-heading"><h2 id="results-title">Manual result intake</h2><p>{result.submission ? "Draft revision " + (result.submission.revisionNumber ?? "—") : "No draft started"}</p></div>
+            {result.canEnterResults ? (
+              <>
+                <p className="field-hint">Enter each learning-area result. A numeric zero is a recorded mark; missing, exempt and not assessed remain separate non-numeric states. Every save is audited. This workflow saves a draft only.</p>
+                {result.candidates.map((candidate) => {
+                  const grade = result.grades.find((item) => item.id === candidate.gradeId);
+                  if (!grade) return null;
+                  return (
+                    <section className="workspace-section" key={candidate.id} aria-label={"Results for " + candidate.learnerName}>
+                      <div className="section-heading"><h3>{candidate.learnerName}</h3><p>{grade.gradeLabel}</p></div>
+                      <div className="table-scroll">
+                        <table>
+                          <thead><tr><th scope="col">Learning area</th><th scope="col">Maximum</th><th scope="col">Mark state</th><th scope="col">Mark</th><th scope="col">Save</th></tr></thead>
+                          <tbody>{grade.areas.map((area) => {
+                            const saved = candidate.results.find((item) => item.areaId === area.id);
+                            return (
+                              <tr key={area.id}>
+                                <th scope="row">{area.name}{area.required ? <span className="table-secondary">Required</span> : <span className="table-secondary">Optional</span>}</th>
+                                <td>{area.maxMark}</td>
+                                <td colSpan={3}>
+                                  <form className="inline-result-form" action={saveSchoolAssessmentResult}>
+                                    <input type="hidden" name="schoolId" value={schoolId} />
+                                    <input type="hidden" name="assessmentId" value={assessmentId} />
+                                    <input type="hidden" name="participationId" value={result.participation.id} />
+                                    <input type="hidden" name="candidateId" value={candidate.id} />
+                                    <input type="hidden" name="gradeId" value={candidate.gradeId} />
+                                    <input type="hidden" name="areaId" value={area.id} />
+                                    <input type="hidden" name="maxMark" value={area.maxMark} />
+                                    <select name="markState" defaultValue={saved?.markState ?? "MISSING"} aria-label={"Mark state for " + area.name}>
+                                      <option value="RECORDED">Recorded</option><option value="MISSING">Missing</option><option value="EXEMPT">Exempt</option><option value="NOT_ASSESSED">Not assessed</option>
+                                    </select>
+                                    <input name="numericMark" type="number" min="0" max={area.maxMark} step="0.001" defaultValue={saved?.numericMark ?? ""} placeholder="Mark" aria-label={"Numeric mark for " + area.name} />
+                                    <button className="secondary-button" type="submit">Save draft</button>
+                                  </form>
+                                </td>
+                              </tr>
+                            );
+                          })}</tbody>
+                        </table>
+                      </div>
+                    </section>
+                  );
+                })}
+              </>
+            ) : (
+              <p className="empty-state">{result.submission ? "The current submission or revision is not editable. Submitted revisions remain immutable." : "Result entry becomes available after learners are selected, while the assessment remains OPEN and before its closing time."}</p>
+            )}
+            {result.submission ? <p className="workspace-message workspace-message--subtle">Submission status: {result.submission.status.toLowerCase()}. Revision status: {(result.submission.revisionStatus ?? "unavailable").toLowerCase()}. Saving marks does not submit the school&apos;s results or release them to the council.</p> : null}
+          </section>
+          <section className="workspace-message workspace-message--subtle">
+            <h2>Submission boundary</h2>
+            <p>Manual intake writes only to the current DRAFT revision. It does not submit, verify, approve, publish or expose results to council analytics. Workbook upload, import staging and batch commit remain separate workflows. Published data is not changed by these actions.</p>
+          </section>
+        </>
+      )}
+      <footer className="page-footer"><span>Softflix Assessment Platform</span><Link href={"/workspace/schools/" + schoolId}>Back to school workspace</Link></footer>
+    </main>
+  );
+}
