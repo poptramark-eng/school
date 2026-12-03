@@ -1,0 +1,39 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { isAssessmentConfigurationComplete, normaliseLearningArea, parseAssessmentWindow, parseCouncilLocalDateTime, parseSchoolGradeSelections } from "../lib/assessments/configuration.ts";
+
+test("parses council-local date times to UTC instants", () => {
+  const value = parseCouncilLocalDateTime("2027-01-15T09:30", "Africa/Nairobi");
+  assert.ok(value);
+  assert.equal(value.toISOString(), "2027-01-15T06:30:00.000Z");
+});
+
+test("rejects invalid and non-existent council-local date times", () => {
+  assert.equal(parseCouncilLocalDateTime("2027-02-30T09:30", "Africa/Nairobi"), null);
+  assert.equal(parseCouncilLocalDateTime("2027-01-15T09:30", "Not/A_Timezone"), null);
+});
+
+test("requires a valid increasing assessment window", () => {
+  assert.ok(parseAssessmentWindow("2027-01-15T09:00", "2027-01-16T16:00", "Africa/Nairobi"));
+  assert.equal(parseAssessmentWindow("2027-01-16T16:00", "2027-01-15T09:00", "Africa/Nairobi"), null);
+});
+
+test("normalises manually entered learning-area names without inventing curriculum", () => {
+  assert.deepEqual(normaliseLearningArea("  Integrated   Science "), { name: "Integrated Science", code: "INTEGRATED_SCIENCE" });
+  assert.equal(normaliseLearningArea(" "), null);
+});
+
+test("validates school and assessment-grade pairs and removes duplicates", () => {
+  const schools = new Set(["school-a", "school-b"]);
+  const grades = new Set(["grade-1", "grade-2"]);
+  assert.deepEqual(parseSchoolGradeSelections(["school-a:grade-1", "school-a:grade-1"], schools, grades), [{ councilSchoolId: "school-a", assessmentGradeId: "grade-1" }]);
+  assert.equal(parseSchoolGradeSelections(["school-c:grade-1"], schools, grades), null);
+});
+
+test("configuration completeness requires every grade and selected school to be covered", () => {
+  const base = { gradeIds: ["g1", "g2"], gradeIdsWithAreas: new Set(["g1", "g2"]), schoolIds: ["s1", "s2"], startsAt: new Date("2027-01-01T00:00:00Z"), closesAt: new Date("2027-01-02T00:00:00Z") };
+  const pairs = [{ councilSchoolId: "s1", assessmentGradeId: "g1" }, { councilSchoolId: "s2", assessmentGradeId: "g2" }];
+  assert.equal(isAssessmentConfigurationComplete({ ...base, schoolGradePairs: pairs }), true);
+  assert.equal(isAssessmentConfigurationComplete({ ...base, gradeIdsWithAreas: new Set(["g1"]), schoolGradePairs: pairs }), false);
+  assert.equal(isAssessmentConfigurationComplete({ ...base, schoolGradePairs: [{ councilSchoolId: "s1", assessmentGradeId: "g1" }] }), false);
+});
