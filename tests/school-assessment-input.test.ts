@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { getSubmissionBlocker } from "../lib/assessments/submission.ts";
 import {
   getCandidateCompleteness,
   normalizeLearnerIdentifier,
@@ -49,4 +50,12 @@ test("calculates required-result completeness without converting missing marks t
   assert.equal(getCandidateCompleteness(["MISSING", "MISSING"]), "NOT_STARTED");
   assert.equal(getCandidateCompleteness(["RECORDED", "MISSING"]), "INCOMPLETE");
   assert.equal(getCandidateCompleteness(["RECORDED", "EXEMPT", "NOT_ASSESSED"]), "COMPLETE");
+});
+
+test("submission readiness requires candidates and one complete result per candidate", () => {
+  assert.equal(getSubmissionBlocker(0, []), "NO_CANDIDATES");
+  assert.equal(getSubmissionBlocker(2, [{ completenessState: "COMPLETE", requiredMarkStates: ["RECORDED"] }]), "CANDIDATE_RESULTS_MISSING");
+  assert.equal(getSubmissionBlocker(1, [{ completenessState: "INCOMPLETE", requiredMarkStates: ["RECORDED", "MISSING"] }]), "INCOMPLETE_RESULTS");
+  assert.equal(getSubmissionBlocker(1, [{ completenessState: "COMPLETE", requiredMarkStates: ["RECORDED", "EXEMPT", "NOT_ASSESSED"] }]), null);
+  assert.equal(getSubmissionBlocker(1, [{ completenessState: "NOT_STARTED", requiredMarkStates: [] }]), "INCOMPLETE_RESULTS");
 });
