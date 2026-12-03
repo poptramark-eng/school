@@ -114,7 +114,7 @@ jobs:
             restored_count=$(psql -d school_restore -Atc "SELECT count(*) FROM \"$table\"")
             test "$source_count" = "$restored_count"
           done
-          pg_dump --schema-only --no-owner --no-privileges school_restore > /tmp/restored-schema.sql
+          pg_dump --schema-only --no-owner --no-privileges school_restore | sed '/^\\restrict /d; /^\\unrestrict /d' > /tmp/restored-schema.sql
           diff -u /tmp/test-schema.sql /tmp/restored-schema.sql
       - name: Upload generated baseline and database evidence
         if: always()
