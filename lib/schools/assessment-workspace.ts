@@ -2,6 +2,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
+import { getSubmissionBlocker } from "@/lib/assessments/submission";
 
 function nairobiToday(): Date {
   const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Nairobi", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
@@ -25,9 +26,9 @@ export type SchoolAssessmentWorkspace =
       learners: Array<{ id: string; learnerIdentifier: string; displayName: string }>;
       streams: Array<{ id: string; code: string; name: string }>;
       candidates: Array<{ id: string; learnerId: string; learnerName: string; gradeId: string; gradeLabel: string; streamName: string | null; completenessState: string | null; results: Array<{ id: string; areaId: string; markState: string; numericMark: string | null }> }>;
-      submission: { id: string; status: string; revisionId: string | null; revisionNumber: number | null; revisionStatus: string | null } | null;
+      submission: { id: string; status: string; revisionId: string | null; revisionNumber: number | null; revisionStatus: string | null; revisionReason: string | null } | null;
       canSelectCandidates: boolean;
-      canEnterResults: boolean;
+      canEnterResults: boolean;\n      canSubmitResults: boolean;
     };
 
 export async function getSchoolAssessmentWorkspace(schoolId: string, assessmentId: string): Promise<SchoolAssessmentWorkspace> {
@@ -76,11 +77,11 @@ export async function getSchoolAssessmentWorkspace(schoolId: string, assessmentI
             id: true, status: true, currentRevisionId: true,
             currentRevision: {
               select: {
-                id: true, revisionNumber: true, status: true,
+                id: true, revisionNumber: true, status: true, revisionReason: true,
                 candidateResults: {
                   select: {
                     id: true, assessmentCandidateId: true, completenessState: true,
-                    learningAreaResults: { select: { id: true, assessmentLearningAreaId: true, markState: true, numericMark: true } }
+                    learningAreaResults: { select: { id: true, assessmentLearningAreaId: true, markState: true, numericMark: true, learningArea: { select: { required: true, status: true } } } }
                   }
                 }
               }
@@ -110,7 +111,7 @@ export async function getSchoolAssessmentWorkspace(schoolId: string, assessmentI
       })
     ]);
 
-    const currentRevision = participation.submission?.currentRevision ?? null;
+    const currentRevision = participation.submission?.currentRevision ?? null;\n    const candidateCount = await prisma.assessmentCandidate.count({ where: { assessmentSchoolId: participation.id } });
     const resultsByCandidate = new Map((currentRevision?.candidateResults ?? []).map((item) => [item.assessmentCandidateId, item]));
     const selectedLearnerIds = new Set(candidateRows.map((item) => item.learnerId));
     const candidates = candidateRows.map((item) => {
