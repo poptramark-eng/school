@@ -635,3 +635,22 @@ An exact composite-key reconciliation (learner name, gender, school and cluster)
 - The 20 other school-named tabs still show duplicate, subset, disjoint-roster and/or one-mark-difference relationships. Their assessment period, source status and version provenance remain unconfirmed; they should not be imported as additional canonical submissions without evidence.
 
 **Status:** The 42-candidate master-to-school-tab coverage gap is closed. The 26 candidate school tabs (25 cluster-prefixed tabs plus MUSABALE 9 6) account for all 1,402 master candidates, with 42/42 score/performance/total/band matches in the previously missing tab. Grade 9 master-to-cluster two-mark discrepancy, 20 other school-tab provenance, report population inconsistencies, aggregate mean discrepancy, ranking rules and council approval evidence remain open. No domain schema or migrations have been created.
+## 16. Phase 1 — candidate-tab and school-population classification refinement — 2026-12-03
+
+The source-coverage reconciliation also clarifies the school-level structure of the 63-tab workbook.
+
+- The 25 cluster-prefixed one-school tabs represent 24 distinct schools. SIYOMBE appears in two separate tabs (WELUSINA (5) and WELUSINA (7)); the tabs contain repeated rows across the source set, so they must not be counted as two schools.
+- MUSABALE 9 6 represents the 25th school in the 1,402-record master population.
+- Therefore the 26 candidate school tabs (25 cluster-prefixed tabs plus MUSABALE 9 6) represent 25 distinct schools and cover the full master population.
+- The 20 other school-named tabs remain separate, unproven copies/extracts. They are not needed to account for the 1,402 master identities and must not be counted as additional schools or submissions without provenance.
+- Updated provisional role map: 46 candidate school-result tabs (25 cluster-prefixed, 20 other school-named, and MUSABALE 9 6), 5 cluster rollups, 11 derived combined/filter/analysis outputs and 1 placeholder = 63 tabs. This is a structural classification, not proof of each tab's submission authority.
+
+## 17. Phase 1 — triangulation of the two Grade 9 mark differences — 2026-12-03
+
+The two previously identified master-to-cluster mark differences were traced to their corresponding candidate rows and compared with other workbook copies. Learner identifiers are intentionally omitted here.
+
+- Difference A: the master has a blank English mark while the cluster-prefixed school tab has numeric zero. The candidate total is unchanged because both the blank and zero contribute zero to SUM. These values are not semantically interchangeable; the council's missing-versus-zero treatment must be confirmed. No independent school-named copy of this candidate was found in the inspected tabs.
+- Difference B: the master English cell contains the text value '30-' rather than numeric 30. The cluster-prefixed school tab and the separate LUTASO G9 school-named tab both contain numeric 30. The master total is 330 because SUM ignores the text value; the two other copies total 360. This is corroborating evidence for 30 as the intended numeric mark, but the school-named tab's provenance is unverified, so do not silently overwrite the master.
+- The two differences therefore have different causes: one is a blank-versus-zero status issue; the other is a nonnumeric text value versus a numeric mark. Both remain open pending confirmation of the authoritative submitted record/version.
+
+**Status:** Candidate school-tab coverage now accounts for all 1,402 master records across 25 distinct schools. The 42-candidate gap is closed. One mark discrepancy is corroborated by a second school-named copy but remains unapproved; the other requires missing-versus-zero confirmation. The 20 other school-named tabs remain provenance-ambiguous. No domain schema or migrations have been created.
