@@ -60,10 +60,10 @@
 - Prisma field is nullable JSON; no new table.
 - Initial baseline creates the nullable JSON column; migration 0004 adds JSON validation, replaces the school-geography lock trigger to cover INSERT/UPDATE/DELETE and node reassignment, adds a one-time snapshot guard, blocks post-open participation insert/delete, and blocks CONFIGURED → OPEN when an accepted/active participation has no snapshot.
 
-- [x] Add SQL integration assertions for first snapshot write while CONFIGURED, rejected second write/nulling, rejected write after OPEN, rejected participation delete after OPEN, and rejected assessment opening with an accepted participation missing its snapshot.
+- [x] Add SQL integration assertions for first snapshot write while CONFIGURED, rejected second write/nulling, rejected write after OPEN, rejected participation insert/delete after OPEN, and rejected assessment opening with an accepted participation missing its snapshot.
 - [x] Run PostgreSQL 18.7 migration/integrity suite, clean replay and backup/restore checks against the completed migration.
 - [x] Add migration SQL using existing enum/table names and exact trigger semantics from the spec.
-- [x] Run `npm run db:validate` and full PostgreSQL 18.7 migration/integrity/replay/backup-restore CI.
+- [x] Run the CI Prisma baseline/schema validation and full PostgreSQL 18.7 migration/integrity/replay/backup-restore checks.
 - [x] Commit: `feat: enforce immutable assessment geography snapshots`.
 
 ### Task 3: Capture geography during assessment opening
