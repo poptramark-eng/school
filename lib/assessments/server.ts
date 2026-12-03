@@ -14,12 +14,13 @@ export type CouncilAssessmentWorkspace =
       actorName: string;
       canConfigure: boolean;
       canOpen: boolean;
+      canReviewSubmissions: boolean;
       council: { id: string; name: string; timezone: string };
       assessment: {
         id: string; title: string; periodLabel: string; status: string;
         startsAt: Date | null; closesAt: Date | null;
         grades: Array<{ id: string; gradeCode: string; gradeLabel: string; areas: Array<{ id: string; code: string; name: string; displayOrder: number; maxMark: string; required: boolean }> }>;
-        participations: Array<{ id: string; councilSchoolId: string; schoolName: string; status: string; grades: Array<{ assessmentGradeId: string }> }>;
+        participations: Array<{ id: string; councilSchoolId: string; schoolName: string; status: string; grades: Array<{ assessmentGradeId: string }>; submission: { id: string; status: string; revisionId: string | null; revisionNumber: number | null; revisionStatus: string | null; submittedAt: Date | null; candidateCount: number; incompleteCandidateCount: number } | null }>;
       };
       schools: Array<{ id: string; schoolName: string; officialCode: string | null }>;
     };
@@ -65,7 +66,13 @@ export async function getCouncilAssessmentWorkspace(councilId: string, assessmen
           select: {
             id: true, councilSchoolId: true, status: true,
             councilSchool: { select: { school: { select: { name: true } } } },
-            grades: { select: { assessmentGradeId: true } }
+            grades: { select: { assessmentGradeId: true } },
+            submission: {
+              select: {
+                id: true, status: true,
+                currentRevision: { select: { id: true, revisionNumber: true, status: true, submittedAt: true, candidateResults: { select: { completenessState: true } } } }
+              }
+            }
           }
         }
       }
@@ -86,6 +93,7 @@ export async function getCouncilAssessmentWorkspace(councilId: string, assessmen
       kind: "ready", actorName: profile.displayName,
       canConfigure: hasPermission(context, "council.assessments.configure"),
       canOpen: hasPermission(context, "council.assessments.open"),
+      canReviewSubmissions: hasPermission(context, "council.assessments.submissions.review"),
       council: { id: council.id, name: council.name, timezone: council.timezone },
       assessment: {
         id: assessment.id, title: assessment.title, periodLabel: assessment.periodLabel, status: assessment.status,
