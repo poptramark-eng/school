@@ -688,3 +688,17 @@ The two previously identified master-to-cluster mark differences were traced to 
 5. Keep Grade 6 and Grade 9 populations, learning-area structures, scoring and report definitions separate in the requirements and future data model.
 
 **Status:** The earlier section 13 interpretation that treated page 41 as a Grade 9 comparison is superseded. Page 24's 1,402 is Grade 9; page 41's inconsistent totals belong to Grade 6. Grade 6's 88-record school-source reconciliation to the standalone marklist remains valid, while zone-wide Grade 6 population reconciliation is open. No domain schema or migrations have been created.
+## 19. Phase 1 — Grade 9 zone-rank formula scope defect — 2026-12-03
+
+A formula audit of the Grade 9 ALL COMBINED NEW master found a distinct rank-scope inconsistency affecting exactly the 42 MUSABALE candidates.
+
+- The master contains 1,402 candidate rows (rows 4–1405). For 1,360 candidates, the ZONE-rank formula references the full total range X$4:X$1405.
+- For the 42 MUSABALE candidates, the ZONE-rank formula instead references X$4:X$1330, a 1,327-row range. It excludes 75 rows from the master population.
+- All 42 stored rank values match recalculation over that truncated 1,327-row range. Recalculation over the full 1,402-candidate range changes every one of the 42 ranks; the rank shifts range from 18 to 69 positions.
+- The source MUSABALE 9 6 worksheet itself ranks within its own 42 rows (X$4:X$45). When incorporated into the master, its ZONE-rank formulas were not updated to the same full-cohort range used by the other 1,360 candidates.
+
+**Interpretation:** This is a confirmed formula-scope inconsistency. If the ZONE column is intended to rank the entire 1,402-candidate Grade 9 cohort, the 42 MUSABALE rank values are wrong relative to the master population. Do not silently edit the source workbook or declare the corrected ranks official; confirm the intended ranking population, tie method and publication policy with the council.
+
+**System implication:** Rank must be calculated from an explicitly configured candidate population and report version, not imported as an unquestioned source field. Keep school rank and zone/council rank as separate, labelled outputs with testable population definitions.
+
+**Status:** All 42 MUSABALE marks, performance levels, totals and bands match the master; their ZONE ranks do not. This rank defect is added to the Phase 1 council-confirmation list. No domain schema or migrations have been created.
