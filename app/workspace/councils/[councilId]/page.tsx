@@ -6,11 +6,11 @@ import { getCouncilWorkspace } from "@/lib/authz/server";
 
 export const metadata: Metadata = { title: "Council workspace" };
 
-function formatDate(value: Date | null): string {
+function formatDate(value: Date | null, timeZone: string): string {
   if (!value) return "Not scheduled";
   return new Intl.DateTimeFormat("en-KE", {
     dateStyle: "medium",
-    timeZone: "Africa/Nairobi"
+    timeZone
   }).format(value);
 }
 
@@ -97,8 +97,8 @@ export default async function CouncilWorkspacePage({
                         <th scope="row">{assessment.title}</th>
                         <td>{assessment.periodLabel}</td>
                         <td><span className="status-text">{assessment.status.replaceAll("_", " ").toLowerCase()}</span></td>
-                        <td>{formatDate(assessment.startsAt)}</td>
-                        <td>{formatDate(assessment.closesAt)}</td>
+                        <td>{formatDate(assessment.startsAt, result.council.timezone)}</td>
+                        <td>{formatDate(assessment.closesAt, result.council.timezone)}</td>
                       </tr>
                     ))}
                   </tbody>
