@@ -1,0 +1,609 @@
+"use server";
+
+import { createHash } from "node:crypto";
+import { revalidatePath } from "next/cache";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createApplicationPrisma } from "@/lib/db/prisma";
+import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
+import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
+import { parseManualResultInput, normalizeLearnerIdentifier, getCandidateCompleteness } from "@/lib/schools/validation";
+import { parseXlsxWorkbook, XLSX_LIMITS, type WorkbookCell } from "@/lib/imports/xlsx";
+import type { Prisma } from "@/generated/prisma/client";
+
+const BUCKET = "school-assessment-imports";
+const MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const COLUMN = /^[A-Z]{1,3}$/i;
+const MAX_STAGED_ROWS = 1000;
+
+type ImportAccess = { actorId: string; authUserId: string; participationId: string; councilId: string };
+
+async function authenticatedUserId(): Promise<string | null> {
+  try {
+    const supabase = await createSupabaseServerClient();
+    const result = await supabase.auth.getUser();
+    return result.error ? null : result.data.user?.id ?? null;
+  } catch { return null; }
+}
+
+async function getImportAccess(
+  tx: Prisma.TransactionClient,
+  authUserId: string,
+  schoolId: string,
+  assessmentId: string
+): Promise<ImportAccess | null> {
+  const actor = await findAccessProfile(tx, authUserId);
+  if (!actor || actor.status !== "ACTIVE") return null;
+  const context = resolveAccessContext(toAccessUser(actor), { type: "SCHOOL", schoolId });
+  if (!context || !hasPermission(context, "school.assessments.results.import")) return null;
+  const now = new Date();
+  const participation = await tx.assessmentSchool.findFirst({
+    where: {
+      assessmentId, status: { in: ["ACCEPTED", "ACTIVE"] },
+      councilSchool: {
+        schoolId, status: "ACTIVE", school: { status: "ACTIVE" },
+        AND: [{ OR: [{ startsAt: null }, { startsAt: { lte: now } }] }, { OR: [{ endsAt: null }, { endsAt: { gt: now } }] }]
+      },
+      assessment: { status: "OPEN", closesAt: { gt: now }, council: { status: "ACTIVE" } }
+    },
+    select: { id: true, councilId: true, submission: { select: {
+      id: true, status: true, currentRevision: { select: { id: true, status: true, _count: { select: { candidateResults: true } } } }
+    } } }
+  });
+  if (!participation) return null;
+  const submission = participation.submission;
+  if (submission && (submission.status !== "DRAFT" || submission.currentRevision?.status !== "DRAFT" ||
+      (submission.currentRevision?._count.candidateResults ?? 0) > 0)) return null;
+  const candidates = await tx.assessmentCandidate.count({ where: { assessmentSchoolId: participation.id } });
+  if (!candidates) return null;
+  return { actorId: actor.id, authUserId, participationId: participation.id, councilId: participation.councilId };
+}
+
+function importPathIsOwned(path: string, authUserId: string, schoolId: string, assessmentId: string): boolean {
+  const parts = path.split("/");
+  return parts.length === 4 && parts[0] === authUserId && parts[1] === schoolId &&
+    parts[2] === assessmentId && /^[0-9a-f-]{36}\.xlsx$/i.test(parts[3]);
+}
+
+function cellByColumn(row: { cells: WorkbookCell[] }, column: string): WorkbookCell | undefined {
+  return row.cells.find((cell) => cell.reference.replace(/[0-9]/g, "").toUpperCase() === column.toUpperCase());
+}
+
+function cellValue(cell: WorkbookCell | undefined): string | null {
+  if (!cell) return null;
+  if (cell.type === "formula") return cell.cachedValueText;
+  return cell.rawText;
+}
+
+function parseWorkbookMark(cell: WorkbookCell | undefined, maxMark: string): {
+  markState: "RECORDED" | "MISSING" | "EXEMPT" | "NOT_ASSESSED" | "INVALID";
+  numericMark: string | null;
+} {
+  if (!cell || cell.type === "blank" || cell.rawText === null || cell.rawText.trim() === "") {
+    return { markState: "MISSING", numericMark: null };
+  }
+  if (cell.type === "error" || (cell.type === "formula" && cell.cachedValueText === null)) {
+    return { markState: "INVALID", numericMark: null };
+  }
+  const raw = (cellValue(cell) ?? "").trim();
+  const state = raw.toUpperCase().replace(/[\s-]+/g, "_");
+  if (state === "MISSING") return { markState: "MISSING", numericMark: null };
+  if (state === "EXEMPT") return { markState: "EXEMPT", numericMark: null };
+  if (state === "NOT_ASSESSED") return { markState: "NOT_ASSESSED", numericMark: null };
+  if (!/^\d+(?:\.\d{1,3})?$/.test(raw)) return { markState: "INVALID", numericMark: null };
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value < 0 || value > Number(maxMark)) return { markState: "INVALID", numericMark: null };
+  return { markState: "RECORDED", numericMark: value.toFixed(3).replace(/\.?(0+)$/, "") };
+}
+
+function nameKey(value: string): string {
+  return value.trim().replace(/\s+/g, " ").toLocaleLowerCase("en");
+}
+
+function rowReference(sheetIndex: number, rowNumber: number): string {
+  return sheetIndex + ":" + rowNumber;
+}
+
+export async function createSchoolWorkbookUpload(input: {
+  schoolId: string; assessmentId: string; originalName: string; byteSize: number; mimeType: string;
+}): Promise<{ ok: true; path: string; token: string } | { ok: false; error: string }> {
+  const { schoolId, assessmentId, originalName, byteSize, mimeType } = input;
+  if (!UUID.test(schoolId) || !UUID.test(assessmentId)) return { ok: false, error: "invalid_scope" };
+  if (!originalName.toLowerCase().endsWith(".xlsx") || byteSize < 22 || byteSize > XLSX_LIMITS.compressedBytes ||
+      (mimeType && mimeType !== MIME && mimeType !== "application/octet-stream")) return { ok: false, error: "invalid_file" };
+  const authUserId = await authenticatedUserId();
+  if (!authUserId) return { ok: false, error: "unauthenticated" };
+  const prisma = createApplicationPrisma();
+  try {
+    const access = await prisma.$transaction((tx) => getImportAccess(tx, authUserId, schoolId, assessmentId), { isolationLevel: "Serializable" });
+    if (!access) return { ok: false, error: "forbidden_or_locked" };
+    const storageKey = authUserId + "/" + schoolId + "/" + assessmentId + "/" + crypto.randomUUID() + ".xlsx";
+    const supabase = await createSupabaseServerClient();
+    const signed = await supabase.storage.from(BUCKET).createSignedUploadUrl(storageKey, { upsert: false });
+    if (signed.error || !signed.data?.token) {
+      console.error("Workbook signed upload URL failed", { code: signed.error?.name ?? "UNKNOWN" });
+      return { ok: false, error: "storage_unavailable" };
+    }
+    return { ok: true, path: storageKey, token: signed.data.token };
+  } catch (error) {
+    console.error("Workbook upload authorization failed", { code: error instanceof Error ? error.name : "UnknownError" });
+    return { ok: false, error: "upload_unavailable" };
+  } finally {
+    await prisma.$disconnect().catch(() => undefined);
+  }
+}
+
+export async function completeSchoolWorkbookUpload(input: {
+  schoolId: string; assessmentId: string; storageKey: string; originalName: string; byteSize: number;
+}): Promise<{ ok: true; batchId: string } | { ok: false; error: string }> {
+  const { schoolId, assessmentId, storageKey, originalName, byteSize } = input;
+  if (!UUID.test(schoolId) || !UUID.test(assessmentId) || !importPathIsOwned(storageKey, (await authenticatedUserId()) ?? "", schoolId, assessmentId)) {
+    return { ok: false, error: "invalid_upload" };
+  }
+  if (!originalName.toLowerCase().endsWith(".xlsx") || byteSize < 22 || byteSize > XLSX_LIMITS.compressedBytes) return { ok: false, error: "invalid_file" };
+  const authUserId = await authenticatedUserId();
+  if (!authUserId) return { ok: false, error: "unauthenticated" };
+  const supabase = await createSupabaseServerClient();
+  const downloaded = await supabase.storage.from(BUCKET).download(storageKey);
+  if (downloaded.error || !downloaded.data) return { ok: false, error: "file_unavailable" };
+  const bytes = new Uint8Array(await downloaded.data.arrayBuffer());
+  if (bytes.byteLength !== byteSize || bytes.byteLength > XLSX_LIMITS.compressedBytes) return { ok: false, error: "file_size_mismatch" };
+  let workbook;
+  try { workbook = parseXlsxWorkbook(bytes); }
+  catch (error) { return { ok: false, error: error instanceof Error ? error.message : "invalid_workbook" }; }
+  if (!workbook.sheets.some((sheet) => !sheet.hidden && sheet.rows.length > 0)) return { ok: false, error: "no_visible_sheets" };
+  const digest = createHash("sha256").update(bytes).digest("hex");
+  const prisma = createApplicationPrisma();
+  try {
+    const created = await prisma.$transaction(async (tx) => {
+      const access = await getImportAccess(tx, authUserId, schoolId, assessmentId);
+      if (!access) return null;
+      const file = await tx.sourceFile.create({
+        data: { storageKey, originalName: originalName.slice(0, 255), mimeType: MIME, byteSize: BigInt(bytes.byteLength), sha256: digest, uploadedBy: access.actorId }
+      });
+      const batch = await tx.importBatch.create({
+        data: {
+          sourceFileId: file.id, assessmentId, assessmentSchoolId: access.participationId,
+          idempotencyKey: storageKey.split("/").at(-1)!.replace(/\.xlsx$/i, ""),
+          initiatedBy: access.actorId, status: "RECEIVED",
+          sheets: { create: workbook.sheets.map((sheet) => ({
+            sheetName: sheet.name.slice(0, 255), sheetIndex: sheet.index,
+            dimensions: { hidden: sheet.hidden, rowCount: sheet.rows.length } as Prisma.InputJsonValue
+          })) }
+        },
+        select: { id: true }
+      });
+      await tx.auditEvent.create({
+        data: {
+          actorUserId: access.actorId, scopeType: "SCHOOL", scopeId: schoolId,
+          action: "ASSESSMENT_WORKBOOK_UPLOADED", resourceType: "IMPORT_BATCH", resourceId: batch.id,
+          reason: "School administrator uploaded a private XLSX workbook for assessment result import.",
+          afterRef: { assessmentId, batchId: batch.id, sourceFileId: file.id, byteSize: bytes.byteLength, sha256: digest, sheetCount: workbook.sheets.length }
+        }
+      });
+      return batch;
+    }, { isolationLevel: "Serializable", timeout: 25_000 });
+    if (!created) {
+      await supabase.storage.from(BUCKET).remove([storageKey]);
+      return { ok: false, error: "forbidden_or_locked" };
+    }
+    revalidatePath("/workspace/schools/" + schoolId + "/assessments/" + assessmentId);
+    return { ok: true, batchId: created.id };
+  } catch (error) {
+    console.error("Workbook upload finalization failed", { code: error && typeof error === "object" ? (error as { code?: string }).code : "UNKNOWN" });
+    return { ok: false, error: "upload_finalize_failed" };
+  } finally {
+    await prisma.$disconnect().catch(() => undefined);
+  }
+}
+
+export async function stageSchoolWorkbookImport(formData: FormData): Promise<void> {
+  const schoolId = String(formData.get("schoolId") ?? "");
+  const assessmentId = String(formData.get("assessmentId") ?? "");
+  const batchId = String(formData.get("batchId") ?? "");
+  const sheetIndex = Number(formData.get("sheetIndex"));
+  const gradeId = String(formData.get("gradeId") ?? "");
+  const headerRow = Number(formData.get("headerRow"));
+  const dataStartRow = Number(formData.get("dataStartRow"));
+  const identifierColumn = String(formData.get("identifierColumn") ?? "").toUpperCase();
+  const learnerNameColumn = String(formData.get("learnerNameColumn") ?? "").toUpperCase();
+  const gradeCodeColumn = String(formData.get("gradeCodeColumn") ?? "").toUpperCase();
+  const areaMappings = [...formData.entries()].filter(([key]) => key.startsWith("area_"))
+    .map(([key, value]) => ({ areaId: key.slice(5), column: String(value).trim().toUpperCase() }))
+    .filter((item) => item.column);
+  if (![schoolId, assessmentId, batchId, gradeId].every((value) => UUID.test(value)) ||
+      !Number.isInteger(sheetIndex) || sheetIndex < 0 || !Number.isInteger(headerRow) || headerRow < 1 ||
+      !Number.isInteger(dataStartRow) || dataStartRow <= headerRow || !COLUMN.test(identifierColumn) ||
+      (learnerNameColumn && !COLUMN.test(learnerNameColumn)) || (gradeCodeColumn && !COLUMN.test(gradeCodeColumn)) ||
+      areaMappings.some((item) => !UUID.test(item.areaId) || !COLUMN.test(item.column)) ||
+      new Set(areaMappings.map((item) => item.column)).size !== areaMappings.length) {
+    redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "/imports/" + batchId + "?error=invalid_mapping");
+  }
+  const authUserId = await authenticatedUserId();
+  if (!authUserId) redirect("/login");
+  const prisma = createApplicationPrisma();
+  const supabase = await createSupabaseServerClient();
+  try {
+    const result = await prisma.$transaction(async (tx) => {
+      const access = await getImportAccess(tx, authUserId, schoolId, assessmentId);
+      if (!access) return "forbidden";
+      const batch = await tx.importBatch.findFirst({
+        where: { id: batchId, assessmentId, assessmentSchoolId: access.participationId, status: "RECEIVED" },
+        include: { sourceFile: true, sheets: true }
+      });
+      if (!batch) return "batch_unavailable";
+      const downloaded = await supabase.storage.from(BUCKET).download(batch.sourceFile.storageKey);
+      if (downloaded.error || !downloaded.data) return "file_unavailable";
+      const bytes = new Uint8Array(await downloaded.data.arrayBuffer());
+      if (bytes.byteLength !== Number(batch.sourceFile.byteSize)) return "file_size_mismatch";
+      const workbook = parseXlsxWorkbook(bytes);
+      const sheet = workbook.sheets.find((item) => item.index === sheetIndex);
+      if (!sheet || sheet.hidden) return "sheet_unavailable";
+      if (sheet.rows.length > MAX_STAGED_ROWS + headerRow) return "row_limit";
+      const grade = await tx.assessmentGrade.findFirst({
+        where: { id: gradeId, assessmentId, status: "ACTIVE", schoolGrades: { some: { assessmentSchoolId: access.participationId } } },
+        select: { id: true, gradeCode: true, areas: { where: { status: "ACTIVE" }, orderBy: { displayOrder: "asc" }, select: { id: true, name: true, maxMark: true, required: true } } }
+      });
+      if (!grade) return "grade_unavailable";
+      if (!grade.areas.length) return "no_learning_areas";
+      const areaMap = new Map(areaMappings.map((item) => [item.areaId, item.column]));
+      if (grade.areas.some((area) => area.required && !areaMap.has(area.id))) return "required_area_unmapped";
+      if (areaMappings.some((item) => !grade.areas.some((area) => area.id === item.areaId))) return "area_unavailable";
+      const allColumns = [identifierColumn, learnerNameColumn, gradeCodeColumn, ...areaMappings.map((item) => item.column)].filter(Boolean);
+      if (new Set(allColumns).size !== allColumns.length) return "duplicate_column_mapping";
+      const header = sheet.rows.find((row) => row.rowNumber === headerRow);
+      if (!header) return "header_row_unavailable";
+      const headerValues = new Map(header.cells.map((cell) => [cell.reference.replace(/[0-9]/g, "").toUpperCase(), cellValue(cell) ?? ""]));
+      if (allColumns.some((column) => !headerValues.has(column) || !headerValues.get(column)?.trim())) return "mapped_header_missing";
+      const sourceRows = sheet.rows.filter((row) => row.rowNumber >= dataStartRow);
+      if (sourceRows.length > MAX_STAGED_ROWS) return "row_limit";
+      const selectedCandidates = await tx.assessmentCandidate.findMany({
+        where: { assessmentSchoolId: access.participationId, assessmentGradeId: grade.id },
+        select: { id: true, learnerId: true, learnerNameSnapshot: true, learner: { select: { learnerIdentifier: true, normalizedIdentifier: true, displayName: true } } }
+      });
+      if (!selectedCandidates.length) return "no_selected_candidates";
+      const byIdentifier = new Map(selectedCandidates.map((candidate) => [candidate.learner.normalizedIdentifier, candidate]));
+      const seen = new Set<string>();
+      const stagedLearnerIds = new Set<string>();
+      const issueData: Array<{ importBatchId: string; importRowReference: string; code: string; severity: "ERROR"; message: string }> = [];
+      const importedProfile = await tx.importProfile.create({
+        data: { councilId: access.councilId, name: "School XLSX import " + batch.id.slice(0, 8), format: "XLSX" },
+        select: { id: true }
+      });
+      const profileVersion = await tx.importProfileVersion.create({
+        data: { importProfileId: importedProfile.id, version: 1, parserVersion: "xlsx-parser/1",
+          mappingDefinition: { sheetIndex, gradeId, headerRow, dataStartRow, identifierColumn, learnerNameColumn, gradeCodeColumn, areaMappings } as Prisma.InputJsonValue },
+        select: { id: true }
+      });
+      await tx.importBatch.update({ where: { id: batch.id }, data: { status: "PARSING", profileVersionId: profileVersion.id } });
+      const importSheet = await tx.importSheet.findUnique({ where: { importBatchId_sheetIndex: { importBatchId: batch.id, sheetIndex } }, select: { id: true } });
+      if (!importSheet) return "sheet_unavailable";
+      let stagedCount = 0;
+      for (const sourceRow of sourceRows) {
+        const identifierCell = cellByColumn(sourceRow, identifierColumn);
+        const identifier = (cellValue(identifierCell) ?? "").trim();
+        const name = learnerNameColumn ? (cellValue(cellByColumn(sourceRow, learnerNameColumn)) ?? "").trim() : "";
+        const gradeValue = gradeCodeColumn ? (cellValue(cellByColumn(sourceRow, gradeCodeColumn)) ?? "").trim() : "";
+        const hasData = !!identifier || !!name || areaMappings.some((mapping) => !!cellValue(cellByColumn(sourceRow, mapping.column))?.trim());
+        if (!hasData) continue;
+        stagedCount++;
+        if (stagedCount > MAX_STAGED_ROWS) return "row_limit";
+        const normalized = normalizeLearnerIdentifier(identifier);
+        const matched = normalized ? byIdentifier.get(normalized) : undefined;
+        let identityStatus = !normalized ? "MISSING_IDENTIFIER" : !matched ? "NOT_SELECTED" : "MATCHED";
+        if (matched && name && nameKey(name) !== nameKey(matched.learner.displayName)) identityStatus = "NAME_MISMATCH";
+        if (gradeValue && gradeValue.toUpperCase() !== grade.gradeCode.toUpperCase()) identityStatus = "GRADE_MISMATCH";
+        if (normalized && seen.has(normalized)) identityStatus = "DUPLICATE";
+        if (normalized) seen.add(normalized);
+        if (matched && identityStatus === "MATCHED") stagedLearnerIds.add(matched.learnerId);
+        const ref = rowReference(sheetIndex, sourceRow.rowNumber);
+        const cellPayload: Array<{ cellReference: string; rawType: string; rawText: string | null; formulaText: string | null; cachedValueText: string | null; mappedField: string | null }> = [];
+        const resultPayload: Array<{ assessmentLearningAreaId: string; sourceCellValueId: string; markState: "RECORDED" | "MISSING" | "EXEMPT" | "NOT_ASSESSED" | "INVALID"; numericMark: string | null }> = [];
+        const row = await tx.importRow.create({
+          data: {
+            importSheetId: importSheet.id, rowNumber: sourceRow.rowNumber, rowKind: "DATA",
+            identityFields: { learnerIdentifier: identifier, learnerName: name, gradeCode: gradeValue } as Prisma.InputJsonValue,
+            parsedContext: { gradeId: grade.id, rowReference: ref } as Prisma.InputJsonValue,
+            cells: { create: [] }
+          },
+          select: { id: true }
+        });
+        const cellsByColumn = new Map<string, { id: string }>();
+        for (const area of grade.areas) {
+          const column = areaMap.get(area.id);
+          const sourceCell = column ? cellByColumn(sourceRow, column) : undefined;
+          const cellReference = sourceCell?.reference ?? (column ? column + sourceRow.rowNumber : "UNMAPPED_" + area.id);
+          const parsed = parseWorkbookMark(sourceCell, area.maxMark.toString());
+          const cell = await tx.importCellValue.create({
+            data: {
+              importRowId: row.id, cellReference, rawType: sourceCell?.type ?? "blank",
+              rawText: sourceCell?.rawText ?? null, formulaText: sourceCell?.formulaText ?? null,
+              cachedValueText: sourceCell?.cachedValueText ?? null, mappedField: "learningArea:" + area.id
+            }, select: { id: true }
+          });
+          cellsByColumn.set(area.id, cell);
+          resultPayload.push({ assessmentLearningAreaId: area.id, sourceCellValueId: cell.id, ...parsed });
+          if (parsed.markState === "INVALID") issueData.push({ importBatchId: batch.id, importRowReference: ref, code: "INVALID_MARK", severity: "ERROR", message: "The mark in " + (sourceCell?.reference ?? area.name) + " is not a valid number or supported mark state within the configured maximum." });
+          if (area.required && (parsed.markState === "MISSING" || parsed.markState === "INVALID")) issueData.push({ importBatchId: batch.id, importRowReference: ref, code: "REQUIRED_MARK_MISSING", severity: "ERROR", message: "A valid result is required for " + area.name + "." });
+        }
+        if (identityStatus !== "MATCHED") {
+          const messages: Record<string, string> = {
+            MISSING_IDENTIFIER: "Learner identifier is missing.",
+            NOT_SELECTED: "The learner identifier does not match a selected candidate in this grade.",
+            NAME_MISMATCH: "The workbook learner name differs from the selected learner register name.",
+            GRADE_MISMATCH: "The workbook grade code does not match the grade selected for this worksheet.",
+            DUPLICATE: "The learner appears more than once in this worksheet."
+          };
+          issueData.push({ importBatchId: batch.id, importRowReference: ref, code: identityStatus, severity: "ERROR", message: messages[identityStatus] ?? "The learner identity requires review." });
+        }
+        await tx.stagedCandidate.create({
+          data: {
+            importBatchId: batch.id, importRowId: row.id, matchedLearnerId: identityStatus === "MATCHED" ? matched?.learnerId ?? null : null,
+            gradeCode: grade.gradeCode, identityStatus,
+            results: { create: resultPayload }
+          }
+        });
+      }
+      if (!stagedCount) return "no_data_rows";
+      const missingCandidates = selectedCandidates.filter((candidate) => !stagedLearnerIds.has(candidate.learnerId));
+      if (missingCandidates.length) {
+        const syntheticSheet = await tx.importSheet.create({
+          data: { importBatchId: batch.id, sheetName: "Manual corrections", sheetIndex: 999, dimensions: { synthetic: true, rowCount: missingCandidates.length } as Prisma.InputJsonValue },
+          select: { id: true }
+        });
+        for (let index = 0; index < missingCandidates.length; index++) {
+          const candidate = missingCandidates[index];
+          const rowNumber = index + 1;
+          const ref = rowReference(999, rowNumber);
+          const row = await tx.importRow.create({
+            data: {
+              importSheetId: syntheticSheet.id, rowNumber, rowKind: "MANUAL_MISSING_CANDIDATE",
+              identityFields: { learnerIdentifier: candidate.learner.learnerIdentifier, learnerName: candidate.learner.displayName } as Prisma.InputJsonValue,
+              parsedContext: { gradeId: grade.id, rowReference: ref, synthetic: true } as Prisma.InputJsonValue,
+              cells: { create: grade.areas.map((area) => ({
+                cellReference: "MANUAL_" + area.id, rawType: "blank", rawText: null, mappedField: "learningArea:" + area.id
+              })) }
+            },
+            select: { id: true, cells: { select: { id: true, mappedField: true } } }
+          });
+          const resultRows = row.cells.map((cell) => ({
+            assessmentLearningAreaId: cell.mappedField!.slice("learningArea:".length),
+            sourceCellValueId: cell.id, markState: "MISSING" as const, numericMark: null
+          }));
+          await tx.stagedCandidate.create({
+            data: { importBatchId: batch.id, importRowId: row.id, matchedLearnerId: candidate.learnerId, gradeCode: grade.gradeCode, identityStatus: "MATCHED",
+              results: { create: resultRows } }
+          });
+          issueData.push({ importBatchId: batch.id, importRowReference: ref, code: "CANDIDATE_NOT_IN_WORKBOOK", severity: "ERROR", message: "This selected learner was not present in the workbook. Enter the marks below to complete the import." });
+          for (const area of grade.areas.filter((item) => item.required)) issueData.push({
+            importBatchId: batch.id, importRowReference: ref, code: "REQUIRED_MARK_MISSING", severity: "ERROR",
+            message: "A valid result is required for " + area.name + "."
+          });
+        }
+      }
+      if (issueData.length) await tx.validationIssue.createMany({ data: issueData });
+      const issueCount = await tx.validationIssue.count({ where: { importBatchId: batch.id, status: "OPEN", severity: "ERROR" } });
+      await tx.importBatch.update({ where: { id: batch.id }, data: { status: issueCount ? "NEEDS_REVIEW" : "READY_TO_COMMIT" } });
+      await tx.auditEvent.create({
+        data: {
+          actorUserId: access.actorId, scopeType: "SCHOOL", scopeId: schoolId,
+          action: "ASSESSMENT_WORKBOOK_STAGED", resourceType: "IMPORT_BATCH", resourceId: batch.id,
+          reason: "Workbook rows were staged against the selected assessment grade and checked against the active learner register and learning-area configuration.",
+          afterRef: { sheetIndex, gradeId, stagedRows: stagedCount, missingSelectedCandidates: missingCandidates.length, issueCount }
+        }
+      });
+      return "success";
+    }, { isolationLevel: "Serializable", timeout: 25_000 });
+    revalidatePath("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "/imports/" + batchId);
+    if (result === "success") redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "/imports/" + batchId);
+    redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "/imports/" + batchId + "?error=" + result);
+  } catch (error) {
+    if (error && typeof error === "object" && "digest" in error) throw error;
+    console.error("Workbook staging failed", { code: error && typeof error === "object" ? (error as { code?: string }).code : "UNKNOWN" });
+    redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "/imports/" + batchId + "?error=staging_failed");
+  } finally {
+    await prisma.$disconnect().catch(() => undefined);
+  }
+}
+
+export async function resolveSchoolWorkbookCandidate(formData: FormData): Promise<void> {
+  const schoolId = String(formData.get("schoolId") ?? ""), assessmentId = String(formData.get("assessmentId") ?? "");
+  const batchId = String(formData.get("batchId") ?? ""), stagedCandidateId = String(formData.get("stagedCandidateId") ?? "");
+  const candidateId = String(formData.get("candidateId") ?? ""), action = String(formData.get("action") ?? "MATCH");
+  const authUserId = await authenticatedUserId();
+  if (!authUserId) redirect("/login");
+  const prisma = createApplicationPrisma();
+  try {
+    const outcome = await prisma.$transaction(async (tx) => {
+      const access = await getImportAccess(tx, authUserId, schoolId, assessmentId);
+      if (!access) return "forbidden";
+      const staged = await tx.stagedCandidate.findFirst({
+        where: { id: stagedCandidateId, importBatchId: batchId, batch: { assessmentId, assessmentSchoolId: access.participationId, status: "NEEDS_REVIEW" } },
+        include: { row: { include: { sheet: true } } }
+      });
+      if (!staged) return "row_unavailable";
+      if (action === "IGNORE") {
+        if (staged.identityStatus !== "DUPLICATE") return "ignore_not_allowed";
+        await tx.stagedCandidate.update({ where: { id: staged.id }, data: { identityStatus: "IGNORED_DUPLICATE", matchedLearnerId: null } });
+      } else {
+        const candidate = await tx.assessmentCandidate.findFirst({
+          where: { id: candidateId, assessmentSchoolId: access.participationId, grade: { gradeCode: staged.gradeCode } },
+          select: { learnerId: true }
+        });
+        if (!candidate) return "candidate_unavailable";
+        const alreadyMatched = await tx.stagedCandidate.findFirst({
+          where: { importBatchId: batchId, matchedLearnerId: candidate.learnerId, id: { not: staged.id }, identityStatus: "MATCHED" }
+        });
+        if (alreadyMatched) return "candidate_already_matched";
+        await tx.stagedCandidate.update({ where: { id: staged.id }, data: { matchedLearnerId: candidate.learnerId, identityStatus: "MATCHED" } });
+      }
+      const ref = rowReference(staged.row.sheet.sheetIndex, staged.row.rowNumber);
+      await tx.validationIssue.updateMany({
+        where: { importBatchId: batchId, importRowReference: ref, code: { in: ["MISSING_IDENTIFIER", "NOT_SELECTED", "NAME_MISMATCH", "GRADE_MISMATCH", "DUPLICATE"] }, status: "OPEN" },
+        data: { status: "RESOLVED", resolution: action === "IGNORE" ? "Duplicate row ignored by school administrator." : "Mapped to a selected learner by school administrator.", resolvedBy: access.actorId, resolvedAt: new Date() }
+      });
+      const issueCount = await tx.validationIssue.count({ where: { importBatchId: batchId, status: "OPEN", severity: "ERROR" } });
+      await tx.importBatch.update({ where: { id: batchId }, data: { status: issueCount ? "NEEDS_REVIEW" : "READY_TO_COMMIT" } });
+      await tx.auditEvent.create({
+        data: { actorUserId: access.actorId, scopeType: "SCHOOL", scopeId: schoolId, action: "ASSESSMENT_IMPORT_IDENTITY_CORRECTED",
+          resourceType: "STAGED_CANDIDATE", resourceId: staged.id, reason: "School administrator resolved a staged learner identity.",
+          beforeRef: { identityStatus: staged.identityStatus, matchedLearnerId: staged.matchedLearnerId },
+          afterRef: { identityStatus: action === "IGNORE" ? "IGNORED_DUPLICATE" : "MATCHED", candidateId: candidateId || null } }
+      });
+      return "success";
+    }, { isolationLevel: "Serializable" });
+    revalidatePath("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "/imports/" + batchId);
+    redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "/imports/" + batchId + (outcome === "success" ? "" : "?error=" + outcome));
+  } catch (error) {
+    if (error && typeof error === "object" && "digest" in error) throw error;
+    redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "/imports/" + batchId + "?error=correction_failed");
+  } finally { await prisma.$disconnect().catch(() => undefined); }
+}
+
+export async function correctSchoolWorkbookResult(formData: FormData): Promise<void> {
+  const schoolId = String(formData.get("schoolId") ?? ""), assessmentId = String(formData.get("assessmentId") ?? "");
+  const batchId = String(formData.get("batchId") ?? ""), stagedResultId = String(formData.get("stagedResultId") ?? "");
+  const markState = String(formData.get("markState") ?? ""), numericMark = String(formData.get("numericMark") ?? "");
+  const authUserId = await authenticatedUserId();
+  if (!authUserId) redirect("/login");
+  const prisma = createApplicationPrisma();
+  try {
+    const outcome = await prisma.$transaction(async (tx) => {
+      const access = await getImportAccess(tx, authUserId, schoolId, assessmentId);
+      if (!access) return "forbidden";
+      const staged = await tx.stagedResult.findFirst({
+        where: { id: stagedResultId, importBatchId: batchId, batch: { assessmentId, assessmentSchoolId: access.participationId, status: "NEEDS_REVIEW" } },
+        include: { learningArea: { select: { maxMark: true, required: true } }, candidate: { include: { row: { include: { sheet: true } } } } }
+      });
+      if (!staged) return "result_unavailable";
+      const parsed = parseManualResultInput({ markState, numericMark, maxMark: staged.learningArea.maxMark.toString() });
+      if (!parsed) return "invalid_mark";
+      const before = { markState: staged.markState, numericMark: staged.numericMark?.toString() ?? null };
+      await tx.stagedResult.update({ where: { id: staged.id }, data: { markState: parsed.markState, numericMark: parsed.numericMark } });
+      const ref = rowReference(staged.candidate.row.sheet.sheetIndex, staged.candidate.row.rowNumber);
+      const resolved = parsed.markState === "INVALID" ? false : parsed.markState === "MISSING" && staged.learningArea.required ? false : true;
+      if (resolved) {
+        await tx.validationIssue.updateMany({
+          where: { importBatchId: batchId, importRowReference: ref, code: { in: ["INVALID_MARK", "REQUIRED_MARK_MISSING", "CANDIDATE_NOT_IN_WORKBOOK"] }, status: "OPEN" },
+          data: { status: "RESOLVED", resolution: "Staged result corrected by school administrator.", resolvedBy: access.actorId, resolvedAt: new Date() }
+        });
+      } else if (parsed.markState === "MISSING" && staged.learningArea.required) {
+        await tx.validationIssue.upsert({
+          where: { id: "00000000-0000-0000-0000-000000000000" },
+          create: { importBatchId: batchId, importRowReference: ref, code: "REQUIRED_MARK_MISSING", severity: "ERROR", message: "A valid result is required for this learning area." },
+          update: {}
+        }).catch(async () => undefined);
+      }
+      const issueCount = await tx.validationIssue.count({ where: { importBatchId: batchId, status: "OPEN", severity: "ERROR" } });
+      await tx.importBatch.update({ where: { id: batchId }, data: { status: issueCount ? "NEEDS_REVIEW" : "READY_TO_COMMIT" } });
+      await tx.auditEvent.create({
+        data: { actorUserId: access.actorId, scopeType: "SCHOOL", scopeId: schoolId, action: "ASSESSMENT_IMPORT_RESULT_CORRECTED",
+          resourceType: "STAGED_RESULT", resourceId: staged.id, reason: "School administrator corrected a staged result before importing it into the draft revision.",
+          beforeRef: before, afterRef: { markState: parsed.markState, numericMark: parsed.numericMark, sourceCellValueId: staged.sourceCellValueId } }
+      });
+      return "success";
+    }, { isolationLevel: "Serializable" });
+    revalidatePath("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "/imports/" + batchId);
+    redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "/imports/" + batchId + (outcome === "success" ? "" : "?error=" + outcome));
+  } catch (error) {
+    if (error && typeof error === "object" && "digest" in error) throw error;
+    redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "/imports/" + batchId + "?error=correction_failed");
+  } finally { await prisma.$disconnect().catch(() => undefined); }
+}
+
+export async function commitSchoolWorkbookImport(formData: FormData): Promise<void> {
+  const schoolId = String(formData.get("schoolId") ?? ""), assessmentId = String(formData.get("assessmentId") ?? "");
+  const batchId = String(formData.get("batchId") ?? "");
+  const authUserId = await authenticatedUserId();
+  if (!authUserId) redirect("/login");
+  const prisma = createApplicationPrisma();
+  try {
+    const outcome = await prisma.$transaction(async (tx) => {
+      const access = await getImportAccess(tx, authUserId, schoolId, assessmentId);
+      if (!access) return "forbidden";
+      const batch = await tx.importBatch.findFirst({
+        where: { id: batchId, assessmentId, assessmentSchoolId: access.participationId, status: "READY_TO_COMMIT" },
+        include: { commit: true, stagedCandidates: { where: { identityStatus: "MATCHED" }, include: { row: true, results: { include: { learningArea: { select: { required: true, status: true, maxMark: true } } } } } } }
+      });
+      if (!batch || batch.commit) return "batch_not_ready";
+      const openIssues = await tx.validationIssue.count({ where: { importBatchId: batchId, status: "OPEN", severity: "ERROR" } });
+      if (openIssues) return "validation_issues";
+      const selected = await tx.assessmentCandidate.findMany({
+        where: { assessmentSchoolId: access.participationId },
+        include: { grade: { select: { gradeCode: true, areas: { where: { status: "ACTIVE" }, select: { id: true, required: true } } } } }
+      });
+      if (!selected.length) return "no_candidates";
+      const stagedByKey = new Map<string, typeof batch.stagedCandidates[number]>();
+      for (const staged of batch.stagedCandidates) {
+        const context = staged.row.parsedContext as { gradeId?: string } | null;
+        if (!context?.gradeId || !staged.matchedLearnerId) continue;
+        const key = staged.matchedLearnerId + ":" + context.gradeId;
+        if (stagedByKey.has(key)) return "duplicate_candidate";
+        stagedByKey.set(key, staged);
+      }
+      if (stagedByKey.size !== selected.length) return "candidate_coverage";
+      for (const candidate of selected) {
+        const staged = stagedByKey.get(candidate.learnerId + ":" + candidate.assessmentGradeId);
+        if (!staged) return "candidate_coverage";
+        const results = new Map(staged.results.map((item) => [item.assessmentLearningAreaId, item]));
+        for (const area of candidate.grade.areas.filter((item) => item.required)) {
+          const result = results.get(area.id);
+          if (!result || !["RECORDED", "EXEMPT", "NOT_ASSESSED"].includes(result.markState)) return "required_results_incomplete";
+        }
+      }
+      const submission = await tx.assessmentSubmission.findUnique({
+        where: { assessmentSchoolId: access.participationId },
+        include: { currentRevision: { select: { id: true, status: true, _count: { select: { candidateResults: true } } } } }
+      });
+      let submissionId = submission?.id;
+      let revisionId = submission?.currentRevision?.id;
+      if (submission) {
+        if (submission.status !== "DRAFT" || submission.currentRevision?.status !== "DRAFT" || (submission.currentRevision?._count.candidateResults ?? 0) > 0) return "submission_locked";
+      } else {
+        const createdSubmission = await tx.assessmentSubmission.create({ data: { assessmentSchoolId: access.participationId, status: "DRAFT" }, select: { id: true } });
+        const revision = await tx.submissionRevision.create({ data: { assessmentSubmissionId: createdSubmission.id, revisionNumber: 1, status: "DRAFT", createdBy: access.actorId }, select: { id: true } });
+        await tx.assessmentSubmission.update({ where: { id: createdSubmission.id }, data: { currentRevisionId: revision.id } });
+        submissionId = createdSubmission.id;
+        revisionId = revision.id;
+      }
+      if (!submissionId || !revisionId) return "submission_unavailable";
+      for (const candidate of selected) {
+        const staged = stagedByKey.get(candidate.learnerId + ":" + candidate.assessmentGradeId)!;
+        const resultByArea = new Map(staged.results.map((item) => [item.assessmentLearningAreaId, item]));
+        const requiredStates = candidate.grade.areas.filter((item) => item.required).map((area) => resultByArea.get(area.id)?.markState ?? "MISSING");
+        await tx.candidateResult.create({
+          data: {
+            submissionRevisionId: revisionId, assessmentCandidateId: candidate.id, assessmentGradeId: candidate.assessmentGradeId,
+            completenessState: getCandidateCompleteness(requiredStates as Array<"RECORDED" | "MISSING" | "EXEMPT" | "NOT_ASSESSED" | "INVALID">),
+            learningAreaResults: { create: candidate.grade.areas.map((area) => {
+              const stagedResult = resultByArea.get(area.id);
+              return {
+                assessmentGradeId: candidate.assessmentGradeId, assessmentLearningAreaId: area.id,
+                markState: stagedResult?.markState ?? "MISSING", numericMark: stagedResult?.numericMark ?? null,
+                sourceCellValueId: stagedResult?.sourceCellValueId ?? null
+              };
+            }) }
+          }
+        });
+      }
+      const commit = await tx.importCommit.create({ data: { importBatchId: batchId, submissionRevisionId: revisionId, committedBy: access.actorId }, select: { id: true } });
+      await tx.importBatch.update({ where: { id: batchId }, data: { status: "COMMITTED", completedAt: new Date() } });
+      await tx.auditEvent.create({
+        data: {
+          actorUserId: access.actorId, scopeType: "SCHOOL", scopeId: schoolId, action: "ASSESSMENT_WORKBOOK_IMPORTED",
+          resourceType: "IMPORT_COMMIT", resourceId: commit.id,
+          reason: "Validated workbook results were committed atomically to the school's current draft submission revision.",
+          afterRef: { assessmentId, batchId, submissionId, revisionId, candidateCount: selected.length }
+        }
+      });
+      return "success";
+    }, { isolationLevel: "Serializable", timeout: 25_000 });
+    revalidatePath("/workspace/schools/" + schoolId + "/assessments/" + assessmentId);
+    revalidatePath("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "/imports/" + batchId);
+    redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "/imports/" + batchId + (outcome === "success" ? "?committed=1" : "?error=" + outcome));
+  } catch (error) {
+    if (error && typeof error === "object" && "digest" in error) throw error;
+    console.error("Workbook commit failed", { code: error && typeof error === "object" ? (error as { code?: string }).code : "UNKNOWN" });
+    redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "/imports/" + batchId + "?error=commit_failed");
+  } finally { await prisma.$disconnect().catch(() => undefined); }
+}
