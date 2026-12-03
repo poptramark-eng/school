@@ -39,6 +39,7 @@ export default async function PlatformGeographyPage() {
               <tr><th scope="row">Active schools</th><td>{result.schoolCount.toLocaleString("en-KE")}</td></tr>
               <tr><th scope="row">Complete five-level assignments</th><td>{result.fullyAssignedSchoolCount.toLocaleString("en-KE")}</td></tr>
               <tr><th scope="row">Partial assignments</th><td>{result.partiallyAssignedSchoolCount.toLocaleString("en-KE")}</td></tr>
+              <tr><th scope="row">Invalid parent hierarchy</th><td>{result.invalidAssignedSchoolCount.toLocaleString("en-KE")}</td></tr>
               <tr><th scope="row">No current assignment</th><td>{result.unassignedSchoolCount.toLocaleString("en-KE")}</td></tr>
             </tbody></table></div>
             <div className="table-scroll"><table><thead><tr><th scope="col">Hierarchy level</th><th scope="col">Registered nodes</th></tr></thead><tbody>
