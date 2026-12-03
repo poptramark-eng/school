@@ -87,12 +87,12 @@ export async function submitSchoolAssessment(formData: FormData): Promise<void> 
         where: { id: revision.id, assessmentSubmissionId: submission.id, status: "DRAFT" },
         data: { status: "SUBMITTED", submittedAt: now }
       });
-      if (revisionChanged.count !== 1) return "submission_not_draft" as const;
+      if (revisionChanged.count !== 1) throw new Error("Submission revision changed concurrently.");
       const submissionChanged = await tx.assessmentSubmission.updateMany({
         where: { id: submission.id, status: "DRAFT", currentRevisionId: revision.id },
         data: { status: "SUBMITTED" }
       });
-      if (submissionChanged.count !== 1) return "submission_not_draft" as const;
+      if (submissionChanged.count !== 1) throw new Error("Submission status changed concurrently.");
 
       await tx.auditEvent.create({
         data: {
@@ -220,7 +220,7 @@ export async function startSchoolSubmissionCorrection(formData: FormData): Promi
         where: { id: submission.id, status: "RETURNED", currentRevisionId: oldRevision.id },
         data: { status: "DRAFT", currentRevisionId: newRevision.id }
       });
-      if (changed.count !== 1) return "correction_unavailable" as const;
+      if (changed.count !== 1) throw new Error("Returned submission changed concurrently.");
 
       await tx.auditEvent.create({
         data: {
