@@ -17,7 +17,7 @@ function localDateTime(value: Date | null, timeZone: string): string {
 }
 
 const messages: Record<string, string> = {
-  forbidden: "Your assessment configuration permission is not active.",
+  forbidden: "Your council membership does not permit this action.",
   not_found: "The assessment or council could not be found.",
   locked: "This assessment is no longer a draft. Its configuration is locked.",
   invalid_grade: "The selected grade does not belong to this assessment.",
@@ -40,8 +40,7 @@ const messages: Record<string, string> = {
   submission_not_verified: "Only a verified submission can be accepted.",
   assessment_not_returnable: "A submission can be returned for correction only while the assessment is OPEN and before its closing time.",
   invalid_return_reason: "Enter a return reason between 10 and 500 characters.",
-  review_failed: "The council review action could not be completed. No success was recorded; try again.",
-  forbidden: "Your council membership does not permit submission review."
+  review_failed: "The council review action could not be completed. No success was recorded; try again."
 };
 
 export default async function AssessmentConfigurationPage({
