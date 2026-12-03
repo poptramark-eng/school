@@ -35,14 +35,14 @@ Council administrators can confidently review and release official assessment re
 
 ## Existing implementation and reuse
 
-The schema already has `ReportRun`, `PublishedSnapshot`, candidate and aggregate snapshot rows, `PublicationApproval`, `Publication` with version/status/supersession fields, `ReviewDecision`, and `AuditEvent`. Existing report previews are generated only after assessment closure and carry a source manifest and snapshot hash. Reuse these records; do not create a second publication model.
+The schema already has `ReportRun`, `PublishedSnapshot`, candidate and aggregate snapshot rows, `PublicationApproval`, `Publication` with version/status/supersession fields, `ReviewDecision`, and `AuditEvent`. Existing report previews are generated only after assessment closure and carry a source manifest and snapshot hash. The preview status literals are `PREVIEW_COMPLETE` and `PREVIEW_INCOMPLETE`. Reuse these records; do not create a second publication system.
 
 The current permission seed already includes `council.reports.consolidate`. Add the two lifecycle permissions to the seed for the Council Admin role, but do not apply the seed to Aiven in this task.
 
 ## Proposed lifecycle
 
-1. **Preview ready:** only a `PREVIEW_COMPLETE` report run with a persisted snapshot is eligible. `PREVIEW_INCOMPLETE` is not reviewable/publishable.
-2. **Submit for review:** the run creator submits the run for council review. The source manifest and snapshot hash are captured/checked; no snapshot data can change after this point.
+1. **Preview ready:** only a `PREVIEW_COMPLETE` report run with a persisted snapshot is eligible. `PREVIEW_INCOMPLETE` is not reviewable or publishable.
+2. **Submit for review:** the run creator submits the run for council review. Record this state on `ReportRun`; verify the source manifest and snapshot hash. No snapshot data can change after this point.
 3. **Review:** a council member with `council.reports.approve` can inspect the report tables, coverage, exclusions, source manifest summary and snapshot hash. The creator is barred from approving their own run.
 4. **Decision:** reviewer can approve, return for correction, or reject. Return/reject require a non-empty reason. Approval records the reviewer, timestamp, run ID and manifest hash. A decision applies only to that exact run/hash; any changed source data requires a new run and review.
 5. **Publish:** a council member with `council.reports.publish` can publish an approved run. Publication is transactional and idempotent. The system checks approval, snapshot integrity, council scope and current version/supersession target again inside the transaction.
@@ -52,14 +52,15 @@ A returned or rejected run is not editable in place. Corrections are represented
 
 ## State and invariants
 
-- Report-run lifecycle states should be explicit and validated: `PREVIEW_COMPLETE` → `SUBMITTED_FOR_REVIEW` → `APPROVED` → `PUBLISHED`; a reviewer may instead transition a submitted run to `RETURNED` or `REJECTED`. Use the existing status field consistently, with a documented mapping if current code uses different literals.
+- Report-run lifecycle states: `PREVIEW_COMPLETE` → `SUBMITTED_FOR_REVIEW` → `APPROVED` → `PUBLISHED`; a reviewer may instead transition a submitted run to `RETURNED` or `REJECTED`. Preserve `PREVIEW_INCOMPLETE` as a non-reviewable preview status.
 - Approval must reference the exact `reportRunId` and `sourceManifestHash`; reject stale/mismatched approvals.
 - A creator cannot approve their own run, even if they hold both permissions.
-- Publishing requires both the approval record and publish permission. The publisher may be the approver; a separate third person is not required in this increment.
+- Publishing requires the approval record and publish permission. The publisher may be the approver; a separate third person is not required in this increment.
 - At most one current `PUBLISHED` publication exists per assessment/report type. Version numbers are monotonic within that scope.
 - First publication has no supersession parent. Each correction links to the exact current publication it supersedes. Reject stale concurrent attempts if the target is no longer current.
-- Publication and supersession updates occur in one database transaction; concurrent publishing is guarded by row locking/serializable transaction or an equivalent database-enforced invariant.
-- Published snapshot rows, source manifest, hash, approval decision and publication metadata are immutable. Do not implement edits or deletes to published records. Supersession changes only the prior publication's lifecycle status/link; it does not alter its report content.
+- Serialize publication allocation by locking the parent assessment row within the transaction, then calculate the next version and current publication for the report type. This avoids denormalizing assessment/report type onto `Publication`; handle serialization/deadlock conflicts as retryable user-safe conflicts.
+- Publication and supersession updates occur in one database transaction. The new publication is created and the prior current publication changes to `SUPERSEDED` in that same transaction.
+- Published snapshot rows, source manifest, hash, approval decision and report content/artifacts are immutable. Do not implement edits or deletes to published records. Supersession changes only the prior publication's lifecycle status; the new publication stores the supersession link and reason in its audit event.
 - Hash verification is performed before approval and publication using the canonical snapshot data already covered by the existing hash implementation.
 - Every submit, approve, return, reject, publish and supersede action writes an audit event with actor, scope, resource, timestamp, reason and relevant before/after references.
 - All reads and mutations enforce assessment council scope server-side; hiding UI controls is not authorization.
@@ -71,7 +72,7 @@ A returned or rejected run is not editable in place. Corrections are represented
 | `council.reports.approve` | Submit/review/approve/return/reject report runs; actual approval must be by someone other than run creator | Council Admin |
 | `council.reports.publish` | Publish an approved report and supersede the current version when correcting it | Council Admin |
 
-The server must still enforce the separation-of-duties rule at the action boundary. Role defaults do not bypass council membership, active membership, resource scope or capability overrides.
+The server must still enforce the separation-of-duties rule at the action boundary. Role defaults do not bypass council membership, active membership, resource scope or capability overrides. Existing consolidation permission remains required to generate a preview.
 
 ## UI
 
@@ -85,9 +86,9 @@ The server must still enforce the separation-of-duties rule at the action bounda
 
 ## Data and implementation approach
 
-Prefer the existing schema and models. Add only the minimum schema fields/constraints or migration needed to represent submission-to-review and publication metadata robustly. If the existing `PublicationApproval` decision record can represent all transitions without ambiguity, reuse it; otherwise introduce the smallest explicit review-state model. Do not create parallel approval tables by default.
+Prefer the existing schema and models. Add only the minimum schema fields/constraints or migration needed to represent submission-to-review and publication metadata robustly. If the existing `PublicationApproval` decision record can represent all decisions without ambiguity, reuse it; otherwise introduce the smallest explicit review-state model. Do not create parallel approval tables by default.
 
-Enforce immutable data at both application and database layers where practical: application code never updates snapshot content; database constraints/triggers should prevent UPDATE/DELETE of immutable snapshot rows and prevent mutation of published report content. Any trigger must allow only the narrowly scoped status/link update needed to mark a publication superseded. Document the exact invariant and test it on PostgreSQL 18.7.
+Enforce immutable data at both application and database layers: application code never updates snapshot content; PostgreSQL constraints/triggers prevent UPDATE/DELETE of immutable snapshot rows and prevent mutation of published report content. A publication status transition from `PUBLISHED` to `SUPERSEDED` is the sole permitted lifecycle mutation; all other changes to that row are rejected. Document and test the trigger invariants on PostgreSQL 18.7. Keep storage artifact references immutable after publication.
 
 Use transactions and explicit conflict handling for publication version allocation and supersession. Avoid new dependencies.
 
@@ -118,9 +119,9 @@ Use transactions and explicit conflict handling for publication version allocati
 
 ## Risks and open implementation checks
 
-- Inspect existing report status literals and approval writes before coding; reconcile them with the lifecycle above without breaking Phase 13.
-- Confirm the current hash function's canonical input and whether it includes every candidate and aggregate row; expand tests if needed.
-- Confirm existing PostgreSQL constraints/indexes can guarantee one current publication per assessment/report type; add a partial unique index or equivalent if required.
+- Inspect all report status literals and approval writes before coding; reconcile with the lifecycle above without breaking Phase 13.
+- Confirm the current hash function's canonical input includes every candidate and aggregate row; expand tests if needed.
+- Check existing constraints and transaction behavior for publication concurrency; verify the assessment-row lock serializes all publication attempts for a report type.
 - Check all report detail/query routes for council scope and read-only behavior.
 - The source-data correction path depends on accepted school revisions and current report-run generation; do not mutate historical source revisions.
 
