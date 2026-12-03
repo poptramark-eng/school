@@ -63,8 +63,8 @@ export async function getSchoolWorkspace(schoolId: string): Promise<SchoolWorksp
     const now = new Date();
     const rows = await prisma.assessmentSchool.findMany({
       where: {
-        councilSchool: { schoolId, status: "ACTIVE", school: { status: "ACTIVE" } },
-        assessment: { status: { in: ["CONFIGURED", "OPEN"] } },
+        councilSchool: { schoolId, status: "ACTIVE", school: { status: "ACTIVE" }, AND: [{ OR: [{ startsAt: null }, { startsAt: { lte: now } }] }, { OR: [{ endsAt: null }, { endsAt: { gt: now } }] }] },
+        assessment: { status: { in: ["CONFIGURED", "OPEN"] }, council: { status: "ACTIVE" } },
         status: { in: ["INVITED", "ACCEPTED", "DECLINED", "ACTIVE"] }
       },
       orderBy: [{ assessment: { startsAt: "asc" } }, { invitedAt: "desc" }],
