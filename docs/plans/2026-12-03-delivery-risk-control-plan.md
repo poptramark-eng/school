@@ -585,3 +585,28 @@ A page-level audit of the 41-page combined Grade 6 and Grade 9 final report iden
 6. Obtain the council-approved grade-specific learning-area mapping, grading rules, missing-mark treatment, rank population and report sign-off/version evidence.
 
 **Status:** The page 24 Grade 9 master/cluster reconciliation remains a valid scoped finding, but it does not reconcile the whole published report. The report itself contains a second population inconsistency on page 41. Phase 1 remains open; no domain schema or migrations have been created.
+## 14. Phase 1 — Grade 6 school-source to published-marklist score reconciliation — 2026-12-03
+
+A more complete row-level comparison was performed between CHEBUYUSI MUSLIM 6.xlsx and the 38-page Grade 6 Term 2 2026 published marklist. The comparison used learner-name matching, school context for an ambiguous repeated name, and the five fixed learning-area mark/performance-level pairs, total, overall band and rank.
+
+### 14.1 Score and performance reconciliation
+
+- All 88 non-empty learner records in the school workbook were located in the published Grade 6 marklist.
+- All five learning-area marks match for all 88 records when formula-derived values are evaluated.
+- All five learning-area performance levels, candidate totals and overall performance bands match for all 88 records.
+- One school-workbook mark cell is formula-derived (`AVERAGE`) rather than a literal number. Its cached value is 60 and the corresponding published mark is also 60. The earlier inventory's apparent incomplete five-mark row was therefore a false positive caused by treating a formula cell as missing.
+- One learner name occurs twice in the zone PDF under different schools. The matching Chebuyusi Muslim record was disambiguated using the school identity and matches the source workbook; the other same-name record belongs to another school and is not a duplicate of this source record.
+
+### 14.2 Rank scope is intentionally different
+
+- The source workbook's rank formula uses the school worksheet range (rows 6–93), so it ranks within the school cohort.
+- The published marklist assigns zone-wide positions. Its rank values are therefore not expected to equal the school workbook's local ranks.
+- This is a difference in ranking population, not evidence of a score discrepancy. The product must preserve ranking scope as an explicit report/assessment definition rather than treating rank as an intrinsic learner mark.
+
+### 14.3 Revised Grade 6 evidence status
+
+- Grade 6 source workbook → published Grade 6 marklist is now reconciled for all 88 source learner records across marks, performance levels, totals and overall bands.
+- The previous open question about one apparently incomplete source learner row is closed: the cell is a valid formula-derived value with a matching cached result and published mark.
+- This reconciliation does not validate the full zone cohort, the council's grading policy beyond the observed workbook/report outputs, the zone-wide rank algorithm, or Grade 6 aggregate statistics.
+
+**Status:** Grade 6 school-source to published-marklist score reconciliation passed for 88/88 records. Grade 9 report population and aggregate discrepancies, Grade 9 school-tab provenance, 42-candidate source gap, two mark-level differences, missing-mark policy, ranking rules and authoritative grading/report approval remain open. No domain schema or migrations have been created.
