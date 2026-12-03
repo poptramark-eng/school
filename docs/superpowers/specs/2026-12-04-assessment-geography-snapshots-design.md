@@ -1,7 +1,7 @@
 # Assessment-time geography snapshots — design
 
 **Date:** 2026-12-04  
-**Status:** Implemented on feature branch; full CI passed; awaiting merge to main  
+**Status:** Implemented, merged to main and PR plus main-branch CI verified on 2026-12-04; not deployed or activated against Aiven  
 **Project:** Softflix Assessment Platform  
 **Repository:** `poptramark-eng/school`  
 **Base:** `ce9afc19d6f68b0c88d02251666345964c878e66`
@@ -67,3 +67,11 @@ A snapshot is `COMPLETE` only when exactly one effective assignment exists at ea
 8. Consolidation manifests and candidate snapshots carry the captured geography; the existing SHA-256 hash covers it.
 9. CI passes lint, typecheck, unit tests, production build, PostgreSQL 18.7 migration/integrity, clean migration replay and backup/restore checks.
 10. No Aiven migration, access seed, Cloudflare deployment or production operation is performed.
+
+
+## Delivery evidence
+
+- PR [#6](https://github.com/poptramark-eng/school/pull/6) merged to main.
+- Main commit: [055337ee0721be7edd71fbc29f93f62c7b73fe3b](https://github.com/poptramark-eng/school/commit/055337ee0721be7edd71fbc29f93f62c7b73fe3b).
+- PR CI [47213747402](https://github.com/poptramark-eng/school/actions/runs/47213747402) and main CI [47213995011](https://github.com/poptramark-eng/school/actions/runs/47213995011) passed.
+- No Aiven migration/seed, Hyperdrive or Cloudflare configuration change, deployment or production data mutation.
