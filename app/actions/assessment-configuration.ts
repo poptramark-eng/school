@@ -129,12 +129,14 @@ export async function addAssessmentSchools(formData: FormData): Promise<void> {
       if (!selections) return "invalid_selection" as const;
       const grouped = new Map<string, string[]>();
       for (const selection of selections) grouped.set(selection.councilSchoolId, [...(grouped.get(selection.councilSchoolId) ?? []), selection.assessmentGradeId]);
+      const existingParticipations = await tx.assessmentSchool.findMany({
+        where: { assessmentId, councilSchoolId: { in: [...grouped.keys()] } },
+        select: { id: true, councilSchoolId: true, status: true }
+      });
+      if (existingParticipations.some((item) => item.status === "DECLINED" || item.status === "WITHDRAWN")) return "participation_conflict" as const;
+      const existingBySchool = new Map(existingParticipations.map((item) => [item.councilSchoolId, item]));
       for (const [councilSchoolId, gradeIds] of grouped) {
-        const existingParticipation = await tx.assessmentSchool.findUnique({
-          where: { assessmentId_councilSchoolId: { assessmentId, councilSchoolId } },
-          select: { id: true, status: true }
-        });
-        if (existingParticipation && (existingParticipation.status === "DECLINED" || existingParticipation.status === "WITHDRAWN")) return "participation_conflict" as const;
+        const existingParticipation = existingBySchool.get(councilSchoolId);
         const participation = existingParticipation ?? await tx.assessmentSchool.create({
           data: { assessmentId, councilId, councilSchoolId, status: "INVITED", invitedAt: now, requiredSubmission: true },
           select: { id: true }
