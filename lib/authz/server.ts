@@ -1,5 +1,6 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createApplicationPrisma } from "@/lib/db/prisma";
+import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 import {
   hasPermission,
   resolveAccessContext,
@@ -83,75 +84,6 @@ async function getAuthenticatedIdentity() {
   }
 }
 
-async function findApplicationUser(prisma: ReturnType<typeof createApplicationPrisma>, authUserId: string) {
-  return prisma.appUser.findUnique({
-    where: { authUserId },
-    select: {
-      id: true,
-      displayName: true,
-      emailSnapshot: true,
-      status: true,
-      memberships: {
-        select: {
-          id: true,
-          scope: true,
-          councilId: true,
-          schoolId: true,
-          status: true,
-          startsAt: true,
-          endsAt: true,
-          council: { select: { id: true, name: true, slug: true, timezone: true, status: true } },
-          school: { select: { id: true, name: true, status: true } },
-          roles: {
-            select: {
-              role: {
-                select: {
-                  permissions: {
-                    select: { permission: { select: { code: true } } }
-                  }
-                }
-              }
-            }
-          },
-          overrides: {
-            select: {
-              effect: true,
-              resourceScope: true,
-              permission: { select: { code: true } }
-            }
-          }
-        }
-      }
-    }
-  });
-}
-
-function toAccessUser(profile: NonNullable<Awaited<ReturnType<typeof findApplicationUser>>>): AccessUser {
-  return {
-    id: profile.id,
-    status: profile.status,
-    memberships: profile.memberships.map((membership) => ({
-      id: membership.id,
-      scope: membership.scope,
-      councilId: membership.councilId,
-      schoolId: membership.schoolId,
-      status: membership.status,
-      startsAt: membership.startsAt,
-      endsAt: membership.endsAt,
-      council: membership.council,
-      school: membership.school,
-      roles: membership.roles.map(({ role }) => ({
-        permissions: role.permissions.map(({ permission }) => ({ code: permission.code }))
-      })),
-      overrides: membership.overrides.map((override) => ({
-        permission: { code: override.permission.code },
-        effect: override.effect,
-        resourceScope: override.resourceScope
-      }))
-    }))
-  };
-}
-
 function scopeForMembership(membership: AccessUser["memberships"][number]): AccessScope | null {
   if (membership.scope === "PLATFORM" && !membership.councilId && !membership.schoolId) {
     return { type: "PLATFORM" };
@@ -172,7 +104,7 @@ export async function getWorkspaceOverview(): Promise<WorkspaceOverview> {
 
   const prisma = createApplicationPrisma();
   try {
-    const profile = await findApplicationUser(prisma, identity.id);
+    const profile = await findAccessProfile(prisma, identity.id);
     if (!profile) return { kind: "profile_missing", email: identity.email };
     if (profile.status !== "ACTIVE") {
       return { kind: "account_inactive", displayName: profile.displayName, email: identity.email };
@@ -233,7 +165,7 @@ export async function getCouncilWorkspace(councilId: string): Promise<CouncilWor
 
   const prisma = createApplicationPrisma();
   try {
-    const profile = await findApplicationUser(prisma, identity.id);
+    const profile = await findAccessProfile(prisma, identity.id);
     if (!profile) return { kind: "profile_missing" };
 
     const accessUser = toAccessUser(profile);
