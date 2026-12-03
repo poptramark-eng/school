@@ -5,6 +5,11 @@ import test from "node:test";
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const packageJson = JSON.parse(read("../package.json"));
 
+test("uses the school repository and Worker identity", () => {
+  assert.equal(packageJson.name, "school");
+  assert.match(read("../cloudflare.config.ts"), /name: "school"/);
+});
+
 test("uses the approved npm and Node.js toolchain", () => {
   assert.equal(packageJson.packageManager, "npm@12.2.1");
   assert.equal(packageJson.engines.node, ">=24.11.0");
