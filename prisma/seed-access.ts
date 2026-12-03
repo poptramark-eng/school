@@ -22,6 +22,7 @@ const permissions = [
   { code: "school.learners.manage", description: "Maintain the active learner register for the assigned school." },
   { code: "school.assessments.candidates.manage", description: "Select actively enrolled learners for accepted grades in an open assessment." },
   { code: "school.assessments.results.enter", description: "Enter and correct draft learning-area results for selected candidates in an open assessment." },
+  { code: "school.assessments.results.import", description: "Upload, map, validate, correct and commit workbook results into an editable school draft revision." },
   { code: "school.assessments.submit", description: "Submit a complete draft assessment revision to the assigned council." },
   { code: "platform.workspace.read", description: "View the platform administration workspace." },
   { code: "platform.users.provision", description: "Provision application profiles and council administrator memberships." }
@@ -30,7 +31,7 @@ const permissions = [
 const roles = [
   { code: "COUNCIL_ADMIN", name: "Council Administrator", description: "Can administer council workspaces, create and configure draft assessments, and open assessments after readiness checks.", permissionCodes: ["council.workspace.read", "council.assessments.create", "council.assessments.configure", "council.assessments.open", "council.assessments.submissions.review"] },
   { code: "PLATFORM_ADMIN", name: "Platform Administrator", description: "Can access platform administration and provision organisation administrator memberships.", permissionCodes: ["platform.workspace.read", "platform.users.provision"] },
-  { code: "SCHOOL_ADMIN", name: "School Administrator", description: "Can manage the school learner register, respond to assessment invitations, select candidates and enter draft results.", permissionCodes: ["school.workspace.read", "school.assessments.respond", "school.learners.manage", "school.assessments.candidates.manage", "school.assessments.results.enter", "school.assessments.submit"] }
+  { code: "SCHOOL_ADMIN", name: "School Administrator", description: "Can manage the school learner register, respond to assessment invitations, select candidates and enter draft results.", permissionCodes: ["school.workspace.read", "school.assessments.respond", "school.learners.manage", "school.assessments.candidates.manage", "school.assessments.results.enter", "school.assessments.results.import", "school.assessments.submit"] }
 ] as const;
 
 try {

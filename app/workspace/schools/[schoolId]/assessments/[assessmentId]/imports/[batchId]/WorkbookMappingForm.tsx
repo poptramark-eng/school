@@ -1,0 +1,85 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { stageSchoolWorkbookImport } from "@/app/actions/school-imports";
+
+type Area = { id: string; code: string; name: string; maxMark: string; required: boolean };
+type Grade = { id: string; code: string; label: string; areas: Area[] };
+type PreviewSheet = { index: number; name: string; hidden: boolean; rows: Array<{ rowNumber: number; cells: Array<{ reference: string; value: string; type: string }> }> };
+type SheetMapping = { enabled: boolean; gradeId: string; headerRow: number; dataStartRow: number; identifierColumn: string; learnerNameColumn: string; gradeCodeColumn: string; areaColumns: Record<string, string> };
+
+export function WorkbookMappingForm({ schoolId, assessmentId, batchId, sheets, grades }:{
+  schoolId: string; assessmentId: string; batchId: string; sheets: PreviewSheet[]; grades: Grade[];
+}) {
+  const initial = useMemo(() => Object.fromEntries(sheets.filter((sheet) => !sheet.hidden).map((sheet) => {
+    const first = sheet.rows[0]?.rowNumber ?? 1;
+    return [String(sheet.index), {
+      enabled: false, gradeId: grades[0]?.id ?? "", headerRow: first, dataStartRow: first + 1,
+      identifierColumn: "A", learnerNameColumn: "B", gradeCodeColumn: "", areaColumns: {}
+    } satisfies SheetMapping];
+  })), [sheets, grades]);
+  const [mappings, setMappings] = useState<Record<string, SheetMapping>>(initial);
+  const enabled = Object.entries(mappings).filter(([, value]) => value.enabled && value.gradeId);
+  const mappingJson = JSON.stringify({ sheets: enabled.map(([index, value]) => ({
+    sheetIndex: Number(index), gradeId: value.gradeId, headerRow: value.headerRow, dataStartRow: value.dataStartRow,
+    identifierColumn: value.identifierColumn, learnerNameColumn: value.learnerNameColumn,
+    gradeCodeColumn: value.gradeCodeColumn, areas: Object.entries(value.areaColumns).map(([areaId, column]) => ({ areaId, column }))
+  })) });
+  function change(index: number, patch: Partial<SheetMapping>) {
+    setMappings((current) => ({ ...current, [String(index)]: { ...current[String(index)], ...patch } }));
+  }
+  return (
+    <form action={stageSchoolWorkbookImport} className="workspace-section workspace-section--spaced">
+      <input type="hidden" name="schoolId" value={schoolId} />
+      <input type="hidden" name="assessmentId" value={assessmentId} />
+      <input type="hidden" name="batchId" value={batchId} />
+      <input type="hidden" name="mappingJson" value={mappingJson} />
+      <p className="field-hint">Enable each worksheet that contains assessment results. Map each worksheet to one accepted grade. All enabled worksheets are staged together and committed as one draft revision.</p>
+      {sheets.filter((sheet) => !sheet.hidden).map((sheet) => {
+        const value = mappings[String(sheet.index)];
+        const grade = grades.find((item) => item.id === value?.gradeId);
+        const header = sheet.rows.find((row) => row.rowNumber === value?.headerRow);
+        const previewRows = sheet.rows.filter((row) => row.rowNumber === value?.headerRow || row.rowNumber >= (value?.dataStartRow ?? 1)).slice(0, 8);
+        const columns = [...new Set((header?.cells ?? []).map((cell) => cell.reference.toUpperCase()))].sort((a,b) => {
+          const n=(v:string)=>[...v].reduce((x,c)=>x*26+c.charCodeAt(0)-64,0); return n(a)-n(b);
+        });
+        return (
+          <section className="workspace-section" key={sheet.index} aria-label={"Mapping for " + sheet.name}>
+            <div className="section-heading">
+              <h3>{sheet.name}</h3>
+              <label><input type="checkbox" checked={value?.enabled ?? false} onChange={(e) => change(sheet.index,{enabled:e.target.checked})} /> Include worksheet</label>
+            </div>
+            {value?.enabled ? (
+              <>
+                <div className="table-scroll"><table className="overview-table"><tbody>
+                  <tr><th scope="row">Assessment grade</th><td><select value={value.gradeId} onChange={(e)=>change(sheet.index,{gradeId:e.target.value,areaColumns:{}})} required>
+                    <option value="">Choose grade</option>{grades.map((item)=><option key={item.id} value={item.id}>{item.label} ({item.code})</option>)}
+                  </select></td></tr>
+                  <tr><th scope="row">Header row</th><td><input type="number" min="1" max="50" value={value.headerRow} onChange={(e)=>change(sheet.index,{headerRow:Number(e.target.value)})}/></td></tr>
+                  <tr><th scope="row">First data row</th><td><input type="number" min="2" max="10000" value={value.dataStartRow} onChange={(e)=>change(sheet.index,{dataStartRow:Number(e.target.value)})}/></td></tr>
+                  <tr><th scope="row">Learner identifier column</th><td><select value={value.identifierColumn} onChange={(e)=>change(sheet.index,{identifierColumn:e.target.value})}>{columns.map((col)=><option key={col} value={col}>{col}</option>)}</select></td></tr>
+                  <tr><th scope="row">Learner name column</th><td><select value={value.learnerNameColumn} onChange={(e)=>change(sheet.index,{learnerNameColumn:e.target.value})}><option value="">Not provided</option>{columns.map((col)=><option key={col} value={col}>{col}</option>)}</select></td></tr>
+                  <tr><th scope="row">Grade code column</th><td><select value={value.gradeCodeColumn} onChange={(e)=>change(sheet.index,{gradeCodeColumn:e.target.value})}><option value="">Use selected grade</option>{columns.map((col)=><option key={col} value={col}>{col}</option>)}</select></td></tr>
+                </tbody></table></div>
+                {grade ? (
+                  <div className="table-scroll"><table><thead><tr><th>Learning area</th><th>Maximum</th><th>Column in workbook</th></tr></thead><tbody>
+                    {grade.areas.map((area)=><tr key={area.id}><th scope="row">{area.name}{area.required ? <span className="table-secondary">Required</span> : <span className="table-secondary">Optional</span>}</th>
+                      <td>{area.maxMark}</td><td><select value={value.areaColumns[area.id] ?? ""} onChange={(e)=>change(sheet.index,{areaColumns:{...value.areaColumns,[area.id]:e.target.value}})}>
+                        <option value="">{area.required ? "Choose a column (required)" : "Not mapped"}</option>{columns.map((col)=><option key={col} value={col}>{col}</option>)}
+                      </select></td></tr>)}
+                  </tbody></table></div>
+                ) : <p className="empty-state">Choose the grade to load its configured learning areas.</p>}
+                <h4>Worksheet preview</h4>
+                <div className="table-scroll"><table><thead><tr><th>Row</th>{columns.slice(0,12).map((col)=><th key={col}>{col}</th>)}</tr></thead>
+                  <tbody>{previewRows.map((row)=><tr key={row.rowNumber}><th scope="row">{row.rowNumber}</th>{columns.slice(0,12).map((col)=>{const cell=row.cells.find((item)=>item.reference.toUpperCase()===col);return <td key={col}>{cell?.value ?? ""}</td>;})}</tr>)}</tbody>
+                </table></div>
+              </>
+            ) : <p className="empty-state">This worksheet will be skipped.</p>}
+          </section>
+        );
+      })}
+      <p className="field-hint">Formula cells use their cached workbook values. Required learning areas must be mapped. The preview covers the first 50 worksheet rows and up to 200 columns. The import checks learner identifiers against candidates already selected for this assessment.</p>
+      <button className="primary-button" type="submit" disabled={enabled.length === 0}>Validate and stage workbook</button>
+    </form>
+  );
+}
