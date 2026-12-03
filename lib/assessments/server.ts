@@ -57,7 +57,7 @@ export async function getCouncilAssessmentWorkspace(councilId: string, assessmen
           }
         },
         participations: {
-          where: { status: { not: "WITHDRAWN" } },
+          where: { status: { in: ["INVITED", "ACCEPTED", "ACTIVE"] } },
           select: {
             id: true, councilSchoolId: true, status: true,
             councilSchool: { select: { school: { select: { name: true } } } },
