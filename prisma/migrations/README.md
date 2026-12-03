@@ -1,29 +1,35 @@
 # Prisma migration workflow
 
-The Prisma domain schema is the canonical declaration of ordinary tables, enums, foreign keys, unique constraints and indexes.
+The committed migration history is the deployable source of truth. Prisma schema language owns ordinary tables, enums, relations, indexes and constraints; the second migration adds PostgreSQL-specific checks and triggers.
 
-## Generate the initial baseline SQL
+## Initial baseline
 
-Run against the repository's locked dependencies:
+The initial migration is committed at `prisma/migrations/0001_initial/migration.sql`. It was generated from `prisma/schema.prisma` with the Prisma 7 CLI:
 
 ```bash
-npx prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script > /tmp/0001_initial.sql
+npx prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script > prisma/migrations/0001_initial/migration.sql
 ```
 
-Review the generated SQL before placing it in a timestamped directory under `prisma/migrations/`. Do not run `migrate dev` or `migrate deploy` against the existing Aiven service until backup/restore and disposable-database validation gates are satisfied.
+The command uses `--to-schema` (Prisma 7), not the removed `--to-schema-datamodel` option.
 
-## Apply PostgreSQL-specific constraints
+## PostgreSQL-specific integrity migration
 
-After the generated baseline creates the Prisma-managed tables, enums and foreign keys, apply `prisma/sql/physical_constraints.sql` as the next reviewed migration. Move its contents into a timestamped migration directory only after reviewing the generated baseline and verifying that no SQL constraint duplicates a Prisma-managed constraint.
+`prisma/migrations/0002_physical_constraints/migration.sql` adds the reviewed PostgreSQL-specific constraints and triggers that Prisma Schema Language cannot fully express. It follows the initial baseline and is part of the normal Prisma migration history.
 
-## Required validation before any target database migration
+## Disposable PostgreSQL validation
 
-1. Create an isolated disposable PostgreSQL 18.7 database.
-2. Apply the baseline migration from empty.
-3. Apply the PostgreSQL-specific constraint migration.
-4. Run negative tests for invalid tenant/grade references, mark-state/value mismatches, marks above the configured maximum, overlapping geography/enrolment, cross-participation result writes, and mutation of submitted/published records.
-5. Test concurrency for overlap checks using transaction-scoped advisory locks or SERIALIZABLE transactions.
-6. Verify clean schema diff and migration replay from empty.
-7. Demonstrate backup restore before considering the existing Aiven database.
+GitHub Actions runs a dedicated PostgreSQL 18.7 service container for each integration run. The job:
 
-The CI pipeline currently validates Prisma Client generation, lint, typecheck, tests and production build. It does not apply migrations or execute PostgreSQL-specific SQL. No migration has been applied to the existing Aiven database.
+1. Generates the initial baseline from the Prisma schema and applies it to an empty database.
+2. Applies the committed PostgreSQL-specific migration.
+3. Tests cross-council participation, cross-grade candidate mapping, cross-school stream/result writes, mark-state/value semantics, zero marks, maximum marks, submitted revision immutability and published snapshot immutability.
+4. Runs concurrent transactions to prove geography and enrolment overlap conflicts are serialized by transaction-scoped advisory locks.
+5. Replays both migrations into a second empty database and compares normalized schema dumps.
+6. Creates a custom-format backup, restores it into a third database, and compares schema plus selected table row counts.
+7. Commits the generated baseline only after every validation step succeeds.
+
+The CI databases are disposable. No migration is applied to the existing Aiven database, and no production data is touched by this job.
+
+## Applying to a target database
+
+Do not run `prisma migrate deploy` against Aiven until the separate production gates are approved: backup/restore evidence for that target, TLS and connection validation through Hyperdrive, deployment rollback plan, and explicit go-ahead. The disposable CI tests are necessary but do not constitute approval to migrate production.
