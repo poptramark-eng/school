@@ -804,7 +804,7 @@ CI run [47109003760](https://github.com/poptramark-eng/school/actions/runs/47109
 - Added integration SQL fixtures and a two-connection concurrency test for geography and enrolment overlaps.
 - Added a successful-only workflow step to persist the generated baseline after all validation gates pass.
 
-**Verified in CI run [47112787842](https://github.com/poptramark-eng/school/actions/runs/47112787842):**
+**Verified in CI run [47113052365](https://github.com/poptramark-eng/school/actions/runs/47113052365):**
 - PostgreSQL 18.7 service starts and version is checked.
 - Baseline and PostgreSQL-specific migration apply successfully.
 - Cross-council, cross-grade and cross-school invalid writes are rejected.
