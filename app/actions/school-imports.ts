@@ -247,7 +247,7 @@ export async function stageSchoolWorkbookImport(formData: FormData): Promise<voi
         if (grade.areas.some((area) => area.required && !areaMap.has(area.id))) return "required_area_unmapped";
         if (mapping.areas.some((area) => !grade.areas.some((item) => item.id === area.areaId))) return "area_unavailable";
         if (new Set(mapping.areas.map((area) => area.column.toUpperCase())).size !== mapping.areas.length) return "duplicate_column_mapping";
-        const allColumns = [mapping.identifierColumn.toUpperCase(), mapping.learnerNameColumn?.toUpperCase(), mapping.gradeCodeColumn?.toUpperCase(), ...mapping.areas.map((area) => area.column.toUpperCase())].filter(Boolean);
+        const allColumns = [mapping.identifierColumn.toUpperCase(), mapping.learnerNameColumn?.toUpperCase(), mapping.gradeCodeColumn?.toUpperCase(), ...mapping.areas.map((area) => area.column.toUpperCase())].filter((column): column is string => typeof column === "string" && column.length > 0);
         if (new Set(allColumns).size !== allColumns.length) return "duplicate_column_mapping";
         const header = sheet.rows.find((row) => row.rowNumber === mapping.headerRow);
         if (!header) return "header_row_unavailable";
