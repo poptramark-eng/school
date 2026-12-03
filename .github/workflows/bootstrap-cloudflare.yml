@@ -1,18 +1,7 @@
 name: Bootstrap Cloudflare runtime
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "package.json"
-      - "app/**"
-      - "prisma/**"
-      - "tests/**"
-      - "scripts/**"
-      - "cloudflare.config.ts"
-      - "vite.config.ts"
-      - ".gitignore"
-      - ".github/workflows/bootstrap-cloudflare.yml"
+  workflow_dispatch:
 
 concurrency:
   group: bootstrap-cloudflare-main
