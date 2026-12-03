@@ -95,7 +95,7 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
 
       const acceptedParticipations = assessment.participations.filter((participation) =>
         participation.submission?.status === "ACCEPTED" && participation.submission.currentRevision?.status === "SUBMITTED"
-      );
+      ).sort((a, b) => a.councilSchool.schoolId.localeCompare(b.councilSchool.schoolId));
       if (!acceptedParticipations.length) return { error: "no_accepted_submissions" } as const;
 
       const requiredParticipations = assessment.participations.filter((participation) => participation.requiredSubmission);
@@ -122,6 +122,7 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
           const candidate = result.candidate;
           candidateInputs.push({
             id: candidate.id,
+            learnerId: candidate.learnerId,
             gradeId: candidate.grade.id,
             gradeCode: candidate.grade.gradeCode,
             gradeLabel: candidate.grade.gradeLabel,
@@ -145,8 +146,10 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
         }
       }
       if (!candidateInputs.length) return { error: "no_accepted_candidates" } as const;
+      candidateInputs.sort((a, b) => a.id.localeCompare(b.id));
       const candidateIds = candidateInputs.map((candidate) => candidate.id);
-      if (new Set(candidateIds).size !== candidateIds.length) return { error: "duplicate_candidates" } as const;
+      const learnerIds = candidateInputs.map((candidate) => candidate.learnerId);
+      if (new Set(candidateIds).size !== candidateIds.length || new Set(learnerIds).size !== learnerIds.length) return { error: "duplicate_candidates" } as const;
 
       const reportType = "COUNCIL_CONSOLIDATION";
       const reportRules = {
