@@ -93,14 +93,16 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
       });
       if (!assessment) return { error: "assessment_not_closed" } as const;
 
-      const acceptedParticipations = assessment.participations.filter((participation) =>
-        participation.submission?.status === "ACCEPTED" && participation.submission.currentRevision?.status === "SUBMITTED"
-      ).sort((a, b) => a.councilSchool.schoolId.localeCompare(b.councilSchool.schoolId));
+      const hasAcceptedCurrentRevision = (participation: (typeof assessment.participations)[number]) =>
+        (participation.status === "ACCEPTED" || participation.status === "ACTIVE") &&
+        participation.submission?.status === "ACCEPTED" && participation.submission.currentRevision?.status === "SUBMITTED";
+      const acceptedParticipations = assessment.participations.filter(hasAcceptedCurrentRevision)
+        .sort((a, b) => a.councilSchool.schoolId.localeCompare(b.councilSchool.schoolId));
       if (!acceptedParticipations.length) return { error: "no_accepted_submissions" } as const;
 
       const requiredParticipations = assessment.participations.filter((participation) => participation.requiredSubmission);
       const acceptedRequiredSchoolCount = requiredParticipations.filter((participation) =>
-        participation.submission?.status === "ACCEPTED" && participation.submission.currentRevision?.status === "SUBMITTED"
+        hasAcceptedCurrentRevision(participation)
       ).length;
 
       const candidateInputs: ConsolidationCandidateInput[] = [];
@@ -239,7 +241,7 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
         requiredSchoolCount: requiredParticipations.length,
         acceptedRequiredSchoolCount,
         outstandingRequiredSchools: requiredParticipations.filter((participation) =>
-          !(participation.submission?.status === "ACCEPTED" && participation.submission.currentRevision?.status === "SUBMITTED")
+          !hasAcceptedCurrentRevision(participation)
         ).map((participation) => ({
           schoolName: participation.councilSchool.school.name,
           participationStatus: participation.status,
