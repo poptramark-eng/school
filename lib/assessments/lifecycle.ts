@@ -43,3 +43,17 @@ export function getAssessmentOpenBlocker(input: {
   if (input.gradeIds.some((gradeId) => !coveredGrades.has(gradeId))) return "incomplete_grade_coverage";
   return null;
 }
+
+
+export type AssessmentCloseBlocker = "not_open" | "missing_close_time" | "before_close";
+
+export function getAssessmentCloseBlocker(input: {
+  status: string;
+  closesAt: Date | null;
+  now: Date;
+}): AssessmentCloseBlocker | null {
+  if (input.status !== "OPEN") return "not_open";
+  if (!input.closesAt) return "missing_close_time";
+  if (input.now.getTime() < input.closesAt.getTime()) return "before_close";
+  return null;
+}

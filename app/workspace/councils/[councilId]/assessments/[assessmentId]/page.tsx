@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
 import { addAssessmentLearningArea, addAssessmentSchools, configureAssessment, saveAssessmentWindow } from "@/app/actions/assessment-configuration";
 import { getCouncilAssessmentWorkspace } from "@/lib/assessments/server";
-import { openCouncilAssessment } from "@/app/actions/assessment-lifecycle";
+import { closeCouncilAssessment, openCouncilAssessment } from "@/app/actions/assessment-lifecycle";
 import { acceptCouncilSubmission, returnCouncilSubmission, verifyCouncilSubmission } from "@/app/actions/council-submissions";
 
 export const metadata: Metadata = { title: "Assessment configuration" };
@@ -35,6 +35,10 @@ const messages: Record<string, string> = {
   missing_learning_areas: "Every selected grade must have at least one active learning area.",
   incomplete_grade_coverage: "Every selected assessment grade must be covered by an accepted participating school.",
   open_failed: "The assessment could not be opened. No success was recorded; check the application logs.",
+  not_open: "Only an open assessment can be closed.",
+  missing_close_time: "The assessment has no configured closing time. It cannot be closed automatically.",
+  before_close: "The scheduled closing time has not been reached. The assessment remains open.",
+  close_failed: "The assessment could not be closed. No success was recorded; check the application logs.",
   save_failed: "The change could not be saved. No success was recorded; check the application logs.",
   submission_unavailable: "This submission or revision is no longer available for the requested review action.",
   submission_not_verified: "Only a verified submission can be accepted.",
@@ -45,7 +49,7 @@ const messages: Record<string, string> = {
 
 export default async function AssessmentConfigurationPage({
   params, searchParams
-}: { params: Promise<{ councilId: string; assessmentId: string }>; searchParams: Promise<{ error?: string; saved?: string; configured?: string; opened?: string; review?: string }> }) {
+}: { params: Promise<{ councilId: string; assessmentId: string }>; searchParams: Promise<{ error?: string; saved?: string; configured?: string; opened?: string; closed?: string; review?: string }> }) {
   const [{ councilId, assessmentId }, query] = await Promise.all([params, searchParams]);
   const result = await getCouncilAssessmentWorkspace(councilId, assessmentId);
   if (result.kind === "unauthenticated") redirect("/login");
@@ -75,6 +79,7 @@ export default async function AssessmentConfigurationPage({
           </section>
           {query.configured === "1" ? <p className="form-notice" role="status">Assessment configuration is complete. The assessment remains closed and has not been opened.</p> : null}
           {query.opened === "1" ? <p className="form-notice" role="status">Assessment opened. The transition and readiness checks have been recorded in the council audit log.</p> : null}
+          {query.closed === "1" ? <p className="form-notice" role="status">Assessment closed to further submissions. Existing school submission states were preserved and the closure was recorded in the council audit log.</p> : null}
           {query.review === "success" ? <p className="form-notice" role="status">Council submission review action saved and audited.</p> : null}
           {query.saved ? <p className="form-notice" role="status">{query.saved === "area" ? "Learning area saved." : query.saved === "window" ? "Assessment window saved." : query.saved === "unchanged" ? "No new school-grade selections were needed; existing selections remain unchanged." : "Participating school-grade selections saved."}</p> : null}
           {query.error && messages[query.error] ? <p className="form-alert" role="alert">{messages[query.error]}</p> : null}
@@ -198,9 +203,9 @@ export default async function AssessmentConfigurationPage({
             </section>
             </>
           ) : result.assessment.status === "OPEN" ? (
-            <section className="workspace-message workspace-message--subtle"><h2>Assessment is open</h2><p>The assessment lifecycle status is OPEN. Schools can select learners, enter draft results and submit completed revisions. Council review and acceptance are handled below.</p></section>
+            <section className="workspace-message workspace-message--subtle"><h2>Assessment is open</h2><p>The assessment lifecycle status is OPEN. Schools can select learners, enter draft results and submit completed revisions. Council review and acceptance are handled below.</p>{result.canClose && result.assessment.closesAt && result.assessment.closesAt <= new Date() ? <div className="admin-form-wrap"><p className="form-help">The scheduled closing time has passed. Closing stops further school submissions and correction cycles. Existing submission states—including schools that have not submitted—will be preserved for council follow-up.</p><form action={closeCouncilAssessment}><input type="hidden" name="councilId" value={councilId} /><input type="hidden" name="assessmentId" value={assessmentId} /><button className="primary-button" type="submit">Close assessment to submissions</button></form></div> : result.canClose && result.assessment.closesAt ? <p className="form-help">Scheduled closing: {new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeStyle: "short", timeZone: result.council.timezone }).format(result.assessment.closesAt)}. Closing becomes available after this time.</p> : null}</section>
           ) : (
-            <section className="workspace-message workspace-message--subtle"><h2>Configuration locked</h2><p>This assessment is {result.assessment.status.toLowerCase().replaceAll("_", " ")}. Configuration and opening actions are unavailable in this state.</p></section>
+            <section className="workspace-message workspace-message--subtle"><h2>Configuration locked</h2><p>This assessment is {result.assessment.status.toLowerCase().replaceAll("_", " ")}. Configuration and opening actions are unavailable in this state.</p>{result.assessment.status === "CLOSED_TO_SUBMISSIONS" ? <p>School intake is closed. Existing submissions remain available for council review; closure does not accept, reject or publish any school result.</p> : null}</section>
           )}
           <section className="workspace-section workspace-section--spaced" aria-labelledby="submissions-title">
             <div className="section-heading"><h2 id="submissions-title">School submissions</h2><p>Verification and acceptance</p></div>
