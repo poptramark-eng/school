@@ -48,7 +48,8 @@ export async function openCouncilAssessment(formData: FormData): Promise<void> {
       const context = resolveAccessContext(toAccessUser(actor), { type: "COUNCIL", councilId });
       if (!context || !hasPermission(context, "council.assessments.open")) return "forbidden" as const;
 
-      const now = new Date();\n      const assessment = await tx.assessment.findFirst({
+      const now = new Date();
+      const assessment = await tx.assessment.findFirst({
         where: { id: assessmentId, councilId },
         select: {
           id: true, status: true, startsAt: true, closesAt: true,
@@ -72,7 +73,6 @@ export async function openCouncilAssessment(formData: FormData): Promise<void> {
       });
       if (!assessment) return "not_found" as const;
 
-      const now = new Date();
       const blocker = getAssessmentOpenBlocker({
         status: assessment.status,
         startsAt: assessment.startsAt,
@@ -171,7 +171,10 @@ export async function openCouncilAssessment(formData: FormData): Promise<void> {
             startsAt: assessment.startsAt?.toISOString(),
             closesAt: assessment.closesAt?.toISOString(),
             requiredSchoolCount: acceptedRequired.length,
-            gradeCount: assessment.grades.length,\n            geographySnapshotSchemaVersion: 1,\n            geographySnapshotEffectiveAt: now.toISOString(),\n            geographySnapshotCounts
+            gradeCount: assessment.grades.length,
+            geographySnapshotSchemaVersion: 1,
+            geographySnapshotEffectiveAt: now.toISOString(),
+            geographySnapshotCounts
           }
         }
       });
