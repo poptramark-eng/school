@@ -135,7 +135,8 @@ export async function getSchoolAssessmentWorkspace(schoolId: string, assessmentI
       (!participation.submission || (participation.submission.status === "DRAFT" && currentRevision?.status === "DRAFT"));
     const submissionBlocker = currentRevision ? getSubmissionBlocker(candidateCount, currentRevision.candidateResults.map((candidate) => ({
       completenessState: candidate.completenessState,
-      requiredMarkStates: candidate.learningAreaResults.filter((item) => item.learningArea.required && item.learningArea.status === "ACTIVE").map((item) => item.markState)
+      requiredMarkStates: candidate.learningAreaResults.filter((item) => item.learningArea.required && item.learningArea.status === "ACTIVE").map((item) => item.markState),
+      expectedRequiredMarkCount: participation.grades.find((grade) => grade.grade.id === candidate.assessmentGradeId)?.grade.areas.filter((area) => area.required).length ?? 0
     }))) : "NO_CANDIDATES";
     const canSubmitResults = assessmentOpen && !!participation.submission && participation.submission.status === "DRAFT" && currentRevision?.status === "DRAFT" &&
       hasPermission(context, "school.assessments.submit") && submissionBlocker === null;
