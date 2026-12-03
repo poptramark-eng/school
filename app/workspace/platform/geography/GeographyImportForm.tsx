@@ -17,7 +17,6 @@ type Preview = {
 export function GeographyImportForm() {
   const [state, formAction, pending] = useActionState(importSchoolGeography, INITIAL_GEOGRAPHY_IMPORT_STATE);
   const [preview, setPreview] = useState<Preview | null>(null);
-  const [fileKey, setFileKey] = useState(0);
 
   async function inspectFile(file: File | undefined) {
     setPreview(null);
@@ -52,7 +51,7 @@ export function GeographyImportForm() {
       <p><a className="text-button" href="/templates/school-geography-import.csv" download>Download CSV template</a></p>
       <form action={formAction} className="admin-form">
         <label htmlFor="geographyCsv">Geography CSV file</label>
-        <input key={fileKey} id="geographyCsv" name="file" type="file" accept=".csv,text/csv" required onChange={(event) => void inspectFile(event.currentTarget.files?.[0])} />
+        <input id="geographyCsv" name="file" type="file" accept=".csv,text/csv" required onChange={(event) => void inspectFile(event.currentTarget.files?.[0])} />
         {preview ? (
           <section className="workspace-section" aria-labelledby="geography-preview-title">
             <div className="section-heading"><h3 id="geography-preview-title">Import preview</h3><p>{preview.error ? "Needs correction" : preview.rowCount + " school rows"}</p></div>
