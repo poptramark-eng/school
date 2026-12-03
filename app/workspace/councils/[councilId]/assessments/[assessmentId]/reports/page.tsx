@@ -174,7 +174,7 @@ export default async function CouncilConsolidationPage({
               </form>
             ) : null}
 
-            {run.status === "SUBMITTED_FOR_REVIEW" && result.canReviewSelectedRun ? (
+            {run.status === "SUBMITTED_FOR_REVIEW" && run.canReviewSelectedRun ? (
               <div className="admin-form-wrap">
                 <p className="form-help">Review the source coverage, candidate results and snapshot hash above before deciding. You did not generate this report.</p>
                 <form action={decideCouncilReportReview}>
