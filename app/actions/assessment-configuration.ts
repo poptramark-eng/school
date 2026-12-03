@@ -30,7 +30,8 @@ export async function addAssessmentLearningArea(formData: FormData): Promise<voi
   const assessmentId = String(formData.get("assessmentId") ?? "");
   const gradeId = String(formData.get("gradeId") ?? "");
   const area = normaliseLearningArea(formData.get("name"));
-  if (![councilId, assessmentId, gradeId].every((id) => UUID_PATTERN.test(id)) || !area) redirect("/workspace?error=invalid_area");
+  if (![councilId, assessmentId, gradeId].every((id) => UUID_PATTERN.test(id))) redirect("/workspace");
+  if (!area) redirect(assessmentPath(councilId, assessmentId, "error=invalid_area"));
   const userId = await authenticatedUserId();
   if (!userId) redirect("/login");
   const prisma = createApplicationPrisma();
