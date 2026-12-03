@@ -96,6 +96,7 @@ export default async function CouncilConsolidationPage({
   const geographyMeasure = (aggregates: CouncilReportAggregate[], item: CouncilReportAggregate, scope: string, code: string) =>
     aggregates.find((aggregate) => aggregate.groupingKey.scope === scope &&
       aggregate.groupingKey.geographyNodeId === item.groupingKey.geographyNodeId &&
+      aggregate.groupingKey.geographyStatus === item.groupingKey.geographyStatus &&
       aggregate.groupingKey.gradeId === item.groupingKey.gradeId &&
       aggregate.measureCode === code)?.value ?? "—";
 
