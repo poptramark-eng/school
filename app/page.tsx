@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 const workAreas = [
   { name: "Assessment administration", description: "Set up council assessments, participating schools and assessment periods.", status: "Not configured" },
   { name: "Workbook intake", description: "Receive Excel submissions and preserve the original source files.", status: "Not configured" },
@@ -8,7 +10,7 @@ const workAreas = [
 export default function HomePage() {
   return (
     <main className="page-shell">
-      <header className="topbar"><a className="wordmark" href="/" aria-label="Softflix Assessment Platform home">SOFTFLIX</a><span className="product-label">Assessment Platform</span></header>
+      <header className="topbar"><Link className="wordmark" href="/" aria-label="Softflix Assessment Platform home">SOFTFLIX</Link><span className="product-label">Assessment Platform</span></header>
       <section className="page-heading" aria-labelledby="page-title">
         <p className="eyebrow">COUNCIL OPERATIONS</p>
         <h1 id="page-title">Assessment workspace</h1>
