@@ -211,7 +211,7 @@ export default async function AssessmentConfigurationPage({
           {result.assessment.status !== "DRAFT" && result.assessment.status !== "CONFIGURED" ? (
             <section className="workspace-section workspace-section--spaced" aria-labelledby="geography-snapshot-title">
               <div className="section-heading"><h2 id="geography-snapshot-title">Assessment-time geography</h2><p>Captured when the assessment opened</p></div>
-              <p className="form-help">These records preserve each participating school's geography at assessment opening. Missing or inconsistent assignments remain explicit; historical reports will not substitute a school's current location.</p>
+              <p className="form-help">These records preserve the geography assigned to each participating school at assessment opening. Missing or inconsistent assignments remain explicit; historical reports will not substitute current school locations.</p>
               <div className="table-scroll">
                 <table>
                   <thead><tr><th scope="col">School</th><th scope="col">Snapshot status</th><th scope="col">Missing levels</th><th scope="col">Validation issues</th></tr></thead>
