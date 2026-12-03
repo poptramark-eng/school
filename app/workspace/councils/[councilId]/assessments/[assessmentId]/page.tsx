@@ -20,6 +20,8 @@ const messages: Record<string, string> = {
   locked: "This assessment is no longer a draft. Its configuration is locked.",
   invalid_grade: "The selected grade does not belong to this assessment.",
   duplicate_area: "That learning area already exists for this grade.",
+  invalid_area: "Enter a valid learning area name. Names must contain between 2 and 100 characters.",
+  no_changes: "No new school-grade selections were added.",
   invalid_selection: "Select at least one active affiliated school and an eligible assessment grade.",
   participation_conflict: "A selected school previously declined or withdrew from this assessment. Its participation cannot be silently reactivated.",
   invalid_window: "Enter valid opening and closing date-times in the council timezone. Closing must be later than opening.",
