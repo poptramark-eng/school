@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createApplicationPrisma } from "@/lib/db/prisma";
+import type { Prisma } from "@/generated/prisma/client";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 import { normalizeLearnerIdentifier, parseSchoolLearnerInput } from "@/lib/schools/validation";
@@ -21,7 +22,7 @@ function nairobiToday(): Date {
   return new Date(Date.UTC(Number(values.year), Number(values.month) - 1, Number(values.day)));
 }
 
-async function getActor(authUserId: string, schoolId: string, permission: string, tx: Parameters<Parameters<ReturnType<typeof createApplicationPrisma>["$transaction"]>[0]>[0]) {
+async function getActor(authUserId: string, schoolId: string, permission: string, tx: Prisma.TransactionClient) {
   const actor = await findAccessProfile(tx, authUserId);
   if (!actor || actor.status !== "ACTIVE") return null;
   const context = resolveAccessContext(toAccessUser(actor), { type: "SCHOOL", schoolId });
@@ -61,7 +62,7 @@ export async function enrolSchoolLearner(formData: FormData): Promise<void> {
       const normalizedIdentifier = normalizeLearnerIdentifier(parsed.learnerIdentifier);
       const today = nairobiToday();
       let learner = await tx.learner.findUnique({ where: { normalizedIdentifier } });
-      if (learner && learner.displayName.trim().replace(/\s+/g, " ").toLocaleLowerCase() !== parsed.displayName.toLocaleLowerCase()) {
+      if (learner && learner.displayName.trim().replace(/\s+/g, " ").toLowerCase() !== parsed.displayName.toLowerCase()) {
         return "identity_conflict" as const;
       }
 
