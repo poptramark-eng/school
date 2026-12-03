@@ -1,0 +1,107 @@
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createApplicationPrisma } from "@/lib/db/prisma";
+import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
+import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
+
+export type CouncilAssessmentWorkspace =
+  | { kind: "unauthenticated" | "profile_missing" | "forbidden" | "not_found" | "unavailable" }
+  | {
+      kind: "ready";
+      actorName: string;
+      canConfigure: boolean;
+      council: { id: string; name: string; timezone: string };
+      assessment: {
+        id: string; title: string; periodLabel: string; status: string;
+        startsAt: Date | null; closesAt: Date | null;
+        grades: Array<{ id: string; gradeCode: string; gradeLabel: string; areas: Array<{ id: string; code: string; name: string; displayOrder: number; maxMark: string; required: boolean }> }>;
+        participations: Array<{ id: string; councilSchoolId: string; schoolName: string; status: string; grades: Array<{ assessmentGradeId: string }> }>;
+      };
+      schools: Array<{ id: string; schoolName: string; officialCode: string | null }>;
+    };
+
+export async function getCouncilAssessmentWorkspace(councilId: string, assessmentId: string): Promise<CouncilAssessmentWorkspace> {
+  let identity;
+  try {
+    const supabase = await createSupabaseServerClient();
+    const result = await supabase.auth.getUser();
+    if (result.error || !result.data.user) return { kind: "unauthenticated" };
+    identity = result.data.user;
+  } catch {
+    return { kind: "unavailable" };
+  }
+
+  const prisma = createApplicationPrisma();
+  try {
+    const profile = await findAccessProfile(prisma, identity.id);
+    if (!profile) return { kind: "profile_missing" };
+    const context = resolveAccessContext(toAccessUser(profile), { type: "COUNCIL", councilId });
+    if (!context || !hasPermission(context, "council.workspace.read")) return { kind: "forbidden" };
+
+    const council = await prisma.council.findUnique({
+      where: { id: councilId }, select: { id: true, name: true, timezone: true, status: true }
+    });
+    if (!council) return { kind: "not_found" };
+    if (council.status !== "ACTIVE") return { kind: "forbidden" };
+
+    const assessment = await prisma.assessment.findFirst({
+      where: { id: assessmentId, councilId },
+      select: {
+        id: true, title: true, periodLabel: true, status: true, startsAt: true, closesAt: true,
+        grades: {
+          where: { status: "ACTIVE" }, orderBy: { gradeCode: "asc" },
+          select: {
+            id: true, gradeCode: true, gradeLabel: true,
+            areas: { where: { status: "ACTIVE" }, orderBy: { displayOrder: "asc" },
+              select: { id: true, code: true, name: true, displayOrder: true, maxMark: true, required: true }
+            }
+          }
+        },
+        participations: {
+          where: { status: { not: "WITHDRAWN" } },
+          select: {
+            id: true, councilSchoolId: true, status: true,
+            councilSchool: { select: { school: { select: { name: true } } } },
+            grades: { select: { assessmentGradeId: true } }
+          }
+        }
+      }
+    });
+    if (!assessment) return { kind: "not_found" };
+
+    const now = new Date();
+    const schools = await prisma.councilSchool.findMany({
+      where: {
+        councilId, status: "ACTIVE", school: { status: "ACTIVE" },
+        AND: [{ OR: [{ startsAt: null }, { startsAt: { lte: now } }] }, { OR: [{ endsAt: null }, { endsAt: { gt: now } }] }]
+      },
+      orderBy: { school: { name: "asc" } },
+      select: { id: true, school: { select: { name: true, officialCode: true } } }
+    });
+
+    return {
+      kind: "ready", actorName: profile.displayName,
+      canConfigure: hasPermission(context, "council.assessments.configure"),
+      council: { id: council.id, name: council.name, timezone: council.timezone },
+      assessment: {
+        id: assessment.id, title: assessment.title, periodLabel: assessment.periodLabel, status: assessment.status,
+        startsAt: assessment.startsAt, closesAt: assessment.closesAt,
+        grades: assessment.grades.map((grade) => ({
+          id: grade.id, gradeCode: grade.gradeCode, gradeLabel: grade.gradeLabel,
+          areas: grade.areas.map((area) => ({ ...area, maxMark: area.maxMark.toString() }))
+        })),
+        participations: assessment.participations.map((participation) => ({
+          id: participation.id, councilSchoolId: participation.councilSchoolId,
+          schoolName: participation.councilSchool.school.name, status: participation.status,
+          grades: participation.grades
+        }))
+      },
+      schools: schools.map((item) => ({ id: item.id, schoolName: item.school.name, officialCode: item.school.officialCode }))
+    };
+  } catch (error) {
+    const value = error && typeof error === "object" ? error as { name?: unknown; code?: unknown } : {};
+    console.error("Council assessment workspace query failed", { name: typeof value.name === "string" ? value.name : "UnknownError", code: typeof value.code === "string" ? value.code : undefined });
+    return { kind: "unavailable" };
+  } finally {
+    await prisma.$disconnect().catch(() => undefined);
+  }
+}
