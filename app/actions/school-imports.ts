@@ -94,7 +94,12 @@ export async function createSchoolWorkbookUpload(input: {
   if (!authUserId) return { ok: false, error: "unauthenticated" };
   const prisma = createApplicationPrisma();
   try {
-    const access = await prisma.$transaction((tx) => getImportAccess(tx, authUserId, schoolId, assessmentId), { isolationLevel: "Serializable" });
+    const access = await prisma.$transaction(async (tx) => {
+      const current = await getImportAccess(tx, authUserId, schoolId, assessmentId);
+      if (!current) return null;
+      const pending = await tx.importBatch.count({ where: { assessmentId, assessmentSchoolId: current.participationId, status: { notIn: ["COMMITTED", "FAILED", "REJECTED"] } } });
+      return pending === 0 ? current : null;
+    }, { isolationLevel: "Serializable" });
     if (!access) return { ok: false, error: "forbidden_or_locked" };
     const storageKey = authUserId + "/" + schoolId + "/" + assessmentId + "/" + crypto.randomUUID() + ".xlsx";
     const supabase = await createSupabaseServerClient();
@@ -138,6 +143,8 @@ export async function completeSchoolWorkbookUpload(input: {
     const created = await prisma.$transaction(async (tx) => {
       const access = await getImportAccess(tx, authUserId, schoolId, assessmentId);
       if (!access) return null;
+      const pending = await tx.importBatch.count({ where: { assessmentId, assessmentSchoolId: access.participationId, status: { notIn: ["COMMITTED", "FAILED", "REJECTED"] } } });
+      if (pending > 0) return null;
       const file = await tx.sourceFile.create({
         data: { storageKey, originalName: originalName.slice(0, 255), mimeType: MIME, byteSize: BigInt(bytes.byteLength), sha256: digest, uploadedBy: access.actorId }
       });
@@ -481,7 +488,7 @@ export async function correctSchoolWorkbookResult(formData: FormData): Promise<v
         where: { stagedCandidateId: staged.stagedCandidateId, learningArea: { required: true, status: "ACTIVE" } },
         select: { markState: true }
       });
-      if (requiredRows.length && requiredRows.every((row) => ["RECORDED", "EXEMPT", "NOT_ASSESSED"].includes(row.markState))) {
+      if (!requiredRows.length || requiredRows.every((row) => ["RECORDED", "EXEMPT", "NOT_ASSESSED"].includes(row.markState))) {
         await tx.validationIssue.updateMany({
           where: { importBatchId: batchId, importRowReference: ref, code: "CANDIDATE_NOT_IN_WORKBOOK", status: "OPEN" },
           data: { status: "RESOLVED", resolution: "All required results were entered for this missing workbook candidate.", resolvedBy: access.actorId, resolvedAt: new Date() }
