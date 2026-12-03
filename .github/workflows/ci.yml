@@ -86,7 +86,7 @@ jobs:
       - name: Generate initial migration from Prisma schema
         run: |
           mkdir -p prisma/migrations/0001_initial
-          npx prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script > prisma/migrations/0001_initial/migration.sql
+          npx prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script > prisma/migrations/0001_initial/migration.sql
           test -s prisma/migrations/0001_initial/migration.sql
       - name: Apply baseline migration
         run: psql -v ON_ERROR_STOP=1 -d school_test -f prisma/migrations/0001_initial/migration.sql
