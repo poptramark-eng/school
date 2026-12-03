@@ -56,7 +56,13 @@ Use Cloudflare Worker Secrets for private runtime values and GitHub Actions secr
 - Email/password sign-in through a server action and Supabase Auth.
 - Server-side sign-out.
 - Auth callback exchanges the code for a session and redirects to the authenticated account page.
-- Authenticated account page verifies the current user server-side and makes clear that authentication alone does not grant application permissions.
+- Server-side application profile lookup maps Supabase Auth UUIDs to existing AppUser records; no profile is silently created.
+- Membership retrieval resolves active platform, council and school contexts with the fail-closed access policy.
+- Protected council workspace routes enforce the council.workspace.read permission on the server.
+- Initial council administration overview displays the council's active school affiliations and recent assessments.
+- Idempotent access reference-data seed defines the COUNCIL_ADMIN role and council.workspace.read permission; it does not assign the role to any user.
+- Authenticated workspace selection exposes only memberships belonging to the signed-in application profile.
+
 - Formal, restrained and responsive authentication styling.
 - Prisma domain schema and committed migration history, validated on disposable PostgreSQL 18.7 through Prisma Migrate in CI.
 - CI checks the committed baseline against the Prisma schema and does not push generated files to the repository.
@@ -64,13 +70,13 @@ Use Cloudflare Worker Secrets for private runtime values and GitHub Actions secr
 ### Not yet complete
 
 - Supabase Auth project configuration and deployed sign-in verification.
-- Application user provisioning and council/school membership authorisation.
+- Initial application profile and membership provisioning by an authorised platform administrator.
 - Applying the committed migration history to Aiven. This requires a separate approved migration/recovery step.
 - Supabase private Storage bucket and policies.
-- Council, school and assessment administration screens.
+- Council write workflows (assessment creation, school affiliation management and staff administration); the first council workspace is currently a protected read-only overview.
 - Excel upload, mapping, staging, validation, correction, atomic commit and reporting workflows.
 
-The current account page is an identity/session checkpoint only. It deliberately exposes no assessment or learner records until application-level membership and permissions are implemented.
+The workspace selector and council overview are protected by server-side application membership and permission checks. A signed-in Supabase identity without an AppUser profile or active membership receives no organisation data. The council overview is read-only; management workflows are not yet implemented.
 
 ## Security and release boundaries
 
