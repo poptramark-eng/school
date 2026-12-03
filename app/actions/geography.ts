@@ -157,6 +157,7 @@ export async function importSchoolGeography(
         }
       }
 
+      let nodesCreated = 0;
       for (const level of GEOGRAPHY_LEVELS) {
         const levelDefinitions = [...definitions.entries()].filter(([, definition]) => definition.level === level);
         for (const [key, definition] of levelDefinitions) {
@@ -190,6 +191,7 @@ export async function importSchoolGeography(
               select: { id: true, level: true, code: true, name: true, parentId: true, sourceVersion: true }
             });
             nodeByKey.set(key, created);
+            nodesCreated += 1;
           }
         }
       }
@@ -209,8 +211,8 @@ export async function importSchoolGeography(
       }
 
       const toCreate: Array<{ schoolId: string; geographyNodeId: string; level: GeographyLevel; validFrom: Date; validTo: Date | null }> = [];
-      const toClose: Array<{ id: string; validTo: Date }> = [];
       let unchanged = 0;
+      let assignmentsClosed = 0;
       const auditRows: Array<{
         actorUserId: string; scopeType: string; scopeId: null; action: string; resourceType: string; resourceId: string;
         reason: string; beforeRef: Prisma.InputJsonValue; afterRef: Prisma.InputJsonValue;
@@ -220,7 +222,7 @@ export async function importSchoolGeography(
         const validFrom = new Date(row.validFrom + "T00:00:00.000Z");
         const validTo = row.validTo ? new Date(row.validTo + "T00:00:00.000Z") : null;
         const before: Array<{ level: string; assignmentId: string; nodeId: string; validFrom: string; validTo: string | null }> = [];
-        const after: Array<{ level: string; nodeId: string; operation: "CREATED" | "CLOSED" | "UNCHANGED"; validFrom: string; validTo: string | null }> = [];
+        const after: Array<{ level: string; nodeId: string; operation: "CREATED" | "CLOSED" | "EXTENDED" | "UNCHANGED"; validFrom: string; validTo: string | null }> = [];
 
         for (const level of GEOGRAPHY_LEVELS) {
           const node = nodeByKey.get(nodeKey(level, row.levels[level].code));
@@ -249,7 +251,7 @@ export async function importSchoolGeography(
             if (current.validFrom <= validFrom) {
               await tx.schoolGeography.update({ where: { id: current.id }, data: { validTo } });
               before.push({ level, assignmentId: current.id, nodeId: current.geographyNodeId, validFrom: current.validFrom.toISOString(), validTo: current.validTo?.toISOString() ?? null });
-              after.push({ level, nodeId: node.id, operation: "CLOSED", validFrom: current.validFrom.toISOString(), validTo: validTo?.toISOString() ?? null });
+              after.push({ level, nodeId: node.id, operation: "EXTENDED", validFrom: current.validFrom.toISOString(), validTo: validTo?.toISOString() ?? null });
               continue;
             }
           }
@@ -263,6 +265,7 @@ export async function importSchoolGeography(
               }]);
             }
             await tx.schoolGeography.update({ where: { id: current.id }, data: { validTo: validFrom } });
+            assignmentsClosed += 1;
             before.push({ level, assignmentId: current.id, nodeId: current.geographyNodeId, validFrom: current.validFrom.toISOString(), validTo: current.validTo?.toISOString() ?? null });
             after.push({ level, nodeId: current.geographyNodeId, operation: "CLOSED", validFrom: current.validFrom.toISOString(), validTo: validFrom.toISOString() });
           }
@@ -283,9 +286,9 @@ export async function importSchoolGeography(
       if (auditRows.length) await tx.auditEvent.createMany({ data: auditRows });
       return {
         schools: resolvedRows.length,
-        nodesCreated: definitions.size - existingNodes.filter((node) => definitions.has(nodeKey(node.level, node.code))).length,
+        nodesCreated,
         assignmentsCreated: toCreate.length,
-        assignmentsClosed: toClose.length,
+        assignmentsClosed,
         unchanged
       };
     }, { isolationLevel: "Serializable", timeout: 60_000 });
