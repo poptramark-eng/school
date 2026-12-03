@@ -370,3 +370,39 @@ Additional operating rules:
 7. Only then propose Prisma domain models and migrations for review.
 
 **Current execution point:** Phase 0 verification is substantially complete; the latest CI run is green and live PostgreSQL/Prisma connectivity is verified. Begin with the evidence inventory and Phase 1 discovery. No domain schema or migration is authorised by this plan alone.
+
+
+## 9. Initial evidence inventory — 2026-12-03
+
+A read-only structural inspection of existing Library artefacts found relevant source and output examples. Learner names and marks were not copied into this plan or used as test fixtures.
+
+| Artefact | Structural observations | What it informs | What remains unproven |
+| --- | --- | --- | --- |
+| `CHEBUYUSI MUSLIM 6.xlsx` | One worksheet; 126 rows; 3,349 populated cells; 778 formulas; 11 merged ranges | A school-level source workbook with multi-column learning-area marks, performance-level formulas and non-flat headers | Whether this layout is representative; authoritative meaning of every column and formula; edge cases and permitted corrections |
+| `COMBINED RESULT 2026.xlsx` | 63 worksheets; 12,151 rows; 306,528 populated cells; 125,937 formulas; 828 merged ranges. Tabs include school-level result sheets and broader combined, public/private, gender and top-N analysis views; Grade 6 and Grade 9 labels are present | The current consolidation process is workbook-heavy and includes multiple school and council-level views; import profiles must handle layout variation | Which tabs are source-of-truth versus derived outputs; duplicate/repeated tabs; exact formulas, populations and reconciliation rules |
+| `GRADE 6 EAST ZONE COMBINED STUDENTS RESULTS(1).pdf` | 38 pages. The report table includes category, learner, gender, school, cluster, learning-area percentages and performance levels, total out of 500, overall performance level and rank. The final page includes aggregate averages, counts above a threshold, pass percentages, summary and subject-level performance distributions | The report is an important output reference; reporting needs both learner-level tables and aggregate summaries | Exact business definitions for pass, above-threshold counts, average denominators, subject distributions, ranking population and report approval/versioning |
+
+### High-priority finding: grading configuration is not yet resolved
+
+- The school workbook contains formulas consistent with a four-level performance mapping (thresholds visible in its formulas include 75, 49, 25 and 24).
+- The consolidated workbook contains formula families consistent with eight-level mappings (one recurring threshold sequence includes 90, 75, 58, 41, 31, 21, 11 and 10); other scaled threshold sequences also occur.
+- The Grade 6 PDF report visibly presents four-level performance labels for learning areas and overall performance.
+- These observations do **not** prove that either scale is universally authoritative. The consolidated workbook contains Grade 6 and Grade 9 material and many derived sheets, so scale differences may relate to grade, assessment, version, maximum marks or transformation logic.
+- Do not hardcode a single rubric or create a grading schema from these observations alone. Trace each formula to its source marks, grade, assessment configuration and final report; obtain the council's authoritative grading rules and effective dates.
+
+### Import and report design implications
+
+- Workbook ingestion must support merged/multi-row headers, varied worksheet structures, formula cells and cached formula values, hidden/derived sections where present, and explicit sheet/column mapping.
+- A parser must not assume every worksheet is an independent school submission. Derived combined sheets and analysis tabs must not be imported as duplicate source marks.
+- Formula recalculation must not be assumed. Preserve formula text and cached values where relevant; flag missing or stale cached results for review.
+- The PDF is a reference for report output only. PDF ingestion remains excluded from the product scope.
+- The workbooks and PDF contain learner-level personal data. Keep originals private, restrict access, do not paste names/marks into Notion or public repositories, and use anonymised/synthetic fixtures for tests and demos.
+
+### Historical document boundary
+
+The Library also contains older CBE School and Assessment Management Platform concept and architecture documents from November 2026. Those documents describe a broader school-management platform, learner/teacher portals, parent/guardian capabilities, financial wallets and other modules. They are historical design context, not automatically approved scope for this distinct council-centred assessment intake/consolidation/reporting product. Reuse a rule only after checking it against the current README, current project decisions and evidence; do not copy the old schema or module inventory forward.
+
+### Phase 1 status
+
+**Evidence inventory started:** the source workbook, consolidated workbook and Grade 6 PDF report have been located and structurally inspected.  
+**Still required:** map workbook sheets to their roles, reconcile school source → consolidated result → PDF report, independently verify formulas and denominators, document grading versions and exceptions, and confirm unresolved operational rules with authoritative council evidence. No domain schema or migration should be generated yet.
