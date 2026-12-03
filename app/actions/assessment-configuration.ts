@@ -127,14 +127,25 @@ export async function addAssessmentSchools(formData: FormData): Promise<void> {
       });
       const selections = parseSchoolGradeSelections(formData.getAll("schoolGradePairs"), new Set(affiliations.map((item) => item.id)), new Set(assessment.grades.map((grade) => grade.id)));
       if (!selections) return "invalid_selection" as const;
-      const grouped = new Map<string, string[]>();
-      for (const selection of selections) grouped.set(selection.councilSchoolId, [...(grouped.get(selection.councilSchoolId) ?? []), selection.assessmentGradeId]);
+      const requestedSchoolIds = [...new Set(selections.map((item) => item.councilSchoolId))];
       const existingParticipations = await tx.assessmentSchool.findMany({
-        where: { assessmentId, councilSchoolId: { in: [...grouped.keys()] } },
+        where: { assessmentId, councilSchoolId: { in: requestedSchoolIds } },
         select: { id: true, councilSchoolId: true, status: true }
       });
       if (existingParticipations.some((item) => item.status === "DECLINED" || item.status === "WITHDRAWN")) return "participation_conflict" as const;
       const existingBySchool = new Map(existingParticipations.map((item) => [item.councilSchoolId, item]));
+      const existingGradePairs = existingParticipations.length ? await tx.assessmentSchoolGrade.findMany({
+        where: { assessmentId, assessmentSchoolId: { in: existingParticipations.map((item) => item.id) } },
+        select: { assessmentSchoolId: true, assessmentGradeId: true }
+      }) : [];
+      const existingPairKeys = new Set(existingGradePairs.map((item) => item.assessmentSchoolId + ":" + item.assessmentGradeId));
+      const newSelections = selections.filter((selection) => {
+        const existing = existingBySchool.get(selection.councilSchoolId);
+        return !existing || !existingPairKeys.has(existing.id + ":" + selection.assessmentGradeId);
+      });
+      if (!newSelections.length) return "no_changes" as const;
+      const grouped = new Map<string, string[]>();
+      for (const selection of newSelections) grouped.set(selection.councilSchoolId, [...(grouped.get(selection.councilSchoolId) ?? []), selection.assessmentGradeId]);
       for (const [councilSchoolId, gradeIds] of grouped) {
         const existingParticipation = existingBySchool.get(councilSchoolId);
         const participation = existingParticipation ?? await tx.assessmentSchool.create({
