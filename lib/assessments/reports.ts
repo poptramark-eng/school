@@ -19,7 +19,7 @@ export type CouncilReportCandidate = {
 };
 
 export type CouncilReportAggregate = {
-  groupingKey: { scope?: string; gradeId?: string; gradeCode?: string; gradeLabel?: string; schoolId?: string; schoolName?: string; areaId?: string; areaCode?: string; areaName?: string };
+  groupingKey: { scope?: string; gradeId?: string; gradeCode?: string; gradeLabel?: string; schoolId?: string; schoolName?: string; areaId?: string; areaCode?: string; areaName?: string; geographyNodeId?: string; geographyCode?: string; geographyName?: string; geographyStatus?: string; regionId?: string; regionName?: string; countyId?: string; countyName?: string; subcountyId?: string; subcountyName?: string; zoneId?: string; zoneCode?: string; zoneName?: string; clusterId?: string; clusterCode?: string; clusterName?: string };
   measureCode: string;
   denominator: number | null;
   value: string | null;
