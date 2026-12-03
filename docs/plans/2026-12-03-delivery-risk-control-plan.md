@@ -774,3 +774,22 @@ The consistency pass makes several physical constraints explicit:
 **Status:** Physical database design proposal committed and readback-verified. CI run 47106167979 was in progress at the time of this update; its result must be checked before claiming green. No Prisma domain models, migrations, tables, or database writes have been created. No production migration is authorized by this design step.
 
 **Next gate:** resolve the open physical decisions (identifier normalization, mark precision, retention, RLS suitability with Hyperdrive, and cross-grade composite FK implementation), then implement and validate the Prisma schema and SQL constraints against a disposable PostgreSQL 18.7 database. Verify backup/restore before any migration against the existing Aiven service.
+
+
+## 25. Phase 3 — executable physical schema and PostgreSQL constraints implemented — 2026-12-03
+
+Created the executable Prisma domain schema in `prisma/schema.prisma` (54 models, 16 mapped enums), reviewed PostgreSQL-specific integrity rules in `prisma/sql/physical_constraints.sql`, and documented the safe migration workflow in `prisma/migrations/README.md`.
+
+Resolved implementation defaults:
+- Learner identifiers are preserved verbatim and uniquely indexed by a canonical uppercase, whitespace-stripped representation. Collisions require explicit identity review; no automatic merges.
+- School official codes use the same canonical normalization while allowing absent codes.
+- Marks use `numeric(8,3)`, totals `numeric(10,3)`, and aggregate values `numeric(18,6)` for exact arithmetic. Display rounding is versioned calculation/report behaviour.
+- Retention periods are not invented; retention/anonymisation requires an approved council policy. Operational evidence is protected from routine hard deletion.
+- RLS is deferred until transaction-local tenant context is proven safe with Hyperdrive pooling. No direct browser-to-database access; server-side authorization and relational constraints remain mandatory.
+- Geography/enrolment overlap checks use triggers without a `btree_gist` extension. Concurrent writes must use transaction-scoped advisory locks or SERIALIZABLE isolation.
+
+CI run [47109003760](https://github.com/poptramark-eng/school/actions/runs/47109003760) passed Prisma generation, security audit, lint, Worker binding generation, typecheck, tests and production build for the executable schema. A subsequent SQL cleanup removed a duplicate FK definition already represented in Prisma. The PostgreSQL-specific SQL has not yet been executed against PostgreSQL.
+
+**Status:** Prisma domain schema and SQL constraints committed. Baseline migration has not been generated or applied. No production schema/data changed.
+
+**Next gate:** generate/review baseline migration; run baseline plus SQL on disposable PostgreSQL 18.7; test invalid tenant/grade references, mark-state/value constraints, maximum marks, revision/snapshot immutability, cross-participation result writes and concurrent overlap attempts; verify backup/restore before any Aiven migration.
