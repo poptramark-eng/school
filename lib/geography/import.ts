@@ -7,7 +7,7 @@ export const GEOGRAPHY_IMPORT_HEADERS = [
 
 const REQUIRED_HEADERS = GEOGRAPHY_IMPORT_HEADERS.filter((header) => header !== "school_name" && header !== "valid_to");
 const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
-const MAX_IMPORT_ROWS = 5000;
+const MAX_IMPORT_ROWS = 1000;
 
 export type GeographyImportRow = {
   rowNumber: number;
@@ -30,11 +30,11 @@ export type GeographyImportIssue = { rowNumber: number | null; code: string; mes
 export type GeographyCsvParseResult = { rows: GeographyImportRow[]; issues: GeographyImportIssue[] };
 
 function normalizeCode(value: string): string {
-  return value.trim().replace(/\\s+/g, "").toUpperCase();
+  return value.trim().replace(/\s+/g, "").toUpperCase();
 }
 
 function normalizeName(value: string): string {
-  return value.trim().replace(/\\s+/g, " ");
+  return value.trim().replace(/\s+/g, " ");
 }
 
 function parseRecords(input: string): { records: string[][]; error: string | null } {
@@ -43,7 +43,7 @@ function parseRecords(input: string): { records: string[][]; error: string | nul
   let field = "";
   let quoted = false;
   let closedQuote = false;
-  const source = input.replace(/^\\uFEFF/, "");
+  const source = input.replace(/^\uFEFF/, "");
 
   for (let index = 0; index < source.length; index += 1) {
     const character = source[index];
@@ -60,7 +60,7 @@ function parseRecords(input: string): { records: string[][]; error: string | nul
       continue;
     }
 
-    if (closedQuote && character !== "," && character !== "\\r" && character !== "\\n" && character !== " " && character !== "\\t") {
+    if (closedQuote && character !== "," && character !== "\r" && character !== "\n" && character !== " " && character !== "\t") {
       return { records: [], error: "Unexpected characters after a quoted CSV field." };
     }
     if (character === '"' && field.length === 0 && !closedQuote) {
@@ -69,16 +69,16 @@ function parseRecords(input: string): { records: string[][]; error: string | nul
       record.push(field);
       field = "";
       closedQuote = false;
-    } else if (character === "\\n" || character === "\\r") {
-      if (character === "\\r" && source[index + 1] === "\\n") index += 1;
+    } else if (character === "\n" || character === "\r") {
+      if (character === "\r" && source[index + 1] === "\n") index += 1;
       record.push(field);
       if (record.some((value) => value.trim() !== "")) records.push(record);
       record = [];
       field = "";
       closedQuote = false;
-      if (records.length > MAX_IMPORT_ROWS + 1) return { records: [], error: "The CSV exceeds the 5,000-row import limit." };
+      if (records.length > MAX_IMPORT_ROWS + 1) return { records: [], error: "The CSV exceeds the 1,000-row import limit." };
     } else {
-      if (closedQuote && (character === " " || character === "\\t")) continue;
+      if (closedQuote && (character === " " || character === "\t")) continue;
       if (character === '"') return { records: [], error: "A quote appears inside an unquoted CSV field." };
       field += character;
     }
@@ -93,7 +93,7 @@ function parseRecords(input: string): { records: string[][]; error: string | nul
 }
 
 function parseDate(value: string): string | null {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
   const date = new Date(value + "T00:00:00.000Z");
   return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value ? null : value;
 }
