@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { hasPermission, resolveAccessContext } from "../lib/authz/access.ts";
+import type { AccessMembership, AccessUser } from "../lib/authz/access.ts";
 
 const now = new Date("2026-12-03T12:00:00.000Z");
 
-function membership(overrides = {}) {
+function membership(overrides: Partial<AccessMembership> = {}): AccessMembership {
   return {
     id: "membership-1",
     scope: "COUNCIL",
@@ -21,7 +22,7 @@ function membership(overrides = {}) {
   };
 }
 
-function user(overrides = {}) {
+function user(overrides: Partial<AccessUser> = {}): AccessUser {
   return {
     id: "user-1",
     status: "ACTIVE",
@@ -39,52 +40,31 @@ test("resolves an active membership only for its exact council", () => {
 });
 
 test("denies inactive application users", () => {
-  assert.equal(
-    resolveAccessContext(user({ status: "SUSPENDED" }), { type: "COUNCIL", councilId: "council-a" }, now),
-    null
-  );
+  assert.equal(resolveAccessContext(user({ status: "SUSPENDED" }), { type: "COUNCIL", councilId: "council-a" }, now), null);
 });
 
 test("denies invited, suspended, revoked and expired memberships", () => {
-  for (const status of ["INVITED", "SUSPENDED", "REVOKED", "EXPIRED"]) {
-    assert.equal(
-      resolveAccessContext(user({ memberships: [membership({ status })] }), { type: "COUNCIL", councilId: "council-a" }, now),
-      null,
-      status
-    );
+  const statuses: AccessMembership["status"][] = ["INVITED", "SUSPENDED", "REVOKED", "EXPIRED"];
+  for (const status of statuses) {
+    assert.equal(resolveAccessContext(user({ memberships: [membership({ status })] }), { type: "COUNCIL", councilId: "council-a" }, now), null, status);
   }
 });
 
 test("enforces membership start and end timestamps", () => {
-  assert.equal(
-    resolveAccessContext(user({ memberships: [membership({ startsAt: new Date("2026-12-03T12:00:01.000Z") })] }), { type: "COUNCIL", councilId: "council-a" }, now),
-    null
-  );
-  assert.equal(
-    resolveAccessContext(user({ memberships: [membership({ endsAt: now })] }), { type: "COUNCIL", councilId: "council-a" }, now),
-    null
-  );
+  assert.equal(resolveAccessContext(user({ memberships: [membership({ startsAt: new Date("2026-12-03T12:00:01.000Z") })] }), { type: "COUNCIL", councilId: "council-a" }, now), null);
+  assert.equal(resolveAccessContext(user({ memberships: [membership({ endsAt: now })] }), { type: "COUNCIL", councilId: "council-a" }, now), null);
 });
 
 test("denies access when the council is inactive", () => {
-  assert.equal(
-    resolveAccessContext(user({ memberships: [membership({ council: { status: "SUSPENDED" } })] }), { type: "COUNCIL", councilId: "council-a" }, now),
-    null
-  );
+  assert.equal(resolveAccessContext(user({ memberships: [membership({ council: { status: "SUSPENDED" } })] }), { type: "COUNCIL", councilId: "council-a" }, now), null);
 });
 
 test("does not confuse council membership with school membership", () => {
-  assert.equal(
-    resolveAccessContext(user(), { type: "SCHOOL", schoolId: "school-a" }, now),
-    null
-  );
+  assert.equal(resolveAccessContext(user(), { type: "SCHOOL", schoolId: "school-a" }, now), null);
 });
 
 test("denies malformed membership scope shapes", () => {
-  assert.equal(
-    resolveAccessContext(user({ memberships: [membership({ schoolId: "unexpected-school" })] }), { type: "COUNCIL", councilId: "council-a" }, now),
-    null
-  );
+  assert.equal(resolveAccessContext(user({ memberships: [membership({ schoolId: "unexpected-school" })] }), { type: "COUNCIL", councilId: "council-a" }, now), null);
 });
 
 test("explicit global DENY overrides a role grant and DENY wins over ALLOW", () => {
@@ -117,11 +97,7 @@ test("resolves an active school membership independently", () => {
     council: null,
     school: { status: "ACTIVE" }
   });
-  const context = resolveAccessContext(
-    user({ memberships: [schoolMembership] }),
-    { type: "SCHOOL", schoolId: "school-a" },
-    now
-  );
+  const context = resolveAccessContext(user({ memberships: [schoolMembership] }), { type: "SCHOOL", schoolId: "school-a" }, now);
   assert.ok(context);
   assert.equal(context.scope.type, "SCHOOL");
 });
