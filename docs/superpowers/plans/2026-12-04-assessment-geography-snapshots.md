@@ -42,7 +42,7 @@
 - Export `GeographySnapshotStatus`, `GeographySnapshotNode`, `GeographySnapshotInput`, and `GeographySnapshotV1`.
 - Export `buildSchoolGeographySnapshot(input: { effectiveAt: Date; capturedAt: Date; assignments: GeographySnapshotInput[] }): GeographySnapshotV1`.
 
-- [ ] Write tests for complete path, no assignments, missing levels, inconsistent parent links, duplicate levels and validity boundary selection (the resolver receives only effective rows; document boundary at query).
+- [x] Write tests for complete path, no assignments, missing levels, inconsistent parent links, duplicate levels and validity boundary selection (the resolver receives only effective rows; document boundary at query).
 - [ ] Run `npm test -- tests/geography-snapshot.test.ts`; confirm expected missing-export failures.
 - [ ] Implement resolver with deterministic levels, stable issue codes, no ancestry inference and serializable JSON values.
 - [ ] Re-run focused test and full `npm test`; both must pass.
@@ -52,12 +52,13 @@
 
 **Files:**
 - Modify: `prisma/schema.prisma` — add `AssessmentSchool.geographySnapshot Json? @map("geography_snapshot")`.
-- Create: `prisma/migrations/0004_assessment_geography_snapshots/migration.sql`.
+- Modify: `prisma/migrations/0001_initial/migration.sql` — keep the committed baseline aligned with the Prisma schema (required by CI).
+- Create: `prisma/migrations/0004_assessment_geography_snapshots/migration.sql` — add JSON validation and lifecycle/concurrency triggers.
 - Modify: `prisma/tests/physical_constraints.integration.sql`.
 
 **Interfaces:**
 - Prisma field is nullable JSON; no new table.
-- SQL adds the column, replaces the school-geography lock trigger to cover INSERT/UPDATE/DELETE, adds a one-time snapshot guard, blocks post-open participation deletion, and blocks CONFIGURED → OPEN when an accepted/active participation has no snapshot.
+- Initial baseline creates the nullable JSON column; migration 0004 adds JSON validation, replaces the school-geography lock trigger to cover INSERT/UPDATE/DELETE and node reassignment, adds a one-time snapshot guard, blocks post-open participation insert/delete, and blocks CONFIGURED → OPEN when an accepted/active participation has no snapshot.
 
 - [ ] Add SQL integration assertions for first snapshot write while CONFIGURED, rejected second write/nulling, rejected write after OPEN, rejected participation delete after OPEN, and rejected assessment opening with an accepted participation missing its snapshot.
 - [ ] Run PostgreSQL integration suite and confirm expected failures before adding migration implementation (temporarily use a test migration draft or add assertions with the expected schema absence to prove the guard is missing).
