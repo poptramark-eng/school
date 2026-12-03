@@ -9,6 +9,9 @@ on:
       - "prisma/**"
       - "tests/**"
       - "scripts/**"
+      - "cloudflare.config.ts"
+      - "vite.config.ts"
+      - ".gitignore"
       - ".github/workflows/bootstrap-cloudflare.yml"
 
 concurrency:
