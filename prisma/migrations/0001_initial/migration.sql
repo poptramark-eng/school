@@ -249,6 +249,7 @@ CREATE TABLE "assessment_school" (
     "invited_at" TIMESTAMPTZ(6),
     "accepted_at" TIMESTAMPTZ(6),
     "required_submission" BOOLEAN NOT NULL DEFAULT true,
+    "geography_snapshot" JSONB,
 
     CONSTRAINT "assessment_school_pkey" PRIMARY KEY ("id")
 );
