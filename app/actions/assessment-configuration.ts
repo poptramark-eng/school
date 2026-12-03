@@ -43,7 +43,7 @@ export async function addAssessmentLearningArea(formData: FormData): Promise<voi
       if (!context || !hasPermission(context, CONFIGURE_PERMISSION)) return "forbidden" as const;
       const assessment = await tx.assessment.findFirst({ where: { id: assessmentId, councilId }, select: { id: true, status: true } });
       if (!assessment) return "not_found" as const;
-      if (assessment.status !== "DRAFT") return "locked" as const;
+      if (assessment.status !== "DRAFT" && assessment.status !== "CONFIGURED") return "locked" as const;
       const grade = await tx.assessmentGrade.findFirst({ where: { id: gradeId, assessmentId, status: "ACTIVE" }, select: { id: true } });
       if (!grade) return "invalid_grade" as const;
       const existing = await tx.assessmentLearningArea.findFirst({ where: { assessmentGradeId: gradeId, code: area.code }, select: { id: true } });
@@ -147,8 +147,13 @@ export async function addAssessmentSchools(formData: FormData): Promise<void> {
       if (!newSelections.length) return "no_changes" as const;
       const grouped = new Map<string, string[]>();
       for (const selection of newSelections) grouped.set(selection.councilSchoolId, [...(grouped.get(selection.councilSchoolId) ?? []), selection.assessmentGradeId]);
+      const reInvitedParticipationIds: string[] = [];
       for (const [councilSchoolId, gradeIds] of grouped) {
         const existingParticipation = existingBySchool.get(councilSchoolId);
+        if (existingParticipation && (existingParticipation.status === "ACCEPTED" || existingParticipation.status === "ACTIVE")) {
+          await tx.assessmentSchool.update({ where: { id: existingParticipation.id }, data: { status: "INVITED", invitedAt: now, acceptedAt: null } });
+          reInvitedParticipationIds.push(existingParticipation.id);
+        }
         const participation = existingParticipation ?? await tx.assessmentSchool.create({
           data: { assessmentId, councilId, councilSchoolId, status: "INVITED", invitedAt: now, requiredSubmission: true },
           select: { id: true }
@@ -159,7 +164,7 @@ export async function addAssessmentSchools(formData: FormData): Promise<void> {
         });
       }
       await tx.auditEvent.create({
-        data: { actorUserId: actor.id, scopeType: "COUNCIL", scopeId: councilId, action: "ASSESSMENT_SCHOOLS_ADDED", resourceType: "ASSESSMENT", resourceId: assessmentId, reason: "Participating school and grade eligibility added to a draft assessment. No external invitations were sent.", afterRef: { schoolCount: grouped.size, schoolGradePairs: newSelections } }
+        data: { actorUserId: actor.id, scopeType: "COUNCIL", scopeId: councilId, action: "ASSESSMENT_SCHOOLS_ADDED", resourceType: "ASSESSMENT", resourceId: assessmentId, reason: "Participating school and grade eligibility added to a draft assessment. No external invitations were sent.", afterRef: { schoolCount: grouped.size, schoolGradePairs: newSelections, reInvitedParticipationIds } }
       });
       return "success" as const;
     }, { isolationLevel: "Serializable" });
