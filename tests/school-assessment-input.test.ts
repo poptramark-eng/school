@@ -36,7 +36,7 @@ test("keeps missing, exempt and not-assessed distinct from numeric zero", () => 
       markState, numericMark: null
     });
   }
-  assert.equal(parseManualResultInput({ markState: "MISSING", numericMark: "0", maxMark: "100" }), null);
+  assert.deepEqual(parseManualResultInput({ markState: "MISSING", numericMark: "0", maxMark: "100" }), { markState: "MISSING", numericMark: null });
 });
 
 test("rejects malformed, negative, excessive precision and over-maximum marks", () => {
