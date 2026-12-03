@@ -7,7 +7,9 @@ node_modules/
 *.pem
 .next/
 .cloudflare/
+.vinext/
 .wrangler/
+.vite/
 dist/
 build/
 coverage/
