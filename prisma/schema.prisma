@@ -354,6 +354,7 @@ model ImportBatch {
   sourceFileId String @map("source_file_id") @db.Uuid
   assessmentId String @map("assessment_id") @db.Uuid
   assessmentSchoolId String? @map("assessment_school_id") @db.Uuid
+  profileVersionId String? @map("profile_version_id") @db.Uuid
   idempotencyKey String @map("idempotency_key")
   status ImportStatus @default(RECEIVED)
   initiatedBy String @map("initiated_by") @db.Uuid
@@ -362,6 +363,7 @@ model ImportBatch {
   sourceFile SourceFile @relation(fields:[sourceFileId], references:[id], onDelete:Restrict)
   assessment Assessment @relation(fields:[assessmentId], references:[id], onDelete:Restrict)
   participation AssessmentSchool? @relation(fields:[assessmentSchoolId], references:[id], onDelete:Restrict)
+  profileVersion ImportProfileVersion? @relation(fields:[profileVersionId], references:[id], onDelete:Restrict)
   sheets ImportSheet[]
   issues ValidationIssue[]
   commit ImportCommit?
