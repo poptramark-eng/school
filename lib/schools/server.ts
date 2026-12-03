@@ -93,7 +93,7 @@ export async function getSchoolWorkspace(schoolId: string): Promise<SchoolWorksp
         invitedAt: row.invitedAt,
         acceptedAt: row.acceptedAt,
         requiredSubmission: row.requiredSubmission,
-        canRespond: canRespond && row.status === "INVITED" && row.assessment.status === "CONFIGURED" && !!row.assessment.startsAt && row.assessment.startsAt > now,
+        canRespond: canRespond && row.status === "INVITED" && row.assessment.status === "CONFIGURED" && !!row.assessment.startsAt && row.assessment.startsAt > now && !!row.assessment.closesAt && row.assessment.closesAt > now,
         assessment: {
           id: row.assessment.id,
           title: row.assessment.title,
