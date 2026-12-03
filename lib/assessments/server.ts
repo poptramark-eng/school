@@ -13,6 +13,7 @@ export type CouncilAssessmentWorkspace =
       kind: "ready";
       actorName: string;
       canConfigure: boolean;
+      canOpen: boolean;
       council: { id: string; name: string; timezone: string };
       assessment: {
         id: string; title: string; periodLabel: string; status: string;
@@ -61,7 +62,7 @@ export async function getCouncilAssessmentWorkspace(councilId: string, assessmen
           }
         },
         participations: {
-          where: { status: { in: ["INVITED", "ACCEPTED", "ACTIVE"] } },
+          where: { status: { not: "WITHDRAWN" } },
           select: {
             id: true, councilSchoolId: true, status: true,
             councilSchool: { select: { school: { select: { name: true } } } },
@@ -85,6 +86,7 @@ export async function getCouncilAssessmentWorkspace(councilId: string, assessmen
     return {
       kind: "ready", actorName: profile.displayName,
       canConfigure: hasPermission(context, "council.assessments.configure"),
+      canOpen: hasPermission(context, "council.assessments.open"),
       council: { id: council.id, name: council.name, timezone: council.timezone },
       assessment: {
         id: assessment.id, title: assessment.title, periodLabel: assessment.periodLabel, status: assessment.status,
