@@ -73,13 +73,20 @@ FOR EACH ROW EXECUTE FUNCTION guard_published_report_run_mutation();
 
 CREATE OR REPLACE FUNCTION guard_published_report_content()
 RETURNS trigger LANGUAGE plpgsql AS $$
-DECLARE run_status text;
-DECLARE run_id uuid;
+DECLARE old_run_status text;
+DECLARE new_run_status text;
 BEGIN
-  run_id := CASE WHEN TG_OP = 'DELETE' THEN OLD.report_run_id ELSE NEW.report_run_id END;
-  SELECT status INTO run_status FROM report_run WHERE id = run_id;
-  IF run_status = 'PUBLISHED' THEN
-    RAISE EXCEPTION 'Published report content is immutable' USING ERRCODE = 'insufficient_privilege';
+  IF TG_OP IN ('UPDATE', 'DELETE') THEN
+    SELECT status INTO old_run_status FROM report_run WHERE id = OLD.report_run_id;
+    IF old_run_status = 'PUBLISHED' THEN
+      RAISE EXCEPTION 'Published report content is immutable' USING ERRCODE = 'insufficient_privilege';
+    END IF;
+  END IF;
+  IF TG_OP IN ('INSERT', 'UPDATE') THEN
+    SELECT status INTO new_run_status FROM report_run WHERE id = NEW.report_run_id;
+    IF new_run_status = 'PUBLISHED' THEN
+      RAISE EXCEPTION 'Published report content is immutable' USING ERRCODE = 'insufficient_privilege';
+    END IF;
   END IF;
   RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
 END;
