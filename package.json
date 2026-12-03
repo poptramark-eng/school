@@ -9,7 +9,9 @@
   },
   "scripts": {
     "dev": "npm run dev:vinext",
+    "predev": "npm run db:generate",
     "build": "npm run build:vinext",
+    "prebuild": "npm run db:generate",
     "start": "npm run start:vinext",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
