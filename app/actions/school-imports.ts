@@ -142,10 +142,15 @@ export async function completeSchoolWorkbookUpload(input: {
   const prisma = createApplicationPrisma();
   try {
     const created = await prisma.$transaction(async (tx) => {
+      const existing = await tx.importBatch.findFirst({
+        where: { assessmentId, sourceFile: { storageKey }, participation: { councilSchool: { schoolId } } },
+        select: { id: true }
+      });
+      if (existing) return { id: existing.id, removeStorage: false };
       const access = await getImportAccess(tx, authUserId, schoolId, assessmentId);
       if (!access) return null;
       const pending = await tx.importBatch.count({ where: { assessmentId, assessmentSchoolId: access.participationId, status: { notIn: ["COMMITTED", "FAILED", "REJECTED"] } } });
-      if (pending > 0) return null;
+      if (pending > 0) return { id: null, removeStorage: true };
       const file = await tx.sourceFile.create({
         data: { storageKey, originalName: originalName.slice(0, 255), mimeType: MIME, byteSize: BigInt(bytes.byteLength), sha256: digest, uploadedBy: access.actorId }
       });
@@ -169,10 +174,10 @@ export async function completeSchoolWorkbookUpload(input: {
           afterRef: { assessmentId, batchId: batch.id, sourceFileId: file.id, byteSize: bytes.byteLength, sha256: digest, sheetCount: workbook.sheets.length }
         }
       });
-      return batch;
+      return { id: batch.id, removeStorage: false };
     }, { isolationLevel: "Serializable", timeout: 25_000 });
-    if (!created) {
-      await supabase.storage.from(BUCKET).remove([storageKey]);
+    if (!created || !created.id) {
+      if (created?.removeStorage) await supabase.storage.from(BUCKET).remove([storageKey]);
       return { ok: false, error: "forbidden_or_locked" };
     }
     revalidatePath("/workspace/schools/" + schoolId + "/assessments/" + assessmentId);
