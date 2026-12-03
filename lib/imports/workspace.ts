@@ -34,9 +34,9 @@ function getCellValue(cell: { type: string; rawText: string | null; cachedValueT
 function toPreview(sheets: WorkbookSheet[]) {
   return sheets.map((sheet) => ({
     index: sheet.index, name: sheet.name, hidden: sheet.hidden,
-    rows: sheet.rows.slice(0, 18).map((row) => ({
+    rows: sheet.rows.slice(0, 50).map((row) => ({
       rowNumber: row.rowNumber,
-      cells: row.cells.slice(0, 24).map((cell) => ({
+      cells: row.cells.slice(0, 200).map((cell) => ({
         reference: cell.reference.replace(/[0-9]/g, ""),
         value: getCellValue(cell).slice(0, 120),
         type: cell.type
