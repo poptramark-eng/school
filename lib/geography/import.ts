@@ -6,7 +6,7 @@ export const GEOGRAPHY_IMPORT_HEADERS = [
 ] as const;
 
 const REQUIRED_HEADERS = GEOGRAPHY_IMPORT_HEADERS.filter((header) => header !== "school_name" && header !== "valid_to");
-const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
+const MAX_IMPORT_BYTES = 1 * 1024 * 1024;
 const MAX_IMPORT_ROWS = 250;
 
 export type GeographyImportRow = {
@@ -100,7 +100,7 @@ function parseDate(value: string): string | null {
 
 export function parseGeographyCsv(input: string): GeographyCsvParseResult {
   if (input.length > MAX_IMPORT_BYTES) {
-    return { rows: [], issues: [{ rowNumber: null, code: "FILE_TOO_LARGE", message: "The CSV exceeds the 2 MiB limit." }] };
+    return { rows: [], issues: [{ rowNumber: null, code: "FILE_TOO_LARGE", message: "The CSV exceeds the 1 MiB limit." }] };
   }
   const parsed = parseRecords(input);
   if (parsed.error) return { rows: [], issues: [{ rowNumber: null, code: "INVALID_CSV", message: parsed.error }] };
