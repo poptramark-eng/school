@@ -42,7 +42,7 @@ BEGIN
   END;
 END $$;
 
-SELECT pg_temp.expect_rejected($q$INSERT INTO assessment_school(id,assessment_id,council_id,council_school_id) VALUES ('60000000-0000-0000-0000-000000000003','40000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000002')$q$,'cross-council participation');
+SELECT pg_temp.expect_rejected($q$INSERT INTO assessment_school(id,assessment_id,council_id,council_school_id) VALUES ('60000000-0000-0000-0000-000000000004','40000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000002')$q$,'cross-council participation');
 SELECT pg_temp.expect_rejected($q$INSERT INTO assessment_candidate(id,assessment_id,assessment_school_id,assessment_grade_id,learner_id,learner_name_snapshot,school_name_snapshot) VALUES ('a0000000-0000-0000-0000-000000000002','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000002','80000000-0000-0000-0000-000000000001','Bad grade','School A')$q$,'cross-grade candidate');
 SELECT pg_temp.expect_rejected($q$INSERT INTO assessment_candidate(id,assessment_id,assessment_school_id,assessment_grade_id,learner_id,school_stream_id,learner_name_snapshot,school_name_snapshot) VALUES ('a0000000-0000-0000-0000-000000000003','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001','80000000-0000-0000-0000-000000000001','90000000-0000-0000-0000-000000000002','Bad school','School A')$q$,'cross-school stream');
 
