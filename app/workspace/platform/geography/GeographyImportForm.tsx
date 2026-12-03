@@ -78,7 +78,7 @@ export function GeographyImportForm() {
         ) : null}
         {state.status === "success" && state.summary ? (
           <section className="workspace-message workspace-message--subtle" role="status">
-            <h3>Geography import completed</h3><p>{state.message}</p>
+            <h3>Geography update completed</h3><p>{state.message}</p>
             <div className="table-scroll"><table className="overview-table"><tbody>
               <tr><th scope="row">Schools processed</th><td>{state.summary.schools.toLocaleString("en-KE")}</td></tr>
               <tr><th scope="row">New geography nodes</th><td>{state.summary.nodesCreated.toLocaleString("en-KE")}</td></tr>
