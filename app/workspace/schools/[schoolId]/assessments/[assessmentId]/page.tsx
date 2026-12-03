@@ -191,7 +191,7 @@ export default async function SchoolAssessmentPage({
               <form className="admin-form" action={submitSchoolAssessment}>
                 <input type="hidden" name="schoolId" value={schoolId} />
                 <input type="hidden" name="assessmentId" value={assessmentId} />
-                <p className="form-help">Submitting freezes this revision and sends it to the council's verification queue. You will not be able to edit it unless the council returns it.</p>
+                <p className="form-help">Submitting freezes this revision and sends it to the council&apos;s verification queue. You will not be able to edit it unless the council returns it.</p>
                 <button className="primary-button" type="submit">Submit completed results to council</button>
               </form>
             ) : result.submission?.status === "DRAFT" && result.submission.revisionStatus === "DRAFT" ? (
