@@ -20,7 +20,7 @@
 ## Files created
 
 - `prisma/schema.prisma`: physical relational models and typed relations.
-- `prisma/sql/physical_constraints.sql`: PostgreSQL-specific constraints and triggers to apply after the baseline tables exist.
+- `prisma/migrations/0002_physical_constraints/migration.sql`: PostgreSQL-specific constraints and triggers to apply after the baseline tables exist.
 
 ## Safety and validation status
 
@@ -38,7 +38,7 @@ The schema is the first executable domain baseline, not permission to skip the r
 ## Implementation and validation status — 2026-12-03
 
 - Prisma schema: `prisma/schema.prisma` — 54 models and 16 mapped enums.
-- PostgreSQL-specific integrity SQL: `prisma/sql/physical_constraints.sql`.
+- PostgreSQL-specific integrity SQL: `prisma/migrations/0002_physical_constraints/migration.sql`.
 - Migration workflow: `prisma/migrations/README.md`.
 - CI passed for the executable schema commit: [run 47109003760](https://github.com/poptramark-eng/school/actions/runs/47109003760).
 - The SQL file is reviewed but not yet executed against a live or disposable PostgreSQL instance.
