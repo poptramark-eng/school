@@ -107,3 +107,19 @@ The workspace selector, platform administration, council overview, assessment co
 - The existing Aiven `avnadmin` identity is being used temporarily for development; replace it with a least-privilege runtime identity before real customer data is onboarded.
 - Supabase Storage bucket `school-assessment-imports` is private, limited to 8 MiB XLSX files, and has per-user-folder INSERT/SELECT/DELETE policies. Its applied migration is tracked at `supabase/migrations/20261203203127_school_assessment_imports_private_bucket.sql`. Signed URLs are created only after the application checks the user's school permission and assessment state. The Storage policy prevents cross-user file access; application database records are created only by the permission-checked server workflow.
 - CI databases are disposable. Do not apply migrations to Aiven or change production data/configuration without the required approval and recovery checks.
+
+## Council consolidation preview
+
+The council reporting workspace creates an immutable, auditable preview from school submissions whose submission state is explicitly `ACCEPTED` and whose current revision is `SUBMITTED`. It does not read draft, submitted-only, returned or merely verified revisions.
+
+- The assessment must be `CLOSED_TO_SUBMISSIONS` before a new preview can be generated.
+- Required schools without an accepted current revision are listed as outstanding. The preview is labelled `PREVIEW_INCOMPLETE` while any required school is outstanding; otherwise it is `PREVIEW_COMPLETE`. Both statuses are previews, not approvals or publications.
+- Candidate totals are calculated from recorded numeric marks. Incomplete candidates have no complete total or rank; a partial recorded total is separately labelled for review.
+- A candidate is complete when every required learning area is RECORDED, EXEMPT or NOT_ASSESSED. Candidate ranking is more restrictive: every required area must be RECORDED so totals are comparable. Rankings are per grade, descending, using standard competition ties (1, 1, 3).
+- Learning-area means use RECORDED marks only. Recorded, exempt, not-assessed, missing and invalid counts remain separate; zero is a valid recorded mark.
+- Grade and school summaries use complete-candidate totals and disclose the denominator. The snapshot manifest identifies exact accepted submission revisions, calculation/report/ranking versions, coverage and exclusions. A SHA-256 hash identifies the candidate and aggregate snapshot.
+- The preview creates a ReportRun and immutable snapshot rows. It does not create Publication or PublicationApproval records, change assessment status, or release results.
+- Cluster/zone, gender and historical comparison reports are not included in this increment: candidate geography is not yet captured as an assessment-time snapshot, gender is not collected by the current learner workflow, and comparable historical source data has not been reconciled into canonical assessment records.
+- PDF/Excel export and editable report narratives remain later increments. The current workspace is table-first and on-screen.
+
+The new `council.reports.consolidate` capability is included in `prisma/seed-access.ts`; it is not active in Aiven until the separately approved access seed is executed. No schema migration is required for this increment.
