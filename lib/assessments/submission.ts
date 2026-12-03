@@ -1,6 +1,7 @@
 export type SubmissionCandidateReadiness = {
   completenessState: string;
   requiredMarkStates: string[];
+  expectedRequiredMarkCount: number;
 };
 
 export type SubmissionBlocker =
@@ -20,7 +21,8 @@ export function getSubmissionBlocker(
   for (const candidate of candidateResults) {
     if (
       candidate.completenessState !== "COMPLETE" ||
-      candidate.requiredMarkStates.length === 0 ||
+      candidate.expectedRequiredMarkCount < 1 ||
+      candidate.requiredMarkStates.length !== candidate.expectedRequiredMarkCount ||
       candidate.requiredMarkStates.some((state) => !COMPLETE_MARK_STATES.has(state))
     ) {
       return "INCOMPLETE_RESULTS";
