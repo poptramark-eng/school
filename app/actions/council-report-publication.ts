@@ -123,11 +123,12 @@ export async function submitCouncilReportForReview(formData: FormData): Promise<
   let outcome: LifecycleResult = { ok: false, error: "review_submission_failed" };
   try {
     outcome = await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM assessment WHERE id = ${assessmentId}::uuid AND council_id = ${councilId}::uuid FOR UPDATE`;
-      const checked = await verifySnapshotHash(tx, reportRunId);
-      if (!checked.ok || checked.run.assessmentId !== assessmentId) return { ok: false, error: checked.error };
+      const locked = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM assessment WHERE id = ${assessmentId}::uuid AND council_id = ${councilId}::uuid FOR UPDATE`;
+      if (!locked.length) return { ok: false, error: "assessment_not_found" };
       const actor = await councilActor(tx, authUserId, councilId, "council.reports.approve");
       if (!actor) return { ok: false, error: "forbidden" };
+      const checked = await verifySnapshotHash(tx, reportRunId);
+      if (!checked.ok || checked.run.assessmentId !== assessmentId) return { ok: false, error: checked.ok ? "report_not_found" : checked.error };
       if (checked.run.status !== "PREVIEW_COMPLETE") return { ok: false, error: "report_not_ready_for_review" };
 
       const changed = await tx.reportRun.updateMany({
@@ -168,11 +169,12 @@ export async function decideCouncilReportReview(formData: FormData): Promise<voi
   let outcome: LifecycleResult = { ok: false, error: "review_decision_failed" };
   try {
     outcome = await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM assessment WHERE id = ${assessmentId}::uuid AND council_id = ${councilId}::uuid FOR UPDATE`;
-      const checked = await verifySnapshotHash(tx, reportRunId);
-      if (!checked.ok || checked.run.assessmentId !== assessmentId) return { ok: false, error: checked.error };
+      const locked = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM assessment WHERE id = ${assessmentId}::uuid AND council_id = ${councilId}::uuid FOR UPDATE`;
+      if (!locked.length) return { ok: false, error: "assessment_not_found" };
       const actor = await councilActor(tx, authUserId, councilId, "council.reports.approve");
       if (!actor) return { ok: false, error: "forbidden" };
+      const checked = await verifySnapshotHash(tx, reportRunId);
+      if (!checked.ok || checked.run.assessmentId !== assessmentId) return { ok: false, error: checked.ok ? "report_not_found" : checked.error };
       if (checked.run.requestedBy === actor.id) return { ok: false, error: "creator_cannot_approve" };
       if (checked.run.status !== "SUBMITTED_FOR_REVIEW") return { ok: false, error: "report_not_awaiting_review" };
 
@@ -223,10 +225,10 @@ export async function publishCouncilReport(formData: FormData): Promise<void> {
     outcome = await prisma.$transaction(async (tx) => {
       const locked = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM assessment WHERE id = ${assessmentId}::uuid AND council_id = ${councilId}::uuid FOR UPDATE`;
       if (!locked.length) return { ok: false, error: "assessment_not_found" };
-      const checked = await verifySnapshotHash(tx, reportRunId);
-      if (!checked.ok || checked.run.assessmentId !== assessmentId) return { ok: false, error: checked.error };
       const actor = await councilActor(tx, authUserId, councilId, "council.reports.publish");
       if (!actor) return { ok: false, error: "forbidden" };
+      const checked = await verifySnapshotHash(tx, reportRunId);
+      if (!checked.ok || checked.run.assessmentId !== assessmentId) return { ok: false, error: checked.ok ? "report_not_found" : checked.error };
       if (checked.run.status === "PUBLISHED") return { ok: true, status: "already_published" };
       if (checked.run.status !== "APPROVED") return { ok: false, error: "report_not_approved" };
 
