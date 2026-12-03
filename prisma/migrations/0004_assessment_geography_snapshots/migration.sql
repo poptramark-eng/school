@@ -58,12 +58,12 @@ FOR EACH ROW EXECUTE FUNCTION prevent_school_geography_overlap();
 CREATE OR REPLACE FUNCTION guard_assessment_school_geography_snapshot()
 RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE parent_status assessment_status;
-DECLARE participation_status participation_status;
+DECLARE parent_participation_status participation_status;
 BEGIN
   SELECT status INTO parent_status
     FROM assessment
     WHERE id = OLD.assessment_id;
-  participation_status := OLD.status;
+  parent_participation_status := OLD.status;
 
   IF TG_OP = 'DELETE' THEN
     IF parent_status <> 'CONFIGURED'::assessment_status THEN
@@ -76,7 +76,7 @@ BEGIN
   IF OLD.geography_snapshot IS NOT NULL
      OR NEW.geography_snapshot IS NULL
      OR parent_status <> 'CONFIGURED'::assessment_status
-     OR participation_status NOT IN ('ACCEPTED'::participation_status, 'ACTIVE'::participation_status) THEN
+     OR parent_participation_status NOT IN ('ACCEPTED'::participation_status, 'ACTIVE'::participation_status) THEN
     RAISE EXCEPTION 'Assessment geography snapshot can only be written once while CONFIGURED'
       USING ERRCODE = 'insufficient_privilege';
   END IF;
