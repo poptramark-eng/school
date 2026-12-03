@@ -7,7 +7,7 @@ export type GeographyAssignmentRecord = {
 
 export type GeographyAssignmentPlan =
   | { kind: "CREATE" }
-  | { kind: "UNCHANGED" }
+  | { kind: "UNCHANGED"; assignmentId: string }
   | { kind: "EXTEND"; assignmentId: string; validTo: Date | null }
   | { kind: "REPLACE"; assignmentId: string; closeAt: Date }
   | { kind: "CONFLICT"; reason: "MULTIPLE_OVERLAPS" | "BACKDATED_CHANGE" };
@@ -34,7 +34,7 @@ export function planGeographyAssignment(input: {
     if (current.validFrom > input.validFrom) return { kind: "CONFLICT", reason: "BACKDATED_CHANGE" };
     const alreadyCovers = current.validTo === null ||
       (input.validTo !== null && current.validTo >= input.validTo);
-    if (alreadyCovers) return { kind: "UNCHANGED" };
+    if (alreadyCovers) return { kind: "UNCHANGED", assignmentId: current.id };
     return { kind: "EXTEND", assignmentId: current.id, validTo: input.validTo };
   }
 
