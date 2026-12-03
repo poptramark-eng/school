@@ -54,7 +54,7 @@
     "eslint-config-next": "16.4.6",
     "prisma": "7.10.1",
     "typescript": "5.9.3",
-    "vite": "8.3.0"
+    "vite": "8.4.1"
   },
   "type": "module",
   "allowScripts": {
@@ -62,5 +62,10 @@
     "prisma@7.10.1": true,
     "workerd@1.20261127.1": true,
     "workerd@1.20261129.1": true
+  },
+  "overrides": {
+    "effect": "3.22.1",
+    "fflate": "0.7.5",
+    "ws": "8.23.0"
   }
 }
