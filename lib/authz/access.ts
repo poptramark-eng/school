@@ -21,8 +21,18 @@ export type AccessMembership = {
   status: "INVITED" | "ACTIVE" | "SUSPENDED" | "REVOKED" | "EXPIRED";
   startsAt: Date | null;
   endsAt: Date | null;
-  council: { status: "ACTIVE" | "INACTIVE" | "SUSPENDED" | "PENDING" } | null;
-  school: { status: "ACTIVE" | "INACTIVE" | "SUSPENDED" | "PENDING" } | null;
+  council: {
+    id?: string;
+    name?: string;
+    slug?: string;
+    timezone?: string;
+    status: "ACTIVE" | "INACTIVE" | "SUSPENDED" | "PENDING";
+  } | null;
+  school: {
+    id?: string;
+    name?: string;
+    status: "ACTIVE" | "INACTIVE" | "SUSPENDED" | "PENDING";
+  } | null;
   roles: Array<{ permissions: AccessPermission[] }>;
   overrides: AccessOverride[];
 };
