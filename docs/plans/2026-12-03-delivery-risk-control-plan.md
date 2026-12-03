@@ -741,3 +741,16 @@ The user confirmed that the currently available files are the complete evidence 
 Created [Phase 2 Requirements & Provisional Business Rules](../requirements/2026-12-03-phase-2-requirements-and-provisional-rules.md). This document defines scope, domain concepts, result-state semantics, historical baselines, import workflow, assessment lifecycle, permissions/audit, reporting, non-functional requirements and first vertical-slice acceptance criteria.
 
 **Next phase:** review the conceptual domain model and tenancy/authorization boundaries, then prepare the logical relational model and migration design. Do not create or apply domain migrations until that design has been reviewed and the implementation gates in this plan are satisfied.
+## 22. Phase 3 — conceptual domain model drafted — 2026-12-03
+
+Created [Conceptual Domain Model & Tenancy Design](../architecture/2026-12-03-conceptual-domain-model.md). It defines bounded contexts, core entities, relationships, tenant isolation, critical invariants, revision/publication semantics and the decisions that remain for logical design.
+
+Key architecture choices in the conceptual model:
+- Modular monolith boundaries; no microservices or extra infrastructure.
+- Supabase Auth remains identity provider; Aiven PostgreSQL remains the application source of truth.
+- Council-owned assessment data is separated from school identity and school participation through explicit relationships.
+- Candidate identity is stable, while assessment participation snapshots school, grade and stream context.
+- Source files, imports, result revisions and published snapshots are separate concepts.
+- All access is enforced server-side by scoped membership and capability checks.
+
+**Status:** Conceptual model drafted; not yet a physical Prisma schema. Next deliverable is the logical relational model, uniqueness/constraint catalogue and permission matrix. No migrations or database writes have been made.
