@@ -20,11 +20,11 @@ class GeographyImportFailure extends Error {
 }
 
 function normalizeSchoolCode(value: string | null): string {
-  return (value ?? "").trim().replace(/\\s+/g, "").toUpperCase();
+  return (value ?? "").trim().replace(/\s+/g, "").toUpperCase();
 }
 
 function normalizeName(value: string): string {
-  return value.trim().replace(/\\s+/g, " ").toLocaleLowerCase("en");
+  return value.trim().replace(/\s+/g, " ").toLocaleLowerCase("en");
 }
 
 async function lockSchoolGeographyAssignments(tx: Prisma.TransactionClient, schoolIds: string[]): Promise<void> {
