@@ -37,7 +37,7 @@ jobs:
         run: |
           if [ ! -f cloudflare.config.ts ]; then
             npm install --ignore-scripts
-            npx --yes vinext@1.4.7 init --platform=cloudflare --ignore-wrangler-config --name=softflix-assessment --cdn-cache=none --data-cache=none --image-optimization=none --force
+            npx --yes vinext@1.4.7 init --platform=cloudflare --ignore-wrangler-config --name=school --cdn-cache=none --data-cache=none --image-optimization=none --force
             node scripts/prepare-cloudflare.mjs
             npm install-scripts approve @prisma/engines prisma workerd
           fi
