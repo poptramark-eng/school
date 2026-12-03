@@ -64,6 +64,41 @@ ALTER TABLE snapshot_candidate_result
 ALTER TABLE snapshot_aggregate
   ADD CONSTRAINT snapshot_aggregate_denominator_ck CHECK (denominator IS NULL OR denominator >= 0);
 
+
+-- Candidate grade must be among the grades selected for its school participation.
+ALTER TABLE assessment_candidate
+  ADD CONSTRAINT assessment_candidate_school_grade_fk
+  FOREIGN KEY (assessment_school_id, assessment_grade_id)
+  REFERENCES assessment_school_grade (assessment_school_id, assessment_grade_id)
+  ON DELETE RESTRICT;
+
+-- A candidate result must belong to the same school participation as the
+-- submission revision's owning submission. This cross-table invariant cannot
+-- be expressed as a simple foreign key in the current normalized shape.
+CREATE OR REPLACE FUNCTION enforce_candidate_result_submission_scope()
+RETURNS trigger LANGUAGE plpgsql AS $
+DECLARE submission_school uuid;
+DECLARE candidate_school uuid;
+BEGIN
+  SELECT s.assessment_school_id INTO submission_school
+    FROM submission_revision r
+    JOIN assessment_submission s ON s.id = r.assessment_submission_id
+    WHERE r.id = NEW.submission_revision_id;
+  SELECT assessment_school_id INTO candidate_school
+    FROM assessment_candidate WHERE id = NEW.assessment_candidate_id;
+  IF submission_school IS NULL OR candidate_school IS NULL
+     OR submission_school <> candidate_school THEN
+    RAISE EXCEPTION 'Candidate result and submission must belong to the same assessment-school participation'
+      USING ERRCODE = 'foreign_key_violation';
+  END IF;
+  RETURN NEW;
+END;
+$;
+CREATE TRIGGER candidate_result_submission_scope_trg
+BEFORE INSERT OR UPDATE OF submission_revision_id, assessment_candidate_id
+ON candidate_result FOR EACH ROW
+EXECUTE FUNCTION enforce_candidate_result_submission_scope();
+
 -- Mark-state semantics: a recorded value (including zero) is numeric; every
 -- non-recorded state is represented by NULL, never by a synthetic zero.
 ALTER TABLE staged_result
