@@ -50,7 +50,7 @@ export default async function CouncilConsolidationPage({
   const manifest = run?.sourceManifest ?? {};
   const outstanding = Array.isArray(manifest.outstandingRequiredSchools) ? manifest.outstandingRequiredSchools as Array<Record<string, unknown>> : [];
   const sources = Array.isArray(manifest.sourceRevisions) ? manifest.sourceRevisions as Array<Record<string, unknown>> : [];
-  const grades = result.assessment.status ? (run?.aggregates.filter((item) => item.groupingKey.scope === "GRADE") ?? []) : [];
+  const grades = run?.aggregates.filter((item) => item.groupingKey.scope === "GRADE") ?? [];
   const schoolGroups = run?.aggregates.filter((item) => item.groupingKey.scope === "SCHOOL_GRADE" && item.measureCode === "candidate_count") ?? [];
   const areaGroups = run?.aggregates.filter((item) => item.groupingKey.scope === "LEARNING_AREA" && item.measureCode === "learning_area_mean") ?? [];
 
