@@ -99,3 +99,15 @@ tbody tr:last-child th,tbody tr:last-child td { border-bottom:0; }
   .admin-form textarea,.admin-form button { grid-column:auto; }
   .admin-form button { width:100%; }
 }
+
+
+.grade-fieldset { grid-column:1 / -1; min-width:0; margin:10px 0 0; padding:14px 16px 12px; border:1px solid var(--line); }
+.grade-fieldset legend { padding:0 6px; font-size:13px; font-weight:650; }
+.grade-options { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px 14px; }
+.grade-option { display:flex; align-items:center; gap:9px; min-height:36px; margin:0 !important; font-size:13px !important; font-weight:500 !important; }
+.grade-option input { width:16px; min-height:16px; height:16px; margin:0; accent-color:var(--accent); }
+.field-hint { margin:10px 0 0; color:var(--muted); font-size:12px; }
+@media (max-width:640px) {
+  .grade-fieldset { grid-column:auto; }
+  .grade-options { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
