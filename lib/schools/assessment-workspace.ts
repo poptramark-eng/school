@@ -81,7 +81,7 @@ export async function getSchoolAssessmentWorkspace(schoolId: string, assessmentI
                 id: true, revisionNumber: true, status: true, revisionReason: true,
                 candidateResults: {
                   select: {
-                    id: true, assessmentCandidateId: true, completenessState: true,
+                    id: true, assessmentCandidateId: true, assessmentGradeId: true, completenessState: true,
                     learningAreaResults: { select: { id: true, assessmentLearningAreaId: true, markState: true, numericMark: true, learningArea: { select: { required: true, status: true } } } }
                   }
                 }
