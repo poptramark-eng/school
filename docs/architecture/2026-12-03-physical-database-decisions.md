@@ -33,3 +33,13 @@
 ## Known implementation boundary
 
 The schema is the first executable domain baseline, not permission to skip the remaining domain behaviours. Import-profile versioning, identity-review workflow, full source-row staging semantics, candidate geography snapshots, report approval, publication approval, and policy-driven retention still need their dedicated tables/workflows before the corresponding features are considered complete. These are explicitly not to be approximated by JSON blobs or silently assumed complete.
+
+
+## Implementation and validation status — 2026-12-03
+
+- Prisma schema: `prisma/schema.prisma` — 54 models and 16 mapped enums.
+- PostgreSQL-specific integrity SQL: `prisma/sql/physical_constraints.sql`.
+- Migration workflow: `prisma/migrations/README.md`.
+- CI passed for the executable schema commit: [run 47109003760](https://github.com/poptramark-eng/school/actions/runs/47109003760).
+- The SQL file is reviewed but not yet executed against a live or disposable PostgreSQL instance.
+- No baseline migration, production tables or data writes have been applied.
