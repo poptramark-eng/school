@@ -79,14 +79,22 @@ test("explicit global DENY overrides a role grant and DENY wins over ALLOW", () 
   assert.equal(hasPermission(context, "assessment.read"), false);
 });
 
-test("resource-specific overrides are ignored until a resource matcher exists", () => {
+test("resource-specific overrides fail closed until a resource matcher exists", () => {
   const scoped = membership({
     overrides: [{ permission: { code: "assessment.read" }, effect: "ALLOW", resourceScope: { assessmentId: "assessment-a" } }]
   });
   const context = resolveAccessContext(user({ memberships: [scoped] }), { type: "COUNCIL", councilId: "council-a" }, now);
   assert.ok(context);
-  assert.equal(hasPermission(context, "assessment.read"), true);
+  assert.equal(hasPermission(context, "assessment.read"), false);
   assert.equal(hasPermission(context, "assessment.write"), false);
+});
+
+test("fails closed when duplicate active memberships exist for one organisation", () => {
+  const duplicate = membership({ id: "membership-2" });
+  assert.equal(
+    resolveAccessContext(user({ memberships: [membership(), duplicate] }), { type: "COUNCIL", councilId: "council-a" }, now),
+    null
+  );
 });
 
 test("resolves an active school membership independently", () => {
