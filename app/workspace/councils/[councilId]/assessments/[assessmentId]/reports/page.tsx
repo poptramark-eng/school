@@ -1,0 +1,163 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { signOut } from "@/app/actions/auth";
+import { createCouncilConsolidationPreview } from "@/app/actions/council-consolidation";
+import { getCouncilConsolidationWorkspace, type CouncilReportAggregate } from "@/lib/assessments/reports";
+
+export const metadata: Metadata = { title: "Council consolidation and reports" };
+
+const messages: Record<string, string> = {
+  forbidden: "Your council membership does not permit consolidation or report access.",
+  assessment_not_closed: "Consolidation previews are available only after the assessment has closed to submissions.",
+  no_accepted_submissions: "There are no explicitly accepted school submissions to consolidate yet.",
+  no_accepted_candidates: "The accepted school revisions contain no candidate results.",
+  duplicate_candidates: "The accepted revisions contain duplicate candidate identities. Reconcile the school submissions before consolidation.",
+  report_definition_conflict: "The existing report definition differs from this calculation version. No preview was created.",
+  calculation_definition_conflict: "The assessment has a different calculation definition. No preview was created.",
+  ranking_definition_conflict: "The assessment has a different ranking definition. No preview was created.",
+  preview_failed: "The consolidation preview could not be generated. No success was recorded."
+};
+
+function measure(aggregates: CouncilReportAggregate[], scope: string, key: string, code: string): string {
+  const item = aggregates.find((aggregate) => aggregate.groupingKey.scope === scope &&
+    String(aggregate.groupingKey.gradeId ?? "") === key &&
+    aggregate.measureCode === code);
+  return item?.value ?? "—";
+}
+
+function displayDate(value: Date | null, timeZone: string): string {
+  return value ? new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeStyle: "short", timeZone }).format(value) : "—";
+}
+
+export default async function CouncilConsolidationPage({
+  params, searchParams
+}: {
+  params: Promise<{ councilId: string; assessmentId: string }>;
+  searchParams: Promise<{ run?: string; error?: string }>;
+}) {
+  const [{ councilId, assessmentId }, query] = await Promise.all([params, searchParams]);
+  const result = await getCouncilConsolidationWorkspace(councilId, assessmentId, query.run);
+  if (result.kind === "unauthenticated") redirect("/login");
+  if (result.kind === "profile_missing") redirect("/workspace");
+  if (result.kind === "forbidden" || result.kind === "not_found") notFound();
+
+  if (result.kind === "unavailable") {
+    return <main className="page-shell"><section className="page-heading"><p className="eyebrow">COUNCIL REPORTING</p><h1>Workspace unavailable</h1><p className="intro">Consolidation data could not be loaded. No report data has been displayed.</p></section></main>;
+  }
+
+  const run = result.selectedRun;
+  const manifest = run?.sourceManifest ?? {};
+  const outstanding = Array.isArray(manifest.outstandingRequiredSchools) ? manifest.outstandingRequiredSchools as Array<Record<string, unknown>> : [];
+  const sources = Array.isArray(manifest.sourceRevisions) ? manifest.sourceRevisions as Array<Record<string, unknown>> : [];
+  const grades = run?.aggregates.filter((item) => item.groupingKey.scope === "GRADE") ?? [];
+  const schoolGroups = run?.aggregates.filter((item) => item.groupingKey.scope === "SCHOOL_GRADE" && item.measureCode === "candidate_count") ?? [];
+  const areaGroups = run?.aggregates.filter((item) => item.groupingKey.scope === "LEARNING_AREA" && item.measureCode === "learning_area_mean") ?? [];
+
+  return (
+    <main className="page-shell">
+      <header className="topbar">
+        <Link className="wordmark" href="/" aria-label="Softflix Assessment Platform home">SOFTFLIX</Link>
+        <span className="product-label">Council reporting</span>
+        <form className="topbar-action" action={signOut}><button className="text-button" type="submit">Sign out</button></form>
+      </header>
+      <nav className="breadcrumb" aria-label="Breadcrumb">
+        <Link href="/workspace">Your workspaces</Link><span>/</span>
+        <Link href={`/workspace/councils/${councilId}`}>{result.council.name}</Link><span>/</span>
+        <Link href={`/workspace/councils/${councilId}/assessments/${assessmentId}`}>{result.assessment.title}</Link><span>/</span><span>Consolidation</span>
+      </nav>
+      <section className="page-heading">
+        <p className="eyebrow">COUNCIL CONSOLIDATION · {result.assessment.periodLabel}</p>
+        <h1>{result.assessment.title}</h1>
+        <p className="intro">Reproducible candidate and school summaries calculated from explicitly accepted school revisions.</p>
+      </section>
+      {query.error && messages[query.error] ? <p className="form-alert" role="alert">{messages[query.error]}</p> : null}
+      <section className="workspace-section" aria-labelledby="status-title">
+        <div className="section-heading"><h2 id="status-title">Consolidation status</h2><span className="status-pill">{result.assessment.status.toLowerCase().replaceAll("_", " ")}</span></div>
+        <div className="admin-form-wrap">
+          <p className="form-help">A preview is not an approval or publication. It uses only school submissions explicitly accepted by the council. Required schools without accepted revisions are listed as outstanding and keep the preview provisional.</p>
+          {result.assessment.status === "CLOSED_TO_SUBMISSIONS" ? (
+            <form action={createCouncilConsolidationPreview}>
+              <input type="hidden" name="councilId" value={councilId} />
+              <input type="hidden" name="assessmentId" value={assessmentId} />
+              <button className="primary-button" type="submit">Generate consolidation preview</button>
+            </form>
+          ) : <p className="empty-state">The assessment must be closed to submissions before a new consolidation preview can be generated.</p>}
+        </div>
+      </section>
+
+      {result.runs.length ? (
+        <section className="workspace-section workspace-section--spaced" aria-labelledby="history-title">
+          <div className="section-heading"><h2 id="history-title">Preview history</h2><p>Immutable report runs</p></div>
+          <div className="table-scroll"><table><thead><tr><th scope="col">Generated</th><th scope="col">Status</th><th scope="col">Candidates</th><th scope="col">Snapshot</th></tr></thead><tbody>
+            {result.runs.map((item) => <tr key={item.id}><th scope="row"><Link className="table-link" href={`?run=${item.id}`}>{displayDate(item.startedAt, result.council.timezone)}</Link></th><td>{item.status.replaceAll("_", " ").toLowerCase()}</td><td>{item.populationCount?.toLocaleString("en-KE") ?? "—"}</td><td><code>{item.snapshotHash?.slice(0, 12) ?? "—"}</code></td></tr>)}
+          </tbody></table></div>
+        </section>
+      ) : <p className="empty-state">No consolidation previews have been generated for this assessment.</p>}
+
+      {run ? (
+        <>
+          <section className="workspace-section workspace-section--spaced" aria-labelledby="preview-title">
+            <div className="section-heading"><h2 id="preview-title">Selected preview</h2><span className="status-pill">{run.status.replaceAll("_", " ").toLowerCase()}</span></div>
+            <div className="table-scroll"><table className="overview-table"><tbody>
+              <tr><th scope="row">Generated</th><td>{displayDate(run.startedAt, result.council.timezone)}</td></tr>
+              <tr><th scope="row">Accepted school revisions</th><td>{sources.length.toLocaleString("en-KE")}</td></tr>
+              <tr><th scope="row">Required schools</th><td>{String(manifest.requiredSchoolCount ?? "—")}</td></tr>
+              <tr><th scope="row">Accepted required schools</th><td>{String(manifest.acceptedRequiredSchoolCount ?? "—")}</td></tr>
+              <tr><th scope="row">Outstanding required schools</th><td>{String(manifest.outstandingRequiredSchools instanceof Array ? manifest.outstandingRequiredSchools.length : 0)}</td></tr>
+              <tr><th scope="row">Candidates in accepted revisions</th><td>{run.populationCount.toLocaleString("en-KE")}</td></tr>
+              <tr><th scope="row">Complete candidates</th><td>{String(manifest.completeCandidateCount ?? "—")}</td></tr>
+              <tr><th scope="row">Incomplete candidates</th><td>{String(manifest.incompleteCandidateCount ?? "—")}</td></tr>
+              <tr><th scope="row">Rank eligible</th><td>{String(manifest.rankEligibleCount ?? "—")}</td></tr>
+              <tr><th scope="row">Snapshot SHA-256</th><td><code>{run.snapshotHash}</code></td></tr>
+            </tbody></table></div>
+            <p className="form-notice" role="status">This report run and its candidate snapshot are immutable. No Publication or PublicationApproval record was created.</p>
+          </section>
+
+          {outstanding.length ? (
+            <section className="workspace-section workspace-section--spaced" aria-labelledby="outstanding-title">
+              <div className="section-heading"><h2 id="outstanding-title">Outstanding required schools</h2><p>Not included in accepted candidate data</p></div>
+              <div className="table-scroll"><table><thead><tr><th scope="col">School</th><th scope="col">Participation</th><th scope="col">Submission</th></tr></thead><tbody>
+                {outstanding.map((item, index) => <tr key={index}><th scope="row">{String(item.schoolName ?? "Unknown school")}</th><td>{String(item.participationStatus ?? "—").toLowerCase()}</td><td>{String(item.submissionStatus ?? "—").toLowerCase()}</td></tr>)}
+              </tbody></table></div>
+            </section>
+          ) : null}
+
+          <section className="workspace-section workspace-section--spaced" aria-labelledby="grade-summary-title">
+            <div className="section-heading"><h2 id="grade-summary-title">Grade summary</h2><p>Candidate and total measures</p></div>
+            <div className="table-scroll"><table><thead><tr><th scope="col">Grade</th><th scope="col">Candidates</th><th scope="col">Complete</th><th scope="col">Incomplete</th><th scope="col">Rank eligible</th><th scope="col">Mean total</th></tr></thead><tbody>
+              {grades.filter((item) => item.measureCode === "candidate_count").map((item) => <tr key={String(item.groupingKey.gradeId)}><th scope="row">{String(item.groupingKey.gradeLabel ?? item.groupingKey.gradeCode ?? "Grade")}</th><td>{item.value ?? "—"}</td><td>{measure(run.aggregates, "GRADE", String(item.groupingKey.gradeId), "complete_candidate_count")}</td><td>{measure(run.aggregates, "GRADE", String(item.groupingKey.gradeId), "incomplete_candidate_count")}</td><td>{measure(run.aggregates, "GRADE", String(item.groupingKey.gradeId), "rank_eligible_count")}</td><td>{measure(run.aggregates, "GRADE", String(item.groupingKey.gradeId), "total_mean")}</td></tr>)}
+            </tbody></table></div>
+          </section>
+
+          <section className="workspace-section workspace-section--spaced" aria-labelledby="school-summary-title">
+            <div className="section-heading"><h2 id="school-summary-title">School results</h2><p>Grouped by grade</p></div>
+            <div className="table-scroll"><table><thead><tr><th scope="col">School</th><th scope="col">Grade</th><th scope="col">Candidates</th><th scope="col">Complete</th><th scope="col">Incomplete</th><th scope="col">Mean total</th></tr></thead><tbody>
+              {schoolGroups.map((item, index) => <tr key={index}><th scope="row">{String(item.groupingKey.schoolName ?? "Unknown school")}</th><td>{String(item.groupingKey.gradeLabel ?? item.groupingKey.gradeCode ?? "—")}</td><td>{item.value ?? "—"}</td><td>{run.aggregates.find((x) => x.groupingKey.scope === "SCHOOL_GRADE" && x.groupingKey.schoolId === item.groupingKey.schoolId && x.groupingKey.gradeId === item.groupingKey.gradeId && x.measureCode === "complete_candidate_count")?.value ?? "—"}</td><td>{run.aggregates.find((x) => x.groupingKey.scope === "SCHOOL_GRADE" && x.groupingKey.schoolId === item.groupingKey.schoolId && x.groupingKey.gradeId === item.groupingKey.gradeId && x.measureCode === "incomplete_candidate_count")?.value ?? "—"}</td><td>{run.aggregates.find((x) => x.groupingKey.scope === "SCHOOL_GRADE" && x.groupingKey.schoolId === item.groupingKey.schoolId && x.groupingKey.gradeId === item.groupingKey.gradeId && x.measureCode === "total_mean")?.value ?? "—"}</td></tr>)}
+            </tbody></table></div>
+          </section>
+
+          <section className="workspace-section workspace-section--spaced" aria-labelledby="area-summary-title">
+            <div className="section-heading"><h2 id="area-summary-title">Learning-area analysis</h2><p>Recorded marks only in the mean denominator</p></div>
+            <div className="table-scroll"><table><thead><tr><th scope="col">Grade</th><th scope="col">Learning area</th><th scope="col">Mean</th><th scope="col">Recorded</th><th scope="col">Exempt</th><th scope="col">Not assessed</th><th scope="col">Missing</th><th scope="col">Invalid</th></tr></thead><tbody>
+              {areaGroups.map((item, index) => {
+                const key = (code: string) => run.aggregates.find((x) => x.groupingKey.scope === "LEARNING_AREA" && x.groupingKey.areaId === item.groupingKey.areaId && x.groupingKey.gradeId === item.groupingKey.gradeId && x.measureCode === code)?.value ?? "—";
+                return <tr key={index}><th scope="row">{String(item.groupingKey.gradeCode ?? "—")}</th><td>{String(item.groupingKey.areaName ?? item.groupingKey.areaCode ?? "—")}</td><td>{item.value ?? "—"}</td><td>{key("recorded_count")}</td><td>{key("exempt_count")}</td><td>{key("not_assessed_count")}</td><td>{key("missing_count")}</td><td>{key("invalid_count")}</td></tr>;
+              })}
+            </tbody></table></div>
+          </section>
+
+          <section className="workspace-section workspace-section--spaced" aria-labelledby="candidate-title">
+            <div className="section-heading"><h2 id="candidate-title">Candidate results</h2><p>{run.candidates.length.toLocaleString("en-KE")} shown of {run.candidateRowsTotal.toLocaleString("en-KE")}</p></div>
+            <div className="table-scroll"><table><thead><tr><th scope="col">Candidate no.</th><th scope="col">Learner</th><th scope="col">School</th><th scope="col">Grade</th><th scope="col">Required-area total</th><th scope="col">Learning-area marks</th><th scope="col">Rank</th><th scope="col">Completeness</th></tr></thead><tbody>
+              {run.candidates.map((candidate, index) => <tr key={index}><td>{candidate.candidateNumber ?? "—"}</td><th scope="row">{candidate.learnerName}</th><td>{candidate.schoolName}</td><td>{candidate.gradeLabel}</td><td>{candidate.total ?? `Partial: ${candidate.partialRecordedTotal ?? "—"}`}</td><td>{candidate.learningAreas.map((area) => `${area.name}: ${area.numericMark ?? area.markState.toLowerCase()}`).join(" · ")}</td><td>{candidate.rank ?? "—"}</td><td>{candidate.completenessState.toLowerCase()}{!candidate.rankEligible && candidate.completenessState === "COMPLETE" ? " · not rank eligible" : ""}</td></tr>)}
+            </tbody></table></div>
+            {run.candidateRowsTotal > run.candidates.length ? <p className="form-help">The table is limited to the first 1,000 candidate rows. Summary measures cover the full snapshot.</p> : null}
+          </section>
+        </>
+      ) : null}
+
+      <footer className="page-footer"><span>Softflix Assessment Platform</span><Link href={`/workspace/councils/${councilId}/assessments/${assessmentId}`}>Back to assessment</Link></footer>
+    </main>
+  );
+}
