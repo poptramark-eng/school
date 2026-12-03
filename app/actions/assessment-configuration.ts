@@ -43,7 +43,7 @@ export async function addAssessmentLearningArea(formData: FormData): Promise<voi
       if (!context || !hasPermission(context, CONFIGURE_PERMISSION)) return "forbidden" as const;
       const assessment = await tx.assessment.findFirst({ where: { id: assessmentId, councilId }, select: { id: true, status: true } });
       if (!assessment) return "not_found" as const;
-      if (assessment.status !== "DRAFT" && assessment.status !== "CONFIGURED") return "locked" as const;
+      if (assessment.status !== "DRAFT") return "locked" as const;
       const grade = await tx.assessmentGrade.findFirst({ where: { id: gradeId, assessmentId, status: "ACTIVE" }, select: { id: true } });
       if (!grade) return "invalid_grade" as const;
       const existing = await tx.assessmentLearningArea.findFirst({ where: { assessmentGradeId: gradeId, code: area.code }, select: { id: true } });
@@ -120,7 +120,7 @@ export async function addAssessmentSchools(formData: FormData): Promise<void> {
       if (!context || !hasPermission(context, CONFIGURE_PERMISSION)) return "forbidden" as const;
       const assessment = await tx.assessment.findFirst({ where: { id: assessmentId, councilId }, select: { id: true, status: true, grades: { where: { status: "ACTIVE" }, select: { id: true } } } });
       if (!assessment) return "not_found" as const;
-      if (assessment.status !== "DRAFT") return "locked" as const;
+      if (assessment.status !== "DRAFT" && assessment.status !== "CONFIGURED") return "locked" as const;
       const now = new Date();
       const affiliations = await tx.councilSchool.findMany({
         where: { councilId, status: "ACTIVE", school: { status: "ACTIVE" }, AND: [{ OR: [{ startsAt: null }, { startsAt: { lte: now } }] }, { OR: [{ endsAt: null }, { endsAt: { gt: now } }] }] },
