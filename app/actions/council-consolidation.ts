@@ -175,7 +175,7 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
           select: { id: true, version: true, ruleDefinition: true, templateVersion: true }
         });
       }
-      if ((reportDefinition.ruleDefinition as { code?: unknown } | null)?.code !== reportRules.code) return { error: "report_definition_conflict" } as const;
+      if ((reportDefinition.ruleDefinition as { code?: unknown } | null)?.code !== reportRules.code) throw new Error("report_definition_conflict");
 
       const calculationVersions: Array<{ gradeId: string; version: number }> = [];
       for (const grade of assessment.grades) {
@@ -199,7 +199,7 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
             select: { id: true, version: true, ruleDefinition: true }
           });
         }
-        if ((calculation.ruleDefinition as { code?: unknown } | null)?.code !== "SOFTFLIX_RECORDED_SUM_V1") return { error: "calculation_definition_conflict" } as const;
+        if ((calculation.ruleDefinition as { code?: unknown } | null)?.code !== "SOFTFLIX_RECORDED_SUM_V1") throw new Error("calculation_definition_conflict");
         calculationVersions.push({ gradeId: grade.id, version: calculation.version });
       }
 
@@ -219,7 +219,7 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
       }
       if (rankingDefinition.tieMethod !== "STANDARD_COMPETITION" ||
           (rankingDefinition.ruleDefinition as { code?: unknown } | null)?.code !== "SOFTFLIX_COMPLETE_RECORDED_CANDIDATES_V1") {
-        return { error: "ranking_definition_conflict" } as const;
+        throw new Error("ranking_definition_conflict");
       }
 
       const calculated = buildConsolidationSnapshot({
@@ -315,6 +315,10 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
     redirect("/workspace/councils/" + councilId + "/assessments/" + assessmentId + "/reports?error=" + outcome.error);
   } catch (caught) {
     if (caught && typeof caught === "object" && "digest" in caught) throw caught;
+    const message = caught instanceof Error ? caught.message : "";
+    if (["report_definition_conflict", "calculation_definition_conflict", "ranking_definition_conflict"].includes(message)) {
+      redirect("/workspace/councils/" + councilId + "/assessments/" + assessmentId + "/reports?error=" + message);
+    }
     const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
     console.error("Council consolidation preview failed", { code: typeof code === "string" ? code : "UNKNOWN" });
     redirect("/workspace/councils/" + councilId + "/assessments/" + assessmentId + "/reports?error=preview_failed");
