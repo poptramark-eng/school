@@ -15,6 +15,7 @@ const errorMessages: Record<string, string> = {
   file_size_mismatch: "The stored workbook size does not match its verified upload record.",
   sheet_unavailable: "A selected worksheet is unavailable or hidden.",
   row_limit: "The workbook exceeds the 1,000-row staging limit for one import batch.",
+  cell_limit: "The mapped workbook exceeds the 30,000 result-cell staging limit. Remove unused mapped columns or reduce the selected rows before retrying.",
   grade_unavailable: "A selected grade is no longer available to this school assessment.",
   no_learning_areas: "The selected grade has no active learning areas configured.",
   required_area_unmapped: "Map every required learning area before staging.",
