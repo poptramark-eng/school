@@ -27,12 +27,9 @@ export async function saveSchoolAssessmentResult(formData: FormData): Promise<vo
   const candidateId = String(formData.get("candidateId") ?? "");
   const gradeId = String(formData.get("gradeId") ?? "");
   const areaId = String(formData.get("areaId") ?? "");
-  const parsed = parseManualResultInput({
-    markState: formData.get("markState"),
-    numericMark: formData.get("numericMark"),
-    maxMark: String(formData.get("maxMark") ?? "")
-  });
-  if (![schoolId, assessmentId, participationId, candidateId, gradeId, areaId].every((value) => UUID_PATTERN.test(value)) || !parsed) {
+  const rawMarkState = formData.get("markState");
+  const rawNumericMark = formData.get("numericMark");
+  if (![schoolId, assessmentId, participationId, candidateId, gradeId, areaId].every((value) => UUID_PATTERN.test(value))) {
     redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "?error=invalid_result");
   }
 
@@ -72,6 +69,8 @@ export async function saveSchoolAssessmentResult(formData: FormData): Promise<vo
       });
       const area = candidate?.grade.areas[0];
       if (!candidate || !area) return "candidate_or_area_unavailable" as const;
+      const parsed = parseManualResultInput({ markState: rawMarkState, numericMark: rawNumericMark, maxMark: area.maxMark.toString() });
+      if (!parsed) return "invalid_result" as const;
 
       let submission = await tx.assessmentSubmission.findUnique({
         where: { assessmentSchoolId: participationId },
