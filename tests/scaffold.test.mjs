@@ -20,9 +20,9 @@ test("declares the accepted application integrations", () => {
 
 test("keeps Prisma relational and avoids invented business models", () => {
   const schema = read("../prisma/schema.prisma");
-  assert.match(schema, /provider\\s*=\\s*"postgresql"/);
-  assert.match(schema, /provider\\s*=\\s*"prisma-client"/);
-  assert.doesNotMatch(schema, /^model\\s+\\w+\\s*\\{/m);
+  assert.match(schema, /provider\s*=\s*"postgresql"/);
+  assert.match(schema, /provider\s*=\s*"prisma-client"/);
+  assert.doesNotMatch(schema, /^model\s+\w+\s*\{/m);
 });
 
 test("documents placeholders rather than real credentials", () => {
@@ -30,5 +30,5 @@ test("documents placeholders rather than real credentials", () => {
   assert.match(envExample, /your-project-ref/);
   assert.match(envExample, /sb_publishable_replace_me/);
   assert.match(envExample, /USER:PASSWORD@HOST:PORT/);
-  assert.doesNotMatch(envExample, /postgresql:\\/\\/[^\\s:]+:[^\\s@]+@[^\\s]+/);
+  assert.doesNotMatch(envExample, /postgresql:\/\/[^\s:]+:[^\s@]+@[^\s]+/);
 });
