@@ -37,7 +37,7 @@ test("configures Prisma Client and defines the physical assessment domain", () =
 });
 
 test("defines reviewed PostgreSQL-only integrity constraints", () => {
-  const sql = read("../prisma/sql/physical_constraints.sql");
+  const sql = read("../prisma/migrations/0002_physical_constraints/migration.sql");
   for (const invariant of ["membership_scope_ck", "staged_result_mark_state_ck", "learning_area_result_mark_state_ck", "enforce_learning_area_max_mark", "geography_parent_level_trg", "school_geography_no_overlap_trg", "school_enrolment_no_overlap_trg", "audit_event_append_only_trg"]) {
     assert.ok(sql.includes(invariant), "Missing SQL invariant: " + invariant);
   }
