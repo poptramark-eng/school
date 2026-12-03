@@ -1,0 +1,372 @@
+# Softflix Assessment Platform — Delivery & Risk-Control Plan
+
+**Date:** 2026-12-03  
+**Status:** Working execution plan; architecture foundation verified; domain discovery and design not yet complete  
+**Repository:** [poptramark-eng/school](https://github.com/poptramark-eng/school)  
+**Canonical project record:** [Notion — Architecture & Import Decisions](https://app.notion.com/p/42b1f787c2ef81b9914bd776eeb12661)
+
+## 1. Mission and delivery principle
+
+Deliver a dependable council-centred assessment platform that reduces manual work in receiving school results, validating them, consolidating assessment data and producing reproducible reports.
+
+The primary risk-control principle is:
+
+> Do not encode an unverified business rule into the database, API or UI. Gather evidence, state the rule, test edge cases, approve the design, and only then implement it.
+
+Optimise for a correct first domain model and a small number of complete, tested vertical slices—not maximum feature count or speed of initial code production.
+
+## 2. Verified baseline
+
+As of 2026-12-03:
+
+- Existing repository: `poptramark-eng/school`; use it and do not create another repository.
+- Package contract: Node.js 24.22.1, npm 12.2.1 and committed `package-lock.json`.
+- Application foundation: Next.js App Router + TypeScript, vinext/Cloudflare Workers deployment path, Prisma 7, Supabase SSR helpers.
+- Canonical application database: Aiven PostgreSQL, reached from the deployed Worker through the existing Cloudflare Hyperdrive config.
+- Identity: existing Supabase project for Auth; application roles and permissions remain application-owned.
+- File storage: existing Supabase project for private Storage.
+- Live connectivity: Node.js `pg` and Prisma `@prisma/adapter-pg` each executed read-only `SELECT 1` through Hyperdrive against Aiven `defaultdb`; deployment run [47093376928](https://github.com/poptramark-eng/school/actions/runs/47093376928).
+- Latest CI after smoke-token log-masking change passed: [47093867957](https://github.com/poptramark-eng/school/actions/runs/47093867957).
+- No business-domain Prisma models, migrations or application tables have been created.
+- The application is a scaffold, not a production-ready assessment system.
+
+## 3. Product scope guardrails
+
+### In scope for the initial product
+
+- Council and participating-school administration.
+- Assessment setup and school participation.
+- Excel import and manual result entry.
+- Staging, validation, review, correction, submission and controlled publication.
+- Auditable revisions and reproducible assessment snapshots.
+- Learner, school, learning-area, cluster, zone and council reporting.
+- Exportable reports and operational oversight.
+
+### Explicitly deferred or excluded
+
+- PDF ingestion.
+- Payments, wallet and billing features.
+- Kafka and additional databases.
+- Redis/Valkey as an assumed dependency.
+- Microservices or separate processing infrastructure without measured need.
+- Parent/guardian accounts unless separately prioritised and designed.
+- Unapproved paid services, infrastructure provisioning or production data changes.
+
+### User experience guardrails
+
+- Formal, professional and information-dense interfaces.
+- Tables are the primary presentation for records and results; avoid decorative cards and unnecessary visual clutter.
+- Use restrained colour for meaning, not decoration.
+- Provide search, filters, sorting, clear validation feedback and explicit workflow status.
+- Responsive layouts must preserve readable data; do not solve mobile tables by making every column tiny.
+- Accessibility, keyboard operation, focus states, contrast and understandable error recovery are acceptance criteria.
+
+## 4. Execution phases and exit gates
+
+Each phase produces reviewable artifacts and must pass its exit gate before dependent implementation begins. Work may overlap only when doing so does not encode unresolved decisions.
+
+### Phase 0 — Stabilise the engineering baseline
+
+**Purpose:** Make future changes reproducible and safe.
+
+Work:
+- Recheck repository scripts, lockfile, CI, deployment workflow, environment variable contract and Cloudflare configuration before feature work.
+- Verify the latest masking fix and ensure temporary smoke-test credentials are never printed or persisted.
+- Keep smoke-test endpoints protected and identify a removal or non-production-only policy before production release.
+- Establish environment separation: local development, non-production/staging and production. Never use production learner data for local or test fixtures.
+- Confirm a repeatable migration command and a documented backup/restore procedure before the first schema migration.
+- Add or confirm automated checks for formatting/lint, TypeScript, unit tests, Prisma validation/generation, dependency audit and production build.
+- Keep the deployment workflow manual until deployment safety and environment separation are proven.
+
+**Exit gate:**
+- CI is green on the current main commit.
+- No secrets are present in the repository or logs.
+- A clear rollback and database recovery approach exists before any production schema change.
+- No unrelated infrastructure is changed.
+
+### Phase 1 — Evidence-led domain discovery
+
+**Purpose:** Understand the real council process before formalising requirements.
+
+Evidence to inspect:
+- Original school-submitted Excel workbook(s).
+- Existing consolidated/master workbook.
+- Final council report(s), including editable and exported forms if available.
+- Anonymised examples of exceptional cases: missing marks, zero marks, exempt/not assessed, duplicate learners, transfers, late submissions, corrected submissions and formula cells.
+- Current council process, handoffs, roles, approvals, deadlines and correction practices.
+
+Activities:
+- Map the current process from assessment setup through school submission, data cleaning, verification, consolidation, approval, publication and reporting.
+- Identify who performs each action, who is accountable, who can correct data and who can approve/release it.
+- Record variations between councils, schools, grades, learning areas and workbook layouts.
+- Trace calculations in the master workbook and final report back to source rows; distinguish formulas from manually entered values.
+- Identify operational bottlenecks, rework, failure paths and offline/low-connectivity constraints.
+- Separate observed facts, confirmed rules, assumptions and unresolved questions.
+
+Artifacts:
+- AS-IS workflow and proposed TO-BE workflow.
+- Stakeholder/role catalogue.
+- Domain glossary.
+- Workbook and report evidence register.
+- Assumptions, risks and open-decisions register.
+- Measurable outcome definitions (for example, import error rate, processing time and reconciliation variance); baselines must be measured, not invented.
+
+**Exit gate:**
+- Representative source workbook, master workbook and final report have been inspected.
+- Every important calculation and result meaning used by the first release has traceable evidence or is explicitly marked unresolved.
+- The first-release user journeys and actor responsibilities are agreed.
+- No schema is created to fill evidence gaps.
+
+### Phase 2 — Requirements and business-rule specification
+
+**Purpose:** Convert discovery evidence into testable requirements.
+
+Specify:
+- Actors, role permissions and scope boundaries.
+- Council, school, assessment, grade, stream, learner, learning-area and geography concepts.
+- Council-to-school participation and the fact that a school may participate in multiple councils.
+- Assessment ownership and lifecycle.
+- Submission, review, correction, revision, approval, release and publication rules.
+- Import file constraints, row mapping, duplicate handling and validation severity.
+- Mark states and numeric constraints.
+- Rubric/grading versioning and exact boundaries from authoritative council evidence.
+- Reporting dimensions, calculation definitions, filters and export expectations.
+- Audit events, data retention, privacy classification and permitted access.
+- Non-functional requirements: availability, response time, upload size, concurrency, accessibility, backup and recovery.
+
+Required design artifacts:
+- Requirements catalogue with IDs and acceptance criteria.
+- Use-case and permission matrix.
+- State-transition tables for assessment, submission, import batch and report publication.
+- Business-rule catalogue.
+- Data dictionary with definitions and examples.
+- Threat model and data-flow diagram.
+- Traceability matrix linking evidence → requirement → design → test.
+
+**Exit gate:**
+- Critical workflows and state transitions have no contradictory rules.
+- Every permission is defined by action and scope, not merely by a role label.
+- Mark semantics, calculations and grading boundaries are evidence-backed.
+- Material unresolved decisions are visible and are not silently assumed.
+
+### Phase 3 — Domain model, architecture and migration design
+
+**Purpose:** Design the database and application boundaries once the requirements are stable.
+
+Design in this order:
+1. Domain boundaries and ownership.
+2. Conceptual entity model.
+3. Logical relational model and ER diagram.
+4. Tenant isolation and authorization strategy.
+5. Keys, uniqueness, foreign keys, check constraints and indexes.
+6. Transaction boundaries and idempotency rules.
+7. Audit/event history and immutable revision strategy.
+8. Import staging and canonical data promotion.
+9. Assessment and report snapshots.
+10. Migration, backup and rollback strategy.
+
+Model-design principles:
+- PostgreSQL is the canonical source of truth; do not duplicate business records in Supabase.
+- Store Supabase Auth UUIDs as external identity references; do not assume cross-database foreign keys.
+- Enforce council/school/assessment ownership and scope in server-side code and database constraints where appropriate.
+- Do not rely on UI filtering for tenant isolation.
+- Preserve source-file identity, checksum, parser/profile version, worksheet and row provenance.
+- Preserve missing, zero, exempt, not-assessed and invalid as distinct states. Missing must never be coerced to zero.
+- Keep raw source data, staged/validated data, canonical results and report snapshots logically separate.
+- Use versioned grading rules and immutable published snapshots.
+- Corrections create traceable revisions; do not overwrite historical evidence.
+- Use transactions for atomic batch commit and publication transitions.
+- Avoid speculative generic frameworks and JSON blobs where relational constraints are required.
+
+**Mandatory review before implementation:**
+- Review the ER diagram, data dictionary, tenant model, state machines, constraints and migration plan against the requirements traceability matrix.
+- Walk through normal cases and failure/edge cases.
+- Only after this review should Prisma domain models and the first migration be written.
+- Do not apply migrations to a production database as part of design validation.
+
+**Exit gate:**
+- Domain model and migration plan are internally consistent and satisfy the approved invariants.
+- Security and tenant-isolation review is complete.
+- The first migration can be explained table-by-table and constraint-by-constraint.
+- User approval is obtained before any production data/schema change.
+
+### Phase 4 — Identity, tenancy and organisation foundation
+
+**Purpose:** Establish trusted identity and data access boundaries before assessment data exists.
+
+Implementation sequence:
+- Supabase Auth SSR login, logout, callback and session refresh.
+- Application user profile linked to Auth UUID.
+- Council and school records and their lifecycle/status.
+- Council memberships, school memberships and scoped roles.
+- School-to-council participation.
+- Geography reference data and controlled assignment.
+- Server-side authorization helpers and policy tests.
+- Audit trail for privileged administrative actions.
+
+Tests:
+- Unauthenticated access is denied.
+- A user cannot cross council or school boundaries by changing an ID.
+- A user with membership in one council cannot read another council's private records.
+- Role changes and suspension take effect consistently.
+- Direct API/Server Action calls receive the same authorization as the UI.
+- Authenticated identity without an active application membership receives no implicit business access.
+
+**Exit gate:** All access-control tests pass, including adversarial cross-tenant tests; no assessment data is exposed before authorization is enforced.
+
+### Phase 5 — Assessment configuration and lifecycle
+
+**Purpose:** Create the assessment structure and submission rules before ingesting marks.
+
+Implementation:
+- Assessment creation and ownership by exactly one council.
+- Assessment period, participating schools, grades/streams and learning areas.
+- Versioned assessment configuration and grading scheme references.
+- Explicit lifecycle/state transitions.
+- School submission tracking and deadlines.
+- Controlled correction/revision windows and publication rules.
+- Snapshot the relevant school/geographic classification for the assessment where required.
+
+**Exit gate:** State-transition tests prove invalid transitions are rejected; assessment configuration is immutable/versioned where historical reproducibility requires it.
+
+### Phase 6 — Excel intake and manual entry vertical slice
+
+**Purpose:** Deliver the highest-value workflow without corrupting canonical data.
+
+Implement in small, observable steps:
+1. Authorised import batch creation.
+2. Private original-file upload using short-lived signed URLs.
+3. File signature/type/size/checksum validation and safe rejection.
+4. Workbook inspection and configurable sheet/header/column mapping.
+5. Versioned import profiles for repeatable layouts.
+6. Parse into staging only; retain source row references and formula/cached-value information.
+7. Row-level validation with blocking errors separated from warnings.
+8. Preview, filtering, correction and re-validation.
+9. Atomic, idempotent commit after all required blocking errors are resolved.
+10. Reconciliation counts and totals against the source.
+11. Audited manual entry into the same canonical model and validation path.
+
+Important safeguards:
+- Never execute macros or trust uploaded formulas.
+- Do not assume a spreadsheet library recalculates formulas.
+- Do not silently discard hidden sheets, merged cells, duplicate rows or invalid values.
+- Do not double-count a school workbook and an already-consolidated master workbook as separate result sources.
+- Keep the original workbook unchanged and retain its checksum.
+- Treat re-upload/correction as a new revision, not a destructive replacement.
+
+**Exit gate:** Run representative anonymised workbooks end-to-end; compare parsed rows, exceptions, totals and final outputs with independently checked expected results. Reconciliation must explain every accepted, rejected and omitted row.
+
+### Phase 7 — Verification, consolidation and publication
+
+**Purpose:** Ensure only reviewed, authorised and reproducible results become official.
+
+Implement:
+- Completeness checks by assessment, school, grade, stream and learning area.
+- Review queues and resolution of blocking exceptions.
+- Submission approval and correction windows.
+- Revision history with actor, timestamp, reason and before/after values.
+- Atomic consolidation and immutable published snapshots.
+- Explicit rules for late, missing, withdrawn and revised submissions.
+- Reproducibility from the exact source revisions, assessment configuration and grading version.
+
+**Exit gate:** Re-run the same approved inputs and configuration to reproduce the same published results; test correction, rollback/revision and publication permissions.
+
+### Phase 8 — Analytics and report production
+
+**Purpose:** Generate trusted outputs from published snapshots.
+
+Implement:
+- Learner, school, learning-area, cluster, zone and council report views.
+- Agreed averages, denominators, distributions, rankings and rubric-level calculations.
+- Clear handling of missing/exempt/not-assessed values.
+- Versioned report templates and report generation.
+- Editable narrative separated from source results and calculated figures.
+- PDF, Excel and Word exports only against agreed output requirements.
+- Preview, approval and immutable generated report versions.
+
+**Exit gate:** Reconcile report figures to published records and independently calculated expected values. Historical reports remain reproducible after later corrections or template changes.
+
+### Phase 9 — Pilot, hardening and controlled release
+
+**Purpose:** Prove the system with real operational users before broad adoption.
+
+Activities:
+- Pilot with a small, explicitly selected set of schools/assessments.
+- Train council operators and observe actual task completion.
+- Measure processing time, error rate, correction rate, reconciliation variance and support burden.
+- Load-test realistic file sizes and concurrent operators.
+- Verify backups and perform a restore exercise.
+- Complete security review, dependency review, access-control tests and privacy/retention review.
+- Verify monitoring, alerting, incident response and rollback.
+- Confirm accessibility and usability on representative devices and slow connections.
+- Remove or restrict diagnostic endpoints and temporary test credentials.
+
+**Exit gate:** Pilot acceptance criteria are met, critical defects are closed, recovery is demonstrated and the release is explicitly approved.
+
+## 5. Cross-cutting quality gates
+
+Every implementation increment must pass:
+
+- **Requirements:** linked to a requirement and acceptance criteria.
+- **Design:** follows approved domain and interaction patterns.
+- **Security:** server-side authorization, validation, safe errors and no secret leakage.
+- **Data integrity:** constraints, transactions, idempotency and audit trail where relevant.
+- **Tests:** unit tests for rules; integration tests for database behaviour; end-to-end tests for critical journeys.
+- **Regression:** existing CI remains green; no unrelated feature regressions.
+- **Accessibility:** keyboard, focus, contrast, labels and error comprehension.
+- **Performance:** measured against realistic data, not guessed.
+- **Operations:** logs, diagnostics, rollback and recovery considered.
+- **Documentation:** update the requirements, ADR, data dictionary or runbook affected by the change.
+
+No feature is considered done because it merely renders or because the happy path works.
+
+## 6. Working method for the engineering agent
+
+For every work item:
+
+1. Read the relevant requirements, decision records and current implementation.
+2. State the objective, scope, assumptions, dependencies and risks.
+3. Inspect the actual package manifest, lockfile, provider configuration and API capabilities before choosing a dependency or integration.
+4. Make the smallest coherent change; do not mix unrelated refactors.
+5. Add tests alongside the behaviour, including negative and boundary cases.
+6. Run the complete relevant CI checks.
+7. Inspect the resulting diff and verify the deployed outcome when deployment is part of the task.
+8. Update the existing Notion project record and relevant repository documentation.
+9. Report what changed, evidence, remaining limitations and the next gate.
+
+Additional operating rules:
+- Keep source code and technical plans in GitHub; use the existing Notion project page for durable decisions, evidence and status.
+- Prefer direct APIs and GitHub automation; BrowserPair is not a critical dependency.
+- Do not provision paid resources or alter existing infrastructure without explicit approval.
+- Do not introduce another database, queue, cache or service without measured justification.
+- Do not ask the user to repeat known decisions. Ask only when an unresolved decision materially changes the domain model, security, cost or release outcome.
+- Do not claim completion without provider-confirmed results and readback where appropriate.
+
+## 7. Initial decision and evidence register
+
+| Item | Current position | Required before |
+| --- | --- | --- |
+| Representative original school workbooks | Evidence required; inspect available samples and obtain anonymised examples if missing | Import profile and parser design |
+| Consolidated master workbook and final report | Evidence required; trace formulas and output semantics | Calculation and report implementation |
+| Rubric boundaries and grading rules | Must come from authoritative council evidence; do not invent | Grading model and report calculations |
+| Mark-state semantics | Preserve zero, missing, exempt, not assessed and invalid separately; exact operational meanings to confirm | Domain schema and validation |
+| Import workbook shape | One or multiple layouts not yet fixed; support mapping only after inspecting examples | Parser implementation |
+| Duplicate learner identity policy | Define matching keys and resolution process from council data | Canonical learner constraints |
+| Submission approval and correction authority | Specify by actor and state transition | Workflow implementation |
+| Data retention and deletion | Policy and legal basis need confirmation | Storage lifecycle and production release |
+| Upload limits and realistic workload | Measure/confirm with source files and council operators | Performance and background-job decisions |
+| vinext compatibility | Scaffold is built; representative application journeys still need compatibility verification | Production deployment choice |
+| Supabase Auth SSR on Worker | Helpers exist; full session and authorization journey still needs testing | Authentication release gate |
+| Aiven network exposure | Existing broad IP allowlist needs security review | Production release |
+
+## 8. Immediate next actions
+
+1. Complete a read-only audit of the current scaffold, CI and deployment configuration; close any security or reproducibility gaps without changing business scope.
+2. Inventory and inspect the representative workbook/report artefacts already available to the project. If none are accessible, request anonymised examples before specifying the parser.
+3. Produce the AS-IS workflow, actor/permission matrix, domain glossary and requirements register.
+4. Trace source workbook → consolidated master → final report calculations.
+5. Draft assessment/import/submission/publication state machines and the first domain ER diagram.
+6. Conduct a design review against edge cases and tenant-isolation risks.
+7. Only then propose Prisma domain models and migrations for review.
+
+**Current execution point:** Phase 0 verification is substantially complete; the latest CI run is green and live PostgreSQL/Prisma connectivity is verified. Begin with the evidence inventory and Phase 1 discovery. No domain schema or migration is authorised by this plan alone.
