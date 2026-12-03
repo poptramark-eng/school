@@ -47,8 +47,6 @@ jobs:
     name: PostgreSQL 18.7 migration and integrity tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    permissions:
-      contents: write
     services:
       postgres:
         image: postgres:18.7
@@ -90,6 +88,7 @@ jobs:
           mkdir -p prisma/migrations/0001_initial
           npx prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script > prisma/migrations/0001_initial/migration.sql
           test -s prisma/migrations/0001_initial/migration.sql
+          git diff --exit-code -- prisma/migrations/0001_initial/migration.sql
       - name: Deploy committed migration history with Prisma Migrate
         run: |
           npx prisma migrate deploy
@@ -118,16 +117,6 @@ jobs:
           done
           pg_dump --schema-only --no-owner --no-privileges school_restore | sed '/^\\restrict /d; /^\\unrestrict /d' > /tmp/restored-schema.sql
           diff -u /tmp/test-schema.sql /tmp/restored-schema.sql
-      - name: Commit tested initial migration
-        if: success()
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add prisma/migrations/0001_initial/migration.sql
-          if ! git diff --cached --quiet; then
-            git commit -m "db: add tested initial PostgreSQL migration"
-            git push origin HEAD:main
-          fi
       - name: Upload generated baseline and database evidence
         if: always()
         uses: actions/upload-artifact@v4
