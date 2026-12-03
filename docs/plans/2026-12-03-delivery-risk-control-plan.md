@@ -464,3 +464,89 @@ A further Library search located the broader final report `EAST ZONE GRADE 6 AND
 - Grade 9 school result sheets (nine learning areas, maximum 900) → consolidated workbook grade/cluster/council views → Grade 9 section and aggregate tables in the combined Grade 6 and Grade 9 final report.
 
 This is a working hypothesis supported by matching assessment period, report contents and structural signatures. Complete tab-to-grade mapping, learner-level score reconciliation, formula recalculation and aggregate reconciliation remain outstanding. No grading rule or domain schema is approved by this hypothesis.
+
+
+## 12. Phase 1 — 63-tab role map and Grade 9 reconciliation — 2026-12-03
+
+### 12.1 Worksheet inventory
+
+The 63 visible tabs classify by observed structure and content as follows. Classification is provisional: a tab's name alone is not authoritative evidence of assessment grade or source status.
+
+| Observed role | Count | Tabs / notes |
+| --- | ---: | --- |
+| Candidate school-result tabs | 45 | 25 cluster-prefixed one-school tabs plus 20 school-named tabs |
+| Cluster-level result rollups | 5 | `SISILUMA`, `NAVAKHOLO`, `WELUSINA`, `MUCHESIMA`, `NAMUCHEMBUCHE` |
+| Mixed/ambiguous candidate tab | 1 | `MUSABALE 9 6`: 43 candidate rows, two school labels in one cluster |
+| Derived combined/filter/analysis outputs | 11 | `ALL COMBINED NEW`, `PRIVATE COMB FINAL`, `ANALYSIS`, `OVERALL BOYS PUB`, `OVERALL BOYS PRV`, `OVERALL BOYS`, `OVERALL GIRLS`, `OVERALL GIRLS PRV`, `OVERALL GIRLS PUB`, `PUBLIC COMBINED`, `ANALYSIS (2)` |
+| Placeholder | 1 | `Table1` |
+| **Total** | **63** | |
+
+The 25 cluster-prefixed one-school tabs are:
+- SISILUMA: `SISILUMA (4)`, `SISILUMA (3)`, `SISILUMA (2)`
+- WELUSINA: `WELUSINA (7)`, `WELUSINA (8)`, `WELUSINA (6)`, `WELUSINA (5)`, `WELUSINA (4)`, `WELUSINA (3)`, `WELUSINA (2)`
+- NAVAKHOLO: `NAVAKHOLO (6)`, `NAVAKHOLO (4)`, `NAVAKHOLO (5)`, `NAVAKHOLO (2)`, `NAVAKHOLO (3)`
+- MUCHESIMA: `MUCHESIMA (6)`, `MUCHESIMA (5)`, `MUCHESIMA (4)`, `MUCHESIMA (3)`, `MUCHESIMA (2)`
+- NAMUCHEMBUCHE: `NAMUCHEMBUCHE (6)`, `NAMUCHEMBUCHE (5)`, `NAMUCHEMBUCHE (4)`, `NAMUCHEMBUCHE (3)`, `NAMUCHEMBUCHE (2)`
+
+The 20 school-named one-school tabs are:
+`WEREMBA G9`, `SNT JOSEPH MATOYI`, `SIVILIE G9`, `SIYOMBE G9`, `NAVA G9`, `SIKUBALE 6`, `NAULU G9`, `NAMI G 9`, `SIRIGOI G9`, `MUSAGA G9`, `MAKHIMA G9`, `CHEKATA G9`, `EMUHUNI G9`, `CHEBUYUSI MUSLIM G9`, `chebuyusi 9 FRIENDS`, `BUCHANGU G9`, `LUTASO G9`, `simuli 9`, `siyeng 9`, `MUKANGU G9`.
+
+### 12.2 Grade and assessment structure
+
+- The consolidated workbook's candidate, cluster and derived result layouts use nine learning areas and a total maximum of 900.
+- The combined final PDF's pages 1–24 contain the nine-learning-area Grade 9 council results. Page 25 starts a separate Grade 6 section; Grade 6 reporting uses five learning areas and a total maximum of 500.
+- The separate Grade 6 source workbook and 38-page Grade 6 marklist are consistent with that five-area/500-point structure.
+- This establishes a strong structural split between the Grade 9 workbook/report section and the Grade 6 source/report section. It does not prove every workbook tab's grade assignment.
+- Caution: `SIKUBALE 6` and `MUSABALE 9 6` contain nine-area/900-point layouts despite their tab names containing “6”. `MUSABALE 9 6` also contains two school labels. Do not infer grade from tab names alone.
+
+### 12.3 Grade 9 master-to-cluster-to-report reconciliation
+
+The `ALL COMBINED NEW` sheet contains 1,402 unique candidate records across 25 schools:
+- Public: 1,327
+- Private: 75
+
+The five cluster rollup sheets contain:
+- NAVAKHOLO: 191
+- WELUSINA: 298
+- MUCHESIMA: 402
+- NAMUCHEMBUCHE: 340
+- SISILUMA: 171
+- Total: 1,402
+
+These counts and public/private totals match the Grade 9 aggregate tables in the final PDF (page 24). A privacy-preserving composite-key comparison found all 1,402 candidate identities present in both `ALL COMBINED NEW` and the five cluster rollups. Two individual learning-area marks differ between the master and cluster representations (one Maths value and one English value). The affected rows require source-of-truth confirmation before any correction.
+
+The 25 cluster-prefixed one-school tabs contain 1,413 rows representing 1,360 unique candidate keys; those 1,360 keys are all present in the master. Forty-two master candidates are not represented in that one-school-tab set. The tabs also contain repeated rows across copies.
+
+The 20 school-named tabs do not form one reconciled source set: comparisons reveal repeated school identities with exact duplicates, one-mark disagreement, subset relationships and disjoint candidate rosters. Several tabs contain candidate records not found in the 1,402-record master. These may represent alternative extracts, another cohort/version or stale copies; provenance and assessment period must be established before treating them as source submissions.
+
+### 12.4 Formula and missing-mark behaviour
+
+- Nine learning-area performance formulas use the observed eight-level sequence: 90, 75, 58, 41, 31, 21, 11 and 10. Overall total formulas use eight named bands. These are observed workbook rules, not yet confirmed council policy.
+- The candidate total formula uses `SUM` across the nine learning-area mark cells. Excel `SUM` ignores blank cells.
+- Three public candidate records have one blank learning-area mark (two English blanks and one Maths blank). Their corresponding performance-level formulas still evaluate the blank reference against the `<=10` condition and return level `1`. The total formula simultaneously omits the blank from the sum. This creates a concrete risk: an unentered mark can be represented as a lowest-level result while reducing the total, rather than being flagged as missing.
+- The workbook's subject averages omit blank marks from the subject-specific average denominator, while the candidate total sums the available marks. The intended treatment of incomplete candidates and denominators must be confirmed.
+- Ranking formulas use worksheet-specific ranges (for example, the full combined sheet's rank range and separate cluster/school ranges). The report's ranking population and tie treatment need explicit validation against the intended policy.
+
+### 12.5 Aggregate discrepancy requiring council confirmation
+
+Recalculation from the 1,402 records in `ALL COMBINED NEW` gives an overall mean candidate total of **364.96 / 900** (sum of candidate totals divided by 1,402). Category means are Public **345.96** and Private **701.11**.
+
+The final PDF's page 24 aggregate table reports:
+- Public mean total: 345.96
+- Private mean total: 701.11
+- Overall TOTAL mean total: 345.96
+
+The published TOTAL value exactly repeats the Public mean. The workbook-derived weighted overall mean is 364.96. This is a likely report aggregation/copy-forward defect, but the intended council calculation and the final approved source must be confirmed before calling it an error in policy. The overall learning-area averages broadly reconcile to the workbook; the Maths mean differs slightly (32.13 in the PDF versus 32.15 from the workbook values).
+
+### 12.6 Phase 1 decisions still not made
+
+1. Confirm which of the 20 school-named tabs are valid source submissions, alternative versions or stale/other-assessment extracts.
+2. Resolve the 42 master candidates not represented in the 25 cluster-prefixed one-school tabs.
+3. Resolve the two Maths/English mark differences between cluster and master copies.
+4. Confirm the three incomplete candidate records and the council's missing-mark policy.
+5. Confirm the overall mean-total calculation and correct the report output only after source approval.
+6. Confirm grade assignment for tabs with ambiguous “6” labels and the mixed-school `MUSABALE 9 6` tab.
+7. Verify rank populations and tie handling, formula boundary inclusivity and cached formula values.
+8. Obtain authoritative grade-specific learning-area and rubric definitions, effective dates and assessment identifiers.
+
+**Status:** Grade 9 master ↔ cluster rollup candidate identity and population counts reconcile exactly (1,402), with two mark-level differences. Grade 9 master ↔ published aggregate report has a material overall-total mean discrepancy. School-tab provenance is not yet fully reconciled. Grade 6 remains a separate five-area/500-point workflow. No domain schema or migrations have been created.
