@@ -446,3 +446,21 @@ A second read-only inspection was performed against the original workbook bytes.
 6. Resolve the incomplete source row and document treatment of zero, missing, exempt, not assessed, withdrawn, duplicate and corrected records using council evidence.
 
 **Status:** Source workbook ↔ Grade 6 PDF is strongly linked by assessment title, structure and learner-record presence; score-level reconciliation remains incomplete. The 63-tab consolidated workbook is structurally inspected but its relationship to that source/PDF is unresolved. Grading remains unresolved across configurations. No domain schema or migration has been created.
+
+
+## 11. Phase 1 report-version clarification — 2026-12-03
+
+A further Library search located the broader final report `EAST ZONE GRADE 6 AND 9 RESULTS 2 2026 EDITED.pdf` (41 pages), which was not included in the initial three-file comparison.
+
+- The two similarly named `GRADE 6 EAST ZONE COMBINED STUDENTS RESULTS.pdf` and `GRADE 6 EAST ZONE COMBINED STUDENTS RESULTS(1).pdf` are byte-identical (same SHA-256). They are duplicate copies of a 38-page Grade 6 Term 2 2026 learner marklist, not two independent report versions.
+- The 41-page Grade 6 and Grade 9 final report contains both learner-level and aggregate reporting. Its later pages include nine-learning-area overall mean and cluster performance tables (total out of 900), plus a Grade 6 gender summary and five-learning-area cluster ranking (total out of 500), followed by category pass percentages and rubric distributions.
+- This provides a plausible explanation for the 500-point versus 900-point structures: the final publication combines two grade-specific assessment structures. It does **not** establish that every tab in `COMBINED RESULT 2026.xlsx` is correctly mapped to Grade 6 or Grade 9, nor does it validate the workbook's calculations.
+- The consolidated workbook's nine-learning-area, 900-point layout is consistent with the nine-area portion of the broader report. The five-area, 500-point school workbook and 38-page marklist are consistent with the Grade 6 portion.
+- Therefore the earlier apparent four-level/eight-level discrepancy must be investigated by grade and output type, not treated as evidence of one universal rubric conflict. Grade 6 source formulas show four learning-area levels; the broader report's Grade 9/900-point section shows eight-level learning-area formulas in the master workbook. The exact authoritative grading scheme and its relationship to the published labels still require council confirmation.
+
+### Revised evidence chain hypothesis (not yet proven)
+
+- Grade 6 school source workbook (five learning areas, maximum 500) → Grade 6 learner marklist/report section (five learning areas, maximum 500).
+- Grade 9 school result sheets (nine learning areas, maximum 900) → consolidated workbook grade/cluster/council views → Grade 9 section and aggregate tables in the combined Grade 6 and Grade 9 final report.
+
+This is a working hypothesis supported by matching assessment period, report contents and structural signatures. Complete tab-to-grade mapping, learner-level score reconciliation, formula recalculation and aggregate reconciliation remain outstanding. No grading rule or domain schema is approved by this hypothesis.
