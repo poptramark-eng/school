@@ -64,6 +64,7 @@ export async function saveSchoolAssessmentResult(formData: FormData): Promise<vo
         where: { id: candidateId, assessmentId, assessmentSchoolId: participationId, assessmentGradeId: gradeId },
         select: {
           id: true, assessmentGradeId: true,
+          grade: { is: { status: "ACTIVE" } },
           grade: { select: { areas: { where: { id: areaId, status: "ACTIVE" }, select: { id: true, maxMark: true, required: true } } } }
         }
       });
