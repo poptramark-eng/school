@@ -54,8 +54,9 @@ test("calculates required-result completeness without converting missing marks t
 
 test("submission readiness requires candidates and one complete result per candidate", () => {
   assert.equal(getSubmissionBlocker(0, []), "NO_CANDIDATES");
-  assert.equal(getSubmissionBlocker(2, [{ completenessState: "COMPLETE", requiredMarkStates: ["RECORDED"] }]), "CANDIDATE_RESULTS_MISSING");
-  assert.equal(getSubmissionBlocker(1, [{ completenessState: "INCOMPLETE", requiredMarkStates: ["RECORDED", "MISSING"] }]), "INCOMPLETE_RESULTS");
-  assert.equal(getSubmissionBlocker(1, [{ completenessState: "COMPLETE", requiredMarkStates: ["RECORDED", "EXEMPT", "NOT_ASSESSED"] }]), null);
-  assert.equal(getSubmissionBlocker(1, [{ completenessState: "NOT_STARTED", requiredMarkStates: [] }]), "INCOMPLETE_RESULTS");
+  assert.equal(getSubmissionBlocker(2, [{ completenessState: "COMPLETE", requiredMarkStates: ["RECORDED"], expectedRequiredMarkCount: 1 }]), "CANDIDATE_RESULTS_MISSING");
+  assert.equal(getSubmissionBlocker(1, [{ completenessState: "INCOMPLETE", requiredMarkStates: ["RECORDED", "MISSING"], expectedRequiredMarkCount: 2 }]), "INCOMPLETE_RESULTS");
+  assert.equal(getSubmissionBlocker(1, [{ completenessState: "COMPLETE", requiredMarkStates: ["RECORDED", "EXEMPT", "NOT_ASSESSED"], expectedRequiredMarkCount: 3 }]), null);
+  assert.equal(getSubmissionBlocker(1, [{ completenessState: "NOT_STARTED", requiredMarkStates: [], expectedRequiredMarkCount: 0 }]), "INCOMPLETE_RESULTS");
+  assert.equal(getSubmissionBlocker(1, [{ completenessState: "COMPLETE", requiredMarkStates: ["RECORDED"], expectedRequiredMarkCount: 2 }]), "INCOMPLETE_RESULTS");
 });
