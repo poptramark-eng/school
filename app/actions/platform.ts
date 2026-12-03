@@ -6,7 +6,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
-import { parseCouncilAdminProvisionInput } from "@/lib/admin/validation";
+import { parseCouncilAdminProvisionInput, parseSchoolAdminProvisionInput } from "@/lib/admin/validation";
 
 export async function provisionCouncilAdministrator(formData: FormData): Promise<void> {
   const parsed = parseCouncilAdminProvisionInput({
@@ -111,7 +111,6 @@ export async function provisionCouncilAdministrator(formData: FormData): Promise
 }
 
 export async function provisionSchoolAdministrator(formData: FormData): Promise<void> {
-  const { parseSchoolAdminProvisionInput } = await import("@/lib/admin/validation");
   const parsed = parseSchoolAdminProvisionInput({
     authUserId: formData.get("authUserId"),
     displayName: formData.get("displayName"),
