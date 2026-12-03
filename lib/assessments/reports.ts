@@ -79,7 +79,7 @@ export async function getCouncilConsolidationWorkspace(
     if (!assessment) return { kind: "not_found" };
 
     const runs = await prisma.reportRun.findMany({
-      where: { assessmentId, definition: { reportType: "COUNCIL_CONSOLIDATION" } },
+      where: { assessmentId, definition: { is: { reportType: "COUNCIL_CONSOLIDATION" } } },
       orderBy: { startedAt: "desc" },
       take: 10,
       select: { id: true, status: true, startedAt: true, snapshot: { select: { populationCount: true, snapshotHash: true } } }
