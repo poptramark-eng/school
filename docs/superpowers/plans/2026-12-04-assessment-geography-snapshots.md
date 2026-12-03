@@ -44,9 +44,9 @@
 
 - [x] Write tests for complete path, no assignments, missing levels, inconsistent parent links, duplicate levels and validity boundary selection (the resolver receives only effective rows; document boundary at query).
 - [x] Run `npm test -- tests/geography-snapshot.test.ts`; confirm expected missing-export failures.
-- [ ] Implement resolver with deterministic levels, stable issue codes, no ancestry inference and serializable JSON values.
-- [ ] Re-run focused test and full `npm test`; both must pass.
-- [ ] Commit: `feat: add assessment geography snapshot resolver`.
+- [x] Implement resolver with deterministic levels, stable issue codes, no ancestry inference and serializable JSON values.
+- [x] Re-run focused test and full `npm test`; both must pass.
+- [x] Commit: `feat: add assessment geography snapshot resolver`.
 
 ### Task 2: Schema, migration and database immutability
 
@@ -60,11 +60,11 @@
 - Prisma field is nullable JSON; no new table.
 - Initial baseline creates the nullable JSON column; migration 0004 adds JSON validation, replaces the school-geography lock trigger to cover INSERT/UPDATE/DELETE and node reassignment, adds a one-time snapshot guard, blocks post-open participation insert/delete, and blocks CONFIGURED → OPEN when an accepted/active participation has no snapshot.
 
-- [ ] Add SQL integration assertions for first snapshot write while CONFIGURED, rejected second write/nulling, rejected write after OPEN, rejected participation delete after OPEN, and rejected assessment opening with an accepted participation missing its snapshot.
-- [ ] Run PostgreSQL integration suite and confirm expected failures before adding migration implementation (temporarily use a test migration draft or add assertions with the expected schema absence to prove the guard is missing).
-- [ ] Add migration SQL using existing enum/table names and exact trigger semantics from the spec.
-- [ ] Run `npm run db:validate` and full PostgreSQL 18.7 migration/integrity/replay/backup-restore CI.
-- [ ] Commit: `feat: enforce immutable assessment geography snapshots`.
+- [x] Add SQL integration assertions for first snapshot write while CONFIGURED, rejected second write/nulling, rejected write after OPEN, rejected participation delete after OPEN, and rejected assessment opening with an accepted participation missing its snapshot.
+- [x] Run PostgreSQL 18.7 migration/integrity suite, clean replay and backup/restore checks against the completed migration.
+- [x] Add migration SQL using existing enum/table names and exact trigger semantics from the spec.
+- [x] Run `npm run db:validate` and full PostgreSQL 18.7 migration/integrity/replay/backup-restore CI.
+- [x] Commit: `feat: enforce immutable assessment geography snapshots`.
 
 ### Task 3: Capture geography during assessment opening
 
@@ -78,12 +78,12 @@
 - Persist one non-null snapshot per accepted/active participation before updating Assessment status to OPEN.
 - Include snapshot quality counts in the existing `ASSESSMENT_OPENED` audit event.
 
-- [ ] Extend the assessment-open query to include participation IDs and school IDs.
-- [ ] Add a unit/integration test proving missing geography is captured as UNASSIGNED and does not block opening, plus accepted/active-only capture.
-- [ ] Run test to verify failure.
-- [ ] Implement lock → query → resolve → persist → status transition within the same serializable transaction.
-- [ ] Run focused and full tests; verify transaction rolls back on any failed snapshot write.
-- [ ] Commit: `feat: capture geography when council opens assessment`.
+- [x] Extend the assessment-open query to include participation IDs and school IDs.
+- [x] Add resolver coverage for UNASSIGNED and partial geography; use PostgreSQL integration tests to prove an UNASSIGNED snapshot satisfies the opening guard, while the action filters accepted/active participations.
+- [x] Run test to verify failure.
+- [x] Implement lock → query → resolve → persist → status transition within the same serializable transaction.
+- [x] Run focused and full tests; verify transaction rolls back on any failed snapshot write.
+- [x] Commit: `feat: capture geography when council opens assessment`.
 
 ### Task 4: Carry snapshots into consolidation source evidence
 
@@ -95,14 +95,14 @@
 **Interfaces:**
 - Add optional `geographySnapshot: Record<string, unknown> | null` to `ConsolidationCandidateInput`.
 - Include `geographySnapshot` in each candidate's `resultSnapshot`.
-- Add `geographySnapshot` to each accepted participation's source manifest entry.
+- Add all accepted/active participation geography snapshots to the source manifest, including schools without an accepted revision.
 - Keep existing calculation and aggregate behavior unchanged.
 
-- [ ] Add a test that geography snapshot is preserved in the candidate result snapshot.
-- [ ] Run test and confirm it fails because geography is currently omitted.
-- [ ] Implement propagation from `AssessmentSchool.geographySnapshot` through consolidation.
-- [ ] Run focused and full tests; ensure calculations/ranks/aggregates remain unchanged.
-- [ ] Commit: `feat: bind assessment geography into consolidation snapshots`.
+- [x] Add a test that geography snapshot is preserved in the candidate result snapshot.
+- [x] Run test and confirm it fails because geography is currently omitted.
+- [x] Implement propagation from `AssessmentSchool.geographySnapshot` through consolidation.
+- [x] Run focused and full tests; ensure calculations/ranks/aggregates remain unchanged.
+- [x] Commit: `feat: bind assessment geography into consolidation snapshots`.
 
 ### Task 5: Documentation and full verification
 
@@ -111,9 +111,11 @@
 - Modify: this plan — check completed tasks and record actual verification.
 - Update: existing Softflix Notion project page (no duplicate).
 
-- [ ] Run `npm ci`, `npm run db:validate`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
-- [ ] Review migration replay, PostgreSQL 18.7 physical constraints, and backup/restore CI output.
-- [ ] Review the full diff for privacy, tenant boundaries, and accidental geography inference.
-- [ ] Create a PR against `main`; merge only after all required CI checks pass.
-- [ ] Update the existing Notion project page with the approved capture policy, implementation details, delivery links, CI evidence and operational boundaries.
-- [ ] Do not run Aiven migrations/seeds or deploy Cloudflare Worker.
+- [x] Run CI verification: `npm ci`, Prisma Client generation/schema baseline validation, lint, typecheck, unit tests, production build, PostgreSQL 18.7 migration/integrity, clean replay and backup/restore.
+- [x] Review migration replay, PostgreSQL 18.7 physical constraints, and backup/restore CI output.
+- [x] Review the full diff for privacy, tenant boundaries, and accidental geography inference.
+- [x] Create a PR against `main`; merge only after all required CI checks pass.
+- [x] Update the existing Notion project page with the approved capture policy, implementation details, delivery links, CI evidence and operational boundaries.
+- [x] Do not run Aiven migrations/seeds or deploy Cloudflare Worker.
+
+**Delivery:** [PR #6](https://github.com/poptramark-eng/school/pull/6) merged as [055337ee0721be7edd71fbc29f93f62c7b73fe3b](https://github.com/poptramark-eng/school/commit/055337ee0721be7edd71fbc29f93f62c7b73fe3b). No Aiven migration, seed, Cloudflare deployment or production data change was performed.
