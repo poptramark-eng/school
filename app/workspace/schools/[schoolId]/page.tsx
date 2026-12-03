@@ -55,7 +55,8 @@ export default async function SchoolWorkspacePage({
           <section className="page-heading">
             <p className="eyebrow">SCHOOL ADMINISTRATION</p>
             <h1>{result.school.name}</h1>
-            <p className="intro">Review configured assessments issued by your affiliated councils and record the school&apos;s participation decision.</p>
+            <p className="intro">Review configured assessments issued by your affiliated councils, manage the school learner register and prepare accepted assessment results.</p>
+            <p><Link className="text-button" href={"/workspace/schools/" + schoolId + "/learners"}>Manage learner register</Link></p>
           </section>
           <section className="workspace-section" aria-label="School details">
             <div className="table-scroll"><table className="overview-table"><tbody>
@@ -97,7 +98,8 @@ export default async function SchoolWorkspacePage({
                                 <button className="secondary-button" type="submit">Decline</button>
                               </form>
                             </div>
-                          ) : <span className="status-text">{invitation.status === "INVITED" ? "Response unavailable" : invitation.status === "ACCEPTED" || invitation.status === "ACTIVE" ? "Response recorded" : "No further action"}</span>}
+                           ) : <span className="status-text">{invitation.status === "INVITED" ? "Response unavailable" : invitation.status === "ACCEPTED" || invitation.status === "ACTIVE" ? "Response recorded" : "No further action"}</span>}
+                          {(invitation.status === "ACCEPTED" || invitation.status === "ACTIVE") && invitation.assessment.status === "OPEN" ? <Link className="text-button" href={"/workspace/schools/" + schoolId + "/assessments/" + invitation.assessment.id}>Manage learners and results</Link> : null}
                         </td>
                       </tr>
                     ))}
@@ -108,7 +110,7 @@ export default async function SchoolWorkspacePage({
           </section>
           <section className="workspace-message workspace-message--subtle">
             <h2>Participation controls</h2>
-            <p>Only a school administrator with the appropriate school membership can respond. Responses are accepted only while the assessment remains CONFIGURED and before its scheduled closing time. This allows schools to respond after the scheduled start if the council has not yet opened the assessment. Once a response is recorded, it cannot be changed through this workflow. This workspace does not yet provide learner selection, score entry or submission upload.</p>
+            <p>Only a school administrator with the appropriate school membership can respond. Responses are accepted only while the assessment remains CONFIGURED and before its scheduled closing time. This allows schools to respond after the scheduled start if the council has not yet opened the assessment. Once a response is recorded, it cannot be changed through this workflow. After the council opens an accepted assessment, use its learner and result workspace to select enrolled learners and save draft marks. School submission, workbook upload and council review remain separate steps.</p>
           </section>
         </>
       )}
