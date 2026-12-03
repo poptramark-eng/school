@@ -1,7 +1,7 @@
 # Zone and cluster reporting — design
 
 **Date:** 2026-12-04  
-**Status:** Implemented on feature branch; CI verification pending  
+**Status:** Implemented, merged to main, and PR plus main-branch CI verified on 2026-12-04; not deployed or activated against Aiven  
 **Project:** Softflix Assessment Platform  
 **Repository:** `poptramark-eng/school`
 
@@ -42,4 +42,8 @@ Extend council consolidation with zone and cluster performance summaries using o
 
 ## Delivery
 
-Pending CI and merge evidence.
+- PR [#7](https://github.com/poptramark-eng/school/pull/7) merged to main.
+- Merge commit: [f197de34f91b6824e7a13866a8e3bfba401a8526](https://github.com/poptramark-eng/school/commit/f197de34f91b6824e7a13866a8e3bfba401a8526).
+- PR CI [47216578598](https://github.com/poptramark-eng/school/actions/runs/47216578598) passed lint, typecheck, unit tests, production build, PostgreSQL 18.7 migration/integrity, clean replay and backup/restore.
+- Main-branch CI [47216808860](https://github.com/poptramark-eng/school/actions/runs/47216808860) passed the same checks.
+- No Aiven migration or seed, Hyperdrive/Cloudflare Worker configuration change, deployment or production data mutation was performed.
