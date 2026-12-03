@@ -1,2 +1,1 @@
 school_code,school_name,source_version,valid_from,valid_to,region_code,region_name,county_code,county_name,subcounty_code,subcounty_name,zone_code,zone_name,cluster_code,cluster_name
-SCH001,Example Junior School,KE-GEO-2026,2026-01-01,,R1,Region One,C1,County One,SC1,Subcounty One,Z1,Zone One,CL1,Cluster One
