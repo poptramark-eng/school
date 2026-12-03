@@ -28,8 +28,11 @@ export type WorkbookSheet = {
 export type ParsedWorkbook = { sheets: WorkbookSheet[] };
 
 export class WorkbookParseError extends Error {
-  constructor(public readonly code: string, message: string) {
+  public readonly code: string;
+
+  constructor(code: string, message: string) {
     super(message);
+    this.code = code;
     this.name = "WorkbookParseError";
   }
 }
@@ -70,7 +73,7 @@ function assertArchiveBounds(bytes: Uint8Array): void {
     const commentLength = view.getUint16(cursor + 32, true);
     const nameStart = cursor + 46;
     const next = nameStart + nameLength + extraLength + commentLength;
-    if (next > centralOffset + centralSize || (flags & 1) !== 0 || ![0, 8].includes(method)) {
+    if (next > centralOffset + centralSize || compressed > bytes.byteLength || (flags & 1) !== 0 || ![0, 8].includes(method)) {
       throw new WorkbookParseError("UNSUPPORTED_ARCHIVE", "The workbook uses unsupported or encrypted ZIP features.");
     }
     const name = decoder.decode(bytes.subarray(nameStart, nameStart + nameLength)).replaceAll("\\", "/");
