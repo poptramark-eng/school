@@ -64,22 +64,28 @@ export async function submitSchoolAssessment(formData: FormData): Promise<void> 
         return "submission_not_draft" as const;
       }
 
-      const [candidateCount, candidateResults] = await Promise.all([
+      const [candidateCount, candidateResults, requiredAreasByGrade] = await Promise.all([
         tx.assessmentCandidate.count({ where: { assessmentSchoolId: participation.id } }),
         tx.candidateResult.findMany({
           where: { submissionRevisionId: revision.id },
           select: {
-            completenessState: true,
+            completenessState: true, assessmentGradeId: true,
             learningAreaResults: {
               where: { learningArea: { required: true, status: "ACTIVE" } },
               select: { markState: true }
             }
           }
+        }),
+        tx.assessmentSchoolGrade.findMany({
+          where: { assessmentSchoolId: participation.id, grade: { is: { status: "ACTIVE" } } },
+          select: { assessmentGradeId: true, grade: { select: { areas: { where: { status: "ACTIVE", required: true }, select: { id: true } } } } }
         })
       ]);
+      const expectedRequiredCounts = new Map(requiredAreasByGrade.map((item) => [item.assessmentGradeId, item.grade.areas.length]));
       const blocker = getSubmissionBlocker(candidateCount, candidateResults.map((candidate) => ({
         completenessState: candidate.completenessState,
-        requiredMarkStates: candidate.learningAreaResults.map((item) => item.markState)
+        requiredMarkStates: candidate.learningAreaResults.map((item) => item.markState),
+        expectedRequiredMarkCount: expectedRequiredCounts.get(candidate.assessmentGradeId) ?? 0
       })));
       if (blocker) return blocker;
 
