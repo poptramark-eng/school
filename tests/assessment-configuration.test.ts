@@ -37,3 +37,32 @@ test("configuration completeness requires every grade and selected school to be 
   assert.equal(isAssessmentConfigurationComplete({ ...base, gradeIdsWithAreas: new Set(["g1"]), schoolGradePairs: pairs }), false);
   assert.equal(isAssessmentConfigurationComplete({ ...base, schoolGradePairs: [{ councilSchoolId: "s1", assessmentGradeId: "g1" }] }), false);
 });
+
+import { getAssessmentOpenBlocker } from "../lib/assessments/lifecycle.ts";
+
+const openInput = () => ({
+  status: "CONFIGURED",
+  startsAt: new Date("2027-01-15T06:30:00.000Z"),
+  closesAt: new Date("2027-01-15T13:00:00.000Z"),
+  now: new Date("2027-01-15T07:00:00.000Z"),
+  gradeIds: ["g1", "g2"],
+  gradeIdsWithAreas: new Set(["g1", "g2"]),
+  participants: [
+    { status: "ACCEPTED" as const, requiredSubmission: true, affiliationActive: true, schoolActive: true, gradeIds: ["g1"] },
+    { status: "ACCEPTED" as const, requiredSubmission: true, affiliationActive: true, schoolActive: true, gradeIds: ["g2"] }
+  ]
+});
+
+test("assessment opening requires accepted active school participation and complete grade coverage", () => {
+  assert.equal(getAssessmentOpenBlocker(openInput()), null);
+  assert.equal(getAssessmentOpenBlocker({ ...openInput(), participants: [{ ...openInput().participants[0], status: "INVITED" }] }), "schools_pending");
+  assert.equal(getAssessmentOpenBlocker({ ...openInput(), participants: [{ ...openInput().participants[0], status: "DECLINED" }] }), "school_declined");
+  assert.equal(getAssessmentOpenBlocker({ ...openInput(), participants: [{ ...openInput().participants[0], affiliationActive: false }] }), "inactive_affiliation");
+  assert.equal(getAssessmentOpenBlocker({ ...openInput(), participants: [{ ...openInput().participants[0], gradeIds: [] }] }), "incomplete_grade_coverage");
+});
+
+test("assessment opening is restricted to its configured submission window", () => {
+  assert.equal(getAssessmentOpenBlocker({ ...openInput(), status: "DRAFT" }), "not_configured");
+  assert.equal(getAssessmentOpenBlocker({ ...openInput(), now: new Date("2027-01-15T06:00:00.000Z") }), "outside_window");
+  assert.equal(getAssessmentOpenBlocker({ ...openInput(), now: new Date("2027-01-15T13:00:00.000Z") }), "outside_window");
+});
