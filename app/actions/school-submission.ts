@@ -113,7 +113,8 @@ export async function submitSchoolAssessment(formData: FormData): Promise<void> 
 
     revalidatePath("/workspace/schools/" + schoolId);
     revalidatePath("/workspace/schools/" + schoolId + "/assessments/" + assessmentId);
-    redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "?submission=" + outcome);
+    if (outcome === "success") redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "?submission=success");
+    redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "?error=" + outcome);
   } catch (caught) {
     if (caught && typeof caught === "object" && "digest" in caught) throw caught;
     const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
@@ -235,7 +236,8 @@ export async function startSchoolSubmissionCorrection(formData: FormData): Promi
     }, { isolationLevel: "Serializable" });
 
     revalidatePath("/workspace/schools/" + schoolId + "/assessments/" + assessmentId);
-    redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "?correction=" + outcome);
+    if (outcome === "success") redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "?correction=success");
+    redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "?error=" + outcome);
   } catch (caught) {
     if (caught && typeof caught === "object" && "digest" in caught) throw caught;
     const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
