@@ -17,7 +17,14 @@ const errors: Record<string, string> = {
   result_row_unavailable: "The learning-area result row could not be found.",
   result_save_failed: "The result could not be saved. No success was recorded; try again or contact support.",
   candidate_selection_failed: "The learner could not be selected. No success was recorded; try again.",
-  candidate_selection_locked: "Learner selection is locked because result intake has already started."
+  candidate_selection_locked: "Learner selection is locked because result intake has already started.",
+  forbidden: "Your school membership does not permit this action.",
+  school_unavailable: "This school is no longer active.",
+  grade_unavailable: "The selected assessment grade is no longer available.",
+  learner_not_enrolled: "Only learners with a current active enrolment at this school can be selected.",
+  stream_unavailable: "The selected stream is not active at this school.",
+  already_selected: "This learner is already selected for this assessment.",
+  candidate_selection_failed: "The learner could not be selected. No success was recorded; try again."
 };
 
 function formatDate(value: Date | null): string {
@@ -67,7 +74,7 @@ export default async function SchoolAssessmentPage({
             </tbody></table></div>
           </section>
           {query.candidate === "success" ? <p className="form-notice" role="status">Learner selected for this assessment. The selection has been recorded in the audit log.</p> : null}
-          {query.candidate === "already_selected" ? <p className="form-notice" role="status">This learner is already selected for that grade.</p> : null}
+          {query.candidate === "already_selected" ? <p className="form-notice" role="status">This learner is already selected for this assessment.</p> : null}\n          {query.candidate && query.candidate !== "success" && query.candidate !== "already_selected" && errors[query.candidate] ? <p className="form-alert" role="alert">{errors[query.candidate]}</p> : null}
           {query.result === "success" ? <p className="form-notice" role="status">Draft result saved and audited. The school submission has not been submitted.</p> : null}
           {query.error && errors[query.error] ? <p className="form-alert" role="alert">{errors[query.error]}</p> : null}
 
