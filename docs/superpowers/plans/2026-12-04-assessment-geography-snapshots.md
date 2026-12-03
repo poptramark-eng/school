@@ -43,7 +43,7 @@
 - Export `buildSchoolGeographySnapshot(input: { effectiveAt: Date; capturedAt: Date; assignments: GeographySnapshotInput[] }): GeographySnapshotV1`.
 
 - [x] Write tests for complete path, no assignments, missing levels, inconsistent parent links, duplicate levels and validity boundary selection (the resolver receives only effective rows; document boundary at query).
-- [ ] Run `npm test -- tests/geography-snapshot.test.ts`; confirm expected missing-export failures.
+- [x] Run `npm test -- tests/geography-snapshot.test.ts`; confirm expected missing-export failures.
 - [ ] Implement resolver with deterministic levels, stable issue codes, no ancestry inference and serializable JSON values.
 - [ ] Re-run focused test and full `npm test`; both must pass.
 - [ ] Commit: `feat: add assessment geography snapshot resolver`.
