@@ -150,8 +150,24 @@ export default async function AssessmentConfigurationPage({
                 </div>
               </section>
             </>
+          ) : result.assessment.status === "CONFIGURED" ? (
+            <section className="workspace-section workspace-section--spaced" aria-labelledby="open-assessment-title">
+              <div className="section-heading"><h2 id="open-assessment-title">Open assessment</h2><p>Explicit lifecycle transition</p></div>
+              <div className="admin-form-wrap">
+                <p className="form-help">Opening is permitted only during the configured date window, after all required schools have accepted, every required school and affiliation remains active, and all selected grades are covered by participating schools with learning areas. No invitations are sent by this action.</p>
+                {result.canOpen ? (
+                  <form action={openCouncilAssessment}>
+                    <input type="hidden" name="councilId" value={councilId} />
+                    <input type="hidden" name="assessmentId" value={assessmentId} />
+                    <button className="primary-button" type="submit">Open assessment</button>
+                  </form>
+                ) : <p className="empty-state">You do not have the council assessment opening permission.</p>}
+              </div>
+            </section>
+          ) : result.assessment.status === "OPEN" ? (
+            <section className="workspace-message workspace-message--subtle"><h2>Assessment is open</h2><p>The assessment lifecycle status is OPEN. Learner selection, score entry and workbook submission are separate workflows and are not enabled by this increment.</p></section>
           ) : (
-            <section className="workspace-message workspace-message--subtle"><h2>Configuration locked</h2><p>This assessment is {result.assessment.status.toLowerCase().replaceAll("_", " ")}. The current workflow only allows changes while an assessment is in DRAFT. Configured does not mean open; opening requires a separate lifecycle permission and action.</p></section>
+            <section className="workspace-message workspace-message--subtle"><h2>Configuration locked</h2><p>This assessment is {result.assessment.status.toLowerCase().replaceAll("_", " ")}. Configuration and opening actions are unavailable in this state.</p></section>
           )}
           <footer className="page-footer"><span>Softflix Assessment Platform</span><Link href={`/workspace/councils/${councilId}`}>Back to council workspace</Link></footer>
         </>
