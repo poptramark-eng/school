@@ -33,10 +33,11 @@ Requirements: Node.js 24 LTS (24.11+), npm.
 2. Fill in the local development values in your private environment file.
 3. Install dependencies with `npm ci`.
 4. Generate Prisma Client with `npm run db:generate`.
-5. After the approved development database migration, run `npm run db:seed:access` to create the initial `COUNCIL_ADMIN` role and `council.workspace.read` permission.
-6. Start the app with `npm run dev`.
+5. After the approved development database migration, run `npm run db:seed:access` to create the `PLATFORM_ADMIN` and `COUNCIL_ADMIN` roles and their permissions.
+6. For a controlled first-admin bootstrap only, set `PLATFORM_ADMIN_AUTH_USER_ID`, `PLATFORM_ADMIN_NAME` and `PLATFORM_ADMIN_EMAIL` for an already-existing Supabase Auth identity, then run `npm run db:bootstrap:platform-admin`.
+7. Start the app with `npm run dev`.
 
-The access seed requires an explicit `DATABASE_URL` and is not run automatically. It creates reference role/permission data only; it does not create application users, memberships or grant a role to anyone.
+Both database commands require an explicit `DATABASE_URL` and are never run automatically. The access seed creates role/permission reference data only. The bootstrap command creates the first application profile and platform membership for the supplied existing Supabase Auth UUID; it refuses to replace an existing active platform administrator and records an audit event. It does not create or invite a Supabase Auth user. Keep the bootstrap environment values private to the operator-controlled setup process.
 
 Do not use production credentials or production learner data for local development. The Cloudflare Hyperdrive binding is configured for deployed Workers; local Worker development requires a separate development PostgreSQL connection string.
 
@@ -61,25 +62,27 @@ Use Cloudflare Worker Secrets for private runtime values and GitHub Actions secr
 - Auth callback exchanges the code for a session and redirects to the authenticated account page.
 - Server-side application profile lookup maps Supabase Auth UUIDs to existing AppUser records; no profile is silently created.
 - Membership retrieval resolves active platform, council and school contexts with the fail-closed access policy.
-- Protected council workspace routes enforce the council.workspace.read permission on the server.
-- Initial council administration overview displays the council's active school affiliations and recent assessments.
-- Idempotent access reference-data seed defines the COUNCIL_ADMIN role and council.workspace.read permission; it does not assign the role to any user.
-- Authenticated workspace selection exposes only memberships belonging to the signed-in application profile.
-
-- Formal, restrained and responsive authentication styling.
+- Protected council workspace routes enforce council permissions on the server.
+- Protected platform administration workspace enforces `platform.workspace.read` and `platform.users.provision`.
+- Explicit first-platform-admin bootstrap maps an existing Supabase Auth UUID to an AppUser and PLATFORM membership; it does not create Supabase Auth identities.
+- Platform administrators can provision an existing application identity as a Council Administrator for one active council, with audit events written in the same transaction.
+- Council administrators can create draft assessments with a selected subset of Grades 1–9; assessment and grade rows plus the audit event are committed atomically.
+- Idempotent access reference-data seed defines PLATFORM_ADMIN and COUNCIL_ADMIN roles with their currently implemented permissions.
+- Formal, restrained and responsive authentication and workspace styling.
 - Prisma domain schema and committed migration history, validated on disposable PostgreSQL 18.7 through Prisma Migrate in CI.
 - CI checks the committed baseline against the Prisma schema and does not push generated files to the repository.
 
 ### Not yet complete
 
+- Live Supabase Auth identity provisioning/invitation integration; the current platform flow expects an existing Auth UUID.
+- Applying the committed migration history and access seed to Aiven. This requires a separate approved migration/recovery step.
 - Supabase Auth project configuration and deployed sign-in verification.
-- Initial application profile and membership provisioning by an authorised platform administrator.
-- Applying the committed migration history to Aiven. This requires a separate approved migration/recovery step.
 - Supabase private Storage bucket and policies.
-- Council write workflows (assessment creation, school affiliation management and staff administration); the first council workspace is currently a protected read-only overview.
+- Assessment setup beyond draft creation: date windows, learning-area configuration, school participation and grade-to-school selection.
+- School affiliation management and broader staff administration workflows.
 - Excel upload, mapping, staging, validation, correction, atomic commit and reporting workflows.
 
-The workspace selector and council overview are protected by server-side application membership and permission checks. A signed-in Supabase identity without an AppUser profile or active membership receives no organisation data. The council overview is read-only; management workflows are not yet implemented.
+The workspace selector, platform administration and council routes are protected by server-side application membership and permission checks. A signed-in Supabase identity without an AppUser profile or active membership receives no organisation data. Platform provisioning and council draft creation are implemented but cannot be exercised against the live Aiven database until the separately approved migration and reference-data seed have been applied.
 
 ## Security and release boundaries
 
