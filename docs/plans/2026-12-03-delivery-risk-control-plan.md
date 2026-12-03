@@ -610,3 +610,28 @@ A more complete row-level comparison was performed between CHEBUYUSI MUSLIM 6.xl
 - This reconciliation does not validate the full zone cohort, the council's grading policy beyond the observed workbook/report outputs, the zone-wide rank algorithm, or Grade 6 aggregate statistics.
 
 **Status:** Grade 6 school-source to published-marklist score reconciliation passed for 88/88 records. Grade 9 report population and aggregate discrepancies, Grade 9 school-tab provenance, 42-candidate source gap, two mark-level differences, missing-mark policy, ranking rules and authoritative grading/report approval remain open. No domain schema or migrations have been created.
+## 15. Phase 1 — Grade 9 missing-candidate source coverage resolved — 2026-12-03
+
+An exact composite-key reconciliation (learner name, gender, school and cluster) resolves the previously open 42-candidate gap between the master and the 25 cluster-prefixed one-school tabs.
+
+### 15.1 Correction to the provisional worksheet classification
+
+- The tab MUSABALE 9 6 was previously classified as mixed/ambiguous because its row structure appeared to contain two school labels.
+- Reinspection shows 42 candidate rows, all assigned to MUSABALE in NAMUCHEMBUCHE, plus a summary row labelled AVERAGE. The summary row is not a candidate and must not be counted as a second school.
+- The worksheet is therefore a single-school candidate result tab. Its filename includes both grade numbers, but its nine-learning-area/900-point structure and matching Grade 9 master records support its Grade 9 role. This remains a structural classification, not a substitute for council provenance.
+
+### 15.2 Full master population source coverage
+
+- The 25 cluster-prefixed school tabs contain 1,413 rows representing 1,360 unique composite candidate keys.
+- The master contains 1,402 unique composite candidate keys. Forty-two are absent from those 25 tabs.
+- All 42 missing composite keys are present in MUSABALE 9 6, with matching school and cluster identity.
+- All nine learning-area marks, all nine performance-level values, total and overall band match the master for all 42 candidates.
+- The union of the 1,360 unique candidates in the 25 cluster-prefixed tabs and the 42 candidates in MUSABALE 9 6 equals the full 1,402-record master population. No master candidate remains unexplained by these 26 candidate school tabs.
+
+### 15.3 Rank and remaining source caveats
+
+- MUSABALE 9 6 calculates its Z-column position over its own worksheet rows 4–45. Its Z positions therefore differ from the master positions and cannot be treated as zone-wide ranks.
+- The two previously identified learning-area mark differences between the master and cluster-tab copies remain unresolved.
+- The 20 other school-named tabs still show duplicate, subset, disjoint-roster and/or one-mark-difference relationships. Their assessment period, source status and version provenance remain unconfirmed; they should not be imported as additional canonical submissions without evidence.
+
+**Status:** The 42-candidate master-to-school-tab coverage gap is closed. The 26 candidate school tabs (25 cluster-prefixed tabs plus MUSABALE 9 6) account for all 1,402 master candidates, with 42/42 score/performance/total/band matches in the previously missing tab. Grade 9 master-to-cluster two-mark discrepancy, 20 other school-tab provenance, report population inconsistencies, aggregate mean discrepancy, ranking rules and council approval evidence remain open. No domain schema or migrations have been created.
