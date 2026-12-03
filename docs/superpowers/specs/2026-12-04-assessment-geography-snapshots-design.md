@@ -1,7 +1,7 @@
 # Assessment-time geography snapshots — design
 
 **Date:** 2026-12-04  
-**Status:** Approved to proceed by user on 2026-12-04  
+**Status:** Implemented on feature branch; full CI passed; awaiting merge to main  
 **Project:** Softflix Assessment Platform  
 **Repository:** `poptramark-eng/school`  
 **Base:** `ce9afc19d6f68b0c88d02251666345964c878e66`
