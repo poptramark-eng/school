@@ -1,6 +1,5 @@
 -- Capture one immutable, assessment-scoped geography snapshot per participating school.
 ALTER TABLE assessment_school
-  ADD COLUMN geography_snapshot JSONB,
   ADD CONSTRAINT assessment_school_geography_snapshot_ck CHECK (
     geography_snapshot IS NULL OR (
       jsonb_typeof(geography_snapshot) = 'object'
