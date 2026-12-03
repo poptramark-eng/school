@@ -109,3 +109,100 @@ export async function provisionCouncilAdministrator(formData: FormData): Promise
     await prisma.$disconnect().catch(() => undefined);
   }
 }
+
+export async function provisionSchoolAdministrator(formData: FormData): Promise<void> {
+  const { parseSchoolAdminProvisionInput } = await import("@/lib/admin/validation");
+  const parsed = parseSchoolAdminProvisionInput({
+    authUserId: formData.get("authUserId"),
+    displayName: formData.get("displayName"),
+    email: formData.get("email"),
+    schoolId: formData.get("schoolId"),
+    reason: formData.get("reason")
+  });
+  if (!parsed) redirect("/workspace/platform?error=invalid_school_input");
+
+  const supabase = await createSupabaseServerClient();
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (error || !user) redirect("/login");
+
+  const prisma = createApplicationPrisma();
+  try {
+    const outcome = await prisma.$transaction(async (tx) => {
+      const actor = await findAccessProfile(tx, user.id);
+      if (!actor || actor.status !== "ACTIVE") return "forbidden" as const;
+      const actorContext = resolveAccessContext(toAccessUser(actor), { type: "PLATFORM" });
+      if (!actorContext || !hasPermission(actorContext, "platform.users.provision")) return "forbidden" as const;
+
+      const school = await tx.school.findUnique({ where: { id: parsed.schoolId }, select: { id: true, status: true } });
+      if (!school || school.status !== "ACTIVE") return "school_unavailable" as const;
+      const role = await tx.role.findUnique({ where: { code: "SCHOOL_ADMIN" }, select: { id: true } });
+      if (!role) return "school_role_missing" as const;
+
+      const existingProfile = await tx.appUser.findUnique({ where: { authUserId: parsed.authUserId } });
+      if (existingProfile && existingProfile.status !== "ACTIVE") return "profile_inactive" as const;
+      const profile = existingProfile ?? await tx.appUser.create({
+        data: { authUserId: parsed.authUserId, displayName: parsed.displayName, emailSnapshot: parsed.email, status: "ACTIVE" }
+      });
+
+      const memberships = await tx.membership.findMany({
+        where: { appUserId: profile.id, scope: "SCHOOL", schoolId: parsed.schoolId, councilId: null },
+        select: { id: true, status: true, startsAt: true, endsAt: true }
+      });
+      if (memberships.length > 1) return "ambiguous_school_membership" as const;
+      let membership = memberships[0];
+      let membershipCreated = false;
+      if (membership) {
+        const now = new Date();
+        if (membership.status !== "ACTIVE" || (membership.startsAt && membership.startsAt > now) || (membership.endsAt && membership.endsAt <= now)) {
+          return "school_membership_not_active" as const;
+        }
+      } else {
+        membership = await tx.membership.create({
+          data: { appUserId: profile.id, scope: "SCHOOL", schoolId: parsed.schoolId, status: "ACTIVE" },
+          select: { id: true, status: true, startsAt: true, endsAt: true }
+        });
+        membershipCreated = true;
+      }
+
+      const existingRole = await tx.membershipRole.findUnique({
+        where: { membershipId_roleId: { membershipId: membership.id, roleId: role.id } },
+        select: { membershipId: true }
+      });
+      if (existingRole) return "already_school_admin" as const;
+      await tx.membershipRole.create({ data: { membershipId: membership.id, roleId: role.id } });
+
+      if (!existingProfile) {
+        await tx.auditEvent.create({
+          data: {
+            actorUserId: actor.id, scopeType: "PLATFORM", scopeId: null,
+            action: "APPLICATION_USER_PROVISIONED", resourceType: "APP_USER", resourceId: profile.id,
+            reason: parsed.reason, afterRef: { appUserId: profile.id, authUserId: parsed.authUserId }
+          }
+        });
+      }
+      await tx.auditEvent.create({
+        data: {
+          actorUserId: actor.id, scopeType: "SCHOOL", scopeId: parsed.schoolId,
+          action: "SCHOOL_ADMIN_PROVISIONED", resourceType: "MEMBERSHIP", resourceId: membership.id,
+          reason: parsed.reason,
+          afterRef: { appUserId: profile.id, membershipId: membership.id, roleCode: "SCHOOL_ADMIN", membershipCreated }
+        }
+      });
+      return "success" as const;
+    }, { isolationLevel: "Serializable" });
+
+    if (outcome === "success") {
+      revalidatePath("/workspace");
+      revalidatePath("/workspace/platform");
+      redirect("/workspace/platform?schoolProvisioned=1");
+    }
+    redirect("/workspace/platform?error=" + outcome);
+  } catch (caught) {
+    if (caught && typeof caught === "object" && "digest" in caught) throw caught;
+    const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
+    console.error("School administrator provisioning failed", { code: typeof code === "string" ? code : "UNKNOWN" });
+    redirect("/workspace/platform?error=school_provisioning_failed");
+  } finally {
+    await prisma.$disconnect().catch(() => undefined);
+  }
+}
