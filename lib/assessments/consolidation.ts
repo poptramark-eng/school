@@ -65,6 +65,37 @@ function mean(sum: number, count: number): string | null {
   return count > 0 ? fromMilli(sum / count) : null;
 }
 
+type GeographyReportNode = { nodeId: string; code: string; name: string; parentNodeId: string | null };
+type ResolvedReportGeography =
+  | { status: "COMPLETE"; levels: { REGION: GeographyReportNode; COUNTY: GeographyReportNode; SUBCOUNTY: GeographyReportNode; ZONE: GeographyReportNode; CLUSTER: GeographyReportNode } }
+  | { status: "INCOMPLETE" | "UNASSIGNED" | "INVALID" | "LEGACY_UNAVAILABLE" };
+
+function resolveReportGeography(value: Record<string, unknown> | null | undefined): ResolvedReportGeography {
+  if (!value || typeof value !== "object") return { status: "LEGACY_UNAVAILABLE" };
+  const status = value.status;
+  if (status === "INCOMPLETE" || status === "UNASSIGNED" || status === "INVALID") return { status };
+  if (status !== "COMPLETE" || value.schemaVersion !== 1) return { status: "INVALID" };
+  const rawLevels = value.levels && typeof value.levels === "object" && !Array.isArray(value.levels)
+    ? value.levels as Record<string, unknown> : {};
+  const levels = {} as Record<"REGION" | "COUNTY" | "SUBCOUNTY" | "ZONE" | "CLUSTER", GeographyReportNode>;
+  for (const level of ["REGION", "COUNTY", "SUBCOUNTY", "ZONE", "CLUSTER"] as const) {
+    const raw = rawLevels[level];
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { status: "INVALID" };
+    const node = raw as Record<string, unknown>;
+    if (typeof node.nodeId !== "string" || !node.nodeId ||
+        typeof node.code !== "string" || !node.code ||
+        typeof node.name !== "string" || !node.name ||
+        !(typeof node.parentNodeId === "string" || node.parentNodeId === null)) return { status: "INVALID" };
+    levels[level] = { nodeId: node.nodeId, code: node.code, name: node.name, parentNodeId: node.parentNodeId };
+  }
+  if (levels.REGION.parentNodeId !== null ||
+      levels.COUNTY.parentNodeId !== levels.REGION.nodeId ||
+      levels.SUBCOUNTY.parentNodeId !== levels.COUNTY.nodeId ||
+      levels.ZONE.parentNodeId !== levels.SUBCOUNTY.nodeId ||
+      levels.CLUSTER.parentNodeId !== levels.ZONE.nodeId) return { status: "INVALID" };
+  return { status: "COMPLETE", levels };
+}
+
 function addAggregate(
   aggregates: ConsolidationAggregate[],
   groupingKey: Record<string, unknown>,
@@ -194,6 +225,74 @@ export function buildConsolidationSnapshot(input: {
     addAggregate(aggregates, key, "complete_candidate_count", null, null, String(complete.length));
     addAggregate(aggregates, key, "incomplete_candidate_count", null, null, String(group.length - complete.length));
     addAggregate(aggregates, key, "total_mean", totalSum, complete.length, mean(totalSum, complete.length));
+  }
+
+  const geographicGroups = new Map<string, {
+    scope: "ZONE_GRADE" | "CLUSTER_GRADE";
+    candidate: ConsolidationCandidateInput;
+    levels: Extract<ResolvedReportGeography, { status: "COMPLETE" }>["levels"];
+    items: typeof prepared;
+  }>();
+  const unclassifiedGroups = new Map<string, {
+    candidate: ConsolidationCandidateInput;
+    status: Extract<ResolvedReportGeography, { status: "INCOMPLETE" | "UNASSIGNED" | "INVALID" | "LEGACY_UNAVAILABLE" }>["status"];
+    items: typeof prepared;
+  }>();
+  for (const item of prepared) {
+    const geography = resolveReportGeography(item.candidate.geographySnapshot);
+    if (geography.status !== "COMPLETE") {
+      const key = item.candidate.gradeId + ":" + geography.status;
+      const group = unclassifiedGroups.get(key) ?? { candidate: item.candidate, status: geography.status, items: [] };
+      group.items.push(item);
+      unclassifiedGroups.set(key, group);
+      continue;
+    }
+    for (const scope of ["ZONE_GRADE", "CLUSTER_GRADE"] as const) {
+      const node = geography.levels[scope === "ZONE_GRADE" ? "ZONE" : "CLUSTER"];
+      const key = scope + ":" + node.nodeId + ":" + item.candidate.gradeId;
+      const group = geographicGroups.get(key) ?? { scope, candidate: item.candidate, levels: geography.levels, items: [] };
+      group.items.push(item);
+      geographicGroups.set(key, group);
+    }
+  }
+
+  for (const group of geographicGroups.values()) {
+    const first = group.candidate;
+    const { REGION, COUNTY, SUBCOUNTY, ZONE, CLUSTER } = group.levels;
+    const geographicNode = group.scope === "ZONE_GRADE" ? ZONE : CLUSTER;
+    const key = {
+      scope: group.scope,
+      geographyNodeId: geographicNode.nodeId,
+      geographyCode: geographicNode.code,
+      geographyName: geographicNode.name,
+      regionId: REGION.nodeId, regionName: REGION.name,
+      countyId: COUNTY.nodeId, countyName: COUNTY.name,
+      subcountyId: SUBCOUNTY.nodeId, subcountyName: SUBCOUNTY.name,
+      zoneId: ZONE.nodeId, zoneCode: ZONE.code, zoneName: ZONE.name,
+      clusterId: CLUSTER.nodeId, clusterCode: CLUSTER.code, clusterName: CLUSTER.name,
+      gradeId: first.gradeId, gradeCode: first.gradeCode, gradeLabel: first.gradeLabel
+    };
+    const complete = group.items.filter((item) => item.complete);
+    const rankEligible = group.items.filter((item) => item.rankEligible);
+    const totalSum = complete.reduce((sum, item) => sum + item.totalMilli, 0);
+    addAggregate(aggregates, key, "candidate_count", null, null, String(group.items.length));
+    addAggregate(aggregates, key, "complete_candidate_count", null, null, String(complete.length));
+    addAggregate(aggregates, key, "incomplete_candidate_count", null, null, String(group.items.length - complete.length));
+    addAggregate(aggregates, key, "rank_eligible_count", null, null, String(rankEligible.length));
+    addAggregate(aggregates, key, "total_mean", totalSum, complete.length, mean(totalSum, complete.length));
+  }
+
+  for (const group of unclassifiedGroups.values()) {
+    const first = group.candidate;
+    const key = {
+      scope: "GEOGRAPHY_UNCLASSIFIED_GRADE",
+      geographyStatus: group.status,
+      gradeId: first.gradeId, gradeCode: first.gradeCode, gradeLabel: first.gradeLabel
+    };
+    const complete = group.items.filter((item) => item.complete);
+    addAggregate(aggregates, key, "candidate_count", null, null, String(group.items.length));
+    addAggregate(aggregates, key, "complete_candidate_count", null, null, String(complete.length));
+    addAggregate(aggregates, key, "incomplete_candidate_count", null, null, String(group.items.length - complete.length));
   }
 
   const areaGroups = new Map<string, Array<{ area: ConsolidationAreaInput; candidate: ConsolidationCandidateInput }>>();

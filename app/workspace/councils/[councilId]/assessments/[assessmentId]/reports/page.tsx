@@ -79,6 +79,27 @@ export default async function CouncilConsolidationPage({
   const grades = run?.aggregates.filter((item) => item.groupingKey.scope === "GRADE") ?? [];
   const schoolGroups = run?.aggregates.filter((item) => item.groupingKey.scope === "SCHOOL_GRADE" && item.measureCode === "candidate_count") ?? [];
   const areaGroups = run?.aggregates.filter((item) => item.groupingKey.scope === "LEARNING_AREA" && item.measureCode === "learning_area_mean") ?? [];
+  const zoneGroups = run?.aggregates.filter((item) => item.groupingKey.scope === "ZONE_GRADE" && item.measureCode === "candidate_count") ?? [];
+  const clusterGroups = run?.aggregates.filter((item) => item.groupingKey.scope === "CLUSTER_GRADE" && item.measureCode === "candidate_count") ?? [];
+  const unclassifiedGroups = run?.aggregates.filter((item) => item.groupingKey.scope === "GEOGRAPHY_UNCLASSIFIED_GRADE" && item.measureCode === "candidate_count") ?? [];
+  const hasGeographyCoverageManifest = Array.isArray(manifest.participationGeographySnapshots);
+  const geographySources = hasGeographyCoverageManifest
+    ? manifest.participationGeographySnapshots as Array<Record<string, unknown>>
+    : [];
+  const geographySchoolCounts = geographySources.reduce<Record<string, number>>((counts, item) => {
+    const snapshot = item.geographySnapshot && typeof item.geographySnapshot === "object" && !Array.isArray(item.geographySnapshot)
+      ? item.geographySnapshot as Record<string, unknown> : null;
+    const status = snapshot && ["COMPLETE", "INCOMPLETE", "UNASSIGNED", "INVALID"].includes(String(snapshot.status))
+      ? String(snapshot.status) : "LEGACY_UNAVAILABLE";
+    counts[status] = (counts[status] ?? 0) + 1;
+    return counts;
+  }, {});
+  const geographyMeasure = (aggregates: CouncilReportAggregate[], item: CouncilReportAggregate, scope: string, code: string) =>
+    aggregates.find((aggregate) => aggregate.groupingKey.scope === scope &&
+      aggregate.groupingKey.geographyNodeId === item.groupingKey.geographyNodeId &&
+      aggregate.groupingKey.geographyStatus === item.groupingKey.geographyStatus &&
+      aggregate.groupingKey.gradeId === item.groupingKey.gradeId &&
+      aggregate.measureCode === code)?.value ?? "—";
 
   return (
     <main className="page-shell">
@@ -253,6 +274,60 @@ export default async function CouncilConsolidationPage({
               </tbody></table></div>
             </section>
           ) : null}
+
+          <section className="workspace-section workspace-section--spaced" aria-labelledby="geography-coverage-title">
+            <div className="section-heading"><h2 id="geography-coverage-title">Assessment-time geography coverage</h2><p>All accepted and active school participations</p></div>
+            <p className="form-help">Coverage uses the immutable geography captured when this assessment opened. Schools without a complete five-level snapshot are not assigned to a zone or cluster. Older assessments without a snapshot remain unclassified; current school geography is never substituted.</p>
+            {hasGeographyCoverageManifest ? (
+              <div className="table-scroll"><table><thead><tr><th scope="col">Snapshot status</th><th scope="col">Participating schools</th></tr></thead><tbody>
+                {["COMPLETE", "INCOMPLETE", "UNASSIGNED", "INVALID", "LEGACY_UNAVAILABLE"].map((status) => (
+                  <tr key={status}><th scope="row">{status.replaceAll("_", " ").toLowerCase()}</th><td>{(geographySchoolCounts[status] ?? 0).toLocaleString("en-KE")}</td></tr>
+                ))}
+                <tr><th scope="row">Total participations</th><td>{geographySources.length.toLocaleString("en-KE")}</td></tr>
+              </tbody></table></div>
+            ) : <p className="empty-state">This historical report snapshot contains no assessment-time geography manifest. Its schools cannot be assigned to historical zones or clusters.</p>}
+          </section>
+
+          <section className="workspace-section workspace-section--spaced" aria-labelledby="zone-summary-title">
+            <div className="section-heading"><h2 id="zone-summary-title">Zone results</h2><p>Grouped by assessment-time zone and grade</p></div>
+            {zoneGroups.length ? (
+              <div className="table-scroll"><table><thead><tr><th scope="col">Region</th><th scope="col">County</th><th scope="col">Subcounty</th><th scope="col">Zone</th><th scope="col">Grade</th><th scope="col">Candidates</th><th scope="col">Complete</th><th scope="col">Incomplete</th><th scope="col">Rank eligible</th><th scope="col">Mean total</th></tr></thead><tbody>
+                {zoneGroups.map((item, index) => <tr key={index}>
+                  <td>{String(item.groupingKey.regionName ?? "—")}</td><td>{String(item.groupingKey.countyName ?? "—")}</td><td>{String(item.groupingKey.subcountyName ?? "—")}</td>
+                  <th scope="row">{String(item.groupingKey.zoneName ?? item.groupingKey.zoneCode ?? "—")}</th><td>{String(item.groupingKey.gradeLabel ?? item.groupingKey.gradeCode ?? "—")}</td><td>{item.value ?? "—"}</td>
+                  <td>{geographyMeasure(run.aggregates, item, "ZONE_GRADE", "complete_candidate_count")}</td><td>{geographyMeasure(run.aggregates, item, "ZONE_GRADE", "incomplete_candidate_count")}</td>
+                  <td>{geographyMeasure(run.aggregates, item, "ZONE_GRADE", "rank_eligible_count")}</td><td>{geographyMeasure(run.aggregates, item, "ZONE_GRADE", "total_mean")}</td>
+                </tr>)}
+              </tbody></table></div>
+            ) : <p className="empty-state">No candidates with complete assessment-time geography are available for zone reporting.</p>}
+          </section>
+
+          <section className="workspace-section workspace-section--spaced" aria-labelledby="cluster-summary-title">
+            <div className="section-heading"><h2 id="cluster-summary-title">Cluster results</h2><p>Grouped by assessment-time cluster and grade</p></div>
+            {clusterGroups.length ? (
+              <div className="table-scroll"><table><thead><tr><th scope="col">County</th><th scope="col">Subcounty</th><th scope="col">Zone</th><th scope="col">Cluster</th><th scope="col">Grade</th><th scope="col">Candidates</th><th scope="col">Complete</th><th scope="col">Incomplete</th><th scope="col">Rank eligible</th><th scope="col">Mean total</th></tr></thead><tbody>
+                {clusterGroups.map((item, index) => <tr key={index}>
+                  <td>{String(item.groupingKey.countyName ?? "—")}</td><td>{String(item.groupingKey.subcountyName ?? "—")}</td><td>{String(item.groupingKey.zoneName ?? "—")}</td>
+                  <th scope="row">{String(item.groupingKey.clusterName ?? item.groupingKey.clusterCode ?? "—")}</th><td>{String(item.groupingKey.gradeLabel ?? item.groupingKey.gradeCode ?? "—")}</td><td>{item.value ?? "—"}</td>
+                  <td>{geographyMeasure(run.aggregates, item, "CLUSTER_GRADE", "complete_candidate_count")}</td><td>{geographyMeasure(run.aggregates, item, "CLUSTER_GRADE", "incomplete_candidate_count")}</td>
+                  <td>{geographyMeasure(run.aggregates, item, "CLUSTER_GRADE", "rank_eligible_count")}</td><td>{geographyMeasure(run.aggregates, item, "CLUSTER_GRADE", "total_mean")}</td>
+                </tr>)}
+              </tbody></table></div>
+            ) : <p className="empty-state">No candidates with complete assessment-time geography are available for cluster reporting.</p>}
+          </section>
+
+          <section className="workspace-section workspace-section--spaced" aria-labelledby="unclassified-geography-title">
+            <div className="section-heading"><h2 id="unclassified-geography-title">Unclassified candidate results</h2><p>Excluded from zone and cluster aggregates</p></div>
+            <p className="form-help">These accepted candidate records remain part of council-wide and school reporting. They are excluded only from geographic groupings, with the reason and grade shown here.</p>
+            {unclassifiedGroups.length ? (
+              <div className="table-scroll"><table><thead><tr><th scope="col">Geography status</th><th scope="col">Grade</th><th scope="col">Candidates</th><th scope="col">Complete</th><th scope="col">Incomplete</th></tr></thead><tbody>
+                {unclassifiedGroups.map((item, index) => <tr key={index}><th scope="row">{String(item.groupingKey.geographyStatus ?? "unknown").replaceAll("_", " ").toLowerCase()}</th>
+                  <td>{String(item.groupingKey.gradeLabel ?? item.groupingKey.gradeCode ?? "—")}</td><td>{item.value ?? "—"}</td>
+                  <td>{geographyMeasure(run.aggregates, item, "GEOGRAPHY_UNCLASSIFIED_GRADE", "complete_candidate_count")}</td>
+                  <td>{geographyMeasure(run.aggregates, item, "GEOGRAPHY_UNCLASSIFIED_GRADE", "incomplete_candidate_count")}</td></tr>)}
+              </tbody></table></div>
+            ) : <p className="empty-state">All accepted candidates have complete assessment-time geography.</p>}
+          </section>
 
           <section className="workspace-section workspace-section--spaced" aria-labelledby="grade-summary-title">
             <div className="section-heading"><h2 id="grade-summary-title">Grade summary</h2><p>Candidate and total measures</p></div>

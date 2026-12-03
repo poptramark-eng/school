@@ -120,3 +120,63 @@ test("preserves the assessment-time geography snapshot in each candidate result 
   });
   assert.deepEqual(result.rows[0].resultSnapshot.geographySnapshot, geographySnapshot);
 });
+
+
+function geography(status: string, suffix = "1") {
+  const regionId = "region-" + suffix;
+  const countyId = "county-" + suffix;
+  const subcountyId = "subcounty-" + suffix;
+  const zoneId = "zone-" + suffix;
+  const clusterId = "cluster-" + suffix;
+  return {
+    schemaVersion: 1,
+    status,
+    levels: {
+      REGION: { nodeId: regionId, code: "R" + suffix, name: "Region " + suffix, parentNodeId: null },
+      COUNTY: { nodeId: countyId, code: "C" + suffix, name: "County " + suffix, parentNodeId: regionId },
+      SUBCOUNTY: { nodeId: subcountyId, code: "S" + suffix, name: "Subcounty " + suffix, parentNodeId: countyId },
+      ZONE: { nodeId: zoneId, code: "Z" + suffix, name: "Zone " + suffix, parentNodeId: subcountyId },
+      CLUSTER: { nodeId: clusterId, code: "CL" + suffix, name: "Cluster " + suffix, parentNodeId: zoneId }
+    }
+  };
+}
+
+test("groups only complete assessment-time snapshots into zone and cluster aggregates", () => {
+  const result = buildConsolidationSnapshot({
+    candidates: [
+      candidate("a", "90", { geographySnapshot: geography("COMPLETE") }),
+      candidate("b", "70", { geographySnapshot: geography("COMPLETE") }),
+      candidate("c", "80", { geographySnapshot: geography("COMPLETE", "2") }),
+      candidate("d", "60", { geographySnapshot: geography("INCOMPLETE") })
+    ],
+    requiredSchoolCount: 4,
+    acceptedRequiredSchoolCount: 4
+  });
+  const zoneGroups = result.aggregates.filter((item) => item.groupingKey.scope === "ZONE_GRADE" && item.measureCode === "candidate_count");
+  const clusterGroups = result.aggregates.filter((item) => item.groupingKey.scope === "CLUSTER_GRADE" && item.measureCode === "candidate_count");
+  assert.equal(zoneGroups.length, 2);
+  assert.equal(clusterGroups.length, 2);
+  const firstZone = zoneGroups.find((item) => item.groupingKey.zoneId === "zone-1");
+  assert.equal(firstZone?.value, "2");
+  assert.equal(firstZone?.groupingKey.zoneName, "Zone 1");
+  assert.equal(result.aggregates.find((item) => item.groupingKey.scope === "ZONE_GRADE" && item.groupingKey.zoneId === "zone-1" && item.measureCode === "total_mean")?.value, "80.000");
+  const unclassified = result.aggregates.find((item) => item.groupingKey.scope === "GEOGRAPHY_UNCLASSIFIED_GRADE" && item.groupingKey.geographyStatus === "INCOMPLETE" && item.measureCode === "candidate_count");
+  assert.equal(unclassified?.value, "1");
+});
+
+test("keeps unassigned, invalid and legacy candidates visible instead of inferring current geography", () => {
+  const result = buildConsolidationSnapshot({
+    candidates: [
+      candidate("a", "90", { geographySnapshot: geography("UNASSIGNED") }),
+      candidate("b", "70", { geographySnapshot: geography("INVALID") }),
+      candidate("c", "80", { geographySnapshot: null }),
+      candidate("d", "60", { geographySnapshot: { schemaVersion: 1, status: "COMPLETE", levels: {} } })
+    ],
+    requiredSchoolCount: 4,
+    acceptedRequiredSchoolCount: 4
+  });
+  const groups = result.aggregates.filter((item) => item.groupingKey.scope === "GEOGRAPHY_UNCLASSIFIED_GRADE" && item.measureCode === "candidate_count");
+  assert.deepEqual(groups.map((item) => item.groupingKey.geographyStatus).sort(), ["INVALID", "LEGACY_UNAVAILABLE", "UNASSIGNED"].sort());
+  assert.equal(groups.find((item) => item.groupingKey.geographyStatus === "INVALID")?.value, "2");
+  assert.equal(result.aggregates.some((item) => item.groupingKey.scope === "ZONE_GRADE" || item.groupingKey.scope === "CLUSTER_GRADE"), false);
+});
