@@ -85,4 +85,28 @@ INSERT INTO school_enrolment(id,learner_id,school_id,starts_on,ends_on) VALUES
  ('13000000-0000-0000-0000-000000000001','80000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','2026-01-01','2026-12-01');
 SELECT pg_temp.expect_rejected($q$INSERT INTO school_enrolment(id,learner_id,school_id,starts_on,ends_on) VALUES ('13000000-0000-0000-0000-000000000002','80000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000002','2026-06-01','2027-01-01')$q$,'overlapping enrolment');
 
+
+-- Publication history permits only the narrow supersession transition.
+INSERT INTO report_run(id,assessment_id,report_definition_id,source_manifest,status,requested_by)
+VALUES ('f1000000-0000-0000-0000-000000000002','40000000-0000-0000-0000-000000000001','f0000000-0000-0000-0000-000000000001','{}','APPROVED',gen_random_uuid());
+INSERT INTO published_snapshot(id,report_run_id,snapshot_hash,population_count)
+VALUES ('f2000000-0000-0000-0000-000000000002','f1000000-0000-0000-0000-000000000002',repeat('b',64),0);
+INSERT INTO publication(id,published_snapshot_id,status,version,published_by,published_at)
+VALUES ('f4000000-0000-0000-0000-000000000001','f2000000-0000-0000-0000-000000000001','PUBLISHED',1,gen_random_uuid(),now());
+SELECT pg_temp.expect_rejected($q$UPDATE publication SET version=9 WHERE id='f4000000-0000-0000-0000-000000000001'$q$,'published publication content update');
+SELECT pg_temp.expect_rejected($q$DELETE FROM publication WHERE id='f4000000-0000-0000-0000-000000000001'$q$,'published publication delete');
+UPDATE publication SET status='SUPERSEDED'
+WHERE id='f4000000-0000-0000-0000-000000000001';
+INSERT INTO publication(id,published_snapshot_id,status,version,published_by,published_at,supersedes_publication_id)
+VALUES ('f4000000-0000-0000-0000-000000000002','f2000000-0000-0000-0000-000000000002','PUBLISHED',2,gen_random_uuid(),now(),'f4000000-0000-0000-0000-000000000001');
+
+INSERT INTO publication_approval(id,assessment_id,report_run_id,source_manifest_hash,approved_by,decision)
+VALUES ('f5000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','f1000000-0000-0000-0000-000000000002',repeat('b',64),gen_random_uuid(),'APPROVED');
+SELECT pg_temp.expect_rejected($q$UPDATE publication_approval SET reason='tampered' WHERE id='f5000000-0000-0000-0000-000000000001'$q$,'review decision update');
+SELECT pg_temp.expect_rejected($q$DELETE FROM publication_approval WHERE id='f5000000-0000-0000-0000-000000000001'$q$,'review decision delete');
+
+UPDATE report_run SET status='PUBLISHED' WHERE id='f1000000-0000-0000-0000-000000000002';
+SELECT pg_temp.expect_rejected($q$UPDATE report_run SET source_manifest='{"tampered":true}' WHERE id='f1000000-0000-0000-0000-000000000002'$q$,'published report manifest update');
+SELECT pg_temp.expect_rejected($q$INSERT INTO report_artifact(report_run_id,format,storage_key,sha256) VALUES ('f1000000-0000-0000-0000-000000000002','PDF','reports/test.pdf',repeat('c',64))$q$,'published report artifact insert');
+
 COMMIT;
