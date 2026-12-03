@@ -7,8 +7,9 @@ import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 
+import type { Prisma } from "@/generated/prisma/client";
+
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const CORRECTION_ELIGIBLE_ASSESSMENT_STATES = ["OPEN", "CLOSED_TO_SUBMISSIONS", "UNDER_REVIEW"] as const;
 
 async function authenticatedUserId(): Promise<string | null> {
   try {
@@ -20,7 +21,7 @@ async function authenticatedUserId(): Promise<string | null> {
   }
 }
 
-async function getCouncilActor(authUserId: string, councilId: string, tx: Parameters<Parameters<ReturnType<typeof createApplicationPrisma>["$transaction"]>[0]>[0]) {
+async function getCouncilActor(authUserId: string, councilId: string, tx: Prisma.TransactionClient) {
   const actor = await findAccessProfile(tx, authUserId);
   if (!actor || actor.status !== "ACTIVE") return null;
   const context = resolveAccessContext(toAccessUser(actor), { type: "COUNCIL", councilId });
@@ -113,11 +114,12 @@ export async function returnCouncilSubmission(formData: FormData): Promise<void>
         select: {
           id: true, status: true,
           currentRevision: { select: { id: true, status: true, revisionNumber: true } },
-          participation: { select: { assessment: { select: { status: true } } } }
+          participation: { select: { assessment: { select: { status: true, closesAt: true } } } }
         }
       });
       if (!submission || !["SUBMITTED", "VERIFIED"].includes(submission.status) || submission.currentRevision?.status !== "SUBMITTED") return "submission_unavailable" as const;
-      if (!CORRECTION_ELIGIBLE_ASSESSMENT_STATES.includes(submission.participation.assessment.status as typeof CORRECTION_ELIGIBLE_ASSESSMENT_STATES[number])) return "assessment_not_returnable" as const;
+      const now = new Date();
+      if (submission.participation.assessment.status !== "OPEN" || !submission.participation.assessment.closesAt || submission.participation.assessment.closesAt <= now) return "assessment_not_returnable" as const;
 
       const changed = await tx.assessmentSubmission.updateMany({
         where: { id: submission.id, status: submission.status, currentRevisionId: submission.currentRevision.id },
