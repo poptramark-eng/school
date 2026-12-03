@@ -55,7 +55,7 @@ export default async function SchoolWorkspacePage({
           <section className="page-heading">
             <p className="eyebrow">SCHOOL ADMINISTRATION</p>
             <h1>{result.school.name}</h1>
-            <p className="intro">Review configured assessments issued by your affiliated councils and record the school's participation decision.</p>
+            <p className="intro">Review configured assessments issued by your affiliated councils and record the school&apos;s participation decision.</p>
           </section>
           <section className="workspace-section" aria-label="School details">
             <div className="table-scroll"><table className="overview-table"><tbody>
