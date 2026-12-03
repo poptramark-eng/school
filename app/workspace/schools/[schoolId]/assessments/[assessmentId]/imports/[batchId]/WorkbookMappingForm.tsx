@@ -39,6 +39,7 @@ export function WorkbookMappingForm({ schoolId, assessmentId, batchId, sheets, g
         const value = mappings[String(sheet.index)];
         const grade = grades.find((item) => item.id === value?.gradeId);
         const header = sheet.rows.find((row) => row.rowNumber === value?.headerRow);
+        const previewRows = sheet.rows.filter((row) => row.rowNumber === value?.headerRow || row.rowNumber >= (value?.dataStartRow ?? 1)).slice(0, 8);
         const columns = [...new Set((header?.cells ?? []).map((cell) => cell.reference.toUpperCase()))].sort((a,b) => {
           const n=(v:string)=>[...v].reduce((x,c)=>x*26+c.charCodeAt(0)-64,0); return n(a)-n(b);
         });
