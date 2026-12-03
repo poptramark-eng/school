@@ -33,7 +33,6 @@ export function getAssessmentOpenBlocker(input: {
   const required = input.participants.filter((participant) => participant.requiredSubmission && participant.status !== "WITHDRAWN" && participant.status !== "DECLINED");
   if (!required.length) return "no_required_schools";
   if (required.some((participant) => !participant.affiliationActive || !participant.schoolActive)) return "inactive_affiliation";
-  if (required.some((participant) => participant.status === "DECLINED")) return "school_declined";
   if (required.some((participant) => participant.status !== "ACCEPTED" && participant.status !== "ACTIVE")) return "schools_pending";
 
   const coveredGrades = new Set<string>();
