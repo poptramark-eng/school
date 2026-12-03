@@ -5,6 +5,7 @@ import { signOut } from "@/app/actions/auth";
 import { addAssessmentLearningArea, addAssessmentSchools, configureAssessment, saveAssessmentWindow } from "@/app/actions/assessment-configuration";
 import { getCouncilAssessmentWorkspace } from "@/lib/assessments/server";
 import { openCouncilAssessment } from "@/app/actions/assessment-lifecycle";
+import { acceptCouncilSubmission, returnCouncilSubmission, verifyCouncilSubmission } from "@/app/actions/council-submissions";
 
 export const metadata: Metadata = { title: "Assessment configuration" };
 
@@ -35,6 +36,11 @@ const messages: Record<string, string> = {
   incomplete_grade_coverage: "Every selected assessment grade must be covered by an accepted participating school.",
   open_failed: "The assessment could not be opened. No success was recorded; check the application logs.",
   save_failed: "The change could not be saved. No success was recorded; check the application logs.",
+  submission_unavailable: "This submission or revision is no longer available for the requested review action.",
+  submission_not_verified: "Only a verified submission can be accepted.",
+  assessment_not_returnable: "A submission can be returned for correction only while the assessment is OPEN and before its closing time.",
+  invalid_return_reason: "Enter a return reason between 10 and 500 characters.",
+  review_failed: "The council review action could not be completed. No success was recorded; try again."
 };
 
 export default async function AssessmentConfigurationPage({
@@ -68,7 +74,7 @@ export default async function AssessmentConfigurationPage({
             </tbody></table></div>
           </section>
           {query.configured === "1" ? <p className="form-notice" role="status">Assessment configuration is complete. The assessment remains closed and has not been opened.</p> : null}
-          {query.opened === "1" ? <p className="form-notice" role="status">Assessment opened. The transition and readiness checks have been recorded in the council audit log.</p> : null}
+          {query.opened === "1" ? <p className="form-notice" role="status">Assessment opened. The transition and readiness checks have been recorded in the council audit log.</p> : null}\n          {query.review === "success" ? <p className="form-notice" role="status">Council submission review action saved and audited.</p> : null}
           {query.saved ? <p className="form-notice" role="status">{query.saved === "area" ? "Learning area saved." : query.saved === "window" ? "Assessment window saved." : query.saved === "unchanged" ? "No new school-grade selections were needed; existing selections remain unchanged." : "Participating school-grade selections saved."}</p> : null}
           {query.error && messages[query.error] ? <p className="form-alert" role="alert">{messages[query.error]}</p> : null}
           {result.assessment.status === "DRAFT" && result.canConfigure ? (
@@ -191,10 +197,51 @@ export default async function AssessmentConfigurationPage({
             </section>
             </>
           ) : result.assessment.status === "OPEN" ? (
-            <section className="workspace-message workspace-message--subtle"><h2>Assessment is open</h2><p>The assessment lifecycle status is OPEN. Learner selection, score entry and workbook submission are separate workflows and are not enabled by this increment.</p></section>
+            <section className="workspace-message workspace-message--subtle"><h2>Assessment is open</h2><p>The assessment lifecycle status is OPEN. Schools can select learners, enter draft results and submit completed revisions. Council review and acceptance are handled below.</p></section>
           ) : (
             <section className="workspace-message workspace-message--subtle"><h2>Configuration locked</h2><p>This assessment is {result.assessment.status.toLowerCase().replaceAll("_", " ")}. Configuration and opening actions are unavailable in this state.</p></section>
           )}
+          <section className="workspace-section workspace-section--spaced" aria-labelledby="submissions-title">
+            <div className="section-heading"><h2 id="submissions-title">School submissions</h2><p>Verification and acceptance</p></div>
+            {result.canReviewSubmissions ? (
+              <>
+                <p className="form-help">Verify each submitted revision first. Verification and final acceptance are separate decisions. Returning a submission is available only before the assessment closing time and opens a correction cycle for the school.</p>
+                <div className="table-scroll">
+                  <table>
+                    <thead><tr><th scope="col">School</th><th scope="col">Participation</th><th scope="col">Submission</th><th scope="col">Revision</th><th scope="col">Learners</th><th scope="col">Incomplete</th><th scope="col">Submitted</th><th scope="col">Council action</th></tr></thead>
+                    <tbody>{result.assessment.participations.map((item) => {
+                      const submission = item.submission;
+                      const canReturn = result.assessment.status === "OPEN" && !!result.assessment.closesAt && result.assessment.closesAt > new Date();
+                      return (
+                        <tr key={item.id}>
+                          <th scope="row">{item.schoolName}</th>
+                          <td>{item.status.toLowerCase()}</td>
+                          <td>{submission?.status.toLowerCase() ?? "not started"}</td>
+                          <td>{submission?.revisionNumber ?? "—"}</td>
+                          <td>{submission?.candidateCount ?? "—"}</td>
+                          <td>{submission?.incompleteCandidateCount ?? "—"}</td>
+                          <td>{submission?.submittedAt ? new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeZone: result.council.timezone }).format(submission.submittedAt) : "—"}</td>
+                          <td>
+                            {submission?.status === "SUBMITTED" && submission.revisionStatus === "SUBMITTED" ? (
+                              <div className="admin-form-wrap">
+                                <form action={verifyCouncilSubmission}><input type="hidden" name="councilId" value={councilId} /><input type="hidden" name="assessmentId" value={assessmentId} /><input type="hidden" name="submissionId" value={submission.id} /><button className="secondary-button" type="submit">Verify</button></form>
+                                {canReturn ? <form className="inline-admin-form" action={returnCouncilSubmission}><input type="hidden" name="councilId" value={councilId} /><input type="hidden" name="assessmentId" value={assessmentId} /><input type="hidden" name="submissionId" value={submission.id} /><label htmlFor={"return-" + submission.id}>Return reason</label><input id={"return-" + submission.id} name="reason" required minLength={10} maxLength={500} placeholder="Explain required correction" /><button className="secondary-button" type="submit">Return</button></form> : null}
+                              </div>
+                            ) : submission?.status === "VERIFIED" && submission.revisionStatus === "SUBMITTED" ? (
+                              <div className="admin-form-wrap">
+                                <form action={acceptCouncilSubmission}><input type="hidden" name="councilId" value={councilId} /><input type="hidden" name="assessmentId" value={assessmentId} /><input type="hidden" name="submissionId" value={submission.id} /><button className="primary-button" type="submit">Accept submission</button></form>
+                                {canReturn ? <form className="inline-admin-form" action={returnCouncilSubmission}><input type="hidden" name="councilId" value={councilId} /><input type="hidden" name="assessmentId" value={assessmentId} /><input type="hidden" name="submissionId" value={submission.id} /><label htmlFor={"return-" + submission.id}>Return reason</label><input id={"return-" + submission.id} name="reason" required minLength={10} maxLength={500} placeholder="Explain required correction" /><button className="secondary-button" type="submit">Return</button></form> : null}
+                              </div>
+                            ) : <span className="status-text">{submission ? "No action available" : "Awaiting school submission"}</span>}
+                          </td>
+                        </tr>
+                      );
+                    })}</tbody>
+                  </table>
+                </div>
+              </>
+            ) : <p className="empty-state">You can view the assessment but do not have permission to verify or accept school submissions.</p>}
+          </section>
           <footer className="page-footer"><span>Softflix Assessment Platform</span><Link href={`/workspace/councils/${councilId}`}>Back to council workspace</Link></footer>
         </>
       )}
