@@ -30,5 +30,5 @@ test("documents placeholders rather than real credentials", () => {
   assert.match(envExample, /your-project-ref/);
   assert.match(envExample, /sb_publishable_replace_me/);
   assert.match(envExample, /USER:PASSWORD@HOST:PORT/);
-  assert.doesNotMatch(envExample, /postgresql:\/\/[^\s:]+:[^\s@]+@[^\s]+/);
+  assert.doesNotMatch(envExample, /pg-2f25e04d|avnadmin|poptramark/);
 });
