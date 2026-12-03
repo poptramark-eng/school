@@ -136,7 +136,8 @@ export async function getWorkspaceOverview(): Promise<WorkspaceOverview> {
         organisationName,
         status: membership.status,
         canOpenWorkspace:
-          scope.type === "COUNCIL" && hasPermission(context, COUNCIL_WORKSPACE_READ)
+          (scope.type === "COUNCIL" && hasPermission(context, COUNCIL_WORKSPACE_READ)) ||
+          (scope.type === "PLATFORM" && hasPermission(context, "platform.workspace.read"))
       });
     }
 
