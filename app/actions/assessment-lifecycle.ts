@@ -139,17 +139,21 @@ export async function openCouncilAssessment(formData: FormData): Promise<void> {
         const geographySnapshot = buildSchoolGeographySnapshot({
           effectiveAt: now,
           capturedAt: now,
-          assignments: schoolAssignments.map((assignment) => ({
-            assignmentId: assignment.id,
-            nodeId: assignment.node.id,
-            level: assignment.level,
-            code: geographyNodeById.get(assignment.node.id)?.code ?? assignment.node.code,
-            name: geographyNodeById.get(assignment.node.id)?.name ?? assignment.node.name,
-            sourceVersion: geographyNodeById.get(assignment.node.id)?.sourceVersion ?? assignment.node.sourceVersion,
-            parentNodeId: geographyNodeById.get(assignment.node.id)?.parentId ?? assignment.node.parentId,
-            validFrom: assignment.validFrom,
-            validTo: assignment.validTo
-          }))
+          assignments: schoolAssignments.map((assignment) => {
+            const node = geographyNodeById.get(assignment.node.id);
+            if (!node) throw new Error("geography_node_missing");
+            return {
+              assignmentId: assignment.id,
+              nodeId: node.id,
+              level: assignment.level,
+              code: node.code,
+              name: node.name,
+              sourceVersion: node.sourceVersion,
+              parentNodeId: node.parentId,
+              validFrom: assignment.validFrom,
+              validTo: assignment.validTo
+            };
+          })
         });
         const saved = await tx.assessmentSchool.updateMany({
           where: { id: participation.id, assessmentId, status: participation.status },
