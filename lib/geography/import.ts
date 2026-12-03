@@ -12,6 +12,7 @@ const MAX_IMPORT_ROWS = 5000;
 export type GeographyImportRow = {
   rowNumber: number;
   schoolCode: string;
+  schoolCodeRaw: string;
   schoolName: string;
   sourceVersion: string;
   validFrom: string;
@@ -130,7 +131,8 @@ export function parseGeographyCsv(input: string): GeographyCsvParseResult {
       issues.push({ rowNumber, code: "COLUMN_COUNT", message: "This row has " + cells.length + " columns; the header has " + headers.length + "." });
       continue;
     }
-    const schoolCode = normalizeCode(value(cells, "school_code"));
+    const schoolCodeRaw = value(cells, "school_code");
+    const schoolCode = normalizeCode(schoolCodeRaw);
     const schoolName = normalizeName(value(cells, "school_name"));
     const sourceVersion = normalizeName(value(cells, "source_version"));
     const validFrom = parseDate(value(cells, "valid_from"));
@@ -157,7 +159,7 @@ export function parseGeographyCsv(input: string): GeographyCsvParseResult {
     }
 
     if (schoolCode && sourceVersion && validFrom) {
-      rows.push({ rowNumber, schoolCode, schoolName, sourceVersion, validFrom, validTo, levels });
+      rows.push({ rowNumber, schoolCode, schoolCodeRaw, schoolName, sourceVersion, validFrom, validTo, levels });
     }
   }
 
