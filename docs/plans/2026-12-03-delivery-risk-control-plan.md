@@ -550,3 +550,38 @@ The published TOTAL value exactly repeats the Public mean. The workbook-derived 
 8. Obtain authoritative grade-specific learning-area and rubric definitions, effective dates and assessment identifiers.
 
 **Status:** Grade 9 master ↔ cluster rollup candidate identity and population counts reconcile exactly (1,402), with two mark-level differences. Grade 9 master ↔ published aggregate report has a material overall-total mean discrepancy. School-tab provenance is not yet fully reconciled. Grade 6 remains a separate five-area/500-point workflow. No domain schema or migrations have been created.
+
+## 13. Phase 1 — final-report internal population reconciliation — 2026-12-03
+
+A page-level audit of the 41-page combined Grade 6 and Grade 9 final report identified an additional internal population inconsistency. This is separate from the previously recorded overall-mean calculation discrepancy.
+
+### 13.1 Three different Grade 9 population totals appear in one report
+
+- Page 24's overall table reports 1,402 candidates: 1,327 public and 75 private. Its five cluster counts (191, 298, 402, 340 and 171) also sum to 1,402.
+- Page 41's category table reports 1,301 public and 105 private, which sum to 1,406.
+- Page 41's cluster performance-level table reports five cluster counts (164, 278, 385, 203 and 375), which sum to 1,405. Its performance-level counts (48, 572, 718 and 67) also sum to 1,405.
+- Page 41's cluster counts differ from the page 24 cluster counts for every cluster. The public/private split also differs materially between the two pages.
+- The three reported totals are therefore not mutually consistent: 1,402, 1,405 and 1,406. The report title and assessment period are the same, but the evidence does not establish whether page 41 is stale, uses a different inclusion rule, or reflects a separate processing snapshot. Do not silently select one population as authoritative.
+
+### 13.2 Grade 9 aggregate figures remain unresolved
+
+- The 1,402-record ALL COMBINED NEW population and page 24 cluster totals reconcile by count and candidate identity, subject to two mark-level differences already recorded.
+- Recalculation of the 1,402 candidate totals gives a mean of 364.96/900. Page 24 reports 345.96 for TOTAL, exactly repeating the public mean. This is still a likely output defect, not an approved policy conclusion.
+- Because page 41's population differs, its rubric distribution and pass-rate figures must not be joined to the 1,402-record master without a source/version explanation.
+
+### 13.3 Evidence inventory and curriculum reference
+
+- A recursive Library inventory filtered to spreadsheets returned two original Excel workbooks: CHEBUYUSI MUSLIM 6.xlsx and COMBINED RESULT 2026.xlsx. It also returned a generated curriculum source-review CSV, whose entries remain marked REVIEW_REQUIRED; it is not an authoritative council rulebook.
+- KICD's official catalogue separates Grade 6 under Upper Primary and Grade 9 under Junior School. The council report's five Grade 6 and nine Grade 9 result columns are assessment/report groupings; they must be mapped explicitly to the applicable curriculum designs and council assessment configuration rather than treated as a complete curriculum catalogue.
+- Official reference pages: [KICD Upper Primary Designs](https://kicd.ac.ke/cbc-materials/curriculum-designs/upper-primary-designs/) and [KICD Junior School Designs](https://kicd.ac.ke/cbc-materials/curriculum-designs/junior-school-designs/).
+
+### 13.4 Phase 1 follow-up
+
+1. Ask the council to identify the approved report population and explain the page 24/page 41 differences (1,402 vs 1,405 vs 1,406), including any late additions, exclusions, duplicate handling or category reclassification.
+2. Identify the exact source workbook/version and extraction date used to produce page 41.
+3. Confirm whether page 41's rubric/pass distribution uses the same candidate population and assessment version as page 24.
+4. Continue Grade 9 school-tab provenance work, the 42-candidate source gap and the two mark-level differences.
+5. Complete Grade 6 score-level reconciliation and resolve the incomplete source row.
+6. Obtain the council-approved grade-specific learning-area mapping, grading rules, missing-mark treatment, rank population and report sign-off/version evidence.
+
+**Status:** The page 24 Grade 9 master/cluster reconciliation remains a valid scoped finding, but it does not reconcile the whole published report. The report itself contains a second population inconsistency on page 41. Phase 1 remains open; no domain schema or migrations have been created.
