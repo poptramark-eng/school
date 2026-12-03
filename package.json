@@ -67,5 +67,6 @@
     "effect": "3.22.1",
     "fflate": "0.7.5",
     "ws": "8.23.0"
-  }
+  },
+  "description": "Council assessment intake, validation, consolidation and reporting application."
 }
