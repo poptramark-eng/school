@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseCouncilAdminProvisionInput } from "../lib/admin/validation.ts";
+import { parseCouncilAdminProvisionInput, parseSchoolAdminProvisionInput } from "../lib/admin/validation.ts";
 
 const valid = {
   authUserId: "550e8400-e29b-41d4-a716-446655440000",
@@ -25,7 +25,6 @@ test("normalises name and email", () => {
   assert.equal(parsed?.email, "jane@example.org");
 });
 
-import { parseSchoolAdminProvisionInput } from "../lib/admin/validation.ts";
 
 const validSchool = {
   authUserId: "550e8400-e29b-41d4-a716-446655440000",
