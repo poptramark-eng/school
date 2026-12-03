@@ -74,7 +74,8 @@ export default async function SchoolAssessmentPage({
             </tbody></table></div>
           </section>
           {query.candidate === "success" ? <p className="form-notice" role="status">Learner selected for this assessment. The selection has been recorded in the audit log.</p> : null}
-          {query.candidate === "already_selected" ? <p className="form-notice" role="status">This learner is already selected for this assessment.</p> : null}\n          {query.candidate && query.candidate !== "success" && query.candidate !== "already_selected" && errors[query.candidate] ? <p className="form-alert" role="alert">{errors[query.candidate]}</p> : null}
+          {query.candidate === "already_selected" ? <p className="form-notice" role="status">This learner is already selected for this assessment.</p> : null}
+          {query.candidate && query.candidate !== "success" && query.candidate !== "already_selected" && errors[query.candidate] ? <p className="form-alert" role="alert">{errors[query.candidate]}</p> : null}
           {query.result === "success" ? <p className="form-notice" role="status">Draft result saved and audited. The school submission has not been submitted.</p> : null}
           {query.error && errors[query.error] ? <p className="form-alert" role="alert">{errors[query.error]}</p> : null}
 
