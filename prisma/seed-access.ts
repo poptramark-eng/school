@@ -8,50 +8,50 @@ if (!connectionString) {
 }
 
 const prisma = new PrismaClient({
-  adapter: new PrismaPg({
-    connectionString,
-    connectionTimeoutMillis: 8_000,
-    query_timeout: 12_000
-  })
+  adapter: new PrismaPg({ connectionString, connectionTimeoutMillis: 8_000, query_timeout: 12_000 })
 });
 
+const permissions = [
+  { code: "council.workspace.read", description: "View the council administration overview and its assessment summary." },
+  { code: "council.assessments.create", description: "Create draft assessments within the assigned council." },
+  { code: "platform.workspace.read", description: "View the platform administration workspace." },
+  { code: "platform.users.provision", description: "Provision application profiles and council administrator memberships." }
+] as const;
+
+const roles = [
+  { code: "COUNCIL_ADMIN", name: "Council Administrator", description: "Can view the council workspace and create draft assessments.", permissionCodes: ["council.workspace.read", "council.assessments.create"] },
+  { code: "PLATFORM_ADMIN", name: "Platform Administrator", description: "Can access platform administration and provision council administrator memberships.", permissionCodes: ["platform.workspace.read", "platform.users.provision"] }
+] as const;
+
 try {
-  const permission = await prisma.permission.upsert({
-    where: { code: "council.workspace.read" },
-    create: {
-      code: "council.workspace.read",
-      description: "View the council administration overview and its assessment summary."
-    },
-    update: {
-      description: "View the council administration overview and its assessment summary."
+  const permissionIds = new Map<string, string>();
+  for (const item of permissions) {
+    const saved = await prisma.permission.upsert({
+      where: { code: item.code },
+      create: item,
+      update: { description: item.description }
+    });
+    permissionIds.set(item.code, saved.id);
+  }
+
+  for (const item of roles) {
+    const role = await prisma.role.upsert({
+      where: { code: item.code },
+      create: { code: item.code, name: item.name, description: item.description },
+      update: { name: item.name, description: item.description }
+    });
+    for (const code of item.permissionCodes) {
+      const permissionId = permissionIds.get(code);
+      if (!permissionId) throw new Error("Missing permission reference: " + code);
+      await prisma.rolePermission.upsert({
+        where: { roleId_permissionId: { roleId: role.id, permissionId } },
+        create: { roleId: role.id, permissionId },
+        update: {}
+      });
     }
-  });
+  }
 
-  const role = await prisma.role.upsert({
-    where: { code: "COUNCIL_ADMIN" },
-    create: {
-      code: "COUNCIL_ADMIN",
-      name: "Council Administrator",
-      description: "Can access the council workspace overview. Additional management permissions are assigned as those workflows are delivered."
-    },
-    update: {
-      name: "Council Administrator",
-      description: "Can access the council workspace overview. Additional management permissions are assigned as those workflows are delivered."
-    }
-  });
-
-  await prisma.rolePermission.upsert({
-    where: {
-      roleId_permissionId: {
-        roleId: role.id,
-        permissionId: permission.id
-      }
-    },
-    create: { roleId: role.id, permissionId: permission.id },
-    update: {}
-  });
-
-  process.stdout.write("Access-control reference data is ready: COUNCIL_ADMIN -> council.workspace.read\n");
+  process.stdout.write("Access reference data ready: COUNCIL_ADMIN and PLATFORM_ADMIN roles.\n");
 } finally {
   await prisma.$disconnect();
 }
