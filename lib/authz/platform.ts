@@ -107,6 +107,7 @@ export type PlatformGeographyWorkspace =
       schoolCount: number;
       fullyAssignedSchoolCount: number;
       partiallyAssignedSchoolCount: number;
+      invalidAssignedSchoolCount: number;
       unassignedSchoolCount: number;
       nodesByLevel: Record<string, number>;
       schools: Array<{
@@ -144,7 +145,7 @@ export async function getPlatformGeographyWorkspace(): Promise<PlatformGeography
           validFrom: { lte: now },
           OR: [{ validTo: null }, { validTo: { gt: now } }]
         },
-        select: { schoolId: true, level: true }
+        select: { schoolId: true, level: true, geographyNodeId: true, node: { select: { parentId: true } } }
       }),
       prisma.geographyNode.groupBy({ by: ["level"], _count: { _all: true } }),
       prisma.school.findMany({
@@ -161,22 +162,35 @@ export async function getPlatformGeographyWorkspace(): Promise<PlatformGeography
       })
     ]);
 
-    const levelsBySchool = new Map<string, Set<string>>();
+    const assignmentsBySchool = new Map<string, Map<string, { nodeId: string; parentId: string | null }>>();
     for (const assignment of activeAssignments) {
-      const levels = levelsBySchool.get(assignment.schoolId) ?? new Set<string>();
-      levels.add(assignment.level);
-      levelsBySchool.set(assignment.schoolId, levels);
+      const levels = assignmentsBySchool.get(assignment.schoolId) ?? new Map();
+      levels.set(assignment.level, { nodeId: assignment.geographyNodeId, parentId: assignment.node.parentId });
+      assignmentsBySchool.set(assignment.schoolId, levels);
     }
     let fullyAssignedSchoolCount = 0;
     let partiallyAssignedSchoolCount = 0;
-    let unassignedSchoolCount = 0;
-    for (const schoolId of new Set(activeAssignments.map((assignment) => assignment.schoolId))) {
-      const count = levelsBySchool.get(schoolId)?.size ?? 0;
-      if (count === 5) fullyAssignedSchoolCount += 1;
-      else if (count > 0) partiallyAssignedSchoolCount += 1;
+    let invalidAssignedSchoolCount = 0;
+    for (const levels of assignmentsBySchool.values()) {
+      if (levels.size < 5) {
+        partiallyAssignedSchoolCount += 1;
+        continue;
+      }
+      const region = levels.get("REGION");
+      const county = levels.get("COUNTY");
+      const subcounty = levels.get("SUBCOUNTY");
+      const zone = levels.get("ZONE");
+      const cluster = levels.get("CLUSTER");
+      const valid = region?.parentId === null &&
+        county?.parentId === region?.nodeId &&
+        subcounty?.parentId === county?.nodeId &&
+        zone?.parentId === subcounty?.nodeId &&
+        cluster?.parentId === zone?.nodeId;
+      if (valid) fullyAssignedSchoolCount += 1;
+      else invalidAssignedSchoolCount += 1;
     }
-    const assignedSchoolCount = new Set(activeAssignments.map((assignment) => assignment.schoolId)).size;
-    unassignedSchoolCount = Math.max(0, schoolCount - assignedSchoolCount);
+    const assignedSchoolCount = assignmentsBySchool.size;
+    const unassignedSchoolCount = Math.max(0, schoolCount - assignedSchoolCount);
 
     const nodesByLevel: Record<string, number> = { REGION: 0, COUNTY: 0, SUBCOUNTY: 0, ZONE: 0, CLUSTER: 0 };
     for (const item of nodeCounts) nodesByLevel[item.level] = item._count._all;
@@ -187,6 +201,7 @@ export async function getPlatformGeographyWorkspace(): Promise<PlatformGeography
       schoolCount,
       fullyAssignedSchoolCount,
       partiallyAssignedSchoolCount,
+      invalidAssignedSchoolCount,
       unassignedSchoolCount,
       nodesByLevel,
       schools: schools.map((school) => {
