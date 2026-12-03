@@ -156,6 +156,7 @@ export async function importSchoolGeography(
       let nodesCreated = 0;
       for (const level of GEOGRAPHY_LEVELS) {
         const levelDefinitions = [...definitions.entries()].filter(([, definition]) => definition.level === level);
+        const missing: Array<{ level: GeographyLevel; code: string; name: string; parentId: string | null; sourceVersion: string }> = [];
         for (const [key, definition] of levelDefinitions) {
           const expectedParentId = definition.parentKey ? nodeByKey.get(definition.parentKey)?.id ?? null : null;
           const existing = nodeByKey.get(key);
@@ -174,21 +175,25 @@ export async function importSchoolGeography(
             }]);
           }
           if (!existing) {
-            const parentId = definition.parentKey ? nodeByKey.get(definition.parentKey)?.id : null;
-            if (definition.parentKey && !parentId) {
+            if (definition.parentKey && !expectedParentId) {
               throw new GeographyImportFailure([{
                 rowNumber: definition.rowNumber,
                 code: "GEOGRAPHY_PARENT_MISSING",
                 message: "The parent geography node could not be resolved for code " + definition.code + "."
               }]);
             }
-            const created = await tx.geographyNode.create({
-              data: { level, code: definition.code, name: definition.name, parentId: parentId ?? null, sourceVersion },
-              select: { id: true, level: true, code: true, name: true, parentId: true, sourceVersion: true }
-            });
-            nodeByKey.set(key, created);
-            nodesCreated += 1;
+            missing.push({ level, code: definition.code, name: definition.name, parentId: expectedParentId, sourceVersion });
           }
+        }
+        if (missing.length) {
+          await tx.geographyNode.createMany({ data: missing });
+          const createdNodes = await tx.geographyNode.findMany({
+            where: { sourceVersion, level, code: { in: missing.map((item) => item.code) } },
+            select: { id: true, level: true, code: true, name: true, parentId: true, sourceVersion: true }
+          });
+          for (const node of createdNodes) nodeByKey.set(nodeKey(node.level, node.code), node);
+          if (createdNodes.length !== missing.length) throw new Error("Not all geography nodes could be resolved after insertion.");
+          nodesCreated += createdNodes.length;
         }
       }
 
