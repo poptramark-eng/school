@@ -17,20 +17,20 @@ export async function respondToAssessmentInvitation(formData: FormData): Promise
     redirect("/workspace?error=invalid_invitation_response");
   }
 
-  let authUser;
+  let authUserId: string | null = null;
   try {
     const supabase = await createSupabaseServerClient();
     const result = await supabase.auth.getUser();
-    if (result.error || !result.data.user) redirect("/login");
-    authUser = result.data.user;
+    if (!result.error && result.data.user) authUserId = result.data.user.id;
   } catch {
-    redirect("/workspace?error=invitation_response_failed");
+    authUserId = null;
   }
+  if (!authUserId) redirect("/login");
 
   const prisma = createApplicationPrisma();
   try {
     const outcome = await prisma.$transaction(async (tx) => {
-      const actor = await findAccessProfile(tx, authUser.id);
+      const actor = await findAccessProfile(tx, authUserId);
       if (!actor || actor.status !== "ACTIVE") return "forbidden" as const;
       const context = resolveAccessContext(toAccessUser(actor), { type: "SCHOOL", schoolId });
       if (!context || !hasPermission(context, "school.assessments.respond")) return "forbidden" as const;
