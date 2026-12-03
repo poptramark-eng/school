@@ -1,0 +1,321 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createApplicationPrisma } from "@/lib/db/prisma";
+import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
+import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
+import { buildConsolidationSnapshot, type ConsolidationCandidateInput, type ConsolidationMarkState } from "@/lib/assessments/consolidation";
+import type { Prisma } from "@/generated/prisma/client";
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function stableValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(stableValue);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value as Record<string, unknown>)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([key, child]) => [key, stableValue(child)]));
+  }
+  return value;
+}
+
+function stableJson(value: unknown): string {
+  return JSON.stringify(stableValue(value));
+}
+
+async function sha256(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+export async function createCouncilConsolidationPreview(formData: FormData): Promise<void> {
+  const councilId = String(formData.get("councilId") ?? "");
+  const assessmentId = String(formData.get("assessmentId") ?? "");
+  if (![councilId, assessmentId].every((value) => UUID_PATTERN.test(value))) redirect("/workspace");
+
+  let authUserId: string | null = null;
+  try {
+    const supabase = await createSupabaseServerClient();
+    const result = await supabase.auth.getUser();
+    if (!result.error && result.data.user) authUserId = result.data.user.id;
+  } catch {
+    authUserId = null;
+  }
+  if (!authUserId) redirect("/login");
+
+  const prisma = createApplicationPrisma();
+  try {
+    const outcome = await prisma.$transaction(async (tx) => {
+      const actor = await findAccessProfile(tx, authUserId);
+      if (!actor || actor.status !== "ACTIVE") return { error: "forbidden" } as const;
+      const context = resolveAccessContext(toAccessUser(actor), { type: "COUNCIL", councilId });
+      if (!context || !hasPermission(context, "council.reports.consolidate")) return { error: "forbidden" } as const;
+
+      const assessment = await tx.assessment.findFirst({
+        where: { id: assessmentId, councilId, status: "CLOSED_TO_SUBMISSIONS", council: { status: "ACTIVE" } },
+        select: {
+          id: true, title: true, periodLabel: true, status: true,
+          grades: {
+            where: { status: "ACTIVE" }, orderBy: { gradeCode: "asc" },
+            select: { id: true, gradeCode: true, gradeLabel: true, areas: { where: { status: "ACTIVE" }, orderBy: { displayOrder: "asc" }, select: { id: true, code: true, name: true, required: true, maxMark: true } } }
+          },
+          participations: {
+            select: {
+              id: true, status: true, requiredSubmission: true,
+              councilSchool: { select: { schoolId: true, school: { select: { name: true } } } },
+              submission: {
+                select: {
+                  id: true, status: true,
+                  currentRevision: {
+                    select: {
+                      id: true, revisionNumber: true, status: true, submittedAt: true,
+                      candidateResults: {
+                        orderBy: { assessmentCandidateId: "asc" },
+                        select: {
+                          candidate: {
+                            select: {
+                              id: true, assessmentGradeId: true, learnerNameSnapshot: true, schoolNameSnapshot: true, candidateNumber: true,
+                              grade: { select: { id: true, gradeCode: true, gradeLabel: true, areas: { where: { status: "ACTIVE" }, orderBy: { displayOrder: "asc" }, select: { id: true, code: true, name: true, required: true, maxMark: true } } } }
+                            }
+                          },
+                          learningAreaResults: { select: { assessmentLearningAreaId: true, markState: true, numericMark: true } }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      });
+      if (!assessment) return { error: "assessment_not_closed" } as const;
+
+      const acceptedParticipations = assessment.participations.filter((participation) =>
+        participation.submission?.status === "ACCEPTED" && participation.submission.currentRevision?.status === "SUBMITTED"
+      );
+      if (!acceptedParticipations.length) return { error: "no_accepted_submissions" } as const;
+
+      const requiredParticipations = assessment.participations.filter((participation) => participation.requiredSubmission);
+      const acceptedRequiredSchoolCount = requiredParticipations.filter((participation) =>
+        participation.submission?.status === "ACCEPTED" && participation.submission.currentRevision?.status === "SUBMITTED"
+      ).length;
+
+      const candidateInputs: ConsolidationCandidateInput[] = [];
+      const sourceRevisions: Array<{ participationId: string; schoolId: string; schoolName: string; submissionId: string; revisionId: string; revisionNumber: number; submittedAt: string | null }> = [];
+      for (const participation of acceptedParticipations) {
+        const submission = participation.submission;
+        const revision = submission?.currentRevision;
+        if (!submission || !revision) continue;
+        sourceRevisions.push({
+          participationId: participation.id,
+          schoolId: participation.councilSchool.schoolId,
+          schoolName: participation.councilSchool.school.name,
+          submissionId: submission.id,
+          revisionId: revision.id,
+          revisionNumber: revision.revisionNumber,
+          submittedAt: revision.submittedAt?.toISOString() ?? null
+        });
+        for (const result of revision.candidateResults) {
+          const candidate = result.candidate;
+          candidateInputs.push({
+            id: candidate.id,
+            gradeId: candidate.grade.id,
+            gradeCode: candidate.grade.gradeCode,
+            gradeLabel: candidate.grade.gradeLabel,
+            schoolId: participation.councilSchool.schoolId,
+            schoolName: candidate.schoolNameSnapshot || participation.councilSchool.school.name,
+            learnerName: candidate.learnerNameSnapshot,
+            candidateNumber: candidate.candidateNumber,
+            areas: candidate.grade.areas.map((area) => {
+              const saved = result.learningAreaResults.find((item) => item.assessmentLearningAreaId === area.id);
+              return {
+                id: area.id,
+                code: area.code,
+                name: area.name,
+                required: area.required,
+                maxMark: area.maxMark.toString(),
+                markState: (saved?.markState ?? "MISSING") as ConsolidationMarkState,
+                numericMark: saved?.numericMark?.toString() ?? null
+              };
+            })
+          });
+        }
+      }
+      if (!candidateInputs.length) return { error: "no_accepted_candidates" } as const;
+      const candidateIds = candidateInputs.map((candidate) => candidate.id);
+      if (new Set(candidateIds).size !== candidateIds.length) return { error: "duplicate_candidates" } as const;
+
+      const reportType = "COUNCIL_CONSOLIDATION";
+      const reportRules = {
+        code: "SOFTFLIX_COUNCIL_CONSOLIDATION_V1",
+        population: "CURRENT_ACCEPTED_SUBMISSION_REVISIONS",
+        totals: "SUM_RECORDED_MARKS_FOR_COMPLETE_CANDIDATES",
+        completeness: "ALL_REQUIRED_AREAS_RECORDED_EXEMPT_OR_NOT_ASSESSED",
+        areaMean: "RECORDED_MARKS_ONLY",
+        rankPopulation: "ALL_REQUIRED_AREAS_RECORDED",
+        rankingScope: "COUNCIL_GRADE",
+        tieMethod: "STANDARD_COMPETITION",
+        incompleteTotals: "NULL_WITH_SEPARATE_PARTIAL_RECORDED_TOTAL",
+        publication: "NOT_CREATED_BY_PREVIEW"
+      };
+      let reportDefinition = await tx.reportDefinition.findFirst({
+        where: { assessmentId, reportType },
+        orderBy: { version: "desc" },
+        select: { id: true, version: true, ruleDefinition: true, templateVersion: true }
+      });
+      if (!reportDefinition) {
+        reportDefinition = await tx.reportDefinition.create({
+          data: { assessmentId, reportType, version: 1, ruleDefinition: reportRules, templateVersion: "TABLES_V1" },
+          select: { id: true, version: true, ruleDefinition: true, templateVersion: true }
+        });
+      }
+      if ((reportDefinition.ruleDefinition as { code?: unknown } | null)?.code !== reportRules.code) return { error: "report_definition_conflict" } as const;
+
+      const calculationVersions: Array<{ gradeId: string; version: number }> = [];
+      for (const grade of assessment.grades) {
+        let calculation = await tx.calculationVersion.findFirst({
+          where: { assessmentGradeId: grade.id },
+          orderBy: { version: "desc" },
+          select: { id: true, version: true, ruleDefinition: true }
+        });
+        if (!calculation) {
+          calculation = await tx.calculationVersion.create({
+            data: {
+              assessmentGradeId: grade.id,
+              version: 1,
+              ruleDefinition: {
+                code: "SOFTFLIX_RECORDED_SUM_V1",
+                completeness: "REQUIRED_RECORDED_EXEMPT_NOT_ASSESSED",
+                partialTotal: "DISPLAY_ONLY",
+                precision: 3
+              }
+            },
+            select: { id: true, version: true, ruleDefinition: true }
+          });
+        }
+        if ((calculation.ruleDefinition as { code?: unknown } | null)?.code !== "SOFTFLIX_RECORDED_SUM_V1") return { error: "calculation_definition_conflict" } as const;
+        calculationVersions.push({ gradeId: grade.id, version: calculation.version });
+      }
+
+      let rankingDefinition = await tx.rankingDefinition.findFirst({
+        where: { assessmentId, scope: "COUNCIL_GRADE" },
+        orderBy: { version: "desc" },
+        select: { id: true, version: true, tieMethod: true, ruleDefinition: true }
+      });
+      if (!rankingDefinition) {
+        rankingDefinition = await tx.rankingDefinition.create({
+          data: {
+            assessmentId, version: 1, scope: "COUNCIL_GRADE", tieMethod: "STANDARD_COMPETITION",
+            ruleDefinition: { code: "SOFTFLIX_COMPLETE_RECORDED_CANDIDATES_V1", groupBy: "GRADE", orderBy: "TOTAL_DESC" }
+          },
+          select: { id: true, version: true, tieMethod: true, ruleDefinition: true }
+        });
+      }
+      if (rankingDefinition.tieMethod !== "STANDARD_COMPETITION" ||
+          (rankingDefinition.ruleDefinition as { code?: unknown } | null)?.code !== "SOFTFLIX_COMPLETE_RECORDED_CANDIDATES_V1") {
+        return { error: "ranking_definition_conflict" } as const;
+      }
+
+      const calculated = buildConsolidationSnapshot({
+        candidates: candidateInputs,
+        requiredSchoolCount: requiredParticipations.length,
+        acceptedRequiredSchoolCount
+      });
+      const generatedAt = new Date();
+      sourceRevisions.sort((a, b) => a.schoolId.localeCompare(b.schoolId));
+      const sourceManifest = {
+        assessmentId, councilId, assessmentTitle: assessment.title, periodLabel: assessment.periodLabel,
+        generatedAt: generatedAt.toISOString(),
+        reportDefinition: { id: reportDefinition.id, type: reportType, version: reportDefinition.version, templateVersion: reportDefinition.templateVersion },
+        calculationVersions,
+        rankingDefinition: { id: rankingDefinition.id, version: rankingDefinition.version, scope: "COUNCIL_GRADE", tieMethod: rankingDefinition.tieMethod },
+        sourceRevisions,
+        requiredSchoolCount: requiredParticipations.length,
+        acceptedRequiredSchoolCount,
+        outstandingRequiredSchools: requiredParticipations.filter((participation) =>
+          !(participation.submission?.status === "ACCEPTED" && participation.submission.currentRevision?.status === "SUBMITTED")
+        ).map((participation) => ({
+          schoolName: participation.councilSchool.school.name,
+          participationStatus: participation.status,
+          submissionStatus: participation.submission?.status ?? "NOT_STARTED"
+        })),
+        candidateCount: calculated.summary.candidateCount,
+        completeCandidateCount: calculated.summary.completeCandidateCount,
+        incompleteCandidateCount: calculated.summary.incompleteCandidateCount,
+        rankEligibleCount: calculated.summary.rankEligibleCount,
+        provisional: calculated.summary.outstandingRequiredSchoolCount > 0,
+        rules: reportRules
+      };
+      const snapshotPayload = {
+        sourceManifest,
+        rows: calculated.rows,
+        aggregates: calculated.aggregates
+      };
+      const snapshotHash = await sha256(stableJson(snapshotPayload));
+      const status = calculated.summary.outstandingRequiredSchoolCount > 0 ? "PREVIEW_INCOMPLETE" : "PREVIEW_COMPLETE";
+      const run = await tx.reportRun.create({
+        data: {
+          assessmentId, reportDefinitionId: reportDefinition.id,
+          sourceManifest: sourceManifest as Prisma.InputJsonValue,
+          status, requestedBy: actor.id, startedAt: generatedAt, completedAt: generatedAt
+        },
+        select: { id: true }
+      });
+      const snapshot = await tx.publishedSnapshot.create({
+        data: { reportRunId: run.id, snapshotHash, populationCount: calculated.summary.candidateCount },
+        select: { id: true }
+      });
+      await tx.snapshotCandidateResult.createMany({
+        data: calculated.rows.map((row) => ({
+          publishedSnapshotId: snapshot.id,
+          assessmentCandidateId: row.candidateId,
+          resultSnapshot: row.resultSnapshot as Prisma.InputJsonValue,
+          totalSnapshot: row.total,
+          completenessState: row.completenessState,
+          rankValues: row.rankValues as Prisma.InputJsonValue
+        }))
+      });
+      await tx.snapshotAggregate.createMany({
+        data: calculated.aggregates.map((aggregate) => ({
+          publishedSnapshotId: snapshot.id,
+          groupingKey: aggregate.groupingKey as Prisma.InputJsonValue,
+          measureCode: aggregate.measureCode,
+          numerator: aggregate.numerator,
+          denominator: aggregate.denominator,
+          value: aggregate.value
+        }))
+      });
+      await tx.auditEvent.create({
+        data: {
+          actorUserId: actor.id, scopeType: "COUNCIL", scopeId: councilId,
+          action: "ASSESSMENT_CONSOLIDATION_PREVIEW_CREATED",
+          resourceType: "REPORT_RUN", resourceId: run.id,
+          reason: "Created an immutable council consolidation preview from explicitly accepted school submission revisions. No publication was created.",
+          afterRef: {
+            assessmentId, reportRunId: run.id, snapshotId: snapshot.id, snapshotHash, status,
+            sourceRevisionCount: sourceRevisions.length, candidateCount: calculated.summary.candidateCount,
+            completeCandidateCount: calculated.summary.completeCandidateCount,
+            outstandingRequiredSchoolCount: calculated.summary.outstandingRequiredSchoolCount
+          }
+        }
+      });
+      return { runId: run.id } as const;
+    }, { isolationLevel: "Serializable", timeout: 30_000 });
+
+    if ("runId" in outcome) {
+      revalidatePath("/workspace/councils/" + councilId + "/assessments/" + assessmentId);
+      redirect("/workspace/councils/" + councilId + "/assessments/" + assessmentId + "/reports?run=" + outcome.runId);
+    }
+    redirect("/workspace/councils/" + councilId + "/assessments/" + assessmentId + "/reports?error=" + outcome.error);
+  } catch (caught) {
+    if (caught && typeof caught === "object" && "digest" in caught) throw caught;
+    const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
+    console.error("Council consolidation preview failed", { code: typeof code === "string" ? code : "UNKNOWN" });
+    redirect("/workspace/councils/" + councilId + "/assessments/" + assessmentId + "/reports?error=preview_failed");
+  } finally {
+    await prisma.$disconnect().catch(() => undefined);
+  }
+}
