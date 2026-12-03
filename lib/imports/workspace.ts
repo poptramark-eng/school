@@ -7,7 +7,11 @@ import { parseXlsxWorkbook, type WorkbookSheet } from "@/lib/imports/xlsx";
 const BUCKET = "school-assessment-imports";
 
 export type ImportWorkspace =
-  | { kind: "unauthenticated" | "profile_missing" | "forbidden" | "not_found" | "unavailable" }
+  | { kind: "unauthenticated" }
+  | { kind: "profile_missing" }
+  | { kind: "forbidden" }
+  | { kind: "not_found" }
+  | { kind: "unavailable" }
   | {
       kind: "ready";
       school: { id: string; name: string };
