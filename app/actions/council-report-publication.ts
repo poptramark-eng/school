@@ -265,6 +265,13 @@ export async function publishCouncilReport(formData: FormData): Promise<void> {
 
       const version = existing.reduce((maximum, item) => Math.max(maximum, item.version), 0) + 1;
       const publishedAt = new Date();
+      if (currentPublication) {
+        const changed = await tx.publication.updateMany({
+          where: { id: currentPublication.id, status: "PUBLISHED" },
+          data: { status: "SUPERSEDED" }
+        });
+        if (changed.count !== 1) return { ok: false, error: "supersession_conflict" };
+      }
       const publication = await tx.publication.create({
         data: {
           publishedSnapshotId: checked.run.snapshot!.id,
@@ -277,11 +284,6 @@ export async function publishCouncilReport(formData: FormData): Promise<void> {
         select: { id: true, version: true }
       });
       if (currentPublication) {
-        const changed = await tx.publication.updateMany({
-          where: { id: currentPublication.id, status: "PUBLISHED" },
-          data: { status: "SUPERSEDED" }
-        });
-        if (changed.count !== 1) return { ok: false, error: "supersession_conflict" };
         await tx.auditEvent.create({
           data: {
             actorUserId: actor.id, scopeType: "COUNCIL", scopeId: councilId,
