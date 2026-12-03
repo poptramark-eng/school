@@ -13,11 +13,13 @@ enum AccountStatus {
   INACTIVE
   SUSPENDED
   PENDING
+  @@map("account_status")
 }
 enum MembershipScope {
   PLATFORM
   COUNCIL
   SCHOOL
+  @@map("membership_scope")
 }
 enum MembershipStatus {
   INVITED
@@ -25,14 +27,17 @@ enum MembershipStatus {
   SUSPENDED
   REVOKED
   EXPIRED
+  @@map("membership_status")
 }
 enum OverrideEffect {
   ALLOW
   DENY
+  @@map("override_effect")
 }
 enum SchoolType {
   PUBLIC
   PRIVATE
+  @@map("school_type")
 }
 enum GeographyLevel {
   REGION
@@ -40,6 +45,7 @@ enum GeographyLevel {
   SUBCOUNTY
   ZONE
   CLUSTER
+  @@map("geography_level")
 }
 enum AssessmentStatus {
   DRAFT
@@ -50,6 +56,7 @@ enum AssessmentStatus {
   APPROVED
   PUBLISHED
   ARCHIVED
+  @@map("assessment_status")
 }
 enum ParticipationStatus {
   INVITED
@@ -57,6 +64,7 @@ enum ParticipationStatus {
   DECLINED
   ACTIVE
   WITHDRAWN
+  @@map("participation_status")
 }
 enum MarkState {
   RECORDED
@@ -64,6 +72,7 @@ enum MarkState {
   EXEMPT
   NOT_ASSESSED
   INVALID
+  @@map("mark_state")
 }
 enum SubmissionStatus {
   DRAFT
@@ -72,11 +81,13 @@ enum SubmissionStatus {
   VERIFIED
   REJECTED
   ACCEPTED
+  @@map("submission_status")
 }
 enum RevisionStatus {
   DRAFT
   SUBMITTED
   SUPERSEDED
+  @@map("revision_status")
 }
 enum ImportStatus {
   RECEIVED
@@ -87,21 +98,25 @@ enum ImportStatus {
   COMMITTED
   FAILED
   REJECTED
+  @@map("import_status")
 }
 enum IssueSeverity {
   INFO
   WARNING
   ERROR
+  @@map("issue_severity")
 }
 enum IssueStatus {
   OPEN
   RESOLVED
   WAIVED
+  @@map("issue_status")
 }
 enum ReviewDecision {
   APPROVED
   RETURNED
   REJECTED
+  @@map("review_decision")
 }
 enum PublicationStatus {
   DRAFT
@@ -109,6 +124,7 @@ enum PublicationStatus {
   PUBLISHED
   SUPERSEDED
   WITHDRAWN
+  @@map("publication_status")
 }
 
 model AppUser {
