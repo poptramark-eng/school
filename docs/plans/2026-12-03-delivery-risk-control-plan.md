@@ -702,3 +702,17 @@ A formula audit of the Grade 9 ALL COMBINED NEW master found a distinct rank-sco
 **System implication:** Rank must be calculated from an explicitly configured candidate population and report version, not imported as an unquestioned source field. Keep school rank and zone/council rank as separate, labelled outputs with testable population definitions.
 
 **Status:** All 42 MUSABALE marks, performance levels, totals and bands match the master; their ZONE ranks do not. This rank defect is added to the Phase 1 council-confirmation list. No domain schema or migrations have been created.
+## 20. Phase 1 — quantitative audit of the 20 other school-named tabs — 2026-12-03
+
+The 20 school-named tabs (excluding the separately reconciled MUSABALE 9 6 tab) were re-audited using candidate rows, school context and the canonical nine-mark column positions. They are not a coherent, authoritative second submission set.
+
+- The 20 tabs contain 1,249 candidate rows and 1,243 unique learner-name/gender pairs; six name/gender pairs repeat across tabs.
+- Seventeen tabs contain 1,048 candidate identities that are also present in the 1,402-record master. Their nine score values in the canonical data-column order match the master for 1,047 records; the only mark-level difference is the previously recorded LUTASO English value (master text '30-' versus numeric 30 in the school tab and cluster copy).
+- Three tabs contain 195 candidate records with no matching master learner-name/gender key: SIKUBALE 6 (65), EMUHUNI G9 (47) and BUCHANGU G9 (83). These rosters are disjoint from the master; their assessment period, grade and submission status are unknown.
+- Performance-level cells in the overlapping school-named tabs contain several differences across four tabs, including blank and non-level numeric values. These columns should not be trusted as authoritative grading outputs without formula and source validation.
+- Two tabs (SIVILIE G9 and simuli 9) label the learning areas in a different order from the actual score data columns. Their raw score values align with the master's canonical column order, not the visible header order. Importing by header position alone would mis-map learning areas.
+- SIKUBALE 6 has its school/gender header labels swapped relative to the actual data values and is one of the disjoint rosters.
+
+**Interpretation:** These 20 tabs likely represent alternate extracts, prior/other cohort data, or copies with inconsistent layouts, but the evidence cannot establish which. Do not auto-import them, treat them as canonical school submissions, or use their performance-level/rank columns as policy evidence until the council supplies provenance and confirms the applicable assessment period.
+
+**Status:** The 26 candidate school tabs already identified cover all 1,402 master candidates. The 20 other school-named tabs add no necessary master coverage and contain 195 additional unmatched candidate rows, six repeated name/gender pairs, header-order anomalies and derived-level inconsistencies. Provenance remains a council-confirmation gate.
