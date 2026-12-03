@@ -44,7 +44,6 @@ export function parseManualResultInput(input: {
   }
 
   if (markState === "MISSING" || markState === "EXEMPT" || markState === "NOT_ASSESSED") {
-    if (rawMark) return null;
     return { markState, numericMark: null };
   }
 
