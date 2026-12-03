@@ -24,9 +24,11 @@ export default async function SchoolLearnersPage({
 }) {
   const [{ schoolId }, query] = await Promise.all([params, searchParams]);
   const result = await getSchoolLearnersWorkspace(schoolId);
-  if (result.kind === "unauthenticated") redirect("/login");
-  if (result.kind === "profile_missing") redirect("/workspace");
-  if (result.kind === "forbidden" || result.kind === "not_found") notFound();
+  if (result.kind !== "ready" && result.kind !== "unavailable") {
+    if (result.kind === "unauthenticated") redirect("/login");
+    if (result.kind === "profile_missing") redirect("/workspace");
+    notFound();
+  }
 
   return (
     <main className="page-shell">
