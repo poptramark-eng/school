@@ -22,6 +22,7 @@ export type WorkspaceMembership = {
 export type WorkspaceOverview =
   | { kind: "unauthenticated" }
   | { kind: "profile_missing"; email: string | null }
+  | { kind: "account_inactive"; displayName: string; email: string | null }
   | { kind: "no_active_memberships"; displayName: string; email: string | null }
   | { kind: "unavailable" }
   | {
@@ -174,7 +175,7 @@ export async function getWorkspaceOverview(): Promise<WorkspaceOverview> {
     const profile = await findApplicationUser(prisma, identity.id);
     if (!profile) return { kind: "profile_missing", email: identity.email };
     if (profile.status !== "ACTIVE") {
-      return { kind: "no_active_memberships", displayName: profile.displayName, email: identity.email };
+      return { kind: "account_inactive", displayName: profile.displayName, email: identity.email };
     }
 
     const accessUser = toAccessUser(profile);
