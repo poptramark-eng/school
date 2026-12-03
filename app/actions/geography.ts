@@ -1,0 +1,319 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createApplicationPrisma } from "@/lib/db/prisma";
+import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
+import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
+import { GEOGRAPHY_LEVELS, type GeographyLevel } from "@/lib/geography/snapshot";
+import { parseGeographyCsv, type GeographyImportIssue, type GeographyImportRow } from "@/lib/geography/import";
+import type { GeographyImportActionState } from "@/lib/geography/import-state";
+import type { Prisma } from "@/generated/prisma/client";
+
+const MAX_FILE_BYTES = 2 * 1024 * 1024;
+
+class GeographyImportFailure extends Error {
+  constructor(readonly issues: GeographyImportIssue[]) {
+    super("Geography import validation failed");
+  }
+}
+
+function normalizeSchoolCode(value: string | null): string {
+  return (value ?? "").trim().replace(/\\s+/g, "").toUpperCase();
+}
+
+function normalizeName(value: string): string {
+  return value.trim().replace(/\\s+/g, " ").toLocaleLowerCase("en");
+}
+
+function overlaps(start: Date, end: Date | null, otherStart: Date, otherEnd: Date | null): boolean {
+  return start < (otherEnd ?? new Date("9999-12-31T23:59:59.999Z")) &&
+    otherStart < (end ?? new Date("9999-12-31T23:59:59.999Z"));
+}
+
+async function lockSchoolGeographyAssignments(tx: Prisma.TransactionClient, schoolIds: string[]): Promise<void> {
+  for (const schoolId of [...new Set(schoolIds)].sort()) {
+    for (const level of GEOGRAPHY_LEVELS) {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(
+        hashtextextended('school_geography:' || ${schoolId}::text || ':' || ${level}::text, 0)
+      )`;
+    }
+  }
+}
+
+export async function importSchoolGeography(
+  _previousState: GeographyImportActionState,
+  formData: FormData
+): Promise<GeographyImportActionState> {
+  const file = formData.get("file");
+  if (!(file instanceof File) || !file.name.toLowerCase().endsWith(".csv") || file.size === 0 || file.size > MAX_FILE_BYTES) {
+    return { status: "error", message: "Choose a non-empty CSV file no larger than 2 MiB.", issues: [], summary: null };
+  }
+
+  let parsed;
+  try {
+    parsed = parseGeographyCsv(await file.text());
+  } catch {
+    return { status: "error", message: "The CSV file could not be read. Save it as UTF-8 CSV and try again.", issues: [], summary: null };
+  }
+  if (parsed.issues.length) {
+    return { status: "error", message: "The CSV contains validation errors. Correct the listed rows and upload it again.", issues: parsed.issues, summary: null };
+  }
+
+  let authUserId: string;
+  try {
+    const supabase = await createSupabaseServerClient();
+    const identity = await supabase.auth.getUser();
+    if (identity.error || !identity.data.user) {
+      return { status: "error", message: "Your session has expired. Sign in again before importing geography.", issues: [], summary: null };
+    }
+    authUserId = identity.data.user.id;
+  } catch {
+    return { status: "error", message: "Authentication is temporarily unavailable. No geography was imported.", issues: [], summary: null };
+  }
+
+  const prisma = createApplicationPrisma();
+  try {
+    const summary = await prisma.$transaction(async (tx) => {
+      const actor = await findAccessProfile(tx, authUserId);
+      if (!actor || actor.status !== "ACTIVE") {
+        throw new GeographyImportFailure([{ rowNumber: null, code: "FORBIDDEN", message: "An active platform administrator is required." }]);
+      }
+      const context = resolveAccessContext(toAccessUser(actor), { type: "PLATFORM" });
+      if (!context || !hasPermission(context, "platform.geography.manage")) {
+        throw new GeographyImportFailure([{ rowNumber: null, code: "FORBIDDEN", message: "Your account does not have permission to manage platform geography." }]);
+      }
+
+      const rows: GeographyImportRow[] = parsed.rows;
+      const schoolCodes = [...new Set(rows.map((row) => row.schoolCode))];
+      const rawSchoolCodes = [...new Set(rows.map((row) => row.schoolCodeRaw))];
+      const schools = await tx.school.findMany({
+        where: {
+          status: "ACTIVE",
+          OR: [
+            { normalizedOfficialCode: { in: schoolCodes } },
+            { officialCode: { in: rawSchoolCodes } }
+          ]
+        },
+        select: { id: true, name: true, officialCode: true, normalizedOfficialCode: true }
+      });
+      const schoolsByCode = new Map<string, typeof schools>();
+      for (const school of schools) {
+        const keys = new Set([normalizeSchoolCode(school.normalizedOfficialCode), normalizeSchoolCode(school.officialCode)]);
+        for (const key of keys) {
+          if (!key || !schoolCodes.includes(key)) continue;
+          const current = schoolsByCode.get(key) ?? [];
+          current.push(school);
+          schoolsByCode.set(key, current);
+        }
+      }
+
+      const resolvedRows = rows.map((row) => {
+        const matches = schoolsByCode.get(row.schoolCode) ?? [];
+        if (matches.length !== 1) {
+          throw new GeographyImportFailure([{
+            rowNumber: row.rowNumber,
+            code: matches.length ? "AMBIGUOUS_SCHOOL" : "SCHOOL_NOT_FOUND",
+            message: matches.length
+              ? "School code " + row.schoolCode + " matches more than one active school."
+              : "No active school matches official code " + row.schoolCode + "."
+          }]);
+        }
+        const school = matches[0];
+        if (row.schoolName && normalizeName(row.schoolName) !== normalizeName(school.name)) {
+          throw new GeographyImportFailure([{
+            rowNumber: row.rowNumber,
+            code: "SCHOOL_NAME_MISMATCH",
+            message: "The supplied school name does not match the registered school for code " + row.schoolCode + "."
+          }]);
+        }
+        return { row, school };
+      });
+
+      const sourceVersion = rows[0].sourceVersion;
+      const existingNodes = await tx.geographyNode.findMany({
+        where: { sourceVersion },
+        select: { id: true, level: true, code: true, name: true, parentId: true, sourceVersion: true }
+      });
+      const nodeKey = (level: GeographyLevel, code: string) => level + ":" + sourceVersion + ":" + code;
+      const nodeByKey = new Map(existingNodes.map((node) => [nodeKey(node.level, node.code), node]));
+      const definitions = new Map<string, { level: GeographyLevel; code: string; name: string; parentKey: string | null; rowNumber: number }>();
+
+      for (const { row } of resolvedRows) {
+        let parentKey: string | null = null;
+        for (const level of GEOGRAPHY_LEVELS) {
+          const item = row.levels[level];
+          const key = nodeKey(level, item.code);
+          const existingDefinition = definitions.get(key);
+          if (existingDefinition && (existingDefinition.name !== item.name || existingDefinition.parentKey !== parentKey)) {
+            throw new GeographyImportFailure([{
+              rowNumber: row.rowNumber,
+              code: "GEOGRAPHY_NODE_CONFLICT",
+              message: "Geography code " + item.code + " is used with different names or parents in this file."
+            }]);
+          }
+          if (!existingDefinition) definitions.set(key, { level, code: item.code, name: item.name, parentKey, rowNumber: row.rowNumber });
+          parentKey = key;
+        }
+      }
+
+      for (const level of GEOGRAPHY_LEVELS) {
+        const levelDefinitions = [...definitions.entries()].filter(([, definition]) => definition.level === level);
+        for (const [key, definition] of levelDefinitions) {
+          const expectedParentId = definition.parentKey ? nodeByKey.get(definition.parentKey)?.id ?? null : null;
+          const existing = nodeByKey.get(key);
+          if (existing && (existing.name !== definition.name || existing.parentId !== expectedParentId)) {
+            throw new GeographyImportFailure([{
+              rowNumber: definition.rowNumber,
+              code: "GEOGRAPHY_SOURCE_CONFLICT",
+              message: "Geography code " + definition.code + " already exists in source version " + sourceVersion + " with a different name or parent. Use a new source_version for a changed hierarchy."
+            }]);
+          }
+          if (definition.parentKey && !nodeByKey.has(definition.parentKey) && existing) {
+            throw new GeographyImportFailure([{
+              rowNumber: definition.rowNumber,
+              code: "GEOGRAPHY_PARENT_MISSING",
+              message: "An existing " + level.toLowerCase() + " node points to a parent that is not present in this source version."
+            }]);
+          }
+          if (!existing) {
+            const parentId = definition.parentKey ? nodeByKey.get(definition.parentKey)?.id : null;
+            if (definition.parentKey && !parentId) {
+              throw new GeographyImportFailure([{
+                rowNumber: definition.rowNumber,
+                code: "GEOGRAPHY_PARENT_MISSING",
+                message: "The parent geography node could not be resolved for code " + definition.code + "."
+              }]);
+            }
+            const created = await tx.geographyNode.create({
+              data: { level, code: definition.code, name: definition.name, parentId: parentId ?? null, sourceVersion },
+              select: { id: true, level: true, code: true, name: true, parentId: true, sourceVersion: true }
+            });
+            nodeByKey.set(key, created);
+          }
+        }
+      }
+
+      const schoolIds = resolvedRows.map(({ school }) => school.id);
+      await lockSchoolGeographyAssignments(tx, schoolIds);
+      const existingAssignments = await tx.schoolGeography.findMany({
+        where: { schoolId: { in: schoolIds } },
+        select: { id: true, schoolId: true, level: true, geographyNodeId: true, validFrom: true, validTo: true }
+      });
+      const assignmentsBySchoolLevel = new Map<string, typeof existingAssignments>();
+      for (const assignment of existingAssignments) {
+        const key = assignment.schoolId + ":" + assignment.level;
+        const current = assignmentsBySchoolLevel.get(key) ?? [];
+        current.push(assignment);
+        assignmentsBySchoolLevel.set(key, current);
+      }
+
+      const toCreate: Array<{ schoolId: string; geographyNodeId: string; level: GeographyLevel; validFrom: Date; validTo: Date | null }> = [];
+      const toClose: Array<{ id: string; validTo: Date }> = [];
+      let unchanged = 0;
+      const auditRows: Array<{
+        actorUserId: string; scopeType: string; scopeId: null; action: string; resourceType: string; resourceId: string;
+        reason: string; beforeRef: Prisma.InputJsonValue; afterRef: Prisma.InputJsonValue;
+      }> = [];
+
+      for (const { row, school } of resolvedRows) {
+        const validFrom = new Date(row.validFrom + "T00:00:00.000Z");
+        const validTo = row.validTo ? new Date(row.validTo + "T00:00:00.000Z") : null;
+        const before: Array<{ level: string; assignmentId: string; nodeId: string; validFrom: string; validTo: string | null }> = [];
+        const after: Array<{ level: string; nodeId: string; operation: "CREATED" | "CLOSED" | "UNCHANGED"; validFrom: string; validTo: string | null }> = [];
+
+        for (const level of GEOGRAPHY_LEVELS) {
+          const node = nodeByKey.get(nodeKey(level, row.levels[level].code));
+          if (!node) throw new Error("Geography node creation did not return a node id.");
+          const listKey = school.id + ":" + level;
+          const overlapsForLevel = (assignmentsBySchoolLevel.get(listKey) ?? []).filter((item) =>
+            overlaps(validFrom, validTo, item.validFrom, item.validTo)
+          );
+          if (overlapsForLevel.length > 1) {
+            throw new GeographyImportFailure([{
+              rowNumber: row.rowNumber,
+              code: "ASSIGNMENT_OVERLAP",
+              message: "School " + row.schoolCode + " has multiple overlapping " + level.toLowerCase() + " assignments. Resolve the existing records before importing."
+            }]);
+          }
+
+          const current = overlapsForLevel[0];
+          if (current?.geographyNodeId === node.id) {
+            const extendsCoverage = current.validFrom <= validFrom &&
+              (current.validTo === null || (validTo !== null && current.validTo >= validTo));
+            if (extendsCoverage) {
+              unchanged += 1;
+              after.push({ level, nodeId: node.id, operation: "UNCHANGED", validFrom: current.validFrom.toISOString(), validTo: current.validTo?.toISOString() ?? null });
+              continue;
+            }
+            if (current.validFrom <= validFrom) {
+              await tx.schoolGeography.update({ where: { id: current.id }, data: { validTo } });
+              before.push({ level, assignmentId: current.id, nodeId: current.geographyNodeId, validFrom: current.validFrom.toISOString(), validTo: current.validTo?.toISOString() ?? null });
+              after.push({ level, nodeId: node.id, operation: "CLOSED", validFrom: current.validFrom.toISOString(), validTo: validTo?.toISOString() ?? null });
+              continue;
+            }
+          }
+
+          if (current) {
+            if (current.validFrom >= validFrom) {
+              throw new GeographyImportFailure([{
+                rowNumber: row.rowNumber,
+                code: "BACKDATED_ASSIGNMENT_CONFLICT",
+                message: "The new " + level.toLowerCase() + " assignment would overlap a record that starts on or after the imported start date. Review the dates before importing."
+              }]);
+            }
+            await tx.schoolGeography.update({ where: { id: current.id }, data: { validTo: validFrom } });
+            before.push({ level, assignmentId: current.id, nodeId: current.geographyNodeId, validFrom: current.validFrom.toISOString(), validTo: current.validTo?.toISOString() ?? null });
+            after.push({ level, nodeId: current.geographyNodeId, operation: "CLOSED", validFrom: current.validFrom.toISOString(), validTo: validFrom.toISOString() });
+          }
+
+          toCreate.push({ schoolId: school.id, geographyNodeId: node.id, level, validFrom, validTo });
+          after.push({ level, nodeId: node.id, operation: "CREATED", validFrom: validFrom.toISOString(), validTo: validTo?.toISOString() ?? null });
+        }
+
+        auditRows.push({
+          actorUserId: actor.id, scopeType: "PLATFORM", scopeId: null, action: "SCHOOL_GEOGRAPHY_IMPORTED",
+          resourceType: "SCHOOL", resourceId: school.id, reason: "Geography import source version " + sourceVersion,
+          beforeRef: before as unknown as Prisma.InputJsonValue,
+          afterRef: { schoolCode: row.schoolCode, sourceVersion, assignments: after } as unknown as Prisma.InputJsonValue
+        });
+      }
+
+      if (toCreate.length) await tx.schoolGeography.createMany({ data: toCreate });
+      if (auditRows.length) await tx.auditEvent.createMany({ data: auditRows });
+      return {
+        schools: resolvedRows.length,
+        nodesCreated: definitions.size - existingNodes.filter((node) => definitions.has(nodeKey(node.level, node.code))).length,
+        assignmentsCreated: toCreate.length,
+        assignmentsClosed: toClose.length,
+        unchanged
+      };
+    }, { isolationLevel: "Serializable", timeout: 60_000 });
+
+    revalidatePath("/workspace/platform/geography");
+    revalidatePath("/workspace/platform");
+    return {
+      status: "success",
+      message: "Geography import committed. Assessment-time snapshots already captured remain unchanged.",
+      issues: [],
+      summary
+    };
+  } catch (error) {
+    if (error instanceof GeographyImportFailure) {
+      return { status: "error", message: "No changes were committed. Resolve the validation issues and import again.", issues: error.issues, summary: null };
+    }
+    const value = error && typeof error === "object" ? error as { code?: unknown; name?: unknown } : {};
+    console.error("School geography import failed", {
+      code: typeof value.code === "string" ? value.code : "UNKNOWN",
+      name: typeof value.name === "string" ? value.name : "UnknownError"
+    });
+    return {
+      status: "error",
+      message: "The import could not be completed. The transaction was rolled back; check for conflicting effective dates and try again.",
+      issues: [{ rowNumber: null, code: "IMPORT_FAILED", message: "No geography records were committed." }],
+      summary: null
+    };
+  } finally {
+    await prisma.$disconnect().catch(() => undefined);
+  }
+}
