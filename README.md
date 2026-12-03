@@ -86,11 +86,14 @@ Use Cloudflare Worker Secrets for private runtime values and GitHub Actions secr
 - Supabase Auth project configuration and deployed sign-in verification.
 - Supabase private Storage bucket and policies.
 - Actual school email notifications, invitation reissue/replacement and later participation changes.
-- Assessment closing and lifecycle completion.\n- Workbook upload/import, council verification against source workbooks, approval, publication and reporting workflows.
+- Assessment closing and lifecycle completion.
+- Workbook upload/import, council verification against source workbooks, approval, publication and reporting workflows.
 - School affiliation management and broader staff administration workflows.
 - Excel upload, mapping, staging, validation, correction, atomic commit and reporting workflows.
 
-Council administrators can review each submitted school revision in the assessment workspace. Verification moves SUBMITTED to VERIFIED and records a VerificationReview; explicit acceptance moves VERIFIED to ACCEPTED. A council can return a SUBMITTED or VERIFIED revision for correction only while the assessment remains OPEN and before its closing time. The school starts a new DRAFT revision copied from the returned revision; submitted revisions and their result rows remain immutable. Each transition is permission-gated and audited. ACCEPTED is the state intended for later council consolidation; consolidation and publication are not implemented by this workflow.\n\nThe workspace selector, platform administration, council overview, assessment configuration, school workspace and assessment lifecycle actions are protected by server-side application membership and permission checks. A signed-in Supabase identity without an AppUser profile or active membership receives no organisation data. Platform provisioning, council draft creation and assessment configuration are implemented but cannot be exercised against the live Aiven database until the separately approved migration and reference-data seed have been applied.
+Council administrators can review each submitted school revision in the assessment workspace. Verification moves SUBMITTED to VERIFIED and records a VerificationReview; explicit acceptance moves VERIFIED to ACCEPTED. A council can return a SUBMITTED or VERIFIED revision for correction only while the assessment remains OPEN and before its closing time. The school starts a new DRAFT revision copied from the returned revision; submitted revisions and their result rows remain immutable. Each transition is permission-gated and audited. ACCEPTED is the state intended for later council consolidation; consolidation and publication are not implemented by this workflow.
+
+The workspace selector, platform administration, council overview, assessment configuration, school workspace and assessment lifecycle actions are protected by server-side application membership and permission checks. A signed-in Supabase identity without an AppUser profile or active membership receives no organisation data. Platform provisioning, council draft creation and assessment configuration are implemented but cannot be exercised against the live Aiven database until the separately approved migration and reference-data seed have been applied.
 
 ## Security and release boundaries
 
