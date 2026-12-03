@@ -45,7 +45,7 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
           },
           participations: {
             select: {
-              id: true, status: true, requiredSubmission: true,
+              id: true, status: true, requiredSubmission: true, geographySnapshot: true,
               councilSchool: { select: { schoolId: true, school: { select: { name: true } } } },
               submission: {
                 select: {
@@ -88,7 +88,7 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
       ).length;
 
       const candidateInputs: ConsolidationCandidateInput[] = [];
-      const sourceRevisions: Array<{ participationId: string; schoolId: string; schoolName: string; submissionId: string; revisionId: string; revisionNumber: number; submittedAt: string | null }> = [];
+      const sourceRevisions: Array<{ participationId: string; schoolId: string; schoolName: string; submissionId: string; revisionId: string; revisionNumber: number; submittedAt: string | null; geographySnapshot: unknown }> = [];
       for (const participation of acceptedParticipations) {
         const submission = participation.submission;
         const revision = submission?.currentRevision;
@@ -100,7 +100,8 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
           submissionId: submission.id,
           revisionId: revision.id,
           revisionNumber: revision.revisionNumber,
-          submittedAt: revision.submittedAt?.toISOString() ?? null
+          submittedAt: revision.submittedAt?.toISOString() ?? null,
+          geographySnapshot: participation.geographySnapshot
         });
         for (const result of revision.candidateResults) {
           const candidate = result.candidate;
@@ -114,6 +115,7 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
             schoolName: candidate.schoolNameSnapshot || participation.councilSchool.school.name,
             learnerName: candidate.learnerNameSnapshot,
             candidateNumber: candidate.candidateNumber,
+            geographySnapshot: participation.geographySnapshot as Record<string, unknown> | null,
             areas: candidate.grade.areas.map((area) => {
               const saved = result.learningAreaResults.find((item) => item.assessmentLearningAreaId === area.id);
               return {
@@ -217,6 +219,8 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
         assessmentId, councilId, assessmentTitle: assessment.title, periodLabel: assessment.periodLabel,
         generatedAt: generatedAt.toISOString(),
         snapshotHashVersion: 2,
+        geographySnapshotSchemaVersion: 1,
+        geographyCapturePoint: "ASSESSMENT_OPENED",
         reportDefinition: { id: reportDefinition.id, type: reportType, version: reportDefinition.version, templateVersion: reportDefinition.templateVersion },
         calculationVersions,
         rankingDefinition: { id: rankingDefinition.id, version: rankingDefinition.version, scope: "COUNCIL_GRADE", tieMethod: rankingDefinition.tieMethod },
