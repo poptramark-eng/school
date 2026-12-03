@@ -478,7 +478,7 @@ export async function correctSchoolWorkbookResult(formData: FormData): Promise<v
         include: { learningArea: { select: { maxMark: true, required: true } }, candidate: { include: { row: { include: { sheet: true } } } } }
       });
       if (!staged) return "result_unavailable";
-      const parsed = parseManualResultInput({ markState, numericMark, maxMark: staged.learningArea.maxMark.toString() });
+      const parsed = parseManualResultInput({ markState, numericMark: markState === "RECORDED" ? numericMark : "", maxMark: staged.learningArea.maxMark.toString() });
       if (!parsed) return "invalid_mark";
       const before = { markState: staged.markState, numericMark: staged.numericMark?.toString() ?? null };
       await tx.stagedResult.update({ where: { id: staged.id }, data: { markState: parsed.markState, numericMark: parsed.numericMark } });
