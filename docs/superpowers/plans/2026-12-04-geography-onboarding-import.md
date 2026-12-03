@@ -23,12 +23,12 @@
 - [x] Add a platform geography workspace with current coverage and hierarchy diagnostics.
 - [x] Add a header-only CSV template, client-side preview and manual single-school entry.
 - [x] Record per-school before/after changes in the audit log.
-- [ ] Run PR CI: lint, typecheck, unit tests, production build, PostgreSQL 18.7 migration/integrity/replay/backup-restore.
-- [ ] Review diff and CI evidence; merge only after all required checks pass.
-- [ ] Update the existing Softflix Notion project record with implementation and delivery evidence.
-- [ ] Validate the CSV contract and geographic reporting using an anonymised representative council register/workbook when supplied.
+- [x] Run PR CI: lint, typecheck, unit tests, production build, PostgreSQL 18.7 migration/integrity/replay/backup-restore.
+- [x] Review diff and CI evidence; merge only after all required checks pass.
+- [x] Update the existing Softflix Notion project record with implementation and delivery evidence.
+- [ ] Validate the CSV contract and geographic reporting using an anonymised representative council register/workbook when supplied. The current geography CSV lacks school codes, stable node codes, source version and effective dates; available Excel workbooks are not demonstrably anonymised.
 - [ ] Keep Aiven access seed and deployment as separately approved operational gates.
 
 ## Delivery
 
-Feature branch: `feat/geography-onboarding-import`. CI and merge evidence pending.
+**Delivery:** [PR #8](https://github.com/poptramark-eng/school/pull/8) merged as [5e9b7c222aa04740f0ce805376cc405dceaba4d0](https://github.com/poptramark-eng/school/commit/5e9b7c222aa04740f0ce805376cc405dceaba4d0). PR CI [47222015857](https://github.com/poptramark-eng/school/actions/runs/47222015857) and main CI [47222432982](https://github.com/poptramark-eng/school/actions/runs/47222432982) passed. No Aiven access seed, deployment or production data change was performed.
