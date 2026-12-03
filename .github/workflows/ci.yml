@@ -1,7 +1,9 @@
 name: CI
 
 on:
-  push:
+  workflow_run:
+    workflows: ["Bootstrap Cloudflare runtime"]
+    types: [completed]
     branches: [main]
   pull_request:
     branches: [main]
@@ -11,23 +13,22 @@ permissions:
 
 jobs:
   verify:
+    if: github.event_name == 'pull_request' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: "24.22.1"
+          cache: npm
       - name: Pin npm
         run: npm install --global npm@12.2.1
       - name: Install locked dependencies
         run: npm ci
-      - name: Review dependency advisories
-        run: |
-          npm audit --json > /tmp/npm-audit.json || true
-          npm audit --omit=dev --json > /tmp/npm-audit-prod.json || true
-          node -e 'const a=require("/tmp/npm-audit.json"); console.log("FULL AUDIT",JSON.stringify(a.metadata?.vulnerabilities)); for(const [n,v] of Object.entries(a.vulnerabilities||{})){ console.log("PACKAGE",n,"severity="+v.severity,"direct="+v.isDirect,"fix="+JSON.stringify(v.fixAvailable)); for(const x of v.via||[]){if(typeof x==="object") console.log("ADVISORY",n,x.title,"range="+x.range,"url="+x.url);}} const p=require("/tmp/npm-audit-prod.json"); console.log("PRODUCTION AUDIT",JSON.stringify(p.metadata?.vulnerabilities)); for(const [n,v] of Object.entries(p.vulnerabilities||{})){ console.log("PROD_PACKAGE",n,"severity="+v.severity,"direct="+v.isDirect); for(const x of v.via||[]){if(typeof x==="object") console.log("PROD_ADVISORY",n,x.title,"range="+x.range,"url="+x.url);}}'
+      - name: Security audit
+        run: npm audit --audit-level=high
       - name: Lint
         run: npm run lint
       - name: Type check
