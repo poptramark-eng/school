@@ -7,6 +7,7 @@ import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 import { GEOGRAPHY_LEVELS, type GeographyLevel } from "@/lib/geography/snapshot";
 import { parseGeographyCsv, type GeographyImportIssue, type GeographyImportRow } from "@/lib/geography/import";
+import { planGeographyAssignment } from "@/lib/geography/assignment-plan";
 import type { GeographyImportActionState } from "@/lib/geography/import-state";
 import type { Prisma } from "@/generated/prisma/client";
 
@@ -24,11 +25,6 @@ function normalizeSchoolCode(value: string | null): string {
 
 function normalizeName(value: string): string {
   return value.trim().replace(/\\s+/g, " ").toLocaleLowerCase("en");
-}
-
-function overlaps(start: Date, end: Date | null, otherStart: Date, otherEnd: Date | null): boolean {
-  return start < (otherEnd ?? new Date("9999-12-31T23:59:59.999Z")) &&
-    otherStart < (end ?? new Date("9999-12-31T23:59:59.999Z"));
 }
 
 async function lockSchoolGeographyAssignments(tx: Prisma.TransactionClient, schoolIds: string[]): Promise<void> {
@@ -228,46 +224,42 @@ export async function importSchoolGeography(
           const node = nodeByKey.get(nodeKey(level, row.levels[level].code));
           if (!node) throw new Error("Geography node creation did not return a node id.");
           const listKey = school.id + ":" + level;
-          const overlapsForLevel = (assignmentsBySchoolLevel.get(listKey) ?? []).filter((item) =>
-            overlaps(validFrom, validTo, item.validFrom, item.validTo)
-          );
-          if (overlapsForLevel.length > 1) {
+          const plan = planGeographyAssignment({
+            existing: assignmentsBySchoolLevel.get(listKey) ?? [],
+            geographyNodeId: node.id,
+            validFrom,
+            validTo
+          });
+          if (plan.kind === "CONFLICT") {
             throw new GeographyImportFailure([{
               rowNumber: row.rowNumber,
-              code: "ASSIGNMENT_OVERLAP",
-              message: "School " + row.schoolCode + " has multiple overlapping " + level.toLowerCase() + " assignments. Resolve the existing records before importing."
+              code: plan.reason === "MULTIPLE_OVERLAPS" ? "ASSIGNMENT_OVERLAP" : "BACKDATED_ASSIGNMENT_CONFLICT",
+              message: plan.reason === "MULTIPLE_OVERLAPS"
+                ? "School " + row.schoolCode + " has multiple overlapping " + level.toLowerCase() + " assignments. Resolve the existing records before importing."
+                : "The new " + level.toLowerCase() + " assignment would overlap a record that starts on or after the imported start date. Review the dates before importing."
             }]);
           }
-
-          const current = overlapsForLevel[0];
-          if (current?.geographyNodeId === node.id) {
-            const extendsCoverage = current.validFrom <= validFrom &&
-              (current.validTo === null || (validTo !== null && current.validTo >= validTo));
-            if (extendsCoverage) {
-              unchanged += 1;
-              after.push({ level, nodeId: node.id, operation: "UNCHANGED", validFrom: current.validFrom.toISOString(), validTo: current.validTo?.toISOString() ?? null });
-              continue;
-            }
-            if (current.validFrom <= validFrom) {
-              await tx.schoolGeography.update({ where: { id: current.id }, data: { validTo } });
-              before.push({ level, assignmentId: current.id, nodeId: current.geographyNodeId, validFrom: current.validFrom.toISOString(), validTo: current.validTo?.toISOString() ?? null });
-              after.push({ level, nodeId: node.id, operation: "EXTENDED", validFrom: current.validFrom.toISOString(), validTo: validTo?.toISOString() ?? null });
-              continue;
-            }
+          if (plan.kind === "UNCHANGED") {
+            unchanged += 1;
+            const current = (assignmentsBySchoolLevel.get(listKey) ?? []).find((item) => item.id === plan.assignmentId);
+            after.push({ level, nodeId: node.id, operation: "UNCHANGED", validFrom: current?.validFrom.toISOString() ?? validFrom.toISOString(), validTo: current?.validTo?.toISOString() ?? null });
+            continue;
           }
-
-          if (current) {
-            if (current.validFrom >= validFrom) {
-              throw new GeographyImportFailure([{
-                rowNumber: row.rowNumber,
-                code: "BACKDATED_ASSIGNMENT_CONFLICT",
-                message: "The new " + level.toLowerCase() + " assignment would overlap a record that starts on or after the imported start date. Review the dates before importing."
-              }]);
-            }
-            await tx.schoolGeography.update({ where: { id: current.id }, data: { validTo: validFrom } });
+          if (plan.kind === "EXTEND") {
+            const current = (assignmentsBySchoolLevel.get(listKey) ?? []).find((item) => item.id === plan.assignmentId);
+            if (!current) throw new Error("Geography assignment to extend was not found.");
+            await tx.schoolGeography.update({ where: { id: plan.assignmentId }, data: { validTo: plan.validTo } });
+            before.push({ level, assignmentId: current.id, nodeId: current.geographyNodeId, validFrom: current.validFrom.toISOString(), validTo: current.validTo?.toISOString() ?? null });
+            after.push({ level, nodeId: node.id, operation: "EXTENDED", validFrom: current.validFrom.toISOString(), validTo: plan.validTo?.toISOString() ?? null });
+            continue;
+          }
+          if (plan.kind === "REPLACE") {
+            const current = (assignmentsBySchoolLevel.get(listKey) ?? []).find((item) => item.id === plan.assignmentId);
+            if (!current) throw new Error("Geography assignment to close was not found.");
+            await tx.schoolGeography.update({ where: { id: plan.assignmentId }, data: { validTo: plan.closeAt } });
             assignmentsClosed += 1;
             before.push({ level, assignmentId: current.id, nodeId: current.geographyNodeId, validFrom: current.validFrom.toISOString(), validTo: current.validTo?.toISOString() ?? null });
-            after.push({ level, nodeId: current.geographyNodeId, operation: "CLOSED", validFrom: current.validFrom.toISOString(), validTo: validFrom.toISOString() });
+            after.push({ level, nodeId: current.geographyNodeId, operation: "CLOSED", validFrom: current.validFrom.toISOString(), validTo: plan.closeAt.toISOString() });
           }
 
           toCreate.push({ schoolId: school.id, geographyNodeId: node.id, level, validFrom, validTo });
