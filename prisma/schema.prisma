@@ -174,6 +174,7 @@ model Council {
   memberships Membership[]
   affiliations CouncilSchool[]
   assessments Assessment[]
+  importProfiles ImportProfile[]
   @@map("council")
 }
 model School {
@@ -320,7 +321,6 @@ model Assessment {
   participations AssessmentSchool[]
   scopes MembershipAssessmentScope[]
   imports ImportBatch[]
-  importProfiles ImportProfile[]
   publicationApprovals PublicationApproval[]
   rankingDefinitions RankingDefinition[]
   reportDefinitions ReportDefinition[]
@@ -434,6 +434,7 @@ model AssessmentCandidate {
   identityReviews CandidateIdentityReview[]
   @@unique([assessmentSchoolId,assessmentGradeId,learnerId])
   @@unique([id,assessmentId,assessmentGradeId])
+  @@unique([id,assessmentGradeId])
   @@index([assessmentId,assessmentSchoolId,assessmentGradeId])
   @@map("assessment_candidate")
 }
@@ -468,6 +469,8 @@ model ImportBatch {
   profileVersion ImportProfileVersion? @relation(fields:[profileVersionId], references:[id], onDelete:Restrict)
   sheets ImportSheet[]
   issues ValidationIssue[]
+  stagedCandidates StagedCandidate[]
+  stagedResults StagedResult[]
   commit ImportCommit?
   @@unique([assessmentId,idempotencyKey])
   @@index([assessmentId,status,createdAt])
@@ -481,7 +484,6 @@ model ImportSheet {
   dimensions Json?
   batch ImportBatch @relation(fields:[importBatchId], references:[id], onDelete:Restrict)
   rows ImportRow[]
-  stagedCandidates StagedCandidate[]
   @@unique([importBatchId,sheetIndex])
   @@map("import_sheet")
 }
@@ -494,6 +496,7 @@ model ImportRow {
   parsedContext Json? @map("parsed_context")
   sheet ImportSheet @relation(fields:[importSheetId], references:[id], onDelete:Restrict)
   cells ImportCellValue[]
+  stagedCandidates StagedCandidate[]
   @@unique([importSheetId,rowNumber])
   @@map("import_row")
 }
@@ -508,18 +511,19 @@ model ImportCellValue {
   mappedField String? @map("mapped_field")
   row ImportRow @relation(fields:[importRowId], references:[id], onDelete:Restrict)
   stagedResults StagedResult[]
+  learningAreaResults LearningAreaResult[]
   @@unique([importRowId,cellReference])
   @@map("import_cell_value")
 }
 model StagedResult {
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   importBatchId String @map("import_batch_id") @db.Uuid
-  assessmentCandidateId String? @map("assessment_candidate_id") @db.Uuid
   stagedCandidateId String @map("staged_candidate_id") @db.Uuid
   assessmentLearningAreaId String @map("assessment_learning_area_id") @db.Uuid
   sourceCellValueId String @map("source_cell_value_id") @db.Uuid
   markState MarkState @map("mark_state")
   numericMark Decimal? @map("numeric_mark") @db.Decimal(8,3)
+  candidate StagedCandidate @relation(fields:[stagedCandidateId], references:[id], onDelete:Restrict)
   batch ImportBatch @relation(fields:[importBatchId], references:[id], onDelete:Restrict)
   sourceCell ImportCellValue @relation(fields:[sourceCellValueId], references:[id], onDelete:Restrict)
   learningArea AssessmentLearningArea @relation(fields:[assessmentLearningAreaId], references:[id], onDelete:Restrict)
@@ -535,6 +539,7 @@ model AssessmentSubmission {
   participation AssessmentSchool @relation(fields:[assessmentSchoolId], references:[id], onDelete:Restrict)
   revisions SubmissionRevision[] @relation("RevisionOwner")
   currentRevision SubmissionRevision? @relation("CurrentRevision",fields:[currentRevisionId,id], references:[id,assessmentSubmissionId], onDelete:Restrict)
+  @@unique([currentRevisionId,id])
   @@map("assessment_submission")
 }
 model SubmissionRevision {
