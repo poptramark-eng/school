@@ -29,11 +29,12 @@ function normalizeName(value: string): string {
 
 async function lockSchoolGeographyAssignments(tx: Prisma.TransactionClient, schoolIds: string[]): Promise<void> {
   for (const schoolId of [...new Set(schoolIds)].sort()) {
-    for (const level of GEOGRAPHY_LEVELS) {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(
-        hashtextextended('school_geography:' || ${schoolId}::text || ':' || ${level}::text, 0)
-      )`;
-    }
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(
+      hashtextextended('school_geography:' || ${schoolId}::text || ':' || lock_level.level, 0)
+    )
+    FROM unnest(ARRAY['REGION', 'COUNTY', 'SUBCOUNTY', 'ZONE', 'CLUSTER']::text[])
+      WITH ORDINALITY AS lock_level(level, position)
+    ORDER BY lock_level.position`;
   }
 }
 
