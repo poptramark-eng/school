@@ -716,3 +716,28 @@ The 20 school-named tabs (excluding the separately reconciled MUSABALE 9 6 tab) 
 **Interpretation:** These 20 tabs likely represent alternate extracts, prior/other cohort data, or copies with inconsistent layouts, but the evidence cannot establish which. Do not auto-import them, treat them as canonical school submissions, or use their performance-level/rank columns as policy evidence until the council supplies provenance and confirms the applicable assessment period.
 
 **Status:** The 26 candidate school tabs already identified cover all 1,402 master candidates. The 20 other school-named tabs add no necessary master coverage and contain 195 additional unmatched candidate rows, six repeated name/gender pairs, header-order anomalies and derived-level inconsistencies. Provenance remains a council-confirmation gate.
+## 21. Phase 1 closure and Phase 2 baseline adoption — 2026-12-03
+
+The user confirmed that the currently available files are the complete evidence set and instructed the project to proceed using the recommended solutions. Phase 1 is therefore closed as an evidence-availability gate, not as proof that every historical discrepancy has been resolved.
+
+### Adopted implementation defaults
+
+- Preserve source files and original cell values; all corrections are explicit, attributed and revisioned.
+- Distinguish RECORDED (including zero), MISSING, EXEMPT, NOT_ASSESSED and INVALID. Never coerce blank to zero or parse malformed text such as 30- automatically.
+- Use candidate-level rosters as the population source for calculations. Recompute summaries and means from validated records and show denominators/exclusions.
+- Use the 1,402-record Grade 9 master as a provisional historical cohort baseline, with two unresolved mark exceptions retained as review cases. Discard imported ranks as canonical; calculate ranks from explicit population definitions.
+- Use the standalone Grade 6 marklist's 1,466 candidate rows as the provisional historical roster baseline. Do not adopt conflicting combined-report summary counts as authoritative.
+- Exclude the 20 provenance-ambiguous school-named tabs from canonical imports; retain them as quarantined reference evidence.
+- Use configurable, versioned Grade 6/Grade 9 learning-area, scoring and rubric definitions. Historical rubric outputs are source evidence, not approved policy.
+- Default rank tie handling to standard competition ranking (1, 1, 3), configurable per report. Ranking scopes are explicit and separate.
+- Publish immutable report snapshots; corrections create a new revision/publication version.
+
+### Phase 1 status
+
+**Closed with limitations.** The available workbooks and reports have been inventoried and the material source-to-report comparisons documented. The remaining historical conflicts cannot be resolved from the available files. They are preserved as data-quality exceptions and do not block the design of a safe intake, validation and reporting system.
+
+### Phase 2 requirements baseline
+
+Created [Phase 2 Requirements & Provisional Business Rules](../requirements/2026-12-03-phase-2-requirements-and-provisional-rules.md). This document defines scope, domain concepts, result-state semantics, historical baselines, import workflow, assessment lifecycle, permissions/audit, reporting, non-functional requirements and first vertical-slice acceptance criteria.
+
+**Next phase:** review the conceptual domain model and tenancy/authorization boundaries, then prepare the logical relational model and migration design. Do not create or apply domain migrations until that design has been reviewed and the implementation gates in this plan are satisfied.
