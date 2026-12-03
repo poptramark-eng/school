@@ -147,12 +147,12 @@ export async function addAssessmentSchools(formData: FormData): Promise<void> {
       if (!newSelections.length) return "no_changes" as const;
       const grouped = new Map<string, string[]>();
       for (const selection of newSelections) grouped.set(selection.councilSchoolId, [...(grouped.get(selection.councilSchoolId) ?? []), selection.assessmentGradeId]);
-      const reInvitedParticipationIds: string[] = [];
+      const reInvitedParticipations: Array<{ id: string; previousStatus: string }> = [];
       for (const [councilSchoolId, gradeIds] of grouped) {
         const existingParticipation = existingBySchool.get(councilSchoolId);
         if (existingParticipation && (existingParticipation.status === "ACCEPTED" || existingParticipation.status === "ACTIVE")) {
           await tx.assessmentSchool.update({ where: { id: existingParticipation.id }, data: { status: "INVITED", invitedAt: now, acceptedAt: null } });
-          reInvitedParticipationIds.push(existingParticipation.id);
+          reInvitedParticipations.push({ id: existingParticipation.id, previousStatus: existingParticipation.status });
         }
         const participation = existingParticipation ?? await tx.assessmentSchool.create({
           data: { assessmentId, councilId, councilSchoolId, status: "INVITED", invitedAt: now, requiredSubmission: true },
@@ -164,7 +164,7 @@ export async function addAssessmentSchools(formData: FormData): Promise<void> {
         });
       }
       await tx.auditEvent.create({
-        data: { actorUserId: actor.id, scopeType: "COUNCIL", scopeId: councilId, action: "ASSESSMENT_SCHOOLS_ADDED", resourceType: "ASSESSMENT", resourceId: assessmentId, reason: "Participating school and grade eligibility added to a draft assessment. No external invitations were sent.", afterRef: { schoolCount: grouped.size, schoolGradePairs: newSelections, reInvitedParticipationIds } }
+        data: { actorUserId: actor.id, scopeType: "COUNCIL", scopeId: councilId, action: "ASSESSMENT_SCHOOLS_ADDED", resourceType: "ASSESSMENT", resourceId: assessmentId, reason: "Participating school and grade eligibility added to a draft assessment. No external invitations were sent.", beforeRef: { reInvitedParticipations }, afterRef: { schoolCount: grouped.size, schoolGradePairs: newSelections, reInvitedParticipationIds: reInvitedParticipations.map((item) => item.id) } }
       });
       return "success" as const;
     }, { isolationLevel: "Serializable" });
