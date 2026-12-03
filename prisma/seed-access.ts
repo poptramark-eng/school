@@ -23,7 +23,7 @@ const permissions = [
 ] as const;
 
 const roles = [
-  { code: "COUNCIL_ADMIN", name: "Council Administrator", description: "Can view the council workspace and create draft assessments.", permissionCodes: ["council.workspace.read", "council.assessments.create", "council.assessments.configure"] },
+  { code: "COUNCIL_ADMIN", name: "Council Administrator", description: "Can administer council workspaces, create and configure draft assessments, and open assessments after readiness checks.", permissionCodes: ["council.workspace.read", "council.assessments.create", "council.assessments.configure", "council.assessments.open"] },
   { code: "PLATFORM_ADMIN", name: "Platform Administrator", description: "Can access platform administration and provision organisation administrator memberships.", permissionCodes: ["platform.workspace.read", "platform.users.provision"] },
   { code: "SCHOOL_ADMIN", name: "School Administrator", description: "Can view the school workspace and respond to assessment participation invitations.", permissionCodes: ["school.workspace.read", "school.assessments.respond"] }
 ] as const;
@@ -56,7 +56,7 @@ try {
     }
   }
 
-  process.stdout.write("Access reference data ready: COUNCIL_ADMIN and PLATFORM_ADMIN roles.\n");
+  process.stdout.write("Access reference data ready: PLATFORM_ADMIN, COUNCIL_ADMIN and SCHOOL_ADMIN roles.\n");
 } finally {
   await prisma.$disconnect();
 }
