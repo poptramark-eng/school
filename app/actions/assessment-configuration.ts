@@ -158,7 +158,7 @@ export async function addAssessmentSchools(formData: FormData): Promise<void> {
         });
       }
       await tx.auditEvent.create({
-        data: { actorUserId: actor.id, scopeType: "COUNCIL", scopeId: councilId, action: "ASSESSMENT_SCHOOLS_ADDED", resourceType: "ASSESSMENT", resourceId: assessmentId, reason: "Participating school and grade eligibility added to a draft assessment. No external invitations were sent.", afterRef: { schoolCount: grouped.size, schoolGradePairs: selections } }
+        data: { actorUserId: actor.id, scopeType: "COUNCIL", scopeId: councilId, action: "ASSESSMENT_SCHOOLS_ADDED", resourceType: "ASSESSMENT", resourceId: assessmentId, reason: "Participating school and grade eligibility added to a draft assessment. No external invitations were sent.", afterRef: { schoolCount: grouped.size, schoolGradePairs: newSelections } }
       });
       return "success" as const;
     }, { isolationLevel: "Serializable" });
