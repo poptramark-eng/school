@@ -1,0 +1,127 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { hasPermission, resolveAccessContext } from "../lib/authz/access.ts";
+
+const now = new Date("2026-12-03T12:00:00.000Z");
+
+function membership(overrides = {}) {
+  return {
+    id: "membership-1",
+    scope: "COUNCIL",
+    councilId: "council-a",
+    schoolId: null,
+    status: "ACTIVE",
+    startsAt: null,
+    endsAt: null,
+    council: { status: "ACTIVE" },
+    school: null,
+    roles: [{ permissions: [{ code: "assessment.read" }] }],
+    overrides: [],
+    ...overrides
+  };
+}
+
+function user(overrides = {}) {
+  return {
+    id: "user-1",
+    status: "ACTIVE",
+    memberships: [membership()],
+    ...overrides
+  };
+}
+
+test("resolves an active membership only for its exact council", () => {
+  const context = resolveAccessContext(user(), { type: "COUNCIL", councilId: "council-a" }, now);
+  assert.ok(context);
+  assert.equal(context.userId, "user-1");
+  assert.equal(hasPermission(context, "assessment.read"), true);
+  assert.equal(resolveAccessContext(user(), { type: "COUNCIL", councilId: "council-b" }, now), null);
+});
+
+test("denies inactive application users", () => {
+  assert.equal(
+    resolveAccessContext(user({ status: "SUSPENDED" }), { type: "COUNCIL", councilId: "council-a" }, now),
+    null
+  );
+});
+
+test("denies invited, suspended, revoked and expired memberships", () => {
+  for (const status of ["INVITED", "SUSPENDED", "REVOKED", "EXPIRED"]) {
+    assert.equal(
+      resolveAccessContext(user({ memberships: [membership({ status })] }), { type: "COUNCIL", councilId: "council-a" }, now),
+      null,
+      status
+    );
+  }
+});
+
+test("enforces membership start and end timestamps", () => {
+  assert.equal(
+    resolveAccessContext(user({ memberships: [membership({ startsAt: new Date("2026-12-03T12:00:01.000Z") })] }), { type: "COUNCIL", councilId: "council-a" }, now),
+    null
+  );
+  assert.equal(
+    resolveAccessContext(user({ memberships: [membership({ endsAt: now })] }), { type: "COUNCIL", councilId: "council-a" }, now),
+    null
+  );
+});
+
+test("denies access when the council is inactive", () => {
+  assert.equal(
+    resolveAccessContext(user({ memberships: [membership({ council: { status: "SUSPENDED" } })] }), { type: "COUNCIL", councilId: "council-a" }, now),
+    null
+  );
+});
+
+test("does not confuse council membership with school membership", () => {
+  assert.equal(
+    resolveAccessContext(user(), { type: "SCHOOL", schoolId: "school-a" }, now),
+    null
+  );
+});
+
+test("denies malformed membership scope shapes", () => {
+  assert.equal(
+    resolveAccessContext(user({ memberships: [membership({ schoolId: "unexpected-school" })] }), { type: "COUNCIL", councilId: "council-a" }, now),
+    null
+  );
+});
+
+test("explicit global DENY overrides a role grant and DENY wins over ALLOW", () => {
+  const denied = membership({
+    overrides: [
+      { permission: { code: "assessment.read" }, effect: "ALLOW", resourceScope: null },
+      { permission: { code: "assessment.read" }, effect: "DENY", resourceScope: null }
+    ]
+  });
+  const context = resolveAccessContext(user({ memberships: [denied] }), { type: "COUNCIL", councilId: "council-a" }, now);
+  assert.ok(context);
+  assert.equal(hasPermission(context, "assessment.read"), false);
+});
+
+test("resource-specific overrides are ignored until a resource matcher exists", () => {
+  const scoped = membership({
+    overrides: [{ permission: { code: "assessment.read" }, effect: "ALLOW", resourceScope: { assessmentId: "assessment-a" } }]
+  });
+  const context = resolveAccessContext(user({ memberships: [scoped] }), { type: "COUNCIL", councilId: "council-a" }, now);
+  assert.ok(context);
+  assert.equal(hasPermission(context, "assessment.read"), true);
+  assert.equal(hasPermission(context, "assessment.write"), false);
+});
+
+test("resolves an active school membership independently", () => {
+  const schoolMembership = membership({
+    scope: "SCHOOL",
+    councilId: null,
+    schoolId: "school-a",
+    council: null,
+    school: { status: "ACTIVE" }
+  });
+  const context = resolveAccessContext(
+    user({ memberships: [schoolMembership] }),
+    { type: "SCHOOL", schoolId: "school-a" },
+    now
+  );
+  assert.ok(context);
+  assert.equal(context.scope.type, "SCHOOL");
+});
