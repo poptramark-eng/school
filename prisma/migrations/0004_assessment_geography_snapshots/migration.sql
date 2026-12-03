@@ -59,13 +59,25 @@ RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE parent_status assessment_status;
 DECLARE parent_participation_status participation_status;
 BEGIN
+  IF TG_OP = 'INSERT' THEN
+    SELECT status INTO parent_status
+      FROM assessment
+      WHERE id = NEW.assessment_id;
+    IF parent_status NOT IN ('DRAFT'::assessment_status, 'CONFIGURED'::assessment_status)
+       OR NEW.geography_snapshot IS NOT NULL THEN
+      RAISE EXCEPTION 'Assessment participations cannot be added or pre-populated after configuration'
+        USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    RETURN NEW;
+  END IF;
+
   SELECT status INTO parent_status
     FROM assessment
     WHERE id = OLD.assessment_id;
   parent_participation_status := OLD.status;
 
   IF TG_OP = 'DELETE' THEN
-    IF parent_status <> 'CONFIGURED'::assessment_status THEN
+    IF parent_status NOT IN ('DRAFT'::assessment_status, 'CONFIGURED'::assessment_status) THEN
       RAISE EXCEPTION 'Assessment participations cannot be deleted after opening'
         USING ERRCODE = 'insufficient_privilege';
     END IF;
@@ -76,7 +88,7 @@ BEGIN
      OR NEW.geography_snapshot IS NULL
      OR parent_status <> 'CONFIGURED'::assessment_status
      OR parent_participation_status NOT IN ('ACCEPTED'::participation_status, 'ACTIVE'::participation_status) THEN
-    RAISE EXCEPTION 'Assessment geography snapshot can only be written once while CONFIGURED'
+    RAISE EXCEPTION 'Assessment geography snapshot can only be written once for an accepted participation while CONFIGURED'
       USING ERRCODE = 'insufficient_privilege';
   END IF;
   RETURN NEW;
@@ -84,7 +96,7 @@ END;
 $$;
 
 CREATE TRIGGER assessment_school_geography_snapshot_guard_trg
-BEFORE UPDATE OF geography_snapshot OR DELETE
+BEFORE INSERT OR UPDATE OF geography_snapshot OR DELETE
 ON assessment_school
 FOR EACH ROW EXECUTE FUNCTION guard_assessment_school_geography_snapshot();
 
