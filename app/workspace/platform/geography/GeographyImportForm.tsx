@@ -22,8 +22,8 @@ export function GeographyImportForm() {
   async function inspectFile(file: File | undefined) {
     setPreview(null);
     if (!file) return;
-    if (!file.name.toLowerCase().endsWith(".csv") || file.size === 0 || file.size > 2 * 1024 * 1024) {
-      setPreview({ rowCount: 0, schoolCount: 0, sourceVersion: "", nodeCounts: {}, rows: [], error: "Choose a non-empty CSV file no larger than 2 MiB and no more than 250 school rows." });
+    if (!file.name.toLowerCase().endsWith(".csv") || file.size === 0 || file.size > 1 * 1024 * 1024) {
+      setPreview({ rowCount: 0, schoolCount: 0, sourceVersion: "", nodeCounts: {}, rows: [], error: "Choose a non-empty CSV file no larger than 1 MiB and no more than 250 school rows." });
       return;
     }
     try {
