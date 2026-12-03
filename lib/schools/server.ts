@@ -1,0 +1,120 @@
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createApplicationPrisma } from "@/lib/db/prisma";
+import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
+import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
+
+export type SchoolWorkspace =
+  | { kind: "unauthenticated" }
+  | { kind: "profile_missing" }
+  | { kind: "forbidden" }
+  | { kind: "not_found" }
+  | { kind: "unavailable" }
+  | {
+      kind: "ready";
+      actorName: string;
+      canRespond: boolean;
+      school: { id: string; name: string; officialCode: string | null };
+      invitations: Array<{
+        id: string;
+        status: string;
+        invitedAt: Date | null;
+        acceptedAt: Date | null;
+        requiredSubmission: boolean;
+        canRespond: boolean;
+        assessment: {
+          id: string;
+          title: string;
+          periodLabel: string;
+          status: string;
+          startsAt: Date | null;
+          closesAt: Date | null;
+          councilName: string;
+          timezone: string;
+        };
+        grades: Array<{ gradeCode: string; gradeLabel: string }>;
+      }>;
+    };
+
+export async function getSchoolWorkspace(schoolId: string): Promise<SchoolWorkspace> {
+  let identity;
+  try {
+    const supabase = await createSupabaseServerClient();
+    const result = await supabase.auth.getUser();
+    if (result.error || !result.data.user) return { kind: "unauthenticated" };
+    identity = result.data.user;
+  } catch {
+    return { kind: "unavailable" };
+  }
+
+  const prisma = createApplicationPrisma();
+  try {
+    const profile = await findAccessProfile(prisma, identity.id);
+    if (!profile) return { kind: "profile_missing" };
+    const context = resolveAccessContext(toAccessUser(profile), { type: "SCHOOL", schoolId });
+    if (!context || !hasPermission(context, "school.workspace.read")) return { kind: "forbidden" };
+
+    const school = await prisma.school.findUnique({
+      where: { id: schoolId },
+      select: { id: true, name: true, officialCode: true, status: true }
+    });
+    if (!school) return { kind: "not_found" };
+    if (school.status !== "ACTIVE") return { kind: "forbidden" };
+
+    const now = new Date();
+    const rows = await prisma.assessmentSchool.findMany({
+      where: {
+        councilSchool: { schoolId, status: "ACTIVE", school: { status: "ACTIVE" } },
+        assessment: { status: { in: ["CONFIGURED", "OPEN"] } },
+        status: { in: ["INVITED", "ACCEPTED", "DECLINED", "ACTIVE"] }
+      },
+      orderBy: [{ assessment: { startsAt: "asc" } }, { invitedAt: "desc" }],
+      take: 100,
+      select: {
+        id: true, status: true, invitedAt: true, acceptedAt: true, requiredSubmission: true,
+        assessment: {
+          select: {
+            id: true, title: true, periodLabel: true, status: true, startsAt: true, closesAt: true,
+            council: { select: { name: true, timezone: true } }
+          }
+        },
+        grades: { select: { grade: { select: { gradeCode: true, gradeLabel: true } } } }
+      }
+    });
+
+    const canRespond = hasPermission(context, "school.assessments.respond");
+    return {
+      kind: "ready",
+      actorName: profile.displayName,
+      canRespond,
+      school: { id: school.id, name: school.name, officialCode: school.officialCode },
+      invitations: rows.map((row) => ({
+        id: row.id,
+        status: row.status,
+        invitedAt: row.invitedAt,
+        acceptedAt: row.acceptedAt,
+        requiredSubmission: row.requiredSubmission,
+        canRespond: canRespond && row.status === "INVITED" && row.assessment.status === "CONFIGURED" && !!row.assessment.startsAt && row.assessment.startsAt > now,
+        assessment: {
+          id: row.assessment.id,
+          title: row.assessment.title,
+          periodLabel: row.assessment.periodLabel,
+          status: row.assessment.status,
+          startsAt: row.assessment.startsAt,
+          closesAt: row.assessment.closesAt,
+          councilName: row.assessment.council.name,
+          timezone: row.assessment.council.timezone
+        },
+        grades: row.grades.map((item) => item.grade)
+      }))
+    };
+  } catch (error) {
+    const value = error && typeof error === "object" ? error as { name?: unknown; code?: unknown } : {};
+    console.error("School workspace query failed", {
+      name: typeof value.name === "string" ? value.name : "UnknownError",
+      code: typeof value.code === "string" ? value.code : undefined
+    });
+    return { kind: "unavailable" };
+  } finally {
+    await prisma.$disconnect().catch(() => undefined);
+  }
+}
