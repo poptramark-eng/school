@@ -143,10 +143,10 @@ export async function completeSchoolWorkbookUpload(input: {
   try {
     const created = await prisma.$transaction(async (tx) => {
       const existing = await tx.importBatch.findFirst({
-        where: { assessmentId, sourceFile: { storageKey }, participation: { councilSchool: { schoolId } } },
-        select: { id: true }
+        where: { assessmentId, sourceFile: { storageKey } },
+        select: { id: true, participation: { select: { councilSchool: { select: { schoolId: true } } } } }
       });
-      if (existing) return { id: existing.id, removeStorage: false };
+      if (existing?.participation?.councilSchool.schoolId === schoolId) return { id: existing.id, removeStorage: false };
       const access = await getImportAccess(tx, authUserId, schoolId, assessmentId);
       if (!access) return null;
       const pending = await tx.importBatch.count({ where: { assessmentId, assessmentSchoolId: access.participationId, status: { notIn: ["COMMITTED", "FAILED", "REJECTED"] } } });
