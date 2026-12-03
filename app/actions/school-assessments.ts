@@ -44,7 +44,7 @@ export async function respondToAssessmentInvitation(formData: FormData): Promise
           id: participationId,
           status: "INVITED",
           councilSchool: { schoolId, status: "ACTIVE", school: { status: "ACTIVE" }, AND: [{ OR: [{ startsAt: null }, { startsAt: { lte: now } }] }, { OR: [{ endsAt: null }, { endsAt: { gt: now } }] }] },
-          assessment: { status: "CONFIGURED", startsAt: { gt: now }, council: { status: "ACTIVE" } }
+          assessment: { status: "CONFIGURED", startsAt: { gt: now }, closesAt: { gt: now }, council: { status: "ACTIVE" } }
         },
         select: {
           id: true, assessmentId: true, councilId: true, status: true,
