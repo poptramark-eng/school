@@ -137,7 +137,7 @@ export default async function CouncilWorkspacePage({
                   <tbody>
                     {result.council.assessments.map((assessment) => (
                       <tr key={assessment.id}>
-                        <th scope="row">{assessment.title}</th>
+                        <th scope="row"><Link className="table-link" href={`/workspace/councils/${councilId}/assessments/${assessment.id}`}>{assessment.title}</Link></th>
                         <td>{assessment.periodLabel}</td>
                         <td><span className="status-text">{assessment.status.replaceAll("_", " ").toLowerCase()}</span></td>
                         <td>{formatDate(assessment.startsAt, result.council.timezone)}</td>
