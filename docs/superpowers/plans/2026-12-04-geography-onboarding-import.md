@@ -21,7 +21,7 @@
 - [x] Define and test effective-dated assignment transitions.
 - [x] Add platform-admin-only permission and transactional import action.
 - [x] Add a platform geography workspace with current coverage and hierarchy diagnostics.
-- [x] Add a header-only CSV template and client-side preview.
+- [x] Add a header-only CSV template, client-side preview and manual single-school entry.
 - [x] Record per-school before/after changes in the audit log.
 - [ ] Run PR CI: lint, typecheck, unit tests, production build, PostgreSQL 18.7 migration/integrity/replay/backup-restore.
 - [ ] Review diff and CI evidence; merge only after all required checks pass.
