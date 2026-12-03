@@ -84,13 +84,16 @@ export function resolveAccessContext(
 ): ActiveAccessContext | null {
   if (user.status !== "ACTIVE") return null;
 
-  const membership = user.memberships.find(
+  const matches = user.memberships.filter(
     (candidate) =>
       isMembershipInScope(candidate, requestedScope) &&
       isMembershipActive(candidate, now)
   );
 
-  if (!membership) return null;
+  // The current physical schema does not yet enforce one membership per user
+  // and organisation. Do not choose an arbitrary row if the data is ambiguous.
+  if (matches.length !== 1) return null;
+  const membership = matches[0];
 
   const permissions = new Set(
     membership.roles.flatMap((role) => role.permissions.map((permission) => permission.code))
@@ -106,8 +109,9 @@ export function resolveAccessContext(
 
 /**
  * Global overrides (resourceScope = null) are evaluated after role grants.
- * A DENY always wins over an ALLOW. Resource-specific overrides are intentionally
- * ignored until a resource-scope matcher is implemented for the target resource.
+ * A DENY always wins over an ALLOW. Any resource-specific override makes the
+ * permission unavailable until a resource-scope matcher is implemented; this
+ * prevents a scoped DENY from being accidentally bypassed by a broader role grant.
  */
 export function hasPermission(
   context: ActiveAccessContext,
@@ -119,6 +123,9 @@ export function hasPermission(
       override.resourceScope === null
   );
 
+  if (context.membership.overrides.some(
+    (override) => override.permission.code === permissionCode && override.resourceScope !== null
+  )) return false;
   if (relevantOverrides.some((override) => override.effect === "DENY")) return false;
   if (relevantOverrides.some((override) => override.effect === "ALLOW")) return true;
   return context.permissions.has(permissionCode);
