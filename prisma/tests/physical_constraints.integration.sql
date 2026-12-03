@@ -1,0 +1,83 @@
+-- Executed only against a fresh disposable CI database.
+\set ON_ERROR_STOP on
+BEGIN;
+
+INSERT INTO council (id,name,slug) VALUES
+ ('10000000-0000-0000-0000-000000000001','Council A','council-a'),
+ ('10000000-0000-0000-0000-000000000002','Council B','council-b');
+INSERT INTO school (id,name,school_type,official_code,normalized_official_code) VALUES
+ ('20000000-0000-0000-0000-000000000001','School A','PUBLIC',' sch 001 ','SCH001'),
+ ('20000000-0000-0000-0000-000000000002','School B','PUBLIC','SCH002','SCH002');
+INSERT INTO council_school (id,council_id,school_id) VALUES
+ ('30000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001'),
+ ('30000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000002');
+INSERT INTO assessment (id,council_id,title,slug,period_label,created_by) VALUES
+ ('40000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Assessment A','assessment-a','2026',gen_random_uuid()),
+ ('40000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002','Assessment B','assessment-b','2026',gen_random_uuid());
+INSERT INTO assessment_grade (id,assessment_id,grade_code,grade_label) VALUES
+ ('50000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','G6','Grade 6'),
+ ('50000000-0000-0000-0000-000000000002','40000000-0000-0000-0000-000000000001','G7','Grade 7');
+INSERT INTO assessment_school (id,assessment_id,council_id,council_school_id,status) VALUES
+ ('60000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001','ACTIVE'),
+ ('60000000-0000-0000-0000-000000000002','40000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001','ACTIVE');
+INSERT INTO assessment_school_grade (assessment_school_id,assessment_id,assessment_grade_id) VALUES
+ ('60000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001');
+INSERT INTO assessment_learning_area (id,assessment_grade_id,code,name,display_order,max_mark) VALUES
+ ('70000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001','ENG','English',1,100);
+INSERT INTO learner (id,learner_identifier,normalized_identifier,display_name) VALUES
+ ('80000000-0000-0000-0000-000000000001','L 001','L001','Learner One');
+INSERT INTO school_stream (id,school_id,code,name) VALUES
+ ('90000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','A','Stream A'),
+ ('90000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000002','B','Stream B');
+INSERT INTO assessment_candidate (id,assessment_id,assessment_school_id,assessment_grade_id,learner_id,school_stream_id,learner_name_snapshot,school_name_snapshot)
+VALUES ('a0000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001','80000000-0000-0000-0000-000000000001','90000000-0000-0000-0000-000000000001','Learner One','School A');
+
+CREATE OR REPLACE FUNCTION pg_temp.expect_rejected(statement text, label text) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  BEGIN EXECUTE statement;
+    RAISE EXCEPTION 'Expected rejection: %', label;
+  EXCEPTION WHEN foreign_key_violation OR check_violation OR exclusion_violation OR insufficient_privilege
+    THEN RAISE NOTICE 'PASS: %', label;
+  END;
+END $$;
+
+SELECT pg_temp.expect_rejected($q$INSERT INTO assessment_school(id,assessment_id,council_id,council_school_id) VALUES ('60000000-0000-0000-0000-000000000003','40000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000002')$q$,'cross-council participation');
+SELECT pg_temp.expect_rejected($q$INSERT INTO assessment_candidate(id,assessment_id,assessment_school_id,assessment_grade_id,learner_id,learner_name_snapshot,school_name_snapshot) VALUES ('a0000000-0000-0000-0000-000000000002','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000002','80000000-0000-0000-0000-000000000001','Bad grade','School A')$q$,'cross-grade candidate');
+SELECT pg_temp.expect_rejected($q$INSERT INTO assessment_candidate(id,assessment_id,assessment_school_id,assessment_grade_id,learner_id,school_stream_id,learner_name_snapshot,school_name_snapshot) VALUES ('a0000000-0000-0000-0000-000000000003','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001','80000000-0000-0000-0000-000000000001','90000000-0000-0000-0000-000000000002','Bad school','School A')$q$,'cross-school stream');
+
+INSERT INTO assessment_submission(id,assessment_school_id,status) VALUES ('b0000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','DRAFT');
+INSERT INTO submission_revision(id,assessment_submission_id,revision_number,status,created_by) VALUES
+ ('c0000000-0000-0000-0000-000000000001','b0000000-0000-0000-0000-000000000001',1,'DRAFT',gen_random_uuid());
+INSERT INTO candidate_result(id,submission_revision_id,assessment_candidate_id,assessment_grade_id,completeness_state)
+VALUES ('d0000000-0000-0000-0000-000000000001','c0000000-0000-0000-0000-000000000001','a0000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001','COMPLETE');
+INSERT INTO learning_area_result(id,candidate_result_id,assessment_grade_id,assessment_learning_area_id,mark_state,numeric_mark)
+VALUES ('e0000000-0000-0000-0000-000000000001','d0000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001','70000000-0000-0000-0000-000000000001','RECORDED',0);
+SELECT pg_temp.expect_rejected($q$INSERT INTO learning_area_result(id,candidate_result_id,assessment_grade_id,assessment_learning_area_id,mark_state,numeric_mark) VALUES ('e0000000-0000-0000-0000-000000000002','d0000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001','70000000-0000-0000-0000-000000000001','MISSING',0)$q$,'non-recorded state cannot carry numeric mark');
+SELECT pg_temp.expect_rejected($q$INSERT INTO learning_area_result(id,candidate_result_id,assessment_grade_id,assessment_learning_area_id,mark_state,numeric_mark) VALUES ('e0000000-0000-0000-0000-000000000003','d0000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001','70000000-0000-0000-0000-000000000001','RECORDED',100.001)$q$,'mark above maximum');
+
+UPDATE submission_revision SET status='SUBMITTED', submitted_at=now() WHERE id='c0000000-0000-0000-0000-000000000001';
+SELECT pg_temp.expect_rejected($q$UPDATE submission_revision SET revision_reason='tampered' WHERE id='c0000000-0000-0000-0000-000000000001'$q$,'submitted revision update');
+SELECT pg_temp.expect_rejected($q$UPDATE learning_area_result SET numeric_mark=99 WHERE id='e0000000-0000-0000-0000-000000000001'$q$,'submitted result update');
+
+INSERT INTO report_definition(id,assessment_id,report_type,version,rule_definition,template_version)
+VALUES ('f0000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','SCHOOL',1,'{}','1');
+INSERT INTO report_run(id,assessment_id,report_definition_id,source_manifest,status,requested_by)
+VALUES ('f1000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','f0000000-0000-0000-0000-000000000001','{}','COMPLETE',gen_random_uuid());
+INSERT INTO published_snapshot(id,report_run_id,snapshot_hash,population_count)
+VALUES ('f2000000-0000-0000-0000-000000000001','f1000000-0000-0000-0000-000000000001',repeat('a',64),1);
+SELECT pg_temp.expect_rejected($q$UPDATE published_snapshot SET population_count=2 WHERE id='f2000000-0000-0000-0000-000000000001'$q$,'published snapshot update');
+INSERT INTO snapshot_candidate_result(id,published_snapshot_id,assessment_candidate_id,result_snapshot,completeness_state)
+VALUES ('f3000000-0000-0000-0000-000000000001','f2000000-0000-0000-0000-000000000001','a0000000-0000-0000-0000-000000000001','{}','COMPLETE');
+SELECT pg_temp.expect_rejected($q$DELETE FROM snapshot_candidate_result WHERE id='f3000000-0000-0000-0000-000000000001'$q$,'published snapshot row delete');
+
+INSERT INTO geography_node(id,level,code,name,source_version) VALUES
+ ('11000000-0000-0000-0000-000000000001','REGION','R1','Region','v1');
+INSERT INTO school_geography(id,school_id,geography_node_id,level,valid_from,valid_to) VALUES
+ ('12000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','11000000-0000-0000-0000-000000000001','REGION','2026-01-01','2026-12-01');
+SELECT pg_temp.expect_rejected($q$INSERT INTO school_geography(id,school_id,geography_node_id,level,valid_from,valid_to) VALUES ('12000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000001','11000000-0000-0000-0000-000000000001','REGION','2026-06-01','2027-01-01')$q$,'overlapping geography assignment');
+
+INSERT INTO school_enrolment(id,learner_id,school_id,starts_on,ends_on) VALUES
+ ('13000000-0000-0000-0000-000000000001','80000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','2026-01-01','2026-12-01');
+SELECT pg_temp.expect_rejected($q$INSERT INTO school_enrolment(id,learner_id,school_id,starts_on,ends_on) VALUES ('13000000-0000-0000-0000-000000000002','80000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000002','2026-06-01','2027-01-01')$q$,'overlapping enrolment');
+
+ROLLBACK;
