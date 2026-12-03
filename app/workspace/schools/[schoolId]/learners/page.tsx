@@ -1,0 +1,86 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { signOut } from "@/app/actions/auth";
+import { enrolSchoolLearner } from "@/app/actions/school-learners";
+import { getSchoolLearnersWorkspace } from "@/lib/schools/learner-workspace";
+
+export const metadata: Metadata = { title: "School learner register" };
+
+const errors: Record<string, string> = {
+  forbidden: "Your school membership does not permit learner-register management.",
+  school_unavailable: "This school is no longer active.",
+  identity_conflict: "That learner identifier is already associated with a different learner name. Verify the identifier and name before continuing.",
+  enrolment_conflict: "This learner has an overlapping active enrolment. The school cannot create a second concurrent enrolment.",
+  enrolment_failed: "The learner could not be added. No success was recorded; try again or contact support."
+};
+
+export default async function SchoolLearnersPage({
+  params,
+  searchParams
+}: {
+  params: Promise<{ schoolId: string }>;
+  searchParams: Promise<{ error?: string; result?: string }>;
+}) {
+  const [{ schoolId }, query] = await Promise.all([params, searchParams]);
+  const result = await getSchoolLearnersWorkspace(schoolId);
+  if (result.kind === "unauthenticated") redirect("/login");
+  if (result.kind === "profile_missing") redirect("/workspace");
+  if (result.kind === "forbidden" || result.kind === "not_found") notFound();
+
+  return (
+    <main className="page-shell">
+      <header className="topbar">
+        <Link className="wordmark" href="/" aria-label="Softflix Assessment Platform home">SOFTFLIX</Link>
+        <span className="product-label">School administration</span>
+        <form className="topbar-action" action={signOut}><button className="text-button" type="submit">Sign out</button></form>
+      </header>
+      {result.kind === "unavailable" ? (
+        <>
+          <section className="page-heading"><p className="eyebrow">SCHOOL LEARNER REGISTER</p><h1>Register unavailable</h1><p className="intro">Learner records could not be loaded. No school data has been displayed.</p></section>
+          <section className="workspace-message workspace-message--error" role="alert"><h2>Application data unavailable</h2><p>Check the application database connection and try again.</p></section>
+        </>
+      ) : (
+        <>
+          <nav className="breadcrumb" aria-label="Breadcrumb"><Link href="/workspace">Your workspaces</Link><span>/</span><Link href={"/workspace/schools/" + schoolId}>{result.school.name}</Link><span>/</span><span>Learner register</span></nav>
+          <section className="page-heading">
+            <p className="eyebrow">SCHOOL LEARNER REGISTER</p>
+            <h1>{result.school.name}</h1>
+            <p className="intro">Maintain the school&apos;s active learner register. Learner identities are shared system-wide by identifier; each school sees only its own active enrolments.</p>
+          </section>
+          {query.result === "success" ? <p className="form-notice" role="status">Learner added to the active school register. The action was recorded in the audit log.</p> : null}
+          {query.result === "already_enrolled" ? <p className="form-notice" role="status">This learner is already actively enrolled at this school.</p> : null}
+          {query.error && errors[query.error] ? <p className="form-alert" role="alert">{errors[query.error]}</p> : null}
+          <section className="workspace-section" aria-labelledby="add-learner-title">
+            <div className="section-heading"><h2 id="add-learner-title">Add learner</h2><p>Existing identifier or new learner</p></div>
+            <form className="workspace-form" action={enrolSchoolLearner}>
+              <input type="hidden" name="schoolId" value={schoolId} />
+              <label htmlFor="learnerIdentifier">Learner identifier</label>
+              <input id="learnerIdentifier" name="learnerIdentifier" required maxLength={64} autoComplete="off" />
+              <p className="field-hint">Whitespace is removed for matching. The original identifier is retained for display.</p>
+              <label htmlFor="displayName">Learner full name</label>
+              <input id="displayName" name="displayName" required minLength={2} maxLength={160} autoComplete="off" />
+              <button className="primary-button" type="submit">Add to school register</button>
+            </form>
+          </section>
+          <section className="workspace-section workspace-section--spaced" aria-labelledby="register-title">
+            <div className="section-heading"><h2 id="register-title">Active learners</h2><p>{result.learners.length} learner record{result.learners.length === 1 ? "" : "s"}</p></div>
+            {result.learners.length ? (
+              <div className="table-scroll">
+                <table>
+                  <thead><tr><th scope="col">Learner identifier</th><th scope="col">Learner name</th><th scope="col">Enrolled from</th></tr></thead>
+                  <tbody>{result.learners.map((learner) => <tr key={learner.enrolmentId}><td>{learner.learnerIdentifier}</td><th scope="row">{learner.displayName}</th><td>{new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeZone: "Africa/Nairobi" }).format(learner.startsOn)}</td></tr>)}</tbody>
+                </table>
+              </div>
+            ) : <p className="empty-state">No active learners are registered at this school.</p>}
+          </section>
+          <section className="workspace-message workspace-message--subtle">
+            <h2>Identity and enrolment rules</h2>
+            <p>Learner identifiers are unique across the platform. A matching existing learner is reused only when the name also matches; existing learner details are not overwritten here. A learner cannot have overlapping school enrolments. This page does not collect date of birth, gender or guardian details.</p>
+          </section>
+        </>
+      )}
+      <footer className="page-footer"><span>Softflix Assessment Platform</span><Link href={"/workspace/schools/" + schoolId}>Back to school workspace</Link></footer>
+    </main>
+  );
+}
