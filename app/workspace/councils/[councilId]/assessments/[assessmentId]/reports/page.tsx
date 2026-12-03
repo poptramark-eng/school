@@ -82,7 +82,8 @@ export default async function CouncilConsolidationPage({
   const zoneGroups = run?.aggregates.filter((item) => item.groupingKey.scope === "ZONE_GRADE" && item.measureCode === "candidate_count") ?? [];
   const clusterGroups = run?.aggregates.filter((item) => item.groupingKey.scope === "CLUSTER_GRADE" && item.measureCode === "candidate_count") ?? [];
   const unclassifiedGroups = run?.aggregates.filter((item) => item.groupingKey.scope === "GEOGRAPHY_UNCLASSIFIED_GRADE" && item.measureCode === "candidate_count") ?? [];
-  const geographySources = Array.isArray(manifest.participationGeographySnapshots)
+  const hasGeographyCoverageManifest = Array.isArray(manifest.participationGeographySnapshots);
+  const geographySources = hasGeographyCoverageManifest
     ? manifest.participationGeographySnapshots as Array<Record<string, unknown>>
     : [];
   const geographySchoolCounts = geographySources.reduce<Record<string, number>>((counts, item) => {
@@ -277,12 +278,14 @@ export default async function CouncilConsolidationPage({
           <section className="workspace-section workspace-section--spaced" aria-labelledby="geography-coverage-title">
             <div className="section-heading"><h2 id="geography-coverage-title">Assessment-time geography coverage</h2><p>All accepted and active school participations</p></div>
             <p className="form-help">Coverage uses the immutable geography captured when this assessment opened. Schools without a complete five-level snapshot are not assigned to a zone or cluster. Older assessments without a snapshot remain unclassified; current school geography is never substituted.</p>
-            <div className="table-scroll"><table><thead><tr><th scope="col">Snapshot status</th><th scope="col">Participating schools</th></tr></thead><tbody>
-              {["COMPLETE", "INCOMPLETE", "UNASSIGNED", "INVALID", "LEGACY_UNAVAILABLE"].map((status) => (
-                <tr key={status}><th scope="row">{status.replaceAll("_", " ").toLowerCase()}</th><td>{(geographySchoolCounts[status] ?? 0).toLocaleString("en-KE")}</td></tr>
-              ))}
-              <tr><th scope="row">Total participations</th><td>{geographySources.length.toLocaleString("en-KE")}</td></tr>
-            </tbody></table></div>
+            {hasGeographyCoverageManifest ? (
+              <div className="table-scroll"><table><thead><tr><th scope="col">Snapshot status</th><th scope="col">Participating schools</th></tr></thead><tbody>
+                {["COMPLETE", "INCOMPLETE", "UNASSIGNED", "INVALID", "LEGACY_UNAVAILABLE"].map((status) => (
+                  <tr key={status}><th scope="row">{status.replaceAll("_", " ").toLowerCase()}</th><td>{(geographySchoolCounts[status] ?? 0).toLocaleString("en-KE")}</td></tr>
+                ))}
+                <tr><th scope="row">Total participations</th><td>{geographySources.length.toLocaleString("en-KE")}</td></tr>
+              </tbody></table></div>
+            ) : <p className="empty-state">This historical report snapshot contains no assessment-time geography manifest. Its schools cannot be assigned to historical zones or clusters.</p>}
           </section>
 
           <section className="workspace-section workspace-section--spaced" aria-labelledby="zone-summary-title">
