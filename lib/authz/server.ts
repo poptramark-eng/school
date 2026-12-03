@@ -71,10 +71,15 @@ function safeDatabaseFailure(error: unknown, operation: string): void {
 }
 
 async function getAuthenticatedIdentity() {
-  const supabase = await createSupabaseServerClient();
-  const { data: { user }, error } = await supabase.auth.getUser();
-  if (error || !user) return null;
-  return { id: user.id, email: user.email ?? null };
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { data: { user }, error } = await supabase.auth.getUser();
+    if (error || !user) return null;
+    return { id: user.id, email: user.email ?? null } as const;
+  } catch (error) {
+    safeDatabaseFailure(error, "supabase_identity_lookup");
+    return { kind: "unavailable" } as const;
+  }
 }
 
 async function findApplicationUser(prisma: ReturnType<typeof createApplicationPrisma>, authUserId: string) {
@@ -162,6 +167,7 @@ function scopeForMembership(membership: AccessUser["memberships"][number]): Acce
 export async function getWorkspaceOverview(): Promise<WorkspaceOverview> {
   const identity = await getAuthenticatedIdentity();
   if (!identity) return { kind: "unauthenticated" };
+  if ("kind" in identity && identity.kind === "unavailable") return { kind: "unavailable" };
 
   const prisma = createApplicationPrisma();
   try {
@@ -222,6 +228,7 @@ export async function getWorkspaceOverview(): Promise<WorkspaceOverview> {
 export async function getCouncilWorkspace(councilId: string): Promise<CouncilWorkspace> {
   const identity = await getAuthenticatedIdentity();
   if (!identity) return { kind: "unauthenticated" };
+  if ("kind" in identity && identity.kind === "unavailable") return { kind: "unavailable" };
 
   const prisma = createApplicationPrisma();
   try {
