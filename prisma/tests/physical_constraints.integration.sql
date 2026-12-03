@@ -117,12 +117,14 @@ SELECT pg_temp.expect_rejected(
   'geography snapshot cannot be written while assessment is DRAFT'
 );
 UPDATE assessment SET status='CONFIGURED' WHERE id='40000000-0000-0000-0000-000000000001';
+INSERT INTO school_geography(id,school_id,geography_node_id,level,valid_from,valid_to)
+VALUES ('12000000-0000-0000-0000-000000000003','20000000-0000-0000-0000-000000000001','11000000-0000-0000-0000-000000000001','REGION',now() - interval '1 day',NULL);
 SELECT pg_temp.expect_rejected(
   $q$UPDATE assessment SET status='OPEN' WHERE id='40000000-0000-0000-0000-000000000001'$q$,
   'assessment cannot open while an accepted participation lacks a geography snapshot'
 );
 UPDATE assessment_school
-SET geography_snapshot='{"schemaVersion":1,"status":"COMPLETE","levels":{}}'::jsonb
+SET geography_snapshot='{"schemaVersion":1,"status":"COMPLETE","levels":{"REGION":{"nodeId":"11000000-0000-0000-0000-000000000001","name":"Region"}}}'::jsonb
 WHERE id='60000000-0000-0000-0000-000000000001';
 UPDATE assessment_school
 SET geography_snapshot='{"schemaVersion":1,"status":"UNASSIGNED","levels":{}}'::jsonb
@@ -144,5 +146,14 @@ SELECT pg_temp.expect_rejected(
   $q$DELETE FROM assessment_school WHERE id='60000000-0000-0000-0000-000000000003'$q$,
   'assessment participation cannot be deleted after opening'
 );
+DELETE FROM school_geography WHERE id='12000000-0000-0000-0000-000000000003';
+DO $
+BEGIN
+  IF (SELECT geography_snapshot->'levels'->'REGION'->>'nodeId'
+      FROM assessment_school WHERE id='60000000-0000-0000-0000-000000000001')
+     <> '11000000-0000-0000-0000-000000000001' THEN
+    RAISE EXCEPTION 'Assessment geography snapshot changed after source assignment deletion';
+  END IF;
+END $;
 
 COMMIT;
