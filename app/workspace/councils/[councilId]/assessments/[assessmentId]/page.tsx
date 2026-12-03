@@ -23,8 +23,6 @@ const messages: Record<string, string> = {
   invalid_selection: "Select at least one active affiliated school and an eligible assessment grade.",
   participation_conflict: "A selected school previously declined or withdrew from this assessment. Its participation cannot be silently reactivated.",
   invalid_window: "Enter valid opening and closing date-times in the council timezone. Closing must be later than opening.",
-  invalid_window: "Enter valid opening and closing date-times in the council timezone. Closing must be later than opening.",
-  invalid_selection: "Select at least one active affiliated school and an eligible assessment grade.",
   configuration_incomplete: "Configuration is incomplete. Every assessment grade needs at least one learning area, every participating school needs at least one selected grade, every assessment grade must be covered by a school, and an assessment window is required.",
   save_failed: "The change could not be saved. No success was recorded; check the application logs.",
 };
