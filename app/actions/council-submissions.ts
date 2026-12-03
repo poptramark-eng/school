@@ -22,6 +22,8 @@ async function authenticatedUserId(): Promise<string | null> {
 }
 
 async function getCouncilActor(authUserId: string, councilId: string, tx: Prisma.TransactionClient) {
+  const council = await tx.council.findFirst({ where: { id: councilId, status: "ACTIVE" }, select: { id: true } });
+  if (!council) return null;
   const actor = await findAccessProfile(tx, authUserId);
   if (!actor || actor.status !== "ACTIVE") return null;
   const context = resolveAccessContext(toAccessUser(actor), { type: "COUNCIL", councilId });
