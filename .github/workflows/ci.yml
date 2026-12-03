@@ -42,3 +42,86 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+
+  postgres-integration:
+    name: PostgreSQL 18.7 migration and integrity tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18.7
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: school_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d school_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/school_test?schema=public
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "24.22.1"
+          cache: npm
+      - name: Pin npm
+        run: npm install --global npm@12.2.1
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Confirm PostgreSQL server version
+        run: |
+          psql -v ON_ERROR_STOP=1 -d school_test -c "SELECT version();"
+          psql -v ON_ERROR_STOP=1 -d school_test -Atc "SHOW server_version_num" | awk '$1 >= 180000 && $1 < 190000 { ok=1 } END { exit !ok }'
+      - name: Generate initial migration from Prisma schema
+        run: |
+          mkdir -p prisma/migrations/0001_initial
+          npx prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script > prisma/migrations/0001_initial/migration.sql
+          test -s prisma/migrations/0001_initial/migration.sql
+      - name: Apply baseline migration
+        run: psql -v ON_ERROR_STOP=1 -d school_test -f prisma/migrations/0001_initial/migration.sql
+      - name: Apply PostgreSQL-specific constraints and triggers
+        run: psql -v ON_ERROR_STOP=1 -d school_test -f prisma/sql/physical_constraints.sql
+      - name: Test tenant, grade, mark, revision and publication invariants
+        run: psql -v ON_ERROR_STOP=1 -d school_test -f prisma/tests/physical_constraints.integration.sql
+      - name: Test concurrent geography and enrolment conflicts
+        run: node prisma/tests/concurrent_overlap.mjs
+      - name: Verify clean migration replay
+        run: |
+          createdb school_replay
+          psql -v ON_ERROR_STOP=1 -d school_replay -f prisma/migrations/0001_initial/migration.sql
+          psql -v ON_ERROR_STOP=1 -d school_replay -f prisma/sql/physical_constraints.sql
+          pg_dump --schema-only --no-owner --no-privileges school_test > /tmp/test-schema.sql
+          pg_dump --schema-only --no-owner --no-privileges school_replay > /tmp/replay-schema.sql
+          diff -u /tmp/test-schema.sql /tmp/replay-schema.sql
+      - name: Verify backup and restore recovery
+        run: |
+          pg_dump --format=custom --no-owner --no-privileges --file=/tmp/school-test.dump school_test
+          createdb school_restore
+          pg_restore --exit-on-error --no-owner --no-privileges --dbname=school_restore /tmp/school-test.dump
+          for table in council school assessment assessment_grade assessment_school assessment_candidate learner school_geography school_enrolment; do
+            source_count=$(psql -d school_test -Atc "SELECT count(*) FROM \"$table\"")
+            restored_count=$(psql -d school_restore -Atc "SELECT count(*) FROM \"$table\"")
+            test "$source_count" = "$restored_count"
+          done
+          pg_dump --schema-only --no-owner --no-privileges school_restore > /tmp/restored-schema.sql
+          diff -u /tmp/test-schema.sql /tmp/restored-schema.sql
+      - name: Upload generated baseline and database evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: postgres-18.7-migration-evidence
+          path: |
+            prisma/migrations/0001_initial/migration.sql
+          if-no-files-found: warn
+          retention-days: 14
