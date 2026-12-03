@@ -54,7 +54,7 @@ export function WorkbookMappingForm({ schoolId, assessmentId, batchId, sheets, g
                   <tr><th scope="row">Assessment grade</th><td><select value={value.gradeId} onChange={(e)=>change(sheet.index,{gradeId:e.target.value,areaColumns:{}})} required>
                     <option value="">Choose grade</option>{grades.map((item)=><option key={item.id} value={item.id}>{item.label} ({item.code})</option>)}
                   </select></td></tr>
-                  <tr><th scope="row">Header row</th><td><input type="number" min="1" max="10000" value={value.headerRow} onChange={(e)=>change(sheet.index,{headerRow:Number(e.target.value)})}/></td></tr>
+                  <tr><th scope="row">Header row</th><td><input type="number" min="1" max="50" value={value.headerRow} onChange={(e)=>change(sheet.index,{headerRow:Number(e.target.value)})}/></td></tr>
                   <tr><th scope="row">First data row</th><td><input type="number" min="2" max="10000" value={value.dataStartRow} onChange={(e)=>change(sheet.index,{dataStartRow:Number(e.target.value)})}/></td></tr>
                   <tr><th scope="row">Learner identifier column</th><td><select value={value.identifierColumn} onChange={(e)=>change(sheet.index,{identifierColumn:e.target.value})}>{columns.map((col)=><option key={col} value={col}>{col}</option>)}</select></td></tr>
                   <tr><th scope="row">Learner name column</th><td><select value={value.learnerNameColumn} onChange={(e)=>change(sheet.index,{learnerNameColumn:e.target.value})}><option value="">Not provided</option>{columns.map((col)=><option key={col} value={col}>{col}</option>)}</select></td></tr>
@@ -70,14 +70,14 @@ export function WorkbookMappingForm({ schoolId, assessmentId, batchId, sheets, g
                 ) : <p className="empty-state">Choose the grade to load its configured learning areas.</p>}
                 <h4>Worksheet preview</h4>
                 <div className="table-scroll"><table><thead><tr><th>Row</th>{columns.slice(0,12).map((col)=><th key={col}>{col}</th>)}</tr></thead>
-                  <tbody>{sheet.rows.slice(0,8).map((row)=><tr key={row.rowNumber}><th scope="row">{row.rowNumber}</th>{columns.slice(0,12).map((col)=>{const cell=row.cells.find((item)=>item.reference.toUpperCase()===col);return <td key={col}>{cell?.value ?? ""}</td>;})}</tr>)}</tbody>
+                  <tbody>{previewRows.map((row)=><tr key={row.rowNumber}><th scope="row">{row.rowNumber}</th>{columns.slice(0,12).map((col)=>{const cell=row.cells.find((item)=>item.reference.toUpperCase()===col);return <td key={col}>{cell?.value ?? ""}</td>;})}</tr>)}</tbody>
                 </table></div>
               </>
             ) : <p className="empty-state">This worksheet will be skipped.</p>}
           </section>
         );
       })}
-      <p className="field-hint">Formula cells use their cached workbook values. Required learning areas must be mapped. The import checks learner identifiers against candidates already selected for this assessment.</p>
+      <p className="field-hint">Formula cells use their cached workbook values. Required learning areas must be mapped. The preview covers the first 50 worksheet rows and up to 200 columns. The import checks learner identifiers against candidates already selected for this assessment.</p>
       <button className="primary-button" type="submit" disabled={enabled.length === 0}>Validate and stage workbook</button>
     </form>
   );
