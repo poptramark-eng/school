@@ -105,7 +105,16 @@ export async function getCouncilAssessmentWorkspace(councilId: string, assessmen
         participations: assessment.participations.map((participation) => ({
           id: participation.id, councilSchoolId: participation.councilSchoolId,
           schoolName: participation.councilSchool.school.name, status: participation.status,
-          grades: participation.grades
+          grades: participation.grades,
+          submission: participation.submission ? {
+            id: participation.submission.id, status: participation.submission.status,
+            revisionId: participation.submission.currentRevision?.id ?? null,
+            revisionNumber: participation.submission.currentRevision?.revisionNumber ?? null,
+            revisionStatus: participation.submission.currentRevision?.status ?? null,
+            submittedAt: participation.submission.currentRevision?.submittedAt ?? null,
+            candidateCount: participation.submission.currentRevision?.candidateResults.length ?? 0,
+            incompleteCandidateCount: participation.submission.currentRevision?.candidateResults.filter((item) => item.completenessState !== "COMPLETE").length ?? 0
+          } : null
         }))
       },
       schools: schools.map((item) => ({ id: item.id, schoolName: item.school.name, officialCode: item.school.officialCode }))
