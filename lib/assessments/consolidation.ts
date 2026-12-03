@@ -94,7 +94,7 @@ export function buildConsolidationSnapshot(input: {
     );
     const rankEligible = required.length > 0 && required.every((area) => area.markState === "RECORDED");
     const totalMilli = candidate.areas.reduce((sum, area) =>
-      area.markState === "RECORDED" ? sum + toMilli(area.numericMark) : sum, 0
+      area.required && area.markState === "RECORDED" ? sum + toMilli(area.numericMark) : sum, 0
     );
     return { candidate, complete, rankEligible, totalMilli };
   });
