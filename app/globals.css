@@ -82,3 +82,20 @@ tbody tr:last-child th,tbody tr:last-child td { border-bottom:0; }
 .overview-table tbody th { width:300px; }
 .empty-state { margin:0; padding:22px; color:var(--muted); font-size:14px; }
 .page-footer a { color:var(--accent); text-decoration:underline; text-underline-offset:3px; }
+
+
+/* Platform administration forms */
+.admin-form-wrap { padding:22px; }
+.form-help { max-width:820px; margin:0 0 20px; color:var(--muted); font-size:13px; }
+.admin-form { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px 18px; max-width:850px; }
+.admin-form label { align-self:end; margin-top:5px; font-size:13px; font-weight:650; }
+.admin-form input,.admin-form select,.admin-form textarea { width:100%; min-height:43px; padding:10px 12px; border:1px solid #aebbc9; border-radius:3px; background:#fff; color:var(--ink); font:inherit; }
+.admin-form input:focus-visible,.admin-form select:focus-visible,.admin-form textarea:focus-visible { outline:3px solid #84b6d8; outline-offset:2px; }
+.admin-form textarea,.admin-form button { grid-column:1 / -1; }
+.admin-form button { justify-self:start; margin-top:8px; }
+.table-secondary,.membership-line { display:block; color:var(--muted); font-size:12px; font-weight:400; }
+@media (max-width:640px) {
+  .admin-form { grid-template-columns:1fr; }
+  .admin-form textarea,.admin-form button { grid-column:auto; }
+  .admin-form button { width:100%; }
+}
