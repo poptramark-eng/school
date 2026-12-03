@@ -164,7 +164,7 @@ export async function addAssessmentSchools(formData: FormData): Promise<void> {
         });
       }
       await tx.auditEvent.create({
-        data: { actorUserId: actor.id, scopeType: "COUNCIL", scopeId: councilId, action: "ASSESSMENT_SCHOOLS_ADDED", resourceType: "ASSESSMENT", resourceId: assessmentId, reason: "Participating school and grade eligibility added to a draft assessment. No external invitations were sent.", beforeRef: { reInvitedParticipations }, afterRef: { schoolCount: grouped.size, schoolGradePairs: newSelections, reInvitedParticipationIds: reInvitedParticipations.map((item) => item.id) } }
+        data: { actorUserId: actor.id, scopeType: "COUNCIL", scopeId: councilId, action: "ASSESSMENT_SCHOOLS_ADDED", resourceType: "ASSESSMENT", resourceId: assessmentId, reason: "Participating school and grade eligibility added or updated before assessment opening. No external invitations were sent.", beforeRef: { reInvitedParticipations }, afterRef: { schoolCount: grouped.size, schoolGradePairs: newSelections, reInvitedParticipationIds: reInvitedParticipations.map((item) => item.id) } }
       });
       return "success" as const;
     }, { isolationLevel: "Serializable" });
