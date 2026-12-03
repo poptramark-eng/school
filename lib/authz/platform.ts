@@ -57,12 +57,7 @@ export async function getPlatformWorkspace(): Promise<PlatformWorkspace> {
         select: {
           id: true, displayName: true, emailSnapshot: true, status: true, createdAt: true,
           memberships: {
-            where: { scope: "COUNCIL" },
-            select: { status: true, council: { select: { name: true } } }
-          },
-          schoolMemberships: {
-            where: { scope: "SCHOOL" },
-            select: { status: true, school: { select: { name: true } } }
+            select: { scope: true, status: true, council: { select: { name: true } }, school: { select: { name: true } } }
           }
         }
       })
@@ -79,11 +74,11 @@ export async function getPlatformWorkspace(): Promise<PlatformWorkspace> {
         email: user.emailSnapshot,
         status: user.status,
         createdAt: user.createdAt,
-        councilMemberships: user.memberships.map((membership) => ({
+        councilMemberships: user.memberships.filter((membership) => membership.scope === "COUNCIL").map((membership) => ({
           councilName: membership.council?.name ?? "Unknown council",
           status: membership.status
         })),
-        schoolMemberships: user.schoolMemberships.map((membership) => ({
+        schoolMemberships: user.memberships.filter((membership) => membership.scope === "SCHOOL").map((membership) => ({
           schoolName: membership.school?.name ?? "Unknown school",
           status: membership.status
         }))
