@@ -30,25 +30,34 @@
 
 ### Task 1: Application and auth foundation
 
-- [ ] Add the npm/Node package contract and accepted runtime dependencies.
-- [ ] Add a minimal accessible operations landing page and global styles.
-- [ ] Add Supabase browser and server SSR clients plus the auth callback route.
-- [ ] Add scaffold tests for the package contract, accepted dependencies, schema boundary and environment placeholders.
-- [ ] Run npm test, lint, typecheck and build after dependencies are installed.
+- [x] Add the npm/Node package contract and accepted runtime dependencies.
+- [x] Add a minimal accessible operations landing page and global styles.
+- [x] Add Supabase browser and server SSR clients plus the auth callback route.
+- [x] Add scaffold tests for the package contract, accepted dependencies, schema boundary and environment placeholders.
+- [x] Run npm test, lint, typecheck and build after dependencies are installed.
 
 ### Task 2: Database and Cloudflare configuration
 
-- [ ] Add a model-free PostgreSQL Prisma schema and CLI configuration.
-- [ ] Initialize vinext and Cloudflare's Vite plugin on the GitHub runner.
-- [ ] Add HYPERDRIVE with the verified configuration ID and nodejs_compat.
-- [ ] Generate and commit package-lock.json using npm 12.2.1.
-- [ ] Run lint, typecheck, tests and production build in the bootstrap workflow.
-- [ ] Add subsequent CI using npm ci.
+- [x] Add a model-free PostgreSQL Prisma schema and CLI configuration.
+- [x] Initialize vinext and Cloudflare's Vite plugin on the GitHub runner.
+- [x] Add HYPERDRIVE with the verified configuration ID and nodejs_compat.
+- [x] Generate and commit package-lock.json using npm 12.2.1.
+- [x] Run lint, typecheck, tests and production build in the bootstrap workflow.
+- [x] Add subsequent CI using npm ci.
 
 ### Task 3: Verification and project record
 
-- [ ] Read back the GitHub repository tree and generated lockfile.
-- [ ] Inspect the bootstrap and CI workflow results.
-- [ ] Confirm the Cloudflare config references the correct Hyperdrive ID.
-- [ ] Confirm no Worker deployment, database migration or secret provisioning occurred.
-- [ ] Update the existing Notion project page with verified outcomes and remaining gates.
+- [x] Read back the GitHub repository tree and generated lockfile.
+- [x] Inspect the bootstrap and CI workflow results.
+- [x] Confirm the Cloudflare config references the correct Hyperdrive ID.
+- [x] Confirm no Worker deployment, database migration or secret provisioning occurred.
+- [x] Update the existing Notion project page with verified outcomes and remaining gates.
+
+
+## Verified outcome — 2026-12-03
+
+- The scaffold and generated npm lockfile are committed to main.
+- Bootstrap verification passed: Prisma validation and generation, npm audit (zero findings), lint, TypeScript checking, tests and Cloudflare/vinext production build.
+- Separate CI verification passed using npm ci, npm audit, lint, typecheck, tests and build.
+- Hyperdrive binding references the verified school-db config; no Worker was deployed and no application database migration or secrets were created.
+- Remaining release gates: deploy an explicitly approved non-production Worker, test auth/session behaviour and perform a read-only Hyperdrive-to-Aiven smoke test before designing and applying the domain schema.
