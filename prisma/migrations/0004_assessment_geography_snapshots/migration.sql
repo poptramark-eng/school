@@ -48,7 +48,7 @@ $$;
 
 DROP TRIGGER school_geography_no_overlap_trg ON school_geography;
 CREATE TRIGGER school_geography_no_overlap_trg
-BEFORE INSERT OR UPDATE OF school_id, level, valid_from, valid_to OR DELETE
+BEFORE INSERT OR UPDATE OF school_id, geography_node_id, level, valid_from, valid_to OR DELETE
 ON school_geography
 FOR EACH ROW EXECUTE FUNCTION prevent_school_geography_overlap();
 
