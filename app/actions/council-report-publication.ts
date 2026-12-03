@@ -179,17 +179,17 @@ export async function decideCouncilReportReview(formData: FormData): Promise<voi
       if (checked.run.status !== "SUBMITTED_FOR_REVIEW") return { ok: false, error: "report_not_awaiting_review" };
 
       const savedDecision = decision as "APPROVED" | "RETURNED" | "REJECTED";
+      const changed = await tx.reportRun.updateMany({
+        where: { id: reportRunId, assessmentId, status: "SUBMITTED_FOR_REVIEW" },
+        data: { status: savedDecision }
+      });
+      if (changed.count !== 1) return { ok: false, error: "report_state_conflict" };
       await tx.publicationApproval.create({
         data: {
           assessmentId, reportRunId, sourceManifestHash: checked.snapshotHash,
           approvedBy: actor.id, decision: savedDecision, reason: reason || null
         }
       });
-      const changed = await tx.reportRun.updateMany({
-        where: { id: reportRunId, assessmentId, status: "SUBMITTED_FOR_REVIEW" },
-        data: { status: savedDecision }
-      });
-      if (changed.count !== 1) return { ok: false, error: "report_state_conflict" };
       await tx.auditEvent.create({
         data: {
           actorUserId: actor.id, scopeType: "COUNCIL", scopeId: councilId,
