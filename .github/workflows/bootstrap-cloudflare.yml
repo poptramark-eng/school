@@ -2,6 +2,10 @@ name: Bootstrap Cloudflare runtime
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "package.json"
 
 concurrency:
   group: bootstrap-cloudflare-main
