@@ -183,7 +183,7 @@ export async function selectLearnerForAssessment(formData: FormData): Promise<vo
       }
 
       const existing = await tx.assessmentCandidate.findFirst({
-        where: { assessmentSchoolId: participation.id, assessmentGradeId, learnerId },
+        where: { assessmentSchoolId: participation.id, learnerId },
         select: { id: true }
       });
       if (existing) return "already_selected" as const;
