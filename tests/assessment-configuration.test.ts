@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { getAssessmentOpenBlocker } from "../lib/assessments/lifecycle.ts";
 import { isAssessmentConfigurationComplete, normaliseLearningArea, parseAssessmentWindow, parseCouncilLocalDateTime, parseSchoolGradeSelections } from "../lib/assessments/configuration.ts";
 
 test("parses council-local date times to UTC instants", () => {
@@ -38,7 +39,6 @@ test("configuration completeness requires every grade and selected school to be 
   assert.equal(isAssessmentConfigurationComplete({ ...base, schoolGradePairs: [{ councilSchoolId: "s1", assessmentGradeId: "g1" }] }), false);
 });
 
-import { getAssessmentOpenBlocker } from "../lib/assessments/lifecycle.ts";
 
 const openInput = () => ({
   status: "CONFIGURED",
