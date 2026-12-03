@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
 import { selectLearnerForAssessment } from "@/app/actions/school-learners";
 import { saveSchoolAssessmentResult } from "@/app/actions/school-results";
+import { startSchoolSubmissionCorrection, submitSchoolAssessment } from "@/app/actions/school-submission";
 import { getSchoolAssessmentWorkspace } from "@/lib/schools/assessment-workspace";
 
 export const metadata: Metadata = { title: "Assessment learner selection and results" };
@@ -18,6 +19,14 @@ const errors: Record<string, string> = {
   result_save_failed: "The result could not be saved. No success was recorded; try again or contact support.",
   candidate_selection_failed: "The learner could not be selected. No success was recorded; try again.",
   candidate_selection_locked: "Learner selection is locked because result intake has already started.",
+  no_candidates: "Select at least one learner before submitting results.",
+  candidate_results_missing: "The draft does not contain a result record for every selected learner.",
+  incomplete_results: "Complete every required learning-area result for every selected learner before submitting.",
+  submission_not_draft: "This submission is no longer an editable draft.",
+  submission_failed: "The school submission could not be completed. No success was recorded; try again.",
+  invalid_correction_reason: "Enter a correction reason between 10 and 500 characters.",
+  correction_unavailable: "This returned submission is no longer available for correction.",
+  correction_failed: "A correction revision could not be started. No success was recorded; try again.",
   forbidden: "Your school membership does not permit this action.",
   school_unavailable: "This school is no longer active.",
   grade_unavailable: "The selected assessment grade is no longer available.",
@@ -36,7 +45,7 @@ export default async function SchoolAssessmentPage({
   searchParams
 }: {
   params: Promise<{ schoolId: string; assessmentId: string }>;
-  searchParams: Promise<{ error?: string; candidate?: string; result?: string }>;
+  searchParams: Promise<{ error?: string; candidate?: string; result?: string; submission?: string; correction?: string }>;
 }) {
   const [{ schoolId, assessmentId }, query] = await Promise.all([params, searchParams]);
   const result = await getSchoolAssessmentWorkspace(schoolId, assessmentId);
@@ -70,6 +79,7 @@ export default async function SchoolAssessmentPage({
             <div className="table-scroll"><table className="overview-table"><tbody>
               <tr><th scope="row">Assessment status</th><td>{result.assessment.status.toLowerCase().replaceAll("_", " ")}</td></tr>
               <tr><th scope="row">Participation</th><td>{result.participation.status.toLowerCase()}</td></tr>
+              <tr><th scope="row">School submission</th><td>{result.submission?.status.toLowerCase() ?? "not started"}</td></tr>
               <tr><th scope="row">Submission deadline</th><td>{formatDate(result.assessment.closesAt)}</td></tr>
               <tr><th scope="row">Assigned grades</th><td>{result.grades.map((grade) => grade.gradeLabel).join(", ") || "No grades assigned"}</td></tr>
             </tbody></table></div>
@@ -78,6 +88,8 @@ export default async function SchoolAssessmentPage({
           {query.candidate === "already_selected" ? <p className="form-notice" role="status">This learner is already selected for this assessment.</p> : null}
           {query.candidate && query.candidate !== "success" && query.candidate !== "already_selected" && errors[query.candidate] ? <p className="form-alert" role="alert">{errors[query.candidate]}</p> : null}
           {query.result === "success" ? <p className="form-notice" role="status">Draft result saved and audited. The school submission has not been submitted.</p> : null}
+          {query.submission === "success" ? <p className="form-notice" role="status">School results submitted. The revision is now immutable and awaiting council verification.</p> : null}
+          {query.correction === "success" ? <p className="form-notice" role="status">A new editable correction revision has been created from the returned submission. The previously submitted revision remains unchanged.</p> : null}
           {query.error && errors[query.error] ? <p className="form-alert" role="alert">{errors[query.error]}</p> : null}
 
           <section className="workspace-section workspace-section--spaced" aria-labelledby="candidate-title">
@@ -172,6 +184,32 @@ export default async function SchoolAssessmentPage({
               <p className="empty-state">{result.submission ? "The current submission or revision is not editable. Submitted revisions remain immutable." : "Result entry becomes available after learners are selected, while the assessment remains OPEN and before its closing time."}</p>
             )}
             {result.submission ? <p className="workspace-message workspace-message--subtle">Submission status: {result.submission.status.toLowerCase()}. Revision status: {(result.submission.revisionStatus ?? "unavailable").toLowerCase()}. Saving marks does not submit the school&apos;s results or release them to the council.</p> : null}
+          </section>
+          <section className="workspace-section workspace-section--spaced" aria-labelledby="submit-results-title">
+            <div className="section-heading"><h2 id="submit-results-title">School submission</h2><p>{result.submission ? "Revision " + (result.submission.revisionNumber ?? "—") : "Not started"}</p></div>
+            {result.canSubmitResults ? (
+              <form className="admin-form" action={submitSchoolAssessment}>
+                <input type="hidden" name="schoolId" value={schoolId} />
+                <input type="hidden" name="assessmentId" value={assessmentId} />
+                <p className="form-help">Submitting freezes this revision and sends it to the council's verification queue. You will not be able to edit it unless the council returns it.</p>
+                <button className="primary-button" type="submit">Submit completed results to council</button>
+              </form>
+            ) : result.submission?.status === "DRAFT" && result.submission.revisionStatus === "DRAFT" ? (
+              <p className="empty-state">Submission is not ready. Select learners and complete every required learning-area result for each selected learner. Missing required results prevent submission.</p>
+            ) : result.submission?.status === "RETURNED" && result.submission.revisionStatus === "SUBMITTED" ? (
+              <form className="admin-form" action={startSchoolSubmissionCorrection}>
+                <input type="hidden" name="schoolId" value={schoolId} />
+                <input type="hidden" name="assessmentId" value={assessmentId} />
+                <p className="form-help">The council returned revision {result.submission.revisionNumber ?? "—"}. Starting a correction creates a new draft copied from the immutable returned revision. Corrections must be started before the assessment closes.</p>
+                <label htmlFor="correctionReason">Correction reason</label>
+                <textarea id="correctionReason" name="reason" required minLength={10} maxLength={500} rows={3} placeholder="Describe the correction you will make" />
+                <button className="primary-button" type="submit">Start correction revision</button>
+              </form>
+            ) : result.submission ? (
+              <p className="empty-state">Current submission status: {result.submission.status.toLowerCase()}. Revision status: {(result.submission.revisionStatus ?? "unavailable").toLowerCase()}. This revision is not editable.</p>
+            ) : (
+              <p className="empty-state">No draft submission exists yet. Saving the first result starts a draft; submit becomes available after every selected learner has complete required results.</p>
+            )}
           </section>
           <section className="workspace-message workspace-message--subtle">
             <h2>Submission boundary</h2>
