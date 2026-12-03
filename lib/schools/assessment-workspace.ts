@@ -108,6 +108,7 @@ export async function getSchoolAssessmentWorkspace(schoolId: string, assessmentI
 
     const currentRevision = participation.submission?.currentRevision ?? null;
     const resultsByCandidate = new Map((currentRevision?.candidateResults ?? []).map((item) => [item.assessmentCandidateId, item]));
+    const selectedLearnerIds = new Set(candidateRows.map((item) => item.learnerId));
     const candidates = candidateRows.map((item) => {
       const result = resultsByCandidate.get(item.id);
       return {
@@ -136,7 +137,7 @@ export async function getSchoolAssessmentWorkspace(schoolId: string, assessmentI
         id: item.grade.id, gradeCode: item.grade.gradeCode, gradeLabel: item.grade.gradeLabel,
         areas: item.grade.areas.map((area) => ({ ...area, maxMark: area.maxMark.toString() }))
       })),
-      learners: enrolments.map((item) => item.learner),
+      learners: enrolments.map((item) => item.learner).filter((learner) => !selectedLearnerIds.has(learner.id)),
       streams,
       candidates,
       submission: participation.submission ? {
