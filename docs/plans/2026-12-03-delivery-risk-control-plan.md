@@ -793,3 +793,27 @@ CI run [47109003760](https://github.com/poptramark-eng/school/actions/runs/47109
 **Status:** Prisma domain schema and SQL constraints committed. Baseline migration has not been generated or applied. No production schema/data changed.
 
 **Next gate:** generate/review baseline migration; run baseline plus SQL on disposable PostgreSQL 18.7; test invalid tenant/grade references, mark-state/value constraints, maximum marks, revision/snapshot immutability, cross-participation result writes and concurrent overlap attempts; verify backup/restore before any Aiven migration.
+
+
+## 26. Phase 3 — disposable PostgreSQL 18.7 migration and recovery validation passed — 2026-12-03
+
+**Implementation**
+- Added a dedicated GitHub Actions job using a disposable `postgres:18.7` service container.
+- Generated and committed the Prisma baseline migration: `prisma/migrations/0001_initial/migration.sql`.
+- Committed the PostgreSQL-specific integrity migration: `prisma/migrations/0002_physical_constraints/migration.sql`.
+- Added integration SQL fixtures and a two-connection concurrency test for geography and enrolment overlaps.
+- Added a successful-only workflow step to persist the generated baseline after all validation gates pass.
+
+**Verified in CI run [47112787842](https://github.com/poptramark-eng/school/actions/runs/47112787842):**
+- PostgreSQL 18.7 service starts and version is checked.
+- Baseline and PostgreSQL-specific migration apply successfully.
+- Cross-council, cross-grade and cross-school invalid writes are rejected.
+- Zero remains a valid recorded mark; inconsistent mark-state/value pairs and marks above the learning-area maximum are rejected.
+- Submitted revision and published snapshot mutations are rejected.
+- Concurrent overlapping geography and learner enrolment writes cannot both commit.
+- Both migrations replay cleanly into a second empty database with normalized schema comparison.
+- A custom-format backup restores into a third database; schema and selected table counts match.
+
+**Scope boundary:** all databases in this job are ephemeral GitHub Actions service databases. The existing Aiven database, Hyperdrive and deployed Worker were not used or modified. No production migration was run.
+
+**Next gate:** production readiness review remains separate: target-specific Aiven backup/restore, Hyperdrive TLS/connection verification, deployment/rollback plan, and explicit approval before any production migration.
