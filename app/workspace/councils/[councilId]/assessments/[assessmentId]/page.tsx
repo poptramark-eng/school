@@ -149,6 +149,7 @@ export default async function AssessmentConfigurationPage({
               </section>
             </>
           ) : result.assessment.status === "CONFIGURED" ? (
+            <>
             <section className="workspace-section workspace-section--spaced" aria-labelledby="open-assessment-title">
               <div className="section-heading"><h2 id="open-assessment-title">Open assessment</h2><p>Explicit lifecycle transition</p></div>
               <div className="admin-form-wrap">
@@ -188,6 +189,7 @@ export default async function AssessmentConfigurationPage({
                 ) : <p className="empty-state">You do not have permission to configure school participation, or no active affiliated schools and grades are available.</p>}
               </div>
             </section>
+            </>
           ) : result.assessment.status === "OPEN" ? (
             <section className="workspace-message workspace-message--subtle"><h2>Assessment is open</h2><p>The assessment lifecycle status is OPEN. Learner selection, score entry and workbook submission are separate workflows and are not enabled by this increment.</p></section>
           ) : (
