@@ -22,7 +22,7 @@ export type CouncilAssessmentWorkspace =
         id: string; title: string; periodLabel: string; status: string;
         startsAt: Date | null; closesAt: Date | null;
         grades: Array<{ id: string; gradeCode: string; gradeLabel: string; areas: Array<{ id: string; code: string; name: string; displayOrder: number; maxMark: string; required: boolean }> }>;
-        participations: Array<{ id: string; councilSchoolId: string; schoolName: string; status: string; grades: Array<{ assessmentGradeId: string }>; submission: { id: string; status: string; revisionId: string | null; revisionNumber: number | null; revisionStatus: string | null; submittedAt: Date | null; candidateCount: number; incompleteCandidateCount: number } | null }>;
+        participations: Array<{ id: string; councilSchoolId: string; schoolName: string; status: string; geographySnapshotStatus: string | null; geographyMissingLevels: string[]; geographySnapshotIssues: string[]; grades: Array<{ assessmentGradeId: string }>; submission: { id: string; status: string; revisionId: string | null; revisionNumber: number | null; revisionStatus: string | null; submittedAt: Date | null; candidateCount: number; incompleteCandidateCount: number } | null }>;
       };
       schools: Array<{ id: string; schoolName: string; officialCode: string | null }>;
     };
@@ -66,7 +66,7 @@ export async function getCouncilAssessmentWorkspace(councilId: string, assessmen
         },
         participations: {
           select: {
-            id: true, councilSchoolId: true, status: true,
+            id: true, councilSchoolId: true, status: true, geographySnapshot: true,
             councilSchool: { select: { school: { select: { name: true } } } },
             grades: { select: { assessmentGradeId: true } },
             submission: {
@@ -106,9 +106,22 @@ export async function getCouncilAssessmentWorkspace(councilId: string, assessmen
           id: grade.id, gradeCode: grade.gradeCode, gradeLabel: grade.gradeLabel,
           areas: grade.areas.map((area) => ({ ...area, maxMark: area.maxMark.toString() }))
         })),
-        participations: assessment.participations.map((participation) => ({
+        participations: assessment.participations.map((participation) => {
+          const snapshot = participation.geographySnapshot && typeof participation.geographySnapshot === "object" && !Array.isArray(participation.geographySnapshot)
+            ? participation.geographySnapshot as Record<string, unknown>
+            : null;
+          const missingLevels = Array.isArray(snapshot?.missingLevels)
+            ? snapshot.missingLevels.filter((level): level is string => typeof level === "string")
+            : [];
+          const issues = Array.isArray(snapshot?.issues)
+            ? snapshot.issues.filter((issue): issue is string => typeof issue === "string")
+            : [];
+          return {
           id: participation.id, councilSchoolId: participation.councilSchoolId,
           schoolName: participation.councilSchool.school.name, status: participation.status,
+          geographySnapshotStatus: typeof snapshot?.status === "string" ? snapshot.status : null,
+          geographyMissingLevels: missingLevels,
+          geographySnapshotIssues: issues,
           grades: participation.grades,
           submission: participation.submission ? {
             id: participation.submission.id, status: participation.submission.status,
@@ -119,7 +132,8 @@ export async function getCouncilAssessmentWorkspace(councilId: string, assessmen
             candidateCount: participation.submission.currentRevision?.candidateResults.length ?? 0,
             incompleteCandidateCount: participation.submission.currentRevision?.candidateResults.filter((item) => item.completenessState !== "COMPLETE").length ?? 0
           } : null
-        }))
+        };
+        })
       },
       schools: schools.map((item) => ({ id: item.id, schoolName: item.school.name, officialCode: item.school.officialCode }))
     };
