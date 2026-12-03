@@ -130,7 +130,7 @@ export default async function SchoolImportPage({
               <section className="workspace-section workspace-section--spaced">
                 <h2>Staged learning-area results</h2>
                 <div className="table-scroll"><table><thead><tr><th>Source row</th><th>Learner</th><th>Learning area</th><th>Maximum</th><th>State</th><th>Mark</th><th>Correction</th></tr></thead>
-                  <tbody>{result.stagedCandidates.flatMap((candidate) => candidate.results.map((item) => (
+                  <tbody>{result.stagedCandidates.filter((candidate) => candidate.identityStatus !== "IGNORED_DUPLICATE").flatMap((candidate) => candidate.results.map((item) => (
                     <tr key={item.id}>
                       <td>{candidate.rowReference}</td><td>{candidate.learnerName || candidate.learnerIdentifier || "Manual correction"}</td><td>{item.areaName}{item.required ? <span className="table-secondary">Required</span> : null}</td>
                       <td>{item.maxMark}</td><td>{item.markState.toLowerCase().replaceAll("_", " ")}</td><td>{item.numericMark ?? "—"}</td>
