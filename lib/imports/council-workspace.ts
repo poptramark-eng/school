@@ -12,10 +12,10 @@ export type CouncilWorkbookMappingWorkspace =
   | { kind: "unauthenticated" | "profile_missing" | "forbidden" | "not_found" | "unavailable" }
   | {
       kind: "ready";
-      batch: { id: string; status: string; originalName: string; byteSize: string; createdAt: Date; children: Array<{ id: string; status: string; schoolName: string; stagedCount: number; issues: Array<{ id: string; code: string; severity: string; message: string; rowReference: string | null; status: string }>; stagedCandidates: Array<{ id: string; identityStatus: string; gradeCode: string; learnerIdentifier: string; learnerName: string; rowReference: string }> }> };
+      batch: { id: string; status: string; originalName: string; byteSize: string; createdAt: Date; children: Array<{ id: string; status: string; schoolName: string; participationId: string; stagedCount: number; issues: Array<{ id: string; code: string; severity: string; message: string; rowReference: string | null; status: string }>; stagedCandidates: Array<{ id: string; identityStatus: string; gradeCode: string; learnerIdentifier: string; learnerName: string; rowReference: string }> }> };
       assessment: { id: string; title: string; periodLabel: string };
       sheets: PreviewSheet[];
-      schools: Array<{ participationId: string; schoolId: string; name: string; officialCode: string | null; grades: Array<{ id: string; code: string; label: string; areas: Array<{ id: string; code: string; name: string; maxMark: string; required: boolean }> }> }>;
+      schools: Array<{ participationId: string; schoolId: string; name: string; officialCode: string | null; candidates: Array<{ id: string; gradeCode: string; learnerIdentifier: string; displayName: string }>; grades: Array<{ id: string; code: string; label: string; areas: Array<{ id: string; code: string; name: string; maxMark: string; required: boolean }> }> }>;
     };
 
 export async function getCouncilWorkbookMappingWorkspace(
@@ -76,6 +76,7 @@ export async function getCouncilWorkbookMappingWorkspace(
       orderBy: { councilSchool: { school: { name: "asc" } } },
       select: {
         id: true, councilSchool: { select: { schoolId: true, school: { select: { name: true, officialCode: true } } } },
+        candidates: { select: { id: true, learner: { select: { learnerIdentifier: true, displayName: true } }, grade: { select: { gradeCode: true } } } },
         grades: { where: { grade: { status: "ACTIVE" } }, select: { grade: { select: {
           id: true, gradeCode: true, gradeLabel: true,
           areas: { where: { status: "ACTIVE" }, orderBy: { displayOrder: "asc" }, select: { id: true, code: true, name: true, maxMark: true, required: true } }
@@ -85,12 +86,13 @@ export async function getCouncilWorkbookMappingWorkspace(
 
     return {
       kind: "ready",
-      batch: { id: batch.id, status: batch.status, originalName: batch.sourceFile.originalName, byteSize: batch.sourceFile.byteSize.toString(), createdAt: batch.createdAt, children: batch.childBatches.map((child) => ({ id: child.id, status: child.status, schoolName: child.participation?.councilSchool.school.name ?? "Unknown school", stagedCount: child._count.stagedCandidates, issues: child.issues.map((issue) => ({ id: issue.id, code: issue.code, severity: issue.severity, message: issue.message, rowReference: issue.importRowReference, status: issue.status })), stagedCandidates: child.stagedCandidates.map((staged) => { const identity = staged.row.identityFields as { learnerIdentifier?: string; learnerName?: string } | null; return { id: staged.id, identityStatus: staged.identityStatus, gradeCode: staged.gradeCode, learnerIdentifier: identity?.learnerIdentifier ?? "", learnerName: identity?.learnerName ?? "", rowReference: staged.row.sheet.sheetIndex + ":" + staged.row.rowNumber }; }) })) },
+      batch: { id: batch.id, status: batch.status, originalName: batch.sourceFile.originalName, byteSize: batch.sourceFile.byteSize.toString(), createdAt: batch.createdAt, children: batch.childBatches.map((child) => ({ id: child.id, status: child.status, schoolName: child.participation?.councilSchool.school.name ?? "Unknown school", participationId: child.assessmentSchoolId ?? "", stagedCount: child._count.stagedCandidates, issues: child.issues.map((issue) => ({ id: issue.id, code: issue.code, severity: issue.severity, message: issue.message, rowReference: issue.importRowReference, status: issue.status })), stagedCandidates: child.stagedCandidates.map((staged) => { const identity = staged.row.identityFields as { learnerIdentifier?: string; learnerName?: string } | null; return { id: staged.id, identityStatus: staged.identityStatus, gradeCode: staged.gradeCode, learnerIdentifier: identity?.learnerIdentifier ?? "", learnerName: identity?.learnerName ?? "", rowReference: staged.row.sheet.sheetIndex + ":" + staged.row.rowNumber }; }) })) },
       assessment: batch.assessment,
       sheets,
       schools: participations.map((item) => ({
         participationId: item.id, schoolId: item.councilSchool.schoolId,
         name: item.councilSchool.school.name, officialCode: item.councilSchool.school.officialCode,
+        candidates: item.candidates.map((candidate) => ({ id: candidate.id, gradeCode: candidate.grade.gradeCode, learnerIdentifier: candidate.learner.learnerIdentifier, displayName: candidate.learner.displayName })),
         grades: item.grades.map(({ grade }) => ({
           id: grade.id, code: grade.gradeCode, label: grade.gradeLabel,
           areas: grade.areas.map((area) => ({ ...area, maxMark: area.maxMark.toString() }))
