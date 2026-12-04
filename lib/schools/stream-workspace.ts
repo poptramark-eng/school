@@ -4,7 +4,11 @@ import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 
 export type SchoolStreamsWorkspace =
-  | { kind: "unauthenticated" | "profile_missing" | "forbidden" | "not_found" | "unavailable" }
+  | { kind: "unauthenticated" }
+  | { kind: "profile_missing" }
+  | { kind: "forbidden" }
+  | { kind: "not_found" }
+  | { kind: "unavailable" }
   | {
       kind: "ready";
       school: { id: string; name: string };
