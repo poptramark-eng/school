@@ -164,4 +164,35 @@ BEGIN
   END IF;
 END $geo_snapshot_test$;
 
+
+-- Council workbook parent/child lineage must preserve one assessment and one source file.
+INSERT INTO app_user(id,auth_user_id,display_name,status)
+VALUES ('14000000-0000-0000-0000-000000000001','14000000-0000-0000-0000-000000000002','Import Test User','ACTIVE');
+INSERT INTO source_file(id,storage_key,original_name,mime_type,byte_size,sha256,uploaded_by)
+VALUES
+ ('15000000-0000-0000-0000-000000000001','test/council/source.xlsx','source.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',1024,repeat('d',64),'14000000-0000-0000-0000-000000000001'),
+ ('15000000-0000-0000-0000-000000000002','test/council/other.xlsx','other.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',1024,repeat('e',64),'14000000-0000-0000-0000-000000000001');
+INSERT INTO import_batch(id,source_file_id,assessment_id,assessment_school_id,batch_kind,idempotency_key,initiated_by)
+VALUES ('16000000-0000-0000-0000-000000000001','15000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001',NULL,'COUNCIL_WORKBOOK','council-parent-1','14000000-0000-0000-0000-000000000001');
+INSERT INTO import_batch(id,source_file_id,assessment_id,assessment_school_id,batch_kind,parent_batch_id,idempotency_key,initiated_by)
+VALUES ('16000000-0000-0000-0000-000000000002','15000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','COUNCIL_CHILD','16000000-0000-0000-0000-000000000001','council-child-1','14000000-0000-0000-0000-000000000001');
+INSERT INTO import_batch(id,source_file_id,assessment_id,assessment_school_id,batch_kind,idempotency_key,initiated_by)
+VALUES ('16000000-0000-0000-0000-000000000003','15000000-0000-0000-0000-000000000002','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','SCHOOL_WORKBOOK','school-root-1','14000000-0000-0000-0000-000000000001');
+SELECT pg_temp.expect_rejected(
+  $q$INSERT INTO import_batch(id,source_file_id,assessment_id,assessment_school_id,batch_kind,parent_batch_id,idempotency_key,initiated_by) VALUES ('16000000-0000-0000-0000-000000000004','15000000-0000-0000-0000-000000000002','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','COUNCIL_CHILD','16000000-0000-0000-0000-000000000003','bad-school-parent','14000000-0000-0000-0000-000000000001')$q$,
+  'council child cannot reference a school workbook parent'
+);
+SELECT pg_temp.expect_rejected(
+  $q$INSERT INTO import_batch(id,source_file_id,assessment_id,assessment_school_id,batch_kind,parent_batch_id,idempotency_key,initiated_by) VALUES ('16000000-0000-0000-0000-000000000005','15000000-0000-0000-0000-000000000002','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','COUNCIL_CHILD','16000000-0000-0000-0000-000000000001','bad-source-parent','14000000-0000-0000-0000-000000000001')$q$,
+  'council child must use its parent source file'
+);
+SELECT pg_temp.expect_rejected(
+  $q$INSERT INTO import_batch(id,source_file_id,assessment_id,assessment_school_id,batch_kind,idempotency_key,initiated_by) VALUES ('16000000-0000-0000-0000-000000000006','15000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','COUNCIL_WORKBOOK','bad-council-scope','14000000-0000-0000-0000-000000000001')$q$,
+  'council workbook parent must not be school scoped'
+);
+SELECT pg_temp.expect_rejected(
+  $q$INSERT INTO import_batch(id,source_file_id,assessment_id,assessment_school_id,batch_kind,idempotency_key,initiated_by) VALUES ('16000000-0000-0000-0000-000000000007','15000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001',NULL,'SCHOOL_WORKBOOK','bad-school-scope','14000000-0000-0000-0000-000000000001')$q$,
+  'school workbook must be school scoped'
+);
+
 COMMIT;
