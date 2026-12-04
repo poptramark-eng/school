@@ -90,6 +90,13 @@ jobs:
         run: npm install --global npm@12.2.1
       - name: Install locked dependencies
         run: npm ci
+      - name: Generate Prisma Clients for application and Node integration tests
+        run: |
+          npm run db:generate
+          cp prisma/schema.prisma prisma/schema.node-test.prisma
+          sed -i 's/runtime = "workerd"/runtime = "nodejs"/; s#output = "../generated/prisma"#output = "../generated/prisma-node"#' prisma/schema.node-test.prisma
+          npx prisma generate --schema prisma/schema.node-test.prisma
+          rm prisma/schema.node-test.prisma
       - name: Confirm PostgreSQL server version
         run: |
           psql -v ON_ERROR_STOP=1 -d school_test -c "SELECT version();"
@@ -180,6 +187,18 @@ jobs:
             await client.end();
           }
           NODE
+      - name: Create isolated application provisioning database
+        run: |
+          createdb school_provisioning
+          DATABASE_URL=postgresql://postgres:postgres@localhost:5432/school_provisioning?schema=public npx prisma migrate deploy
+          DATABASE_URL=postgresql://postgres:postgres@localhost:5432/school_provisioning?schema=public npm run db:seed:access
+      - name: Test authenticated application council administrator provisioning
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/school_provisioning?schema=public
+        run: node prisma/tests/council_admin_provisioning.application.integration.mjs
+      - name: Drop isolated application provisioning database
+        if: always()
+        run: dropdb --if-exists school_provisioning
       - name: Verify clean migration replay
         run: |
           createdb school_replay

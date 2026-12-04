@@ -39,3 +39,17 @@ Do not run `prisma migrate deploy` against Aiven until the separate production g
 ## Council administrator membership and role provisioning test
 
 `prisma/tests/council_admin_membership_role.integration.mjs` runs against the same disposable PostgreSQL 18.7 CI database after the access catalogue is seeded and before the separate CI-only platform-admin bootstrap check. It creates uniquely identified synthetic application-user, council, active council membership and `membership_role` records inside a transaction, then resolves effective access using the production `resolveAccessContext` and `hasPermission` functions. It verifies council workspace and workbook permissions, denies platform permissions and access to another council, confirms a membership without a role grants no capabilities, and confirms an invited membership fails closed. A `finally` cleanup removes only its own fixture rows; the entire CI database is also discarded with the runner. The test does not connect to Aiven or Supabase Auth, create a production identity, or enable production administrator bootstrap.
+
+## Application-level council administrator provisioning test
+
+`prisma/tests/council_admin_provisioning.application.integration.mjs` runs after the access catalogue seed in the same disposable PostgreSQL 18.7 CI job. The production server action delegates its council provisioning transaction to `lib/admin/provision-council-administrator.ts`; the test invokes that same service with a real Prisma client connected to the ephemeral PostgreSQL instance.
+
+The test starts a loopback-only, in-process Auth API test double and uses the actual `@supabase/supabase-js` client `auth.getUser(accessToken)` call to resolve a synthetic authenticated identity. It then verifies:
+- the actual council-admin input validator accepts the Auth identity;
+- an identity without an active platform profile/role is denied and creates no target profile;
+- an authorised platform actor provisions the app profile, active council membership, `COUNCIL_ADMIN` membership-role link and audit event;
+- the resulting profile resolves the expected council workspace, workbook-import and assessment-create permissions, but no platform permissions or other-council context;
+- a repeated provisioning attempt is rejected as already provisioned without duplicate membership or role rows;
+- the test runs in its own migrated and seeded `school_provisioning` database; its immutable audit records and all synthetic fixtures are removed together when the workflow drops that entire database in an `if: always()` cleanup step.
+
+**Boundary:** this is an application integration test using a local Auth API test double, not a full GoTrue/Supabase Auth server. It validates the real Supabase JS client's user lookup contract and the exact production provisioning service, but it does not exercise password sign-in, refresh-token rotation, Supabase cookie persistence, Next.js Server Action transport, or a live GoTrue instance. Those remain separate authentication/browser E2E coverage. It never calls the production Supabase project, Aiven, or the Cloudflare Worker. The CI PostgreSQL service and local Auth test server are disposable and are closed after the test.
