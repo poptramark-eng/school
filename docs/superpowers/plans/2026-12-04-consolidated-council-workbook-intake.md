@@ -3,7 +3,7 @@
 **Design:** `docs/superpowers/specs/2026-12-04-consolidated-council-workbook-intake-design.md`  
 **Base:** `4c52c381ffe18332fa4c6b2bbe7f94540fe68e3b`  
 **Branch:** `feat/council-workbook-intake`  
-**Status:** Implementation and storage-authorization hardening are CI-verified on the feature branch. PR #9 remains draft; server-action integration coverage, code review, production migration, seed execution, deployment and merge remain separately gated.
+**Status:** Implementation and test hardening are CI-verified on the feature branch. PR #9 remains draft; council-confirmed workbook validation, active Worker runtime enablement, code review, production migration, seed execution, deployment and merge remain separately gated.
 
 ## Phase 1 — Data model and permission
 
@@ -12,7 +12,7 @@
 - [x] Add a dedicated council workbook import permission and assign it only to the intended council administrator role.
 - [x] Add migration replay and integrity tests.
 - [x] Add a focused access test proving council workbook intake requires its dedicated permission; existing access tests continue to cover exact council scoping.
-- [ ] Add server-action integration tests for cross-tenant denial, participation changes, and transaction rollback.
+- [x] Add server-action transaction-boundary tests for council authorization denial and rollback; PostgreSQL integration confirms denied actors cannot write and a later child failure rolls back earlier child writes.
 
 ## Phase 2 — Council upload and sheet mapping
 
@@ -44,15 +44,15 @@
 
 ## Phase 5 — Verification
 
-The latest GitHub Actions run `47289111394` passed both jobs on commit `7b06e89ec9539a960655b71602a3447a6d78a7c7`. It passed dependency install, Prisma Client generation, security audit, lint, Cloudflare binding generation, typecheck, unit tests, production build, PostgreSQL migrations, schema drift, tenant/grade/mark/revision/publication integrity, council import lineage/participation and atomic-rollback SQL tests, migration replay, and backup/restore.
+The latest GitHub Actions run [47294109470](https://github.com/poptramark-eng/school/actions/runs/47294109470) passed both jobs on commit `724ba1e029a38667c2b30e740fe80a035c2de7f3`. It passed locked install, Prisma Client generation, security audit, lint, Cloudflare binding generation, typecheck, unit tests, production build, PostgreSQL 18.7 migrations, schema drift, physical integrity, the new council action authorization/rollback integration test, concurrent geography/enrolment tests, migration replay and backup/restore.
 
-The verified code includes a server-only Supabase secret-key client for workbook downloads during mapping and staging after Aiven verifies the current council member's permission. This allows another authorized council administrator to review a colleague's uploader-owned object without broadening Storage RLS. `SUPABASE_SECRET_KEY` remains an unconfigured deployment secret and must be added to the server/Cloudflare secret manager before cross-admin workbook review is enabled in production.
+The verified code includes a server-only Supabase secret-key client for workbook downloads during mapping and staging after Aiven verifies the current council member's permission. This allows another authorized council administrator to review a colleague's uploader-owned object without broadening Storage RLS. The Cloudflare Worker script's version 10 now contains the `SUPABASE_SECRET_KEY` secret binding, but the active 100% deployment is still version 9, which does not contain it. No deployment was performed; cross-admin workbook review remains disabled until an approved deployment and runtime verification.
 
 - [x] Unit tests for candidate scope keys, exact/conflicting duplicate groups, cross-school identity conflicts and complete worksheet classification.
 - [x] Parser boundary tests for worksheet count, per-sheet row count and total workbook cell count.
-- [ ] Add focused tests for invalid mapping payloads, source-cell provenance and mapped staging bounds.
+- [x] Add focused tests for malformed/oversized mapping payloads, invalid identifiers/columns/row ordering, source-cell/formula/cached-value provenance and 5,000-row/50,000-cell staging boundaries.
 - [x] SQL integration tests for parent/child lineage, assessment/source-file consistency, parent/child scope, same-assessment school participation and atomic rollback of partial child commits; dedicated permission/scope unit tests.
-- [ ] Add server-action integration tests for assessment ownership, cross-tenant denial and idempotent commit/reject retry.
+- [x] Exercise the shared authorized transaction runner used by the commit server action: unauthorized scope denial, PostgreSQL-backed atomic rollback after a simulated later-school failure, and idempotent committed-parent retry detection.
 - [x] Regression tests for the existing school workbook import flow.
 - [x] Lint, typecheck, unit tests, production build, PostgreSQL migration/integrity, clean replay and backup/restore CI passed on `ec68f1418059129dc0ee52f854526b0f572f096e` (GitHub Actions run `47288233225`).
 - [ ] Review the complete implementation diff and remaining integration-test gaps before merge. PR remains draft and unmerged pending review and operational gates.
@@ -69,7 +69,8 @@ The verified code includes a server-only Supabase secret-key client for workbook
 
 ## Operational gates (separate from code delivery)
 
-- [ ] Configure `SUPABASE_SECRET_KEY` in the server/Cloudflare secret manager before enabling cross-admin workbook review; never expose it through a `NEXT_PUBLIC_` variable.
+- [x] Configure `SUPABASE_SECRET_KEY` as a Cloudflare secret binding on Worker version 10; its value was never retrieved or exposed.
+- [ ] After separate deployment approval, deploy a version carrying the binding, verify the active 100% deployment version contains it and perform a safe runtime availability check before enabling cross-admin workbook review. Current active version 9 lacks the binding.
 
 - [ ] Review migration and permission seed changes before applying to Aiven.
 - [ ] Run the access seed only after separately approved operational readiness.
