@@ -142,6 +142,10 @@ try {
   await prisma.$executeRaw`DELETE FROM membership WHERE app_user_id = ${actorAppUserId}::uuid OR council_id = ${councilId}::uuid`.catch(() => undefined);
   await prisma.$executeRaw`DELETE FROM app_user WHERE id = ${actorAppUserId}::uuid OR auth_user_id = ${targetAuthUserId}::uuid`.catch(() => undefined);
   await prisma.$executeRaw`DELETE FROM council WHERE id = ${councilId}::uuid`.catch(() => undefined);
+  const remainingProfiles = await prisma.appUser.count({ where: { OR: [{ id: actorAppUserId }, { authUserId: targetAuthUserId }] } });
+  const remainingCouncils = await prisma.council.count({ where: { id: councilId } });
+  assert.equal(remainingProfiles, 0, "all disposable application profiles must be removed");
+  assert.equal(remainingCouncils, 0, "the disposable council must be removed");
   await prisma.$disconnect();
   authServer.close();
   await once(authServer, "close");
