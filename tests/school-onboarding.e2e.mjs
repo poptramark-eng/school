@@ -203,7 +203,7 @@ try {
   await councilPage.locator("#password").fill(councilAdminPassword);
   await councilPage.getByRole("button", { name: "Sign in" }).click();
   await councilPage.waitForURL("**/workspace");
-  await councilPage.getByRole("link", { name: "Open council workspace" }).filter({ hasText: councilName }).click();
+  await councilPage.getByRole("row").filter({ hasText: councilName }).getByRole("link", { name: "Open council workspace" }).click();
   await councilPage.getByRole("heading", { name: councilName }).waitFor();
 
   const assessmentTitle = `Browser E2E Assessment ${suffix.slice(0, 8)}`;
