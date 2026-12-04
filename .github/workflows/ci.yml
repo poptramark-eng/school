@@ -16,6 +16,9 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://riairnyburqtgiyowubm.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_FP9byq8BLjjzcTQXZB9ZLw_DSNdAueg
     steps:
       - name: Check out repository
         uses: actions/checkout@v5
@@ -46,6 +49,10 @@ jobs:
         env:
           HYPERDRIVE_SMOKE_WORKER_NAME: school-hyperdrive-smoke-ci
         run: npx cf build --mode hyperdrive-smoke
+      - name: Build isolated application E2E Worker
+        env:
+          SCHOOL_E2E_WORKER_NAME: school-e2e-ci
+        run: npx cf build --mode e2e
 
   postgres-integration:
     name: PostgreSQL 18.7 migration and integrity tests
