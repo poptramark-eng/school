@@ -156,11 +156,24 @@ try {
   assert.equal(await prisma.membershipRole.count({ where: { membershipId: profile.memberships[0].id, roleId: councilAdminRole.id } }), 1);
   console.log("PASS: repeat provisioning is idempotently rejected without duplicate memberships or role links");
 } finally {
-  await prisma.$executeRaw`DELETE FROM audit_event WHERE actor_user_id = ${actorAppUserId}::uuid OR scope_id = ${councilId}::uuid`.catch(() => undefined);
-  await prisma.$executeRaw`DELETE FROM membership_role WHERE membership_id IN (SELECT id FROM membership WHERE app_user_id = ${actorAppUserId}::uuid OR council_id = ${councilId}::uuid)`.catch(() => undefined);
-  await prisma.$executeRaw`DELETE FROM membership WHERE app_user_id = ${actorAppUserId}::uuid OR council_id = ${councilId}::uuid`.catch(() => undefined);
-  await prisma.$executeRaw`DELETE FROM app_user WHERE id = ${actorAppUserId}::uuid OR auth_user_id = ${targetAuthUserId}::uuid`.catch(() => undefined);
-  await prisma.$executeRaw`DELETE FROM council WHERE id = ${councilId}::uuid`.catch(() => undefined);
+  await prisma.auditEvent.deleteMany({
+    where: { OR: [{ actorUserId: actorAppUserId }, { scopeId: councilId }] }
+  });
+  const fixtureMemberships = await prisma.membership.findMany({
+    where: { OR: [{ appUserId: actorAppUserId }, { councilId }] },
+    select: { id: true }
+  });
+  const fixtureMembershipIds = fixtureMemberships.map(({ id }) => id);
+  if (fixtureMembershipIds.length > 0) {
+    await prisma.membershipRole.deleteMany({ where: { membershipId: { in: fixtureMembershipIds } } });
+  }
+  await prisma.membership.deleteMany({
+    where: { OR: [{ appUserId: actorAppUserId }, { councilId }] }
+  });
+  await prisma.appUser.deleteMany({
+    where: { OR: [{ id: actorAppUserId }, { authUserId: targetAuthUserId }] }
+  });
+  await prisma.council.deleteMany({ where: { id: councilId } });
   const remainingProfiles = await prisma.appUser.count({ where: { OR: [{ id: actorAppUserId }, { authUserId: targetAuthUserId }] } });
   const remainingCouncils = await prisma.council.count({ where: { id: councilId } });
   assert.equal(remainingProfiles, 0, "all disposable application profiles must be removed");
