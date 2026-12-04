@@ -5,7 +5,8 @@ import {
   candidateScopeKey,
   classifyDuplicateSourceRow,
   findCrossSchoolIdentityConflictRows,
-  findDuplicateSourceRowConflicts
+  findDuplicateSourceRowConflicts,
+  hasCompleteSheetClassification
 } from "../lib/imports/council-reconciliation.ts";
 
 test("candidate matching keys are scoped by school participation and grade", () => {
@@ -70,4 +71,12 @@ test("one conflicting mark makes every row in the duplicate group conflicting", 
   assert.equal(conflicts.get("0:8"), "CONFLICTING_DUPLICATE_ROW");
   assert.equal(conflicts.get("1:8"), "CONFLICTING_DUPLICATE_ROW");
   assert.equal(conflicts.get("2:8"), "CONFLICTING_DUPLICATE_ROW");
+});
+
+test("every visible worksheet must be explicitly included or ignored", () => {
+  assert.equal(hasCompleteSheetClassification([0, 1, 2], [0, 2], [1]), true);
+  assert.equal(hasCompleteSheetClassification([0, 1, 2], [0], [1]), false);
+  assert.equal(hasCompleteSheetClassification([0, 1], [0, 1], [1]), false);
+  assert.equal(hasCompleteSheetClassification([0, 1], [0, 2], [1]), false);
+  assert.equal(hasCompleteSheetClassification([0, 0], [0], []), false);
 });
