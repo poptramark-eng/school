@@ -599,6 +599,7 @@ export async function rejectCouncilWorkbookImport(formData: FormData): Promise<v
   const councilId=String(formData.get("councilId")??"");
   const assessmentId=String(formData.get("assessmentId")??"");
   const batchId=String(formData.get("batchId")??"");
+  const rejectionReason=String(formData.get("reason")??"").trim();
   const authUserId=await authenticatedUserId();
   if(!authUserId) redirect("/login");
   const prisma=createApplicationPrisma();
@@ -606,6 +607,7 @@ export async function rejectCouncilWorkbookImport(formData: FormData): Promise<v
     const outcome=await prisma.$transaction(async(tx)=>{
       const access=await getCouncilImportAccess(tx,authUserId,councilId,assessmentId);
       if(!access) return "forbidden";
+      if(rejectionReason.length<10||rejectionReason.length>500) return "rejection_reason_required";
       const parent=await tx.importBatch.findFirst({where:{id:batchId,assessmentId,batchKind:"COUNCIL_WORKBOOK",assessment:{councilId}},include:{childBatches:{select:{id:true,commit:{select:{id:true}}}}}});
       if(!parent) return "batch_unavailable";
       if(parent.status==="REJECTED") return "already_rejected";
@@ -613,7 +615,7 @@ export async function rejectCouncilWorkbookImport(formData: FormData): Promise<v
       await tx.importBatch.updateMany({where:{parentBatchId:parent.id,status:{notIn:["COMMITTED","REJECTED"]}},data:{status:"REJECTED",completedAt:new Date()}});
       await tx.importBatch.update({where:{id:parent.id},data:{status:"REJECTED",completedAt:new Date()}});
       await tx.auditEvent.create({data:{actorUserId:access.actorId,scopeType:"COUNCIL",scopeId:councilId,action:"COUNCIL_WORKBOOK_IMPORT_REJECTED",
-        resourceType:"IMPORT_BATCH",resourceId:parent.id,reason:"Council administrator rejected the workbook import. Source evidence is retained and no school submission was changed.",
+        resourceType:"IMPORT_BATCH",resourceId:parent.id,reason:rejectionReason,
         afterRef:{assessmentId,parentBatchId:parent.id,childBatchIds:parent.childBatches.map(child=>child.id)}}});
       return "success";
     },{isolationLevel:"Serializable"});
@@ -668,9 +670,12 @@ export async function commitCouncilWorkbookImport(formData: FormData): Promise<v
           if(!context?.gradeId||!staged.matchedLearnerId) continue;
           const key=staged.matchedLearnerId+":"+context.gradeId;
           if(stagedByKey.has(key)) return "duplicate_candidate";
-          const priorParticipation=globallyMatched.get(staged.matchedLearnerId);
+          const identity=staged.row.identityFields as {learnerIdentifier?:string};
+          const normalizedIdentifier=normalizeLearnerIdentifier(identity.learnerIdentifier??"");
+          const globalIdentity=normalizedIdentifier||staged.matchedLearnerId;
+          const priorParticipation=globallyMatched.get(globalIdentity);
           if(priorParticipation && priorParticipation!==child.assessmentSchoolId) return "cross_school_duplicate_candidate";
-          globallyMatched.set(staged.matchedLearnerId,child.assessmentSchoolId);
+          globallyMatched.set(globalIdentity,child.assessmentSchoolId);
           stagedByKey.set(key,staged);
         }
         if(stagedByKey.size!==selected.length) return "candidate_coverage";
