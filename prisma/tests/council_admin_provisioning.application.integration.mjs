@@ -17,7 +17,8 @@ const actorAuthUserId = randomUUID();
 const targetAuthUserId = randomUUID();
 const actorAppUserId = randomUUID();
 const councilId = randomUUID();
-const accessToken = "disposable-ci-auth-access-token";
+const actorAccessToken = "disposable-ci-platform-actor-access-token";
+const targetAccessToken = "disposable-ci-target-user-access-token";
 const publishableKey = "disposable-ci-auth-publishable-key";
 const targetEmail = `council-admin-${targetAuthUserId}@example.test`;
 
@@ -26,18 +27,28 @@ const authServer = createServer((request, response) => {
     response.writeHead(404).end();
     return;
   }
-  if (request.headers.apikey !== publishableKey || request.headers.authorization !== `Bearer ${accessToken}`) {
+  if (request.headers.apikey !== publishableKey) {
     response.writeHead(401, { "content-type": "application/json" }).end(JSON.stringify({ message: "Invalid test credentials" }));
     return;
   }
+  const token = request.headers.authorization;
+  const actor = token === `Bearer ${actorAccessToken}`;
+  const target = token === `Bearer ${targetAccessToken}`;
+  if (!actor && !target) {
+    response.writeHead(401, { "content-type": "application/json" }).end(JSON.stringify({ message: "Invalid test credentials" }));
+    return;
+  }
+  const identity = actor
+    ? { id: actorAuthUserId, email: "platform-actor@example.test", display_name: "Disposable Platform Actor" }
+    : { id: targetAuthUserId, email: targetEmail, display_name: "Disposable Council Administrator" };
   response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({
-    id: targetAuthUserId,
+    id: identity.id,
     aud: "authenticated",
     role: "authenticated",
-    email: targetEmail,
+    email: identity.email,
     email_confirmed_at: new Date().toISOString(),
     app_metadata: { provider: "email", providers: ["email"] },
-    user_metadata: { display_name: "Disposable Council Administrator" },
+    user_metadata: { display_name: identity.display_name },
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString()
   }));
@@ -56,12 +67,20 @@ const prisma = new PrismaClient({
 });
 
 try {
-  const { data: { user }, error } = await supabase.auth.getUser(accessToken);
-  assert.ifError(error);
-  assert.ok(user, "Supabase client must resolve the authenticated disposable test identity");
-  assert.equal(user.id, targetAuthUserId);
-  assert.equal(user.email, targetEmail);
-  console.log("PASS: Supabase client resolves the disposable authenticated identity through the local Auth API test double");
+  const actorResult = await supabase.auth.getUser(actorAccessToken);
+  assert.ifError(actorResult.error);
+  assert.ok(actorResult.data.user, "Supabase client must resolve the disposable platform actor identity");
+  assert.equal(actorResult.data.user.id, actorAuthUserId);
+
+  const targetResult = await supabase.auth.getUser(targetAccessToken);
+  assert.ifError(targetResult.error);
+  assert.ok(targetResult.data.user, "Supabase client must resolve the disposable target identity");
+  assert.equal(targetResult.data.user.id, targetAuthUserId);
+  assert.equal(targetResult.data.user.email, targetEmail);
+
+  const rejectedResult = await supabase.auth.getUser("invalid-disposable-token");
+  assert.ok(rejectedResult.error, "the local Auth API must reject unknown tokens");
+  console.log("PASS: Supabase client resolves separate disposable actor and target identities and rejects invalid credentials");
 
   const [platformRole, councilAdminRole, council] = await Promise.all([
     prisma.role.findUnique({ where: { code: "PLATFORM_ADMIN" }, select: { id: true } }),
@@ -91,9 +110,9 @@ try {
   });
 
   const parsed = parseCouncilAdminProvisionInput({
-    authUserId: user.id,
+    authUserId: targetResult.data.user.id,
     displayName: "Disposable Council Administrator",
-    email: user.email,
+    email: targetResult.data.user.email,
     councilId,
     reason: "Automated isolated CI verification of council administrator provisioning"
   });
@@ -103,7 +122,7 @@ try {
   assert.equal(denied, "forbidden", "an identity without a platform profile must not provision council users");
   assert.equal(await prisma.appUser.count({ where: { authUserId: targetAuthUserId } }), 0);
 
-  const outcome = await provisionCouncilAdministratorForActor(prisma, actorAuthUserId, parsed);
+  const outcome = await provisionCouncilAdministratorForActor(prisma, actorResult.data.user.id, parsed);
   assert.equal(outcome, "success", "an authorised platform administrator must provision the council administrator");
 
   const profile = await findAccessProfile(prisma, targetAuthUserId);
