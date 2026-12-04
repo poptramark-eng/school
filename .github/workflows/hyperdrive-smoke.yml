@@ -97,8 +97,7 @@ jobs:
               strategy: "percentage",
               versions: [{ percentage: 100, version_id: latestVersion.id }],
               annotations: {
-                "workers/message": "Temporary read-only Hyperdrive smoke check",
-                "workers/triggered_by": "github-actions-smoke-check"
+                "workers/message": "Temporary read-only Hyperdrive smoke check"
               }
             })
           });
