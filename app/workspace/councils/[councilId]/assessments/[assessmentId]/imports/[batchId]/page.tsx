@@ -34,7 +34,7 @@ export default async function CouncilWorkbookImportPage({
     sheet_classification_required:"Classify every visible worksheet exactly once as included or ignored before staging.",
     file_unavailable:"The source workbook could not be retrieved from private storage.",
     file_size_mismatch:"The stored workbook size did not match its recorded size.",
-    candidate_already_matched:"That candidate is already matched to another source row. Ignore the other row first.",
+    candidate_already_matched:"This learner identifier is already matched under another school. Ignore or resolve the other source row first.",
     resolution_reason_required:"Enter a reason of at least 10 characters for this reconciliation decision.",
     rejection_reason_required:"Enter a rejection reason of at least 10 characters.",
     match_not_allowed:"This row is already matched or explicitly ignored and cannot be matched again.",
