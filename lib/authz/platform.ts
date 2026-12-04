@@ -15,7 +15,9 @@ export type PlatformWorkspace =
       kind: "ready";
       actorName: string;
       councils: Array<{ id: string; name: string; slug: string }>;
-      schools: Array<{ id: string; name: string; officialCode: string | null }>;\n      pendingSchools: Array<{ id: string; name: string; officialCode: string | null; schoolType: string }>;\n      affiliations: Array<{ id: string; councilName: string; schoolName: string }>;
+      schools: Array<{ id: string; name: string; officialCode: string | null }>;
+      pendingSchools: Array<{ id: string; name: string; officialCode: string | null; schoolType: string }>;
+      affiliations: Array<{ id: string; councilName: string; schoolName: string }>;
       users: Array<{
         id: string;
         displayName: string;
