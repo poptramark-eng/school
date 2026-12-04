@@ -43,10 +43,9 @@ jobs:
       - name: Build
         run: npm run build
       - name: Build isolated Hyperdrive smoke Worker
-        working-directory: tools/hyperdrive-smoke
         env:
           HYPERDRIVE_SMOKE_WORKER_NAME: school-hyperdrive-smoke-ci
-        run: ../../node_modules/.bin/cf build
+        run: npx cf build --mode hyperdrive-smoke
 
   postgres-integration:
     name: PostgreSQL 18.7 migration and integrity tests
