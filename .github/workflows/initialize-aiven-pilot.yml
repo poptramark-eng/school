@@ -81,7 +81,7 @@ jobs:
           fi
 
           cert_path="$RUNNER_TEMP/aiven-ca.pem"
-          printf '%s\\n' "$AIVEN_CA_CERT" > "$cert_path"
+          printf '%s\n' "$AIVEN_CA_CERT" > "$cert_path"
           chmod 600 "$cert_path"
           openssl x509 -in "$cert_path" -noout -checkend 0 >/dev/null
           echo "NODE_EXTRA_CA_CERTS=$cert_path" >> "$GITHUB_ENV"
