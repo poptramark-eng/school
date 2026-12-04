@@ -146,6 +146,7 @@ jobs:
             await client.end();
           }
           NODE
+          node prisma/tests/council_admin_membership_role.integration.mjs
           npm run db:bootstrap:platform-admin
           npm run db:bootstrap:platform-admin
           node --input-type=module <<'NODE'
