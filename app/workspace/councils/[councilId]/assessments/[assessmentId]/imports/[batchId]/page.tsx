@@ -31,6 +31,7 @@ export default async function CouncilWorkbookImportPage({
     row_limit:"The workbook exceeds the council import row limit.",
     cell_limit:"The mapped workbook exceeds the council import cell limit.",
     duplicate_sheet_mapping:"A worksheet can only be mapped once.",
+    sheet_classification_required:"Classify every visible worksheet exactly once as included or ignored before staging.",
     file_unavailable:"The source workbook could not be retrieved from private storage.",
     file_size_mismatch:"The stored workbook size did not match its recorded size.",
     candidate_already_matched:"That candidate is already matched to another source row. Ignore the other row first.",
