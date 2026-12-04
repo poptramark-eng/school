@@ -23,6 +23,9 @@ const teacherEmail = `teacher-${suffix}@example.test`;
 const teacherPassword = `E2e-${randomUUID()}-Bb8!`;
 const platformEmail = `platform-${suffix}@example.test`;
 const platformPassword = `E2e-${randomUUID()}-Cc7!`;
+const councilAdminEmail = `council-admin-${suffix}@example.test`;
+const councilAdminPassword = `E2e-${randomUUID()}-Dd6!`;
+const councilAdminName = "Disposable Council Administrator";
 const platformName = "Disposable Platform Administrator";
 const teacherName = "Disposable Existing Teacher";
 const supabaseAdmin = createClient(supabaseUrl, secretKey, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -44,7 +47,7 @@ try {
   }
 
   const platformAuthId = await createIdentity(platformEmail, platformPassword, platformName);
-  const teacherAuthId = await createIdentity(teacherEmail, teacherPassword, teacherName);
+  const councilAdminAuthId = await createIdentity(councilAdminEmail, councilAdminPassword, councilAdminName);  const teacherAuthId = await createIdentity(teacherEmail, teacherPassword, teacherName);
   const platformProfile = await database.query(
     `INSERT INTO public.app_user (auth_user_id, display_name, email_snapshot, status, updated_at)
      VALUES ($1, $2, $3, 'ACTIVE', now()) RETURNING id`,
@@ -80,6 +83,17 @@ try {
 
   await platformPage.locator("#newCouncilName").fill(councilName);
   await platformPage.getByRole("button", { name: "Create council" }).click();
+
+  const councilResult = await database.query("SELECT id FROM public.council WHERE name = $1", [councilName]);
+  assert.equal(councilResult.rowCount, 1);
+  const councilId = councilResult.rows[0].id;
+  await platformPage.locator("#authUserId").fill(councilAdminAuthId);
+  await platformPage.locator("#displayName").fill(councilAdminName);
+  await platformPage.locator("#email").fill(councilAdminEmail);
+  await platformPage.locator("#councilId").selectOption(councilId);
+  await platformPage.locator("#reason").fill("Disposable browser E2E council administrator appointment.");
+  await platformPage.getByRole("button", { name: "Provision council administrator" }).click();
+  await platformPage.waitForURL("**/workspace/platform?provisioned=1");
   await platformPage.waitForURL("**/workspace/platform?councilCreated=1");
 
   const schoolContext = await browser.newContext();
@@ -108,9 +122,7 @@ try {
   await pendingRow.getByRole("button", { name: "Approve school" }).click();
   await platformPage.waitForURL("**/workspace/platform?schoolApproved=1");
 
-  const councilResult = await database.query("SELECT id FROM public.council WHERE name = $1", [councilName]);
-  assert.equal(councilResult.rowCount, 1);
-  await platformPage.locator("#affiliationCouncilId").selectOption(councilResult.rows[0].id);
+  await platformPage.locator("#affiliationCouncilId").selectOption(councilId);
   await platformPage.locator("#affiliationSchoolId").selectOption(schoolId);
   await platformPage.getByRole("button", { name: "Link school to council" }).click();
   await platformPage.waitForURL("**/workspace/platform?affiliationCreated=1");
@@ -172,9 +184,114 @@ try {
   );
   assert.equal(teacherMembership.rowCount, 1, "existing teacher account receives one membership in this school");
   assert.equal(teacherMembership.rows[0].status, "ACTIVE");
+
+
+  // Complete a representative assessment journey through the actual school and council pages.
+  const learnerIdentifier = `LEARNER-${suffix.slice(0, 10)}`.toUpperCase();
+  const learnerName = "Disposable Assessment Candidate";
+  await schoolPage.getByRole("link", { name: "Manage learner register" }).click();
+  await schoolPage.getByRole("heading", { name: "Add learner" }).waitFor();
+  await schoolPage.locator("#learnerIdentifier").fill(learnerIdentifier);
+  await schoolPage.locator("#displayName").fill(learnerName);
+  await schoolPage.getByRole("button", { name: "Add to school register" }).click();
+  await schoolPage.getByText(learnerIdentifier, { exact: true }).waitFor();
+
+  const councilContext = await browser.newContext();
+  const councilPage = await councilContext.newPage();
+  await councilPage.goto(`${baseUrl}/login`);
+  await councilPage.locator("#email").fill(councilAdminEmail);
+  await councilPage.locator("#password").fill(councilAdminPassword);
+  await councilPage.getByRole("button", { name: "Sign in" }).click();
+  await councilPage.waitForURL("**/workspace");
+  await councilPage.getByRole("link", { name: "Open council workspace" }).filter({ hasText: councilName }).click();
+  await councilPage.getByRole("heading", { name: councilName }).waitFor();
+
+  const assessmentTitle = `Browser E2E Assessment ${suffix.slice(0, 8)}`;
+  await councilPage.locator("#assessmentTitle").fill(assessmentTitle);
+  await councilPage.locator("#assessmentPeriod").fill("2026 Term 4");
+  await councilPage.locator('input[name="gradeCodes"][value="GRADE_7"]').check();
+  await councilPage.getByRole("button", { name: "Create draft assessment" }).click();
+  await councilPage.getByText(assessmentTitle, { exact: true }).waitFor();
+  const assessmentResult = await database.query("SELECT id FROM public.assessment WHERE council_id = $1 AND title = $2", [councilId, assessmentTitle]);
+  assert.equal(assessmentResult.rowCount, 1);
+  const assessmentId = assessmentResult.rows[0].id;
+  const gradeResult = await database.query("SELECT id FROM public.assessment_grade WHERE assessment_id = $1 AND grade_code = 'GRADE_7'", [assessmentId]);
+  assert.equal(gradeResult.rowCount, 1);
+  const gradeId = gradeResult.rows[0].id;
+  await councilPage.getByRole("link", { name: assessmentTitle }).click();
+  await councilPage.locator(`#area-${gradeId}`).fill("Mathematics");
+  await councilPage.locator(`#area-${gradeId}`).locator("xpath=following-sibling::button").click();
+  await councilPage.getByText("Mathematics", { exact: true }).waitFor();
+
+  const opensAt = new Date(Date.now() - 120_000);
+  const closesAt = new Date(Date.now() + 90_000);
+  closesAt.setSeconds(0, 0);
+  const localDateTime = (date) => {
+    const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Africa/Nairobi", year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+    }).formatToParts(date).map((part) => [part.type, part.value]));
+    return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
+  };
+  await councilPage.locator("#startsAt").fill(localDateTime(opensAt));
+  await councilPage.locator("#closesAt").fill(localDateTime(closesAt));
+  await councilPage.getByRole("button", { name: "Save assessment window" }).click();
+  await councilPage.locator("#startsAt").waitFor();
+
+  await councilPage.locator(`input[name="schoolGradePairs"][value="${schoolId}:${gradeId}"]`).check();
+  await councilPage.getByRole("button", { name: "Save school-grade selections" }).click();
+  await councilPage.getByRole("cell", { name: schoolName }).waitFor();
+  await councilPage.getByRole("button", { name: "Validate and mark as configured" }).click();
+  await councilPage.getByRole("button", { name: "Open assessment" }).waitFor();
+  await councilPage.getByRole("button", { name: "Open assessment" }).click();
+  await councilPage.getByText("open", { exact: true }).waitFor();
+
+  await schoolPage.goto(`${baseUrl}/workspace/schools/${schoolId}`);
+  const invitationRow = schoolPage.getByRole("row").filter({ hasText: assessmentTitle });
+  await invitationRow.getByRole("button", { name: "Accept" }).click();
+  await schoolPage.getByText("The school accepted the assessment invitation.", { exact: false }).waitFor();
+  await schoolPage.getByRole("link", { name: "Manage learners and results" }).click();
+  await schoolPage.getByRole("heading", { name: assessmentTitle }).waitFor();
+  const candidateRow = schoolPage.getByRole("row").filter({ hasText: learnerName });
+  await candidateRow.locator('select[name="assessmentGradeId"]').selectOption(gradeId);
+  await candidateRow.getByRole("button", { name: "Select learner" }).click();
+  await schoolPage.getByText("Learner selected for this assessment.", { exact: false }).waitFor();
+  await schoolPage.getByLabel("Mark state for Mathematics").selectOption("RECORDED");
+  await schoolPage.getByLabel("Numeric mark for Mathematics").fill("87");
+  await schoolPage.getByRole("button", { name: "Save draft" }).click();
+  await schoolPage.getByText("Draft result saved and audited.", { exact: false }).waitFor();
+  await schoolPage.getByRole("button", { name: "Submit completed results to council" }).click();
+  await schoolPage.getByText("School results submitted.", { exact: false }).waitFor();
+
+  await councilPage.goto(`${baseUrl}/workspace/councils/${councilId}/assessments/${assessmentId}`);
+  const submissionRow = councilPage.getByRole("row").filter({ hasText: schoolName });
+  await submissionRow.getByRole("button", { name: "Verify" }).click();
+  await councilPage.getByRole("button", { name: "Accept submission" }).waitFor();
+  await councilPage.getByRole("button", { name: "Accept submission" }).click();
+  await councilPage.getByText("accepted", { exact: true }).waitFor();
+
+  // Closing is time-gated. Wait for the configured local closing instant before consolidation.
+  await councilPage.waitForTimeout(Math.max(0, closesAt.getTime() - Date.now() + 1500));
+  await councilPage.reload();
+  await councilPage.getByRole("button", { name: "Close assessment to submissions" }).click();
+  await councilPage.getByRole("link", { name: "Open consolidation and reports" }).click();
+  await councilPage.getByRole("button", { name: "Generate consolidation preview" }).click();
+  await councilPage.getByRole("heading", { name: "Selected preview" }).waitFor();
+
+  const acceptedSubmission = await database.query(
+    `SELECT s.status AS submission_status, r.status AS revision_status
+     FROM public.assessment_submission s
+     JOIN public.submission_revision r ON r.id = s.current_revision_id
+     JOIN public.assessment_school p ON p.id = s.assessment_school_id
+     WHERE p.assessment_id = $1 AND p.council_school_id = (SELECT id FROM public.council_school WHERE council_id = $2 AND school_id = $3)`,
+    [assessmentId, councilId, schoolId]
+  );
+  assert.equal(acceptedSubmission.rowCount, 1);
+  assert.equal(acceptedSubmission.rows[0].submission_status, "ACCEPTED");
+  assert.equal(acceptedSubmission.rows[0].revision_status, "SUBMITTED");
   assert.equal(teacherMembership.rows[0].role_code, "SCHOOL_TEACHER");
 
-  process.stdout.write("PASS: browser school registration, platform approval, council affiliation, school administrator access, stream creation, and existing teacher membership.\n");
+  process.stdout.write("PASS: school and council onboarding, school setup, learner registration, assessment configuration/opening, invitation acceptance, candidate selection, marks entry, submission, council verification/acceptance, closure, and consolidation preview.\n");
 } finally {
   if (browser) await browser.close().catch(() => undefined);
   for (const id of authUserIds.reverse()) {
