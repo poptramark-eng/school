@@ -58,3 +58,21 @@ export function findDuplicateSourceRowConflicts(
   }
   return conflicts;
 }
+
+export function hasCompleteSheetClassification(
+  visibleSheetIndexes: number[],
+  includedSheetIndexes: number[],
+  ignoredSheetIndexes: number[]
+): boolean {
+  const visible = new Set(visibleSheetIndexes);
+  const included = new Set(includedSheetIndexes);
+  const ignored = new Set(ignoredSheetIndexes);
+  if (visible.size !== visibleSheetIndexes.length ||
+      included.size !== includedSheetIndexes.length ||
+      ignored.size !== ignoredSheetIndexes.length) return false;
+  if ([...included].some((index) => !visible.has(index)) ||
+      [...ignored].some((index) => !visible.has(index))) return false;
+  if ([...included].some((index) => ignored.has(index))) return false;
+  return included.size + ignored.size === visible.size &&
+    [...visible].every((index) => included.has(index) || ignored.has(index));
+}
