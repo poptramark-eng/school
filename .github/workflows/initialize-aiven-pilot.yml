@@ -107,7 +107,9 @@ jobs:
               pg_dump --schema-only --no-owner --no-acl "$restore_url" --file=/backup/restored-schema.sql
             '
 
-          diff -u "$RUNNER_TEMP/aiven-pre-migration-schema.sql" "$RUNNER_TEMP/restored-schema.sql"
+          sed -E '/^\\restrict /d; /^\\unrestrict /d; /^-- Dumped from database version /d' "$RUNNER_TEMP/aiven-pre-migration-schema.sql" > "$RUNNER_TEMP/original-schema-normalized.sql"
+          sed -E '/^\\restrict /d; /^\\unrestrict /d; /^-- Dumped from database version /d' "$RUNNER_TEMP/restored-schema.sql" > "$RUNNER_TEMP/restored-schema-normalized.sql"
+          diff -u "$RUNNER_TEMP/original-schema-normalized.sql" "$RUNNER_TEMP/restored-schema-normalized.sql"
           echo "Pre-migration database backup restored successfully into disposable PostgreSQL 18.7."
 
       - name: Preserve the verified pre-migration recovery artifact
