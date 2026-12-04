@@ -132,6 +132,14 @@ try {
     await client.query("DELETE FROM public.council WHERE id = $1", [councilId]);
     await client.query("DELETE FROM public.app_user WHERE id = $1 AND auth_user_id = $2", [appUserId, authUserId]);
     await client.query("COMMIT");
+    const { rows: [remaining] } = await client.query(`
+      SELECT
+        (SELECT count(*)::int FROM public.app_user WHERE id = $1 AND auth_user_id = $2) AS profiles,
+        (SELECT count(*)::int FROM public.membership WHERE id = $3) AS memberships,
+        (SELECT count(*)::int FROM public.council WHERE id = $4) AS councils
+    `, [appUserId, authUserId, membershipId, councilId]);
+    assert.deepEqual(remaining, { profiles: 0, memberships: 0, councils: 0 }, "all disposable fixture rows must be removed");
+    console.log("PASS: disposable profile, membership and council fixtures cleaned up");
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;
