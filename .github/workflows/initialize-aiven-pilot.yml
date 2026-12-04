@@ -1,0 +1,189 @@
+name: Initialize Aiven pilot database
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: Type INITIALIZE_EMPTY_AIVEN_PILOT to confirm the guarded initialization
+        required: true
+        type: string
+      bootstrap_platform_admin:
+        description: Bootstrap the already-confirmed Supabase Auth user after migrations and access seeding
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aiven-school-pilot-initialization
+  cancel-in-progress: false
+
+jobs:
+  initialize:
+    name: Backup, restore-check, migrate and seed
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres-restore:
+        image: postgres:18.7
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    steps:
+      - name: Check out the selected, reviewed ref
+        uses: actions/checkout@v5
+
+      - name: Require explicit initialization confirmation
+        env:
+          CONFIRMATION: ${{ inputs.confirmation }}
+        run: |
+          if [ "$CONFIRMATION" != "INITIALIZE_EMPTY_AIVEN_PILOT" ]; then
+            echo "::error::Confirmation phrase did not match. No database connection was made."
+            exit 1
+          fi
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "24.22.1"
+          cache: npm
+
+      - name: Pin npm
+        run: npm install --global npm@12.2.1
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Verify target is empty and create a restorable pre-migration backup
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::Missing DATABASE_URL repository Actions secret. No database changes were made."
+            exit 1
+          fi
+
+          docker run --rm --network host \
+            -e DATABASE_URL \
+            -v "$RUNNER_TEMP:/backup" \
+            postgres:18.7 sh -euc '
+              version_num="$(psql "$DATABASE_URL" -Atqc "SHOW server_version_num")"
+              if [ "$version_num" -lt 180000 ] || [ "$version_num" -ge 190000 ]; then
+                echo "Target PostgreSQL major version is outside the validated 18.x range."
+                exit 1
+              fi
+
+              object_count="$(psql "$DATABASE_URL" -Atqc "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname NOT IN (''pg_catalog'', ''information_schema'') AND n.nspname NOT LIKE ''pg_toast%'' AND c.relkind IN (''r'', ''p'', ''v'', ''m'', ''S'', ''f'')")"
+              migration_table_missing="$(psql "$DATABASE_URL" -Atqc "SELECT to_regclass(''public._prisma_migrations'') IS NULL")"
+              if [ "$object_count" != "0" ] || [ "$migration_table_missing" != "t" ]; then
+                echo "Target is not an empty, uninitialized application database. Refusing to migrate."
+                exit 1
+              fi
+
+              pg_dump --format=custom --create --no-owner --no-acl "$DATABASE_URL" --file=/backup/aiven-pre-migration.dump
+              pg_dump --schema-only --no-owner --no-acl "$DATABASE_URL" --file=/backup/aiven-pre-migration-schema.sql
+              pg_restore --list /backup/aiven-pre-migration.dump >/dev/null
+            '
+
+          docker run --rm --network host \
+            -v "$RUNNER_TEMP:/backup" \
+            postgres:18.7 sh -euc '
+              restore_url="postgresql://postgres:postgres@127.0.0.1:5432/defaultdb?sslmode=disable"
+              pg_restore --exit-on-error --no-owner --no-acl --create \
+                --dbname="postgresql://postgres:postgres@127.0.0.1:5432/postgres?sslmode=disable" \
+                /backup/aiven-pre-migration.dump
+              pg_dump --schema-only --no-owner --no-acl "$restore_url" --file=/backup/restored-schema.sql
+            '
+
+          diff -u "$RUNNER_TEMP/aiven-pre-migration-schema.sql" "$RUNNER_TEMP/restored-schema.sql"
+          echo "Pre-migration database backup restored successfully into disposable PostgreSQL 18.7."
+
+      - name: Preserve the verified pre-migration recovery artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aiven-pre-migration-recovery
+          path: |
+            ${{ runner.temp }}/aiven-pre-migration.dump
+            ${{ runner.temp }}/aiven-pre-migration-schema.sql
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Apply the complete committed Prisma migration history
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          npx prisma migrate deploy
+          npx prisma migrate status
+          npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script > "$RUNNER_TEMP/schema-drift.sql"
+          # This intentional partial unique index is maintained by the physical-constraints migration.
+          sed '/^-- DropIndex$/d; /^DROP INDEX "publication_snapshot_once_uq";$/d; /^$/d' "$RUNNER_TEMP/schema-drift.sql" > "$RUNNER_TEMP/unexpected-schema-drift.sql"
+          if [ -s "$RUNNER_TEMP/unexpected-schema-drift.sql" ]; then
+            cat "$RUNNER_TEMP/unexpected-schema-drift.sql"
+            echo "::error::Unexpected schema drift detected after migration."
+            exit 1
+          fi
+
+      - name: Seed idempotent access-control reference data
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: npm run db:seed:access
+
+      - name: Verify access-control reference data
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          node --input-type=module <<'NODE'
+          import pg from "pg";
+          const client = new pg.Client({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 8000, query_timeout: 12000 });
+          try {
+            await client.connect();
+            const { rows: [counts] } = await client.query(`
+              SELECT
+                (SELECT count(*)::int FROM role) AS roles,
+                (SELECT count(*)::int FROM permission) AS permissions,
+                (SELECT count(*)::int FROM role_permission) AS role_permissions
+            `);
+            if (counts.roles !== 3 || counts.permissions !== 20 || counts.role_permissions !== 20) {
+              throw new Error("Access-control catalog counts did not match the committed seed.");
+            }
+            console.log(JSON.stringify({ roles: counts.roles, permissions: counts.permissions, rolePermissions: counts.role_permissions }));
+          } finally {
+            await client.end().catch(() => undefined);
+          }
+          NODE
+
+      - name: Bootstrap the already-confirmed platform administrator
+        if: ${{ inputs.bootstrap_platform_admin }}
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          PLATFORM_ADMIN_AUTH_USER_ID: ${{ secrets.PLATFORM_ADMIN_AUTH_USER_ID }}
+          PLATFORM_ADMIN_NAME: ${{ secrets.PLATFORM_ADMIN_NAME }}
+          PLATFORM_ADMIN_EMAIL: ${{ secrets.PLATFORM_ADMIN_EMAIL }}
+        run: |
+          set -euo pipefail
+          for key in PLATFORM_ADMIN_AUTH_USER_ID PLATFORM_ADMIN_NAME PLATFORM_ADMIN_EMAIL; do
+            if [ -z "${!key:-}" ]; then
+              echo "::error::Missing required Actions secret: $key. Configure it before enabling administrator bootstrap."
+              exit 1
+            fi
+          done
+          npm run db:bootstrap:platform-admin
+
+      - name: Final migration status
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: npx prisma migrate status
