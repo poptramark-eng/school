@@ -50,6 +50,6 @@ The test starts a loopback-only, in-process Auth API test double and uses the ac
 - an authorised platform actor provisions the app profile, active council membership, `COUNCIL_ADMIN` membership-role link and audit event;
 - the resulting profile resolves the expected council workspace, workbook-import and assessment-create permissions, but no platform permissions or other-council context;
 - a repeated provisioning attempt is rejected as already provisioned without duplicate membership or role rows;
-- all synthetic profiles, memberships, audit rows and council records are removed and cleanup is asserted.
+- the test runs in its own migrated and seeded `school_provisioning` database; its immutable audit records and all synthetic fixtures are removed together when the workflow drops that entire database in an `if: always()` cleanup step.
 
 **Boundary:** this is an application integration test using a local Auth API test double, not a full GoTrue/Supabase Auth server. It validates the real Supabase JS client's user lookup contract and the exact production provisioning service, but it does not exercise password sign-in, refresh-token rotation, Supabase cookie persistence, Next.js Server Action transport, or a live GoTrue instance. Those remain separate authentication/browser E2E coverage. It never calls the production Supabase project, Aiven, or the Cloudflare Worker. The CI PostgreSQL service and local Auth test server are disposable and are closed after the test.
