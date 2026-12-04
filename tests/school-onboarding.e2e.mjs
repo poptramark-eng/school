@@ -173,6 +173,8 @@ try {
   await schoolPage.getByRole("button", { name: "Add teacher" }).click();
   await schoolPage.waitForURL("**/staff?result=added");
   await schoolPage.getByRole("cell", { name: teacherEmail }).waitFor();
+  await schoolPage.getByRole("link", { name: "Back to school workspace" }).click();
+  await schoolPage.getByRole("heading", { name: schoolName }).waitFor();
 
   const teacherMembership = await database.query(
     `SELECT m.id, m.status, r.code AS role_code
