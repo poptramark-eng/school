@@ -176,8 +176,13 @@ try {
   await prisma.council.deleteMany({ where: { id: councilId } });
   const remainingProfiles = await prisma.appUser.count({ where: { OR: [{ id: actorAppUserId }, { authUserId: targetAuthUserId }] } });
   const remainingCouncils = await prisma.council.count({ where: { id: councilId } });
+  const remainingMemberships = await prisma.membership.count({ where: { OR: [{ appUserId: actorAppUserId }, { councilId }] } });
+  const remainingAudits = await prisma.auditEvent.count({ where: { OR: [{ actorUserId: actorAppUserId }, { scopeId: councilId }] } });
   assert.equal(remainingProfiles, 0, "all disposable application profiles must be removed");
   assert.equal(remainingCouncils, 0, "the disposable council must be removed");
+  assert.equal(remainingMemberships, 0, "all disposable memberships must be removed");
+  assert.equal(remainingAudits, 0, "all disposable audit events must be removed");
+  console.log("PASS: all disposable profile, membership, role-link, audit and council fixtures cleaned up");
   await prisma.$disconnect();
   authServer.close();
   await once(authServer, "close");
