@@ -521,11 +521,6 @@ export async function resolveCouncilWorkbookRow(formData: FormData): Promise<voi
           select:{learnerId:true}
         });
         if(!candidate) return "candidate_unavailable";
-        const existing=await tx.stagedCandidate.findFirst({
-          where:{matchedLearnerId:candidate.learnerId,identityStatus:"MATCHED",id:{not:staged.id},batch:{OR:[{id:child.id},{parentBatchId:parent.id}]}},
-          select:{id:true}
-        });
-        if(existing) return "candidate_already_matched";
         const crossSchool=await tx.stagedCandidate.findFirst({
           where:{matchedLearnerId:candidate.learnerId,identityStatus:"MATCHED",id:{not:staged.id},batch:{parentBatchId:parent.id}},
           select:{id:true}
@@ -618,7 +613,7 @@ export async function commitCouncilWorkbookImport(formData: FormData): Promise<v
       if(openIssues) return "validation_issues";
 
       const prepared:Array<{participationId:string;submissionId:string;revisionId:string;candidateCount:number;batchId:string}>=[];
-      const globallyMatched=new Set<string>();
+      const globallyMatched=new Map<string,string>();
       for(const child of parent.childBatches) {
         if(child.status!=="READY_TO_COMMIT"||child.commit||!child.assessmentSchoolId) return "child_batch_not_ready";
         const selected=await tx.assessmentCandidate.findMany({
@@ -632,8 +627,9 @@ export async function commitCouncilWorkbookImport(formData: FormData): Promise<v
           if(!context?.gradeId||!staged.matchedLearnerId) continue;
           const key=staged.matchedLearnerId+":"+context.gradeId;
           if(stagedByKey.has(key)) return "duplicate_candidate";
-          if(globallyMatched.has(staged.matchedLearnerId)) return "cross_school_duplicate_candidate";
-          globallyMatched.add(staged.matchedLearnerId);
+          const priorParticipation=globallyMatched.get(staged.matchedLearnerId);
+          if(priorParticipation && priorParticipation!==child.assessmentSchoolId) return "cross_school_duplicate_candidate";
+          globallyMatched.set(staged.matchedLearnerId,child.assessmentSchoolId);
           stagedByKey.set(key,staged);
         }
         if(stagedByKey.size!==selected.length) return "candidate_coverage";
