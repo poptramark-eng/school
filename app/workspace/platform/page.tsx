@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
 import { provisionCouncilAdministrator, provisionSchoolAdministrator } from "@/app/actions/platform";
+import { affiliateSchoolToCouncil, approveSchoolRegistration, createCouncil } from "@/app/actions/platform-organisations";
 import { getPlatformWorkspace } from "@/lib/authz/platform";
 
 export const metadata: Metadata = { title: "Platform administration" };
@@ -23,12 +24,23 @@ const errorMessages: Record<string, string> = {
   membership_not_active: "This user already has a non-active membership in the selected council. Reactivation is not part of this workflow.",
   ambiguous_membership: "Multiple memberships exist for this user and council. Resolve the duplicate records before proceeding.",
   already_provisioned: "This user already has the Council Administrator role in that council.",
-  provisioning_failed: "Provisioning failed. No success was recorded; check the application logs and try again."
+  provisioning_failed: "Provisioning failed. No success was recorded; check the application logs and try again.",
+  invalid_council: "Enter a council name containing at least three characters.",
+  council_exists: "A council with that name already exists.",
+  council_create_failed: "The council could not be created.",
+  invalid_school: "The selected school registration is invalid.",
+  school_not_pending: "This school is no longer awaiting approval.",
+  school_registration_incomplete: "The initial School Administrator membership is missing. Contact the platform team.",
+  school_approval_failed: "The school could not be approved.",
+  invalid_affiliation: "Select a valid council and school.",
+  organisation_unavailable: "The selected council or school is not active.",
+  affiliation_exists: "This school is already affiliated with that council.",
+  affiliation_failed: "The school could not be affiliated with the council."
 };
 
 export default async function PlatformWorkspacePage({
   searchParams
-}: { searchParams: Promise<{ error?: string; provisioned?: string; schoolProvisioned?: string }> }) {
+}: { searchParams: Promise<{ error?: string; provisioned?: string; schoolProvisioned?: string; councilCreated?: string; schoolApproved?: string; affiliationCreated?: string }> }) {
   const query = await searchParams;
   const result = await getPlatformWorkspace();
   if (result.kind === "unauthenticated") redirect("/login");
@@ -53,7 +65,53 @@ export default async function PlatformWorkspacePage({
           <section className="page-heading"><p className="eyebrow">PLATFORM ADMINISTRATION</p><h1>Platform administration</h1><p className="intro">Provision application profiles and council administrator memberships. Access to this workspace is restricted to active platform administrators.</p></section>
           {query.provisioned === "1" ? <p className="form-notice" role="status">Council administrator membership provisioned and recorded in the audit log.</p> : null}
           {query.schoolProvisioned === "1" ? <p className="form-notice" role="status">School administrator membership provisioned and recorded in the audit log.</p> : null}
+          {query.councilCreated === "1" ? <p className="form-notice" role="status">Council created. You can now provision its administrator.</p> : null}
+          {query.schoolApproved === "1" ? <p className="form-notice" role="status">School approved. Its initial administrator can now access the school workspace.</p> : null}
+          {query.affiliationCreated === "1" ? <p className="form-notice" role="status">School affiliated with the council.</p> : null}
           {query.error && errorMessages[query.error] ? <p className="form-alert" role="alert">{errorMessages[query.error]}</p> : null}
+
+          <section className="workspace-section" aria-labelledby="council-create-title">
+            <div className="section-heading"><h2 id="council-create-title">Create a council</h2><p>Start a new council workspace</p></div>
+            <form className="admin-form" action={createCouncil}>
+              <label htmlFor="newCouncilName">Council name</label>
+              <input id="newCouncilName" name="name" required minLength={3} maxLength={160} placeholder="e.g. Navakholo Exam Council" />
+              <button className="primary-button" type="submit">Create council</button>
+            </form>
+          </section>
+
+          <section className="workspace-section workspace-section--spaced" aria-labelledby="pending-schools-title">
+            <div className="section-heading"><h2 id="pending-schools-title">School registrations awaiting approval</h2><p>{result.pendingSchools.length} pending</p></div>
+            {result.pendingSchools.length ? (
+              <div className="table-scroll"><table>
+                <thead><tr><th scope="col">School</th><th scope="col">Type</th><th scope="col">Official code</th><th scope="col">Action</th></tr></thead>
+                <tbody>{result.pendingSchools.map((school) => (
+                  <tr key={school.id}>
+                    <th scope="row">{school.name}</th>
+                    <td>{school.schoolType.toLowerCase()}</td>
+                    <td>{school.officialCode ?? "Not supplied"}</td>
+                    <td><form action={approveSchoolRegistration}><input type="hidden" name="schoolId" value={school.id} /><button className="primary-button" type="submit">Approve school</button></form></td>
+                  </tr>
+                ))}</tbody>
+              </table></div>
+            ) : <p className="empty-state">No school registrations are waiting for approval.</p>}
+          </section>
+
+          <section className="workspace-section workspace-section--spaced" aria-labelledby="affiliation-title">
+            <div className="section-heading"><h2 id="affiliation-title">Link a school to a council</h2><p>Schools may belong to multiple councils</p></div>
+            {result.councils.length && result.schools.length ? (
+              <form className="admin-form" action={affiliateSchoolToCouncil}>
+                <label htmlFor="affiliationCouncilId">Council</label>
+                <select id="affiliationCouncilId" name="councilId" required defaultValue=""><option value="" disabled>Select a council</option>{result.councils.map((council) => <option key={council.id} value={council.id}>{council.name}</option>)}</select>
+                <label htmlFor="affiliationSchoolId">School</label>
+                <select id="affiliationSchoolId" name="schoolId" required defaultValue=""><option value="" disabled>Select a school</option>{result.schools.map((school) => <option key={school.id} value={school.id}>{school.name}{school.officialCode ? " · " + school.officialCode : ""}</option>)}</select>
+                <button className="primary-button" type="submit">Link school to council</button>
+              </form>
+            ) : <p className="empty-state">Create a council and approve a school before linking them.</p>}
+            <div className="table-scroll"><table>
+              <thead><tr><th scope="col">Council</th><th scope="col">Affiliated school</th></tr></thead>
+              <tbody>{result.affiliations.map((item) => <tr key={item.id}><th scope="row">{item.councilName}</th><td>{item.schoolName}</td></tr>)}</tbody>
+            </table></div>
+          </section>
 
           <section className="workspace-section" aria-labelledby="geography-admin-title">
             <div className="section-heading"><h2 id="geography-admin-title">Administrative geography</h2><p>Shared school location hierarchy</p></div>

@@ -1,0 +1,152 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { createApplicationPrisma } from "@/lib/db/prisma";
+import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
+import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
+import { parseSchoolTeacherInput } from "@/lib/schools/staff-validation";
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export async function inviteSchoolTeacher(formData: FormData): Promise<void> {
+  const schoolId = String(formData.get("schoolId") ?? "");
+  const parsed = parseSchoolTeacherInput({ displayName: formData.get("displayName"), email: formData.get("email") });
+  if (!UUID_PATTERN.test(schoolId)) redirect("/workspace");
+  if (!parsed) redirect("/workspace/schools/" + schoolId + "/staff?error=invalid_input");
+
+  const supabase = await createSupabaseServerClient();
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (error || !user) redirect("/login");
+
+  const prisma = createApplicationPrisma();
+  let invitedAuthUserId: string | null = null;
+  try {
+    const actor = await findAccessProfile(prisma, user.id);
+    if (!actor || actor.status !== "ACTIVE") redirect("/workspace/schools/" + schoolId + "/staff?error=forbidden");
+    const context = resolveAccessContext(toAccessUser(actor), { type: "SCHOOL", schoolId });
+    if (!context || !hasPermission(context, "school.staff.manage")) {
+      redirect("/workspace/schools/" + schoolId + "/staff?error=forbidden");
+    }
+
+    const school = await prisma.school.findFirst({ where: { id: schoolId, status: "ACTIVE" }, select: { id: true } });
+    if (!school) redirect("/workspace/schools/" + schoolId + "/staff?error=school_unavailable");
+    const role = await prisma.role.findUnique({ where: { code: "SCHOOL_TEACHER" }, select: { id: true } });
+    if (!role) redirect("/workspace/schools/" + schoolId + "/staff?error=setup_unavailable");
+
+    const matchingProfiles = await prisma.appUser.findMany({
+      where: { emailSnapshot: { equals: parsed.email, mode: "insensitive" } },
+      take: 2,
+      select: { id: true, authUserId: true, displayName: true, status: true }
+    });
+    if (matchingProfiles.length > 1) redirect("/workspace/schools/" + schoolId + "/staff?error=ambiguous_profile");
+    const profile = matchingProfiles[0] ?? null;
+    let createdAuthIdentity = false;
+
+    if (!profile) {
+      const admin = createSupabaseAdminClient();
+      const invited = await admin.auth.admin.inviteUserByEmail(parsed.email, {
+        data: { display_name: parsed.displayName }
+      });
+      if (invited.error || !invited.data.user) {
+        redirect("/workspace/schools/" + schoolId + "/staff?error=invite_failed");
+      }
+      invitedAuthUserId = invited.data.user.id;
+      createdAuthIdentity = true;
+    } else if (profile.status !== "ACTIVE") {
+      redirect("/workspace/schools/" + schoolId + "/staff?error=profile_inactive");
+    }
+
+    const outcome = await prisma.$transaction(async (tx) => {
+      let appUserId = profile?.id;
+      if (!appUserId && invitedAuthUserId) {
+        const created = await tx.appUser.create({
+          data: {
+            authUserId: invitedAuthUserId,
+            displayName: parsed.displayName,
+            emailSnapshot: parsed.email,
+            status: "ACTIVE"
+          },
+          select: { id: true }
+        });
+        appUserId = created.id;
+      }
+      if (!appUserId) return "profile_unavailable" as const;
+
+      const memberships = await tx.membership.findMany({
+        where: { appUserId, scope: "SCHOOL", schoolId, councilId: null },
+        select: { id: true, status: true }
+      });
+      if (memberships.length > 1) return "ambiguous_membership" as const;
+      let membership = memberships[0];
+      if (membership) {
+        if (membership.status !== "ACTIVE") return "membership_inactive" as const;
+      } else {
+        membership = await tx.membership.create({
+          data: { appUserId, scope: "SCHOOL", schoolId, status: "ACTIVE" },
+          select: { id: true, status: true }
+        });
+      }
+
+      const existingRole = await tx.membershipRole.findUnique({
+        where: { membershipId_roleId: { membershipId: membership.id, roleId: role.id } },
+        select: { membershipId: true }
+      });
+      if (existingRole) return "already_staff" as const;
+
+      await tx.membershipRole.create({ data: { membershipId: membership.id, roleId: role.id } });
+      await tx.auditEvent.create({
+        data: {
+          actorUserId: actor.id,
+          scopeType: "SCHOOL",
+          scopeId: schoolId,
+          action: "SCHOOL_TEACHER_ASSIGNED",
+          resourceType: "MEMBERSHIP",
+          resourceId: membership.id,
+          reason: "School administrator added a teacher to the school's staff membership.",
+          afterRef: { appUserId, membershipId: membership.id, roleCode: "SCHOOL_TEACHER", email: parsed.email, invited: createdAuthIdentity }
+        }
+      });
+      return createdAuthIdentity ? "invited" as const : "added" as const;
+    }, { isolationLevel: "Serializable" });
+
+    if (outcome !== "invited" && invitedAuthUserId) {
+      try {
+        const admin = createSupabaseAdminClient();
+        await admin.auth.admin.deleteUser(invitedAuthUserId);
+      } catch (cleanupError) {
+        console.error("Unused teacher invitation cleanup failed", {
+          name: cleanupError && typeof cleanupError === "object" && "name" in cleanupError ? String(cleanupError.name) : "UnknownError"
+        });
+      }
+      invitedAuthUserId = null;
+    }
+
+    if (outcome === "invited" || outcome === "added") {
+      revalidatePath("/workspace");
+      revalidatePath("/workspace/schools/" + schoolId);
+      revalidatePath("/workspace/schools/" + schoolId + "/staff");
+      redirect("/workspace/schools/" + schoolId + "/staff?result=" + outcome);
+    }
+    redirect("/workspace/schools/" + schoolId + "/staff?error=" + outcome);
+  } catch (caught) {
+    if (caught && typeof caught === "object" && "digest" in caught) throw caught;
+    if (invitedAuthUserId) {
+      try {
+        const admin = createSupabaseAdminClient();
+        await admin.auth.admin.deleteUser(invitedAuthUserId);
+      } catch (cleanupError) {
+        console.error("Teacher invitation cleanup failed", {
+          name: cleanupError && typeof cleanupError === "object" && "name" in cleanupError ? String(cleanupError.name) : "UnknownError"
+        });
+      }
+    }
+    const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
+    console.error("School teacher invitation failed", { code: typeof code === "string" ? code : "UNKNOWN" });
+    redirect("/workspace/schools/" + schoolId + "/staff?error=invite_failed");
+  } finally {
+    await prisma.$disconnect().catch(() => undefined);
+  }
+}

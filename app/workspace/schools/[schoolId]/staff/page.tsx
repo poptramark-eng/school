@@ -1,0 +1,94 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { signOut } from "@/app/actions/auth";
+import { inviteSchoolTeacher } from "@/app/actions/school-staff";
+import { getSchoolStaffWorkspace } from "@/lib/schools/staff-workspace";
+
+export const metadata: Metadata = { title: "School staff" };
+
+const errors: Record<string, string> = {
+  invalid_input: "Enter a valid teacher name and email address.",
+  forbidden: "Your school membership does not permit staff management.",
+  school_unavailable: "This school is no longer active.",
+  setup_unavailable: "Teacher role setup is incomplete. Contact the platform team.",
+  invite_failed: "The teacher invitation could not be completed. Check the email address or contact the platform team.",
+  profile_inactive: "This application profile is inactive and cannot be added to the school.",
+  ambiguous_profile: "More than one application profile uses that email address. Ask the platform team to resolve the duplicate identities.",
+  membership_inactive: "This person already has a non-active membership at this school. Ask the platform team to review it.",
+  ambiguous_membership: "Multiple school memberships exist for this person. Ask the platform team to resolve the duplicate records.",
+  already_staff: "This person already has the Teacher role at this school.",
+  profile_unavailable: "The application profile could not be prepared."
+};
+
+export default async function SchoolStaffPage({
+  params,
+  searchParams
+}: {
+  params: Promise<{ schoolId: string }>;
+  searchParams: Promise<{ error?: string; result?: string }>;
+}) {
+  const [{ schoolId }, query] = await Promise.all([params, searchParams]);
+  const result = await getSchoolStaffWorkspace(schoolId);
+  if (result.kind !== "ready" && result.kind !== "unavailable") {
+    if (result.kind === "unauthenticated") redirect("/login");
+    if (result.kind === "profile_missing") redirect("/workspace");
+    notFound();
+  }
+
+  return (
+    <main className="page-shell">
+      <header className="topbar">
+        <Link className="wordmark" href="/" aria-label="Softflix Assessment Platform home">SOFTFLIX</Link>
+        <span className="product-label">School administration</span>
+        <form className="topbar-action" action={signOut}><button className="text-button" type="submit">Sign out</button></form>
+      </header>
+      {result.kind === "unavailable" ? (
+        <>
+          <section className="page-heading"><p className="eyebrow">SCHOOL STAFF</p><h1>Staff unavailable</h1><p className="intro">School staff records could not be loaded. No school data has been displayed.</p></section>
+          <section className="workspace-message workspace-message--error" role="alert"><h2>Application data unavailable</h2><p>Check the application database connection and try again.</p></section>
+        </>
+      ) : (
+        <>
+          <nav className="breadcrumb" aria-label="Breadcrumb"><Link href="/workspace">Your workspaces</Link><span>/</span><Link href={"/workspace/schools/" + schoolId}>{result.school.name}</Link><span>/</span><span>Staff</span></nav>
+          <section className="page-heading">
+            <p className="eyebrow">SCHOOL STAFF</p>
+            <h1>Staff and teachers</h1>
+            <p className="intro">Add teachers to this school. A teacher&apos;s account and other school memberships remain separate, so the same teacher can work with more than one school.</p>
+          </section>
+          {query.result === "invited" ? <p className="form-notice" role="status">Teacher invitation sent. The teacher can accept the invitation and sign in to access this school.</p> : null}
+          {query.result === "added" ? <p className="form-notice" role="status">Existing teacher account added to this school.</p> : null}
+          {query.error && errors[query.error] ? <p className="form-alert" role="alert">{errors[query.error]}</p> : null}
+          {result.canManage ? (
+            <section className="workspace-section" aria-labelledby="invite-teacher-title">
+              <div className="section-heading"><h2 id="invite-teacher-title">Add a teacher</h2><p>Invite by email</p></div>
+              <form className="workspace-form" action={inviteSchoolTeacher}>
+                <input type="hidden" name="schoolId" value={schoolId} />
+                <label htmlFor="teacherName">Teacher full name</label>
+                <input id="teacherName" name="displayName" required minLength={2} maxLength={120} autoComplete="name" />
+                <label htmlFor="teacherEmail">Teacher email address</label>
+                <input id="teacherEmail" name="email" type="email" required maxLength={254} autoComplete="email" />
+                <p className="field-hint">If the email already belongs to an application account, the existing account is linked to this school. Otherwise, an invitation email is sent.</p>
+                <button className="primary-button" type="submit">Add teacher</button>
+              </form>
+            </section>
+          ) : null}
+          <section className="workspace-section workspace-section--spaced" aria-labelledby="staff-list-title">
+            <div className="section-heading"><h2 id="staff-list-title">School staff</h2><p>{result.staff.length} active member{result.staff.length === 1 ? "" : "s"}</p></div>
+            {result.staff.length ? (
+              <div className="table-scroll">
+                <table>
+                  <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Role</th></tr></thead>
+                  <tbody>{result.staff.map((member) => (
+                    <tr key={member.membershipId}><th scope="row">{member.displayName}</th><td>{member.email ?? "Not recorded"}</td><td>{member.role}</td></tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            ) : <p className="empty-state">No active school staff memberships have been added yet.</p>}
+          </section>
+        </>
+      )}
+      <footer className="page-footer"><span>Softflix Assessment Platform</span><Link href={"/workspace/schools/" + schoolId}>Back to school workspace</Link></footer>
+    </main>
+  );
+}

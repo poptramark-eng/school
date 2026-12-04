@@ -76,7 +76,7 @@ export async function enrolSchoolLearner(formData: FormData): Promise<void> {
         });
       }
 
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended('school_enrolment:' || ${learner.id}::text, 0))`;
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended('school_enrolment:' || ${learner.id}::text, 0)) IS NULL AS lock_acquired`;
 
       const existing = await tx.schoolEnrolment.findMany({
         where: { learnerId: learner.id, OR: [{ endsOn: null }, { endsOn: { gt: today } }] },
@@ -112,7 +112,11 @@ export async function enrolSchoolLearner(formData: FormData): Promise<void> {
   } catch (caught) {
     if (caught && typeof caught === "object" && "digest" in caught) throw caught;
     const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
-    console.error("School learner enrolment failed", { code: typeof code === "string" ? code : "UNKNOWN" });
+    const meta = caught && typeof caught === "object" && "meta" in caught ? (caught as { meta?: { code?: unknown } }).meta : undefined;
+    console.error("School learner enrolment failed", {
+      code: typeof code === "string" ? code : "UNKNOWN",
+      databaseCode: typeof meta?.code === "string" ? meta.code : "UNKNOWN"
+    });
     redirect("/workspace/schools/" + schoolId + "/learners?error=enrolment_failed");
   } finally {
     await prisma.$disconnect().catch(() => undefined);

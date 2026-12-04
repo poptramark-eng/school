@@ -16,6 +16,8 @@ export type PlatformWorkspace =
       actorName: string;
       councils: Array<{ id: string; name: string; slug: string }>;
       schools: Array<{ id: string; name: string; officialCode: string | null }>;
+      pendingSchools: Array<{ id: string; name: string; officialCode: string | null; schoolType: string }>;
+      affiliations: Array<{ id: string; councilName: string; schoolName: string }>;
       users: Array<{
         id: string;
         displayName: string;
@@ -45,13 +47,15 @@ export async function getPlatformWorkspace(): Promise<PlatformWorkspace> {
     const context = resolveAccessContext(toAccessUser(profile), { type: "PLATFORM" });
     if (!context || !hasPermission(context, PLATFORM_WORKSPACE_READ)) return { kind: "forbidden" };
 
-    const [councils, schools, users] = await Promise.all([
+    const [councils, schools, pendingSchools, affiliations, users] = await Promise.all([
       prisma.council.findMany({
         where: { status: "ACTIVE" },
         orderBy: { name: "asc" },
         select: { id: true, name: true, slug: true }
       }),
       prisma.school.findMany({ where: { status: "ACTIVE" }, orderBy: { name: "asc" }, select: { id: true, name: true, officialCode: true } }),
+      prisma.school.findMany({ where: { status: "PENDING" }, orderBy: { name: "asc" }, select: { id: true, name: true, officialCode: true, schoolType: true } }),
+      prisma.councilSchool.findMany({ where: { status: "ACTIVE" }, orderBy: [{ council: { name: "asc" } }, { school: { name: "asc" } }], select: { id: true, council: { select: { name: true } }, school: { select: { name: true } } } }),
       prisma.appUser.findMany({
         orderBy: { createdAt: "desc" },
         take: 100,
@@ -69,6 +73,8 @@ export async function getPlatformWorkspace(): Promise<PlatformWorkspace> {
       actorName: profile.displayName,
       councils,
       schools,
+      pendingSchools,
+      affiliations: affiliations.map((item) => ({ id: item.id, councilName: item.council.name, schoolName: item.school.name })),
       users: users.map((user) => ({
         id: user.id,
         displayName: user.displayName,

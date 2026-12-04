@@ -1,39 +1,53 @@
 import Link from "next/link";
 
-const workAreas = [
-  { name: "Assessment administration", description: "Configure council assessments, participating schools and assessment periods.", status: "In development" },
-  { name: "Workbook intake", description: "Receive Excel submissions while preserving original source files and provenance.", status: "Planned" },
-  { name: "Validation and consolidation", description: "Review staged results, resolve exceptions and produce controlled master data.", status: "Planned" },
-  { name: "Reports and analytics", description: "Produce reproducible learner, school, learning-area and council reports.", status: "Planned" }
-];
-
 export default function HomePage() {
   return (
     <main className="page-shell">
       <header className="topbar">
         <Link className="wordmark" href="/" aria-label="Softflix Assessment Platform home">SOFTFLIX</Link>
         <span className="product-label">Assessment Platform</span>
-        <Link className="topbar-action primary-link" href="/login">Sign in</Link>
+        <nav className="topbar-action" aria-label="Account">
+          <Link className="text-button" href="/login">Sign in</Link>
+          <Link className="primary-link" href="/register-school">Register school</Link>
+        </nav>
       </header>
 
       <section className="page-heading" aria-labelledby="page-title">
-        <p className="eyebrow">COUNCIL OPERATIONS</p>
-        <h1 id="page-title">Assessment management</h1>
-        <p className="intro">A controlled workspace for receiving, validating, consolidating and reporting school assessment results.</p>
+        <p className="eyebrow">ASSESSMENT OPERATIONS</p>
+        <h1 id="page-title">From school marks to council results.</h1>
+        <p className="intro">Softflix brings school assessment submissions, council consolidation and reporting into one shared workspace.</p>
+        <p><Link className="primary-link" href="/register-school">Register your school</Link></p>
       </section>
 
-      <section className="workspace-section" aria-labelledby="work-areas-title">
-        <div className="section-heading">
-          <h2 id="work-areas-title">Platform work areas</h2>
-          <p>Implementation status</p>
-        </div>
-        <div className="table-scroll"><table>
-          <thead><tr><th scope="col">Work area</th><th scope="col">Purpose</th><th scope="col">Status</th></tr></thead>
-          <tbody>{workAreas.map((area) => <tr key={area.name}><th scope="row">{area.name}</th><td>{area.description}</td><td><span className="status-text">{area.status}</span></td></tr>)}</tbody>
-        </table></div>
+      <section className="workspace-section" aria-labelledby="school-work-title">
+        <div className="section-heading"><h2 id="school-work-title">For schools</h2><p>Prepare and submit assessment results</p></div>
+        <ol className="workflow-list">
+          <li>Register your school and initial administrator account.</li>
+          <li>After approval, maintain your learner register.</li>
+          <li>Accept assessment invitations from affiliated councils.</li>
+          <li>Select candidates, enter marks manually or upload an Excel workbook.</li>
+          <li>Review and submit the school&apos;s results to the council.</li>
+        </ol>
       </section>
 
-      <footer className="page-footer"><span>Softflix Assessment Platform</span><span>Foundation release · 0.1.0</span></footer>
+      <section className="workspace-section workspace-section--spaced" aria-labelledby="council-work-title">
+        <div className="section-heading"><h2 id="council-work-title">For councils</h2><p>Coordinate assessment collection and reporting</p></div>
+        <ol className="workflow-list">
+          <li>Create an assessment and select participating grades.</li>
+          <li>Configure learning areas, schools and submission dates.</li>
+          <li>Open the assessment and track school submissions.</li>
+          <li>Review and accept submissions, then consolidate results.</li>
+          <li>Prepare candidate, school and council reports.</li>
+        </ol>
+      </section>
+
+      <section className="workspace-message workspace-message--subtle">
+        <h2>One assessment record, from entry to report</h2>
+        <p>School submissions remain attributable to their source. Councils work with accepted school revisions when preparing consolidated results.</p>
+        <p><Link className="table-link" href="/login">Sign in to your workspace</Link></p>
+      </section>
+
+      <footer className="page-footer"><span>Softflix Assessment Platform</span><span>Assessment collection · Consolidation · Reporting</span></footer>
     </main>
   );
 }

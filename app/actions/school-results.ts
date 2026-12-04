@@ -103,14 +103,26 @@ export async function saveSchoolAssessmentResult(formData: FormData): Promise<vo
         for (const selected of selectedCandidates) {
           await tx.candidateResult.create({
             data: {
-              submissionRevisionId: revision.id,
-              assessmentCandidateId: selected.id,
-              assessmentGradeId: selected.assessmentGradeId,
+              revision: { connect: { id: revision.id } },
+              candidate: {
+                connect: {
+                  id_assessmentGradeId: {
+                    id: selected.id,
+                    assessmentGradeId: selected.assessmentGradeId
+                  }
+                }
+              },
               completenessState: "NOT_STARTED",
               learningAreaResults: {
                 create: selected.grade.areas.map((learningArea) => ({
-                  assessmentGradeId: selected.assessmentGradeId,
-                  assessmentLearningAreaId: learningArea.id,
+                  learningArea: {
+                    connect: {
+                      id_assessmentGradeId: {
+                        id: learningArea.id,
+                        assessmentGradeId: selected.assessmentGradeId
+                      }
+                    }
+                  },
                   markState: "MISSING"
                 }))
               }
@@ -166,11 +178,20 @@ export async function saveSchoolAssessmentResult(formData: FormData): Promise<vo
     }, { isolationLevel: "Serializable" });
 
     revalidatePath("/workspace/schools/" + schoolId + "/assessments/" + assessmentId);
-    redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "?result=" + outcome);
+    redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + (outcome === "success" ? "?result=success" : "?error=" + outcome));
   } catch (caught) {
     if (caught && typeof caught === "object" && "digest" in caught) throw caught;
-    const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
-    console.error("School assessment result save failed", { code: typeof code === "string" ? code : "UNKNOWN" });
+    const value = caught && typeof caught === "object" ? caught as { name?: unknown; code?: unknown; message?: unknown; meta?: { code?: unknown } } : {};
+    const message = typeof value.message === "string" ? value.message : "";
+    const invocation = message.match(/Invalid `([^\`]+)` invocation/)?.[1] ?? "UNKNOWN";
+    const invalidArgument = message.match(/Unknown argument `([^\`]+)`|Argument `([^\`]+)` is missing/)?.slice(1).find(Boolean) ?? "UNKNOWN";
+    console.error("School assessment result save failed", {
+      name: typeof value.name === "string" ? value.name : "UnknownError",
+      code: typeof value.code === "string" ? value.code : "UNKNOWN",
+      databaseCode: typeof value.meta?.code === "string" ? value.meta.code : "UNKNOWN",
+      invocation,
+      invalidArgument
+    });
     redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "?error=result_save_failed");
   } finally {
     await prisma.$disconnect().catch(() => undefined);

@@ -20,6 +20,8 @@ const permissions = [
   { code: "school.workspace.read", description: "View the school workspace and its assessment participation." },
   { code: "school.assessments.respond", description: "Accept or decline configured assessment invitations for the assigned school." },
   { code: "school.learners.manage", description: "Maintain the active learner register for the assigned school." },
+  { code: "school.streams.manage", description: "Create and maintain class streams for the assigned school." },
+  { code: "school.staff.manage", description: "Invite and manage teacher memberships for the assigned school." },
   { code: "school.assessments.candidates.manage", description: "Select actively enrolled learners for accepted grades in an open assessment." },
   { code: "school.assessments.results.enter", description: "Enter and correct draft learning-area results for selected candidates in an open assessment." },
   { code: "school.assessments.results.import", description: "Upload, map, validate, correct and commit workbook results into an editable school draft revision." },
@@ -32,7 +34,8 @@ const permissions = [
 const roles = [
   { code: "COUNCIL_ADMIN", name: "Council Administrator", description: "Can administer council workspaces, create and configure draft assessments, and open assessments after readiness checks.", permissionCodes: ["council.workspace.read", "council.assessments.create", "council.assessments.configure", "council.assessments.open", "council.assessments.close", "council.reports.consolidate", "council.reports.approve", "council.reports.publish", "council.assessments.submissions.review", "council.assessments.workbooks.import"] },
   { code: "PLATFORM_ADMIN", name: "Platform Administrator", description: "Can access platform administration and provision organisation administrator memberships.", permissionCodes: ["platform.workspace.read", "platform.users.provision", "platform.geography.manage"] },
-  { code: "SCHOOL_ADMIN", name: "School Administrator", description: "Can manage the school learner register, respond to assessment invitations, select candidates and enter draft results.", permissionCodes: ["school.workspace.read", "school.assessments.respond", "school.learners.manage", "school.assessments.candidates.manage", "school.assessments.results.enter", "school.assessments.results.import", "school.assessments.submit"] }
+  { code: "SCHOOL_ADMIN", name: "School Administrator", description: "Can manage school setup, staff, the learner register, assessment participation and submission.", permissionCodes: ["school.workspace.read", "school.assessments.respond", "school.learners.manage", "school.streams.manage", "school.staff.manage", "school.assessments.candidates.manage", "school.assessments.results.enter", "school.assessments.results.import", "school.assessments.submit"] },
+  { code: "SCHOOL_TEACHER", name: "School Teacher", description: "Can maintain learners and prepare assessment candidates and draft results at each assigned school.", permissionCodes: ["school.workspace.read", "school.learners.manage", "school.assessments.candidates.manage", "school.assessments.results.enter", "school.assessments.results.import"] }
 ] as const;
 
 const client = new pg.Client({
@@ -88,7 +91,7 @@ try {
     throw error;
   }
 
-  process.stdout.write("Access reference data ready: 3 roles, 20 permissions and 20 role-permission links.\n");
+  process.stdout.write("Access reference data ready: 4 roles, 22 permissions and 27 role-permission links.\n");
 } finally {
   await client.end().catch(() => undefined);
 }

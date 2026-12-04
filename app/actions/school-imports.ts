@@ -648,12 +648,27 @@ export async function commitSchoolWorkbookImport(formData: FormData): Promise<vo
         const requiredStates = candidate.grade.areas.filter((item) => item.required).map((area) => resultByArea.get(area.id)?.markState ?? "MISSING");
         await tx.candidateResult.create({
           data: {
-            submissionRevisionId: revisionId, assessmentCandidateId: candidate.id, assessmentGradeId: candidate.assessmentGradeId,
+            revision: { connect: { id: revisionId } },
+            candidate: {
+              connect: {
+                id_assessmentGradeId: {
+                  id: candidate.id,
+                  assessmentGradeId: candidate.assessmentGradeId
+                }
+              }
+            },
             completenessState: getCandidateCompleteness(requiredStates as Array<"RECORDED" | "MISSING" | "EXEMPT" | "NOT_ASSESSED" | "INVALID">),
             learningAreaResults: { create: candidate.grade.areas.map((area) => {
               const stagedResult = resultByArea.get(area.id);
               return {
-                assessmentGradeId: candidate.assessmentGradeId, assessmentLearningAreaId: area.id,
+                learningArea: {
+                  connect: {
+                    id_assessmentGradeId: {
+                      id: area.id,
+                      assessmentGradeId: candidate.assessmentGradeId
+                    }
+                  }
+                },
                 markState: stagedResult?.markState ?? "MISSING", numericMark: stagedResult?.numericMark ?? null,
                 sourceCellValueId: stagedResult?.sourceCellValueId ?? null
               };
