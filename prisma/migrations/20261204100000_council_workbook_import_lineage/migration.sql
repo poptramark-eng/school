@@ -24,7 +24,17 @@ CREATE INDEX "import_batch_parent_batch_id_idx" ON "import_batch"("parent_batch_
 CREATE FUNCTION "enforce_import_batch_lineage"() RETURNS trigger AS $$
 DECLARE
   parent_kind "import_batch_kind";
+  participation_assessment_id UUID;
 BEGIN
+  IF NEW."assessment_school_id" IS NOT NULL THEN
+    SELECT "assessment_id" INTO participation_assessment_id
+    FROM "assessment_school" WHERE "id" = NEW."assessment_school_id";
+    IF participation_assessment_id IS DISTINCT FROM NEW."assessment_id" THEN
+      RAISE EXCEPTION 'Import batch school participation must belong to the same assessment'
+        USING ERRCODE = '23514';
+    END IF;
+  END IF;
+
   IF NEW."batch_kind" = 'COUNCIL_CHILD' THEN
     SELECT "batch_kind" INTO parent_kind
     FROM "import_batch"
