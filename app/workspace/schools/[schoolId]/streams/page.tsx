@@ -77,7 +77,7 @@ export default async function SchoolStreamsPage({
                   ))}</tbody>
                 </table>
               </div>
-            ) : <p className="empty-state">No streams have been created yet. Add the school's classes and streams before selecting assessment candidates.</p>}
+            ) : <p className="empty-state">No streams have been created yet. Add the school&apos;s classes and streams before selecting assessment candidates.</p>}
           </section>
         </>
       )}
