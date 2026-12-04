@@ -88,9 +88,12 @@ jobs:
           npx prisma migrate deploy
           npx prisma migrate status
           npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script > /tmp/schema-drift.sql
-          if [ -s /tmp/schema-drift.sql ]; then
-            cat /tmp/schema-drift.sql
-            echo "Database schema differs from the committed Prisma schema."
+          # This intentionally partial unique index is maintained by the physical-constraints migration
+          # and cannot be represented by the current Prisma datamodel.
+          sed '/^-- DropIndex$/d; /^DROP INDEX "publication_snapshot_once_uq";$/d; /^$/d' /tmp/schema-drift.sql > /tmp/unexpected-schema-drift.sql
+          if [ -s /tmp/unexpected-schema-drift.sql ]; then
+            cat /tmp/unexpected-schema-drift.sql
+            echo "Database schema differs from the committed Prisma schema beyond approved physical constraints."
             exit 1
           fi
       - name: Test tenant, grade, mark, revision and publication invariants
