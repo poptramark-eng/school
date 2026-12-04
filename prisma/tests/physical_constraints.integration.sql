@@ -166,8 +166,8 @@ END $geo_snapshot_test$;
 
 
 -- Council workbook parent/child lineage must preserve one assessment and one source file.
-INSERT INTO app_user(id,auth_user_id,display_name,status)
-VALUES ('14000000-0000-0000-0000-000000000001','14000000-0000-0000-0000-000000000002','Import Test User','ACTIVE');
+INSERT INTO app_user(id,auth_user_id,display_name,status,updated_at)
+VALUES ('14000000-0000-0000-0000-000000000001','14000000-0000-0000-0000-000000000002','Import Test User','ACTIVE',CURRENT_TIMESTAMP);
 INSERT INTO source_file(id,storage_key,original_name,mime_type,byte_size,sha256,uploaded_by)
 VALUES
  ('15000000-0000-0000-0000-000000000001','test/council/source.xlsx','source.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',1024,repeat('d',64),'14000000-0000-0000-0000-000000000001'),
