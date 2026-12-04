@@ -169,11 +169,16 @@ export async function saveSchoolAssessmentResult(formData: FormData): Promise<vo
     redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + (outcome === "success" ? "?result=success" : "?error=" + outcome));
   } catch (caught) {
     if (caught && typeof caught === "object" && "digest" in caught) throw caught;
-    const value = caught && typeof caught === "object" ? caught as { name?: unknown; code?: unknown; meta?: { code?: unknown } } : {};
+    const value = caught && typeof caught === "object" ? caught as { name?: unknown; code?: unknown; message?: unknown; meta?: { code?: unknown } } : {};
+    const message = typeof value.message === "string" ? value.message : "";
+    const invocation = message.match(/Invalid `([^\`]+)` invocation/)?.[1] ?? "UNKNOWN";
+    const invalidArgument = message.match(/Unknown argument `([^\`]+)`|Argument `([^\`]+)` is missing/)?.slice(1).find(Boolean) ?? "UNKNOWN";
     console.error("School assessment result save failed", {
       name: typeof value.name === "string" ? value.name : "UnknownError",
       code: typeof value.code === "string" ? value.code : "UNKNOWN",
-      databaseCode: typeof value.meta?.code === "string" ? value.meta.code : "UNKNOWN"
+      databaseCode: typeof value.meta?.code === "string" ? value.meta.code : "UNKNOWN",
+      invocation,
+      invalidArgument
     });
     redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "?error=result_save_failed");
   } finally {
