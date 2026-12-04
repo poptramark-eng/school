@@ -2,6 +2,21 @@ import { bindings, defineConfig, defineWorker } from "cf/config";
 
 const accountId = "8c18dba23f63bd897b29628ebb67a661";
 const hyperdriveId = "00068cedaef84d42a0431d6963f2587c";
+const supabaseUrl = "https://riairnyburqtgiyowubm.supabase.co";
+const supabasePublishableKey = "sb_publishable_FP9byq8BLjjzcTQXZB9ZLw_DSNdAueg";
+
+const applicationBindings = {
+  HYPERDRIVE: bindings.hyperdrive({ id: hyperdriveId }),
+  ASSETS: bindings.assets(),
+  NEXT_PUBLIC_SUPABASE_URL: bindings.text(supabaseUrl),
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: bindings.text(supabasePublishableKey),
+};
+
+const applicationAssets = {
+  htmlHandling: "none" as const,
+  notFoundHandling: "none" as const,
+  runWorkerFirst: ["/*", "!/_next/static/*", "!/*/_next/static/*"],
+};
 
 export default defineConfig(({ mode }) => {
   if (mode === "hyperdrive-smoke") {
@@ -24,6 +39,29 @@ export default defineConfig(({ mode }) => {
     };
   }
 
+  if (mode === "e2e") {
+    const workerName = process.env.SCHOOL_E2E_WORKER_NAME;
+    if (!workerName) {
+      throw new Error("SCHOOL_E2E_WORKER_NAME must be set for the isolated application E2E deployment.");
+    }
+
+    return {
+      accountId,
+      worker: defineWorker({
+        name: workerName,
+        entrypoint: "vinext/server/fetch-handler",
+        compatibilityDate: "2026-12-03",
+        compatibilityFlags: ["nodejs_compat"],
+        assets: applicationAssets,
+        workersDev: true,
+        env: {
+          ...applicationBindings,
+          DB_SMOKE_TEST_TOKEN: bindings.secret(),
+        },
+      }),
+    };
+  }
+
   return {
     accountId,
     worker: defineWorker({
@@ -31,15 +69,8 @@ export default defineConfig(({ mode }) => {
       entrypoint: "vinext/server/fetch-handler",
       compatibilityDate: "2026-12-03",
       compatibilityFlags: ["nodejs_compat"],
-      assets: {
-        htmlHandling: "none",
-        notFoundHandling: "none",
-        runWorkerFirst: ["/*", "!/_next/static/*", "!/*/_next/static/*"],
-      },
-      env: {
-        HYPERDRIVE: bindings.hyperdrive({ id: hyperdriveId }),
-        ASSETS: bindings.assets(),
-      },
+      assets: applicationAssets,
+      env: applicationBindings,
     }),
   };
 });
