@@ -15,7 +15,7 @@ if (!supabaseUrl || !publishableKey || !secretKey || !databaseUrl) {
 
 const suffix = randomUUID();
 const schoolName = `Browser E2E School ${suffix.slice(0, 8)}`;
-const schoolCode = `E2E-${suffix.slice(0, 8)}`;
+const schoolCode = `E2E-${suffix.slice(0, 8)}`.toUpperCase();
 const councilName = `Browser E2E Council ${suffix.slice(0, 8)}`;
 const adminEmail = `school-admin-${suffix}@example.test`;
 const adminPassword = `E2e-${randomUUID()}-Aa9!`;
