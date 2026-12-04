@@ -6,13 +6,15 @@ import { parseXlsxWorkbook } from "@/lib/imports/xlsx";
 
 const BUCKET = "school-assessment-imports";
 
+type PreviewSheet = { index: number; name: string; hidden: boolean; rows: Array<{ rowNumber: number; cells: Array<{ reference: string; value: string; type: string }> }> };
+
 export type CouncilWorkbookMappingWorkspace =
   | { kind: "unauthenticated" | "profile_missing" | "forbidden" | "not_found" | "unavailable" }
   | {
       kind: "ready";
       batch: { id: string; status: string; originalName: string; byteSize: string; createdAt: Date };
       assessment: { id: string; title: string; periodLabel: string };
-      sheets: Array<{ index: number; name: string; hidden: boolean; rows: Array<{ rowNumber: number; cells: Array<{ reference: string; value: string; type: string }> }> }>;
+      sheets: PreviewSheet[];
       schools: Array<{ participationId: string; schoolId: string; name: string; officialCode: string | null; grades: Array<{ id: string; code: string; label: string; areas: Array<{ id: string; code: string; name: string; maxMark: string; required: boolean }> }> }>;
     };
 
@@ -40,11 +42,11 @@ export async function getCouncilWorkbookMappingWorkspace(
     });
     if (!batch) return { kind: "not_found" };
 
-    let sheets: CouncilWorkbookMappingWorkspace extends { kind: "ready"; sheets: infer T } ? T : never = batch.sheets.map((sheet) => {
+    let sheets: PreviewSheet[] = batch.sheets.map((sheet) => {
       const meta = sheet.dimensions && typeof sheet.dimensions === "object" && !Array.isArray(sheet.dimensions)
         ? sheet.dimensions as { hidden?: boolean } : {};
       return { index: sheet.sheetIndex, name: sheet.sheetName, hidden: Boolean(meta.hidden), rows: [] };
-    }) as never;
+    });
 
     if (batch.status === "RECEIVED") {
       const supabase = await createSupabaseServerClient();
@@ -63,7 +65,7 @@ export async function getCouncilWorkbookMappingWorkspace(
             type: cell.type
           }))
         }))
-      })) as never;
+      }));
     }
 
     const participations = await prisma.assessmentSchool.findMany({
