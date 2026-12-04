@@ -87,7 +87,7 @@ jobs:
         run: |
           npx prisma migrate deploy
           npx prisma migrate status
-          npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema prisma/schema.prisma --script > /tmp/schema-drift.sql
+          npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script > /tmp/schema-drift.sql
           if [ -s /tmp/schema-drift.sql ]; then
             cat /tmp/schema-drift.sql
             echo "Database schema differs from the committed Prisma schema."
