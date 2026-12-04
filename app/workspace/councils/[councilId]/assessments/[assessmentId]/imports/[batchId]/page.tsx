@@ -34,6 +34,8 @@ export default async function CouncilWorkbookImportPage({
     file_unavailable:"The source workbook could not be retrieved from private storage.",
     file_size_mismatch:"The stored workbook size did not match its recorded size.",
     candidate_already_matched:"That candidate is already matched to another source row. Ignore the other row first.",
+    resolution_reason_required:"Enter a reason of at least 10 characters for this reconciliation decision.",
+    match_not_allowed:"This row is already matched or explicitly ignored and cannot be matched again.",
     candidate_unavailable:"The selected candidate does not belong to this school and grade.",
     batch_unavailable:"The import is no longer available for this action.",
     validation_issues:"Open validation errors still block commit.",
@@ -84,15 +86,17 @@ export default async function CouncilWorkbookImportPage({
                   const canResolve=!["MATCHED","IGNORED_DUPLICATE"].includes(row.identityStatus);
                   return <tr key={row.id}><td>{row.rowReference}</td><td>{row.gradeCode}</td><td>{row.learnerIdentifier||"Missing"}</td><td>{row.learnerName||"—"}</td><td>{row.identityStatus.toLowerCase().replaceAll("_"," ")}</td><td>
                     {canResolve?<div className="inline-admin-form">
-                      <form action={resolveCouncilWorkbookRow}>
+                      {row.identityStatus!=="IGNORED_DUPLICATE"?<form action={resolveCouncilWorkbookRow}>
                         <input type="hidden" name="councilId" value={councilId}/><input type="hidden" name="assessmentId" value={assessmentId}/><input type="hidden" name="batchId" value={batchId}/><input type="hidden" name="childBatchId" value={child.id}/><input type="hidden" name="stagedCandidateId" value={row.id}/><input type="hidden" name="action" value="MATCH"/>
                         <select name="candidateId" defaultValue="" required><option value="">Match to selected candidate</option>{candidates.map(candidate=><option key={candidate.id} value={candidate.id}>{candidate.learnerIdentifier} · {candidate.displayName}</option>)}</select>
+                        <input name="reason" aria-label="Reason for matching" placeholder="Reason (min. 10 characters)" minLength={10} maxLength={500} required/>
                         <button className="secondary-button" type="submit">Match</button>
-                      </form>
-                      <form action={resolveCouncilWorkbookRow}>
+                      </form>:null}
+                      {row.identityStatus!=="IGNORED_DUPLICATE"?<form action={resolveCouncilWorkbookRow}>
                         <input type="hidden" name="councilId" value={councilId}/><input type="hidden" name="assessmentId" value={assessmentId}/><input type="hidden" name="batchId" value={batchId}/><input type="hidden" name="childBatchId" value={child.id}/><input type="hidden" name="stagedCandidateId" value={row.id}/><input type="hidden" name="action" value="IGNORE"/>
+                        <input name="reason" aria-label="Reason for ignoring source row" placeholder="Reason (min. 10 characters)" minLength={10} maxLength={500} required/>
                         <button className="text-button" type="submit">Ignore source row</button>
-                      </form>
+                      </form>:<span>Ignored with audit reason</span>}
                     </div>:<span>—</span>}
                   </td></tr>;
                 })}
