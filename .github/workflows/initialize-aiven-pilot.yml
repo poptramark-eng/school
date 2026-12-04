@@ -70,6 +70,23 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
 
+      - name: Configure Aiven CA trust for Node.js
+        env:
+          AIVEN_CA_CERT: ${{ secrets.AIVEN_CA_CERT }}
+        run: |
+          set -euo pipefail
+          if [ -z "${AIVEN_CA_CERT:-}" ]; then
+            echo "::error::Missing AIVEN_CA_CERT repository Actions secret. No database connection was made."
+            exit 1
+          fi
+
+          cert_path="$RUNNER_TEMP/aiven-ca.pem"
+          printf '%s\\n' "$AIVEN_CA_CERT" > "$cert_path"
+          chmod 600 "$cert_path"
+          openssl x509 -in "$cert_path" -noout -checkend 0 >/dev/null
+          echo "NODE_EXTRA_CA_CERTS=$cert_path" >> "$GITHUB_ENV"
+          unset AIVEN_CA_CERT
+
       - name: Verify target is empty and create a restorable pre-migration backup
         if: ${{ !inputs.resume_existing_migrations }}
         env:
