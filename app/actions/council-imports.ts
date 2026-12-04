@@ -87,6 +87,389 @@ export async function createCouncilWorkbookUpload(input: {
   }
 }
 
+export async function stageCouncilWorkbookImport(formData: FormData): Promise<void> {
+  const councilId = String(formData.get("councilId") ?? "");
+  const assessmentId = String(formData.get("assessmentId") ?? "");
+  const batchId = String(formData.get("batchId") ?? "");
+  const mappingText = String(formData.get("mappingJson") ?? "");
+  type SheetMapping = {
+    sheetIndex: number; participationId: string; gradeId: string; headerRow: number; dataStartRow: number;
+    identifierColumn: string; learnerNameColumn?: string; gradeCodeColumn?: string;
+    areas: Array<{ areaId: string; column: string }>;
+  };
+  let mappings: SheetMapping[] = [];
+  try {
+    const parsed = JSON.parse(mappingText) as { sheets?: SheetMapping[] };
+    mappings = Array.isArray(parsed.sheets) ? parsed.sheets : [];
+  } catch { mappings = []; }
+  const columnPattern = /^[A-Z]{1,3}$/i;
+  if (![councilId, assessmentId, batchId].every((value) => UUID.test(value)) ||
+      !mappings.length || mappings.length > XLSX_LIMITS.sheets ||
+      mappings.some((item) => !UUID.test(item.participationId) || !UUID.test(item.gradeId) ||
+        !Number.isInteger(item.sheetIndex) || item.sheetIndex < 0 ||
+        !Number.isInteger(item.headerRow) || item.headerRow < 1 ||
+        !Number.isInteger(item.dataStartRow) || item.dataStartRow <= item.headerRow ||
+        !columnPattern.test(item.identifierColumn) ||
+        (!!item.learnerNameColumn && !columnPattern.test(item.learnerNameColumn)) ||
+        (!!item.gradeCodeColumn && !columnPattern.test(item.gradeCodeColumn)) ||
+        !Array.isArray(item.areas) || item.areas.some((area) => !UUID.test(area.areaId) || !columnPattern.test(area.column)))) {
+    redirect("/workspace/councils/" + councilId + "/assessments/" + assessmentId + "/imports/" + batchId + "?error=invalid_mapping");
+  }
+
+  const authUserId = await authenticatedUserId();
+  if (!authUserId) redirect("/login");
+  const prisma = createApplicationPrisma();
+  const supabase = await createSupabaseServerClient();
+  try {
+    const outcome = await prisma.$transaction(async (tx) => {
+      const access = await getCouncilImportAccess(tx, authUserId, councilId, assessmentId);
+      if (!access) return "forbidden";
+      const parent = await tx.importBatch.findFirst({
+        where: { id: batchId, assessmentId, batchKind: "COUNCIL_WORKBOOK", status: "RECEIVED", assessment: { councilId } },
+        include: { sourceFile: true, sheets: true }
+      });
+      if (!parent) return "batch_unavailable";
+
+      const downloaded = await supabase.storage.from(BUCKET).download(parent.sourceFile.storageKey);
+      if (downloaded.error || !downloaded.data) return "file_unavailable";
+      const bytes = new Uint8Array(await downloaded.data.arrayBuffer());
+      if (bytes.byteLength !== Number(parent.sourceFile.byteSize)) return "file_size_mismatch";
+      const workbook = parseXlsxWorkbook(bytes);
+      const mappedIndexes = new Set<number>();
+      for (const item of mappings) {
+        if (mappedIndexes.has(item.sheetIndex)) return "duplicate_sheet_mapping";
+        mappedIndexes.add(item.sheetIndex);
+      }
+
+      const participationIds = [...new Set(mappings.map((item) => item.participationId))];
+      const participations = await tx.assessmentSchool.findMany({
+        where: {
+          id: { in: participationIds }, assessmentId, councilId,
+          status: { in: ["ACCEPTED", "ACTIVE"] },
+          councilSchool: { status: "ACTIVE", school: { status: "ACTIVE" } }
+        },
+        select: {
+          id: true, councilSchool: { select: { schoolId: true, school: { select: { name: true } } } },
+          grades: { select: { assessmentGradeId: true, grade: { select: {
+            id: true, gradeCode: true, gradeLabel: true,
+            areas: { where: { status: "ACTIVE" }, orderBy: { displayOrder: "asc" }, select: { id: true, name: true, maxMark: true, required: true } }
+          } } } },
+          candidates: { select: {
+            id: true, learnerId: true, assessmentGradeId: true,
+            learner: { select: { learnerIdentifier: true, normalizedIdentifier: true, displayName: true } }
+          } }
+        }
+      });
+      if (participations.length !== participationIds.length) return "school_unavailable";
+      const participationById = new Map(participations.map((item) => [item.id, item]));
+      const parentSheets = new Map(parent.sheets.map((sheet) => [sheet.sheetIndex, sheet]));
+      const normalizedMappings: Array<{
+        mapping: SheetMapping; sheet: typeof workbook.sheets[number]; participation: typeof participations[number];
+        grade: typeof participations[number]["grades"][number]["grade"]; areaColumns: Map<string,string>; importSheetId: string;
+      }> = [];
+      const usedSheetIndexes = new Set<number>();
+      for (const mapping of mappings) {
+        const sheet = workbook.sheets.find((item) => item.index === mapping.sheetIndex);
+        const participation = participationById.get(mapping.participationId);
+        const importSheet = parentSheets.get(mapping.sheetIndex);
+        if (!sheet || sheet.hidden || !participation || !importSheet) return "sheet_unavailable";
+        if (usedSheetIndexes.has(sheet.index)) return "duplicate_sheet_mapping";
+        usedSheetIndexes.add(sheet.index);
+        const gradeLink = participation.grades.find((item) => item.assessmentGradeId === mapping.gradeId);
+        if (!gradeLink) return "grade_not_enabled_for_school";
+        const grade = gradeLink.grade;
+        if (!grade.areas.length) return "grade_has_no_learning_areas";
+        const areaColumns = new Map(mapping.areas.map((area) => [area.areaId, area.column.toUpperCase()]));
+        if (grade.areas.some((area) => area.required && !areaColumns.has(area.id))) return "required_area_unmapped";
+        if (mapping.areas.some((area) => !grade.areas.some((item) => item.id === area.areaId))) return "learning_area_unavailable";
+        const columns = [
+          mapping.identifierColumn.toUpperCase(), mapping.learnerNameColumn?.toUpperCase(),
+          mapping.gradeCodeColumn?.toUpperCase(), ...mapping.areas.map((area) => area.column.toUpperCase())
+        ].filter((column): column is string => !!column);
+        if (new Set(columns).size !== columns.length) return "duplicate_column_mapping";
+        const header = sheet.rows.find((row) => row.rowNumber === mapping.headerRow);
+        if (!header) return "header_row_unavailable";
+        const headerValues = new Map(header.cells.map((cell) => [cell.reference.replace(/[0-9]/g, "").toUpperCase(), cell.type === "formula" ? cell.cachedValueText ?? "" : cell.rawText ?? ""]));
+        if (columns.some((column) => !headerValues.get(column)?.trim())) return "mapped_header_missing";
+        if (sheet.rows.length > 10_000) return "row_limit";
+        normalizedMappings.push({ mapping, sheet, participation, grade, areaColumns, importSheetId: importSheet.id });
+      }
+      if (!normalizedMappings.length) return "invalid_mapping";
+
+      type PreparedRow = {
+        participationId: string; schoolId: string; schoolName: string; importSheetId: string; rowNumber: number;
+        rowKind: string; identityFields: Prisma.InputJsonValue; parsedContext: Prisma.InputJsonValue;
+        matchedLearnerId: string | null; gradeCode: string; identityStatus: string;
+        cells: Array<{ cellReference: string; rawType: string; rawText: string | null; formulaText: string | null; cachedValueText: string | null; mappedField: string }>;
+        results: Array<{ assessmentLearningAreaId: string; cellReference: string; markState: "RECORDED" | "MISSING" | "EXEMPT" | "NOT_ASSESSED" | "INVALID"; numericMark: string | null }>;
+      };
+      const preparedRows: PreparedRow[] = [];
+      const issuesByParticipation = new Map<string, Array<{ importRowReference: string | null; code: string; severity: "ERROR"; message: string }>>();
+      const addIssue = (participationId: string, issue: { importRowReference: string | null; code: string; severity: "ERROR"; message: string }) => {
+        issuesByParticipation.set(participationId, [...(issuesByParticipation.get(participationId) ?? []), issue]);
+      };
+      const candidateLookup = new Map<string, typeof participations[number]["candidates"][number]>();
+      const candidateRowsByParticipationGrade = new Map<string, typeof participations[number]["candidates"]>();
+      for (const participation of participations) {
+        for (const candidate of participation.candidates) {
+          const key = participation.id + ":" + candidate.assessmentGradeId + ":" + candidate.learner.normalizedIdentifier;
+          candidateLookup.set(key, candidate);
+          const group = participation.id + ":" + candidate.assessmentGradeId;
+          candidateRowsByParticipationGrade.set(group, [...(candidateRowsByParticipationGrade.get(group) ?? []), candidate]);
+        }
+      }
+      const seenRows = new Map<string, string>();
+      const matchedCandidateKeys = new Set<string>();
+      let rowCount = 0;
+      for (const item of normalizedMappings) {
+        const { mapping, sheet, participation, grade, areaColumns } = item;
+        const sourceRows = sheet.rows.filter((row) => row.rowNumber >= mapping.dataStartRow);
+        for (const sourceRow of sourceRows) {
+          const getValue = (column: string | undefined) => {
+            if (!column) return "";
+            const cell = sourceRow.cells.find((value) => value.reference.replace(/[0-9]/g, "").toUpperCase() === column.toUpperCase());
+            return (cell?.type === "formula" ? cell.cachedValueText : cell?.rawText)?.trim() ?? "";
+          };
+          const identifier = getValue(mapping.identifierColumn);
+          const learnerName = getValue(mapping.learnerNameColumn);
+          const gradeValue = getValue(mapping.gradeCodeColumn);
+          const hasData = !!identifier || !!learnerName || grade.areas.some((area) => {
+            const column = areaColumns.get(area.id);
+            return !!getValue(column);
+          });
+          if (!hasData) continue;
+          rowCount++;
+          if (rowCount > 5_000) return "row_limit";
+
+          const normalizedIdentifier = normalizeLearnerIdentifier(identifier);
+          const candidate = normalizedIdentifier
+            ? candidateLookup.get(participation.id + ":" + grade.id + ":" + normalizedIdentifier)
+            : undefined;
+          const key = candidate ? participation.id + ":" + grade.id + ":" + candidate.learnerId : "";
+          let identityStatus = !normalizedIdentifier ? "MISSING_IDENTIFIER" : !candidate ? "NOT_SELECTED" : "MATCHED";
+          if (candidate && learnerName && learnerName.trim().replace(/\s+/g, " ").toLocaleLowerCase("en") !==
+              candidate.learner.displayName.trim().replace(/\s+/g, " ").toLocaleLowerCase("en")) identityStatus = "NAME_MISMATCH";
+          if (gradeValue && gradeValue.toUpperCase() !== grade.gradeCode.toUpperCase()) identityStatus = "GRADE_MISMATCH";
+          const duplicateKey = normalizedIdentifier ? participation.id + ":" + grade.id + ":" + normalizedIdentifier : "";
+          const rowRef = sheet.index + ":" + sourceRow.rowNumber;
+          const cells: PreparedRow["cells"] = [];
+          const results: PreparedRow["results"] = [];
+          const mappedColumns = new Map<string,string>();
+          mappedColumns.set(mapping.identifierColumn.toUpperCase(), "learnerIdentifier");
+          if (mapping.learnerNameColumn) mappedColumns.set(mapping.learnerNameColumn.toUpperCase(), "learnerName");
+          if (mapping.gradeCodeColumn) mappedColumns.set(mapping.gradeCodeColumn.toUpperCase(), "gradeCode");
+          for (const area of grade.areas) {
+            const column = areaColumns.get(area.id);
+            if (column) mappedColumns.set(column, "learningArea:" + area.id);
+            const sourceCell = column ? sourceRow.cells.find((cell) => cell.reference.replace(/[0-9]/g, "").toUpperCase() === column) : undefined;
+            const cellReference = sourceCell?.reference ?? (column ? column + sourceRow.rowNumber : "UNMAPPED_" + area.id);
+            const parsed = parseWorkbookMark(sourceCell, area.maxMark.toString());
+            cells.push({
+              cellReference, rawType: sourceCell?.type ?? "blank", rawText: sourceCell?.rawText ?? null,
+              formulaText: sourceCell?.formulaText ?? null, cachedValueText: sourceCell?.cachedValueText ?? null,
+              mappedField: "learningArea:" + area.id
+            });
+            results.push({ assessmentLearningAreaId: area.id, cellReference, ...parsed });
+            if (parsed.markState === "INVALID") addIssue(participation.id, {
+              importRowReference: rowRef, code: "INVALID_MARK_" + area.id, severity: "ERROR",
+              message: "The value for " + area.name + " is not a valid mark within the configured maximum."
+            });
+            if (area.required && (parsed.markState === "MISSING" || parsed.markState === "INVALID")) addIssue(participation.id, {
+              importRowReference: rowRef, code: "REQUIRED_MARK_MISSING_" + area.id, severity: "ERROR",
+              message: "A valid result is required for " + area.name + "."
+            });
+          }
+          for (const [column, field] of mappedColumns) {
+            if (field.startsWith("learningArea:")) continue;
+            const sourceCell = sourceRow.cells.find((cell) => cell.reference.replace(/[0-9]/g, "").toUpperCase() === column);
+            if (sourceCell) cells.push({
+              cellReference: sourceCell.reference, rawType: sourceCell.type, rawText: sourceCell.rawText,
+              formulaText: sourceCell.formulaText, cachedValueText: sourceCell.cachedValueText, mappedField: field
+            });
+          }
+          if (identityStatus !== "MATCHED") {
+            const messages: Record<string,string> = {
+              MISSING_IDENTIFIER: "Stable learner identifier is missing.",
+              NOT_SELECTED: "The identifier does not match a selected candidate in this school and grade.",
+              NAME_MISMATCH: "The workbook name differs from the learner register; confirm the identity before commit.",
+              GRADE_MISMATCH: "The row grade code differs from the explicitly mapped worksheet grade."
+            };
+            addIssue(participation.id, { importRowReference: rowRef, code: identityStatus, severity: "ERROR", message: messages[identityStatus] ?? "Learner identity requires review." });
+          }
+          if (duplicateKey && seenRows.has(duplicateKey)) {
+            const firstSignature = seenRows.get(duplicateKey)!;
+            const signature = results.map((result) => result.markState + ":" + (result.numericMark ?? "")).join("|");
+            identityStatus = "DUPLICATE";
+            addIssue(participation.id, {
+              importRowReference: rowRef,
+              code: firstSignature === signature ? "DUPLICATE_SOURCE_ROW" : "CONFLICTING_DUPLICATE_ROW",
+              severity: "ERROR",
+              message: firstSignature === signature
+                ? "An identical candidate result row appears more than once in the source workbook."
+                : "The same candidate appears more than once with conflicting marks. A council reviewer must resolve the source rows."
+            });
+          } else if (duplicateKey) {
+            seenRows.set(duplicateKey, results.map((result) => result.markState + ":" + (result.numericMark ?? "")).join("|"));
+          }
+          if (candidate && identityStatus === "MATCHED") matchedCandidateKeys.add(key);
+          preparedRows.push({
+            participationId: participation.id, schoolId: participation.councilSchool.schoolId,
+            schoolName: participation.councilSchool.school.name, importSheetId: item.importSheetId,
+            rowNumber: sourceRow.rowNumber, rowKind: "DATA",
+            identityFields: { learnerIdentifier: identifier, learnerName, gradeCode: gradeValue } as Prisma.InputJsonValue,
+            parsedContext: { gradeId: grade.id, participationId: participation.id, rowReference: rowRef } as Prisma.InputJsonValue,
+            matchedLearnerId: identityStatus === "MATCHED" ? candidate?.learnerId ?? null : null,
+            gradeCode: grade.gradeCode, identityStatus, cells, results
+          });
+        }
+      }
+      if (!rowCount) return "no_data_rows";
+      const cellCount = preparedRows.reduce((sum, row) => sum + row.cells.length, 0);
+      if (cellCount > 50_000) return "cell_limit";
+
+      for (const item of normalizedMappings) {
+        const group = item.participation.id + ":" + item.grade.id;
+        const candidates = candidateRowsByParticipationGrade.get(group) ?? [];
+        for (const candidate of candidates) {
+          const key = item.participation.id + ":" + item.grade.id + ":" + candidate.learnerId;
+          if (!matchedCandidateKeys.has(key)) addIssue(item.participation.id, {
+            importRowReference: null, code: "CANDIDATE_NOT_IN_WORKBOOK", severity: "ERROR",
+            message: candidate.learner.displayName + " (" + candidate.learner.learnerIdentifier + ") is selected for this school and grade but is absent from the mapped source rows."
+          });
+        }
+      }
+
+      const learnerSchools = new Map<string, Set<string>>();
+      for (const row of preparedRows) {
+        if (!row.matchedLearnerId) continue;
+        learnerSchools.set(row.matchedLearnerId, new Set([...(learnerSchools.get(row.matchedLearnerId) ?? []), row.participationId]));
+      }
+      for (const row of preparedRows) {
+        if (!row.matchedLearnerId || (learnerSchools.get(row.matchedLearnerId)?.size ?? 0) < 2) continue;
+        row.identityStatus = "CROSS_SCHOOL_IDENTITY_CONFLICT";
+        row.matchedLearnerId = null;
+        const ref = row.parsedContext as { rowReference?: string };
+        addIssue(row.participationId, {
+          importRowReference: ref.rowReference ?? null, code: "CROSS_SCHOOL_IDENTITY_CONFLICT", severity: "ERROR",
+          message: "The same registered learner identifier appears under more than one participating school in this council workbook."
+        });
+      }
+
+      const childBatchByParticipation = new Map<string,string>();
+      const profile = await tx.importProfile.create({
+        data: { councilId, name: "Council XLSX import " + batchId.slice(0, 8), format: "XLSX" },
+        select: { id: true }
+      });
+      const profileVersion = await tx.importProfileVersion.create({
+        data: {
+          importProfileId: profile.id, version: 1, parserVersion: "xlsx-parser/1",
+          mappingDefinition: mappings as unknown as Prisma.InputJsonValue
+        }, select: { id: true }
+      });
+      for (const participationId of participationIds) {
+        const child = await tx.importBatch.create({
+          data: {
+            sourceFileId: parent.sourceFileId, assessmentId, assessmentSchoolId: participationId,
+            batchKind: "COUNCIL_CHILD", parentBatchId: parent.id, profileVersionId: profileVersion.id,
+            idempotencyKey: parent.id + ":" + participationId, initiatedBy: access.actorId, status: "PARSING"
+          }, select: { id: true }
+        });
+        childBatchByParticipation.set(participationId, child.id);
+      }
+      await tx.importBatch.update({ where: { id: parent.id }, data: { profileVersionId: profileVersion.id, status: "PARSING" } });
+
+      const rowIdByKey = new Map<string,string>();
+      for (let offset = 0; offset < preparedRows.length; offset += 400) {
+        const part = preparedRows.slice(offset, offset + 400);
+        const created = await tx.importRow.createManyAndReturn({
+          data: part.map((row) => ({
+            importSheetId: row.importSheetId, rowNumber: row.rowNumber, rowKind: row.rowKind,
+            identityFields: row.identityFields, parsedContext: row.parsedContext
+          })),
+          select: { id: true, importSheetId: true, rowNumber: true }
+        });
+        for (const row of created) rowIdByKey.set(row.importSheetId + ":" + row.rowNumber, row.id);
+      }
+
+      const cellData: Array<{ importRowId:string; cellReference:string; rawType:string; rawText:string|null; formulaText:string|null; cachedValueText:string|null; mappedField:string }> = [];
+      for (const row of preparedRows) {
+        const rowId = rowIdByKey.get(row.importSheetId + ":" + row.rowNumber)!;
+        for (const cell of row.cells) cellData.push({ importRowId: rowId, ...cell });
+      }
+      const cellIdByKey = new Map<string,string>();
+      for (let offset = 0; offset < cellData.length; offset += 500) {
+        const created = await tx.importCellValue.createManyAndReturn({
+          data: cellData.slice(offset, offset + 500),
+          select: { id: true, importRowId: true, cellReference: true }
+        });
+        for (const cell of created) cellIdByKey.set(cell.importRowId + ":" + cell.cellReference, cell.id);
+      }
+
+      const stagedCandidateIdByRow = new Map<string,string>();
+      const stagedCandidateData = preparedRows.map((row) => ({
+        importBatchId: childBatchByParticipation.get(row.participationId)!,
+        importRowId: rowIdByKey.get(row.importSheetId + ":" + row.rowNumber)!,
+        matchedLearnerId: row.matchedLearnerId, gradeCode: row.gradeCode, identityStatus: row.identityStatus
+      }));
+      for (let offset = 0; offset < stagedCandidateData.length; offset += 500) {
+        const created = await tx.stagedCandidate.createManyAndReturn({
+          data: stagedCandidateData.slice(offset, offset + 500), select: { id: true, importRowId: true }
+        });
+        for (const candidate of created) stagedCandidateIdByRow.set(candidate.importRowId, candidate.id);
+      }
+      const stagedResults = preparedRows.flatMap((row) => {
+        const rowId = rowIdByKey.get(row.importSheetId + ":" + row.rowNumber)!;
+        const stagedCandidateId = stagedCandidateIdByRow.get(rowId)!;
+        return row.results.map((result) => ({
+          importBatchId: childBatchByParticipation.get(row.participationId)!,
+          stagedCandidateId, assessmentLearningAreaId: result.assessmentLearningAreaId,
+          sourceCellValueId: cellIdByKey.get(rowId + ":" + result.cellReference)!,
+          markState: result.markState, numericMark: result.numericMark
+        }));
+      });
+      for (let offset = 0; offset < stagedResults.length; offset += 500) {
+        await tx.stagedResult.createMany({ data: stagedResults.slice(offset, offset + 500) });
+      }
+
+      let totalErrors = 0;
+      for (const participationId of participationIds) {
+        const childId = childBatchByParticipation.get(participationId)!;
+        const issues = issuesByParticipation.get(participationId) ?? [];
+        totalErrors += issues.length;
+        if (issues.length) {
+          await tx.validationIssue.createMany({
+            data: issues.map((issue) => ({ importBatchId: childId, ...issue }))
+          });
+        }
+        await tx.importBatch.update({
+          where: { id: childId },
+          data: { status: issues.length ? "NEEDS_REVIEW" : "READY_TO_COMMIT" }
+        });
+      }
+      await tx.importBatch.update({
+        where: { id: parent.id },
+        data: { status: totalErrors ? "NEEDS_REVIEW" : "READY_TO_COMMIT" }
+      });
+      await tx.auditEvent.create({
+        data: {
+          actorUserId: access.actorId, scopeType: "COUNCIL", scopeId: councilId,
+          action: "COUNCIL_ASSESSMENT_WORKBOOK_STAGED", resourceType: "IMPORT_BATCH", resourceId: parent.id,
+          reason: "Council workbook worksheets were mapped to participating schools and grades; candidate and mark reconciliation issues were recorded without committing school results.",
+          afterRef: { assessmentId, parentBatchId: parent.id, mappedWorksheets: mappings.length, participatingSchools: participationIds.length, sourceRows: rowCount, issueCount: totalErrors, childBatchIds: [...childBatchByParticipation.values()] }
+        }
+      });
+      return "success";
+    }, { isolationLevel: "Serializable", timeout: 60_000 });
+    revalidatePath("/workspace/councils/" + councilId + "/assessments/" + assessmentId + "/imports/" + batchId);
+    if (outcome === "success") redirect("/workspace/councils/" + councilId + "/assessments/" + assessmentId + "/imports/" + batchId);
+    redirect("/workspace/councils/" + councilId + "/assessments/" + assessmentId + "/imports/" + batchId + "?error=" + outcome);
+  } catch (error) {
+    if (error && typeof error === "object" && "digest" in error) throw error;
+    console.error("Council workbook staging failed", { code: error && typeof error === "object" ? (error as { code?: string }).code : "UNKNOWN" });
+    redirect("/workspace/councils/" + councilId + "/assessments/" + assessmentId + "/imports/" + batchId + "?error=staging_failed");
+  } finally { await prisma.$disconnect().catch(() => undefined); }
+}
+
 export async function completeCouncilWorkbookUpload(input: {
   councilId: string; assessmentId: string; storageKey: string; originalName: string; byteSize: number;
 }): Promise<{ ok: true; batchId: string; sheetCount: number } | { ok: false; error: string }> {
@@ -121,7 +504,7 @@ export async function completeCouncilWorkbookUpload(input: {
       });
       if (existing) return { id: existing.id, removeStorage: false, sheetCount: workbook.sheets.length };
 
-      const access = await getCouncilImportAccess(tx as never, authUserId, councilId, assessmentId);
+      const access = await getCouncilImportAccess(tx, authUserId, councilId, assessmentId);
       if (!access) return null;
       const pending = await tx.importBatch.count({
         where: { assessmentId, batchKind: "COUNCIL_WORKBOOK", status: { notIn: ["COMMITTED", "FAILED", "REJECTED"] } }
