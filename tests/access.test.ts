@@ -155,3 +155,22 @@ test("council workbook intake requires its dedicated council permission", () => 
   assert.ok(unrelated);
   assert.equal(hasPermission(unrelated, "council.assessments.workbooks.import"), false);
 });
+
+test("a school-scoped grant cannot authorize council workbook intake", () => {
+  const schoolMembership = membership({
+    scope: "SCHOOL",
+    councilId: null,
+    schoolId: "school-a",
+    council: null,
+    school: { status: "ACTIVE" },
+    roles: [{ permissions: [{ code: "council.assessments.workbooks.import" }] }]
+  });
+  const userWithSchoolGrant = user({ memberships: [schoolMembership] });
+  assert.equal(
+    resolveAccessContext(userWithSchoolGrant, { type: "COUNCIL", councilId: "council-a" }, now),
+    null
+  );
+  const schoolContext = resolveAccessContext(userWithSchoolGrant, { type: "SCHOOL", schoolId: "school-a" }, now);
+  assert.ok(schoolContext);
+  assert.equal(hasPermission(schoolContext, "council.assessments.workbooks.import"), true);
+});
