@@ -54,6 +54,6 @@ END;
 $$ LANGUAGE plpgsql;
 
 CREATE TRIGGER "import_batch_lineage_guard"
-  BEFORE INSERT OR UPDATE OF "batch_kind", "parent_batch_id", "assessment_id", "source_file_id"
+  BEFORE INSERT OR UPDATE OF "batch_kind", "parent_batch_id", "assessment_id", "assessment_school_id", "source_file_id"
   ON "import_batch"
   FOR EACH ROW EXECUTE FUNCTION "enforce_import_batch_lineage"();
