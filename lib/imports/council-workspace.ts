@@ -1,4 +1,5 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
@@ -53,7 +54,9 @@ export async function getCouncilWorkbookMappingWorkspace(
     });
 
     if (batch.status === "RECEIVED") {
-      const supabase = await createSupabaseServerClient();
+      // Aiven authorization above grants this council member access to the batch.
+      // Use the server-only Supabase secret so a different authorized council admin can review an uploader-owned object.
+      const supabase = createSupabaseAdminClient();
       const download = await supabase.storage.from(BUCKET).download(batch.sourceFile.storageKey);
       if (download.error || !download.data) return { kind: "unavailable" };
       const bytes = new Uint8Array(await download.data.arrayBuffer());
