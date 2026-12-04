@@ -83,6 +83,7 @@ try {
 
   await platformPage.locator("#newCouncilName").fill(councilName);
   await platformPage.getByRole("button", { name: "Create council" }).click();
+  await platformPage.waitForURL("**/workspace/platform?councilCreated=1");
 
   const councilResult = await database.query("SELECT id FROM public.council WHERE name = $1", [councilName]);
   assert.equal(councilResult.rowCount, 1);
@@ -94,7 +95,6 @@ try {
   await platformPage.locator("#reason").fill("Disposable browser E2E council administrator appointment.");
   await platformPage.getByRole("button", { name: "Provision council administrator" }).click();
   await platformPage.waitForURL("**/workspace/platform?provisioned=1");
-  await platformPage.waitForURL("**/workspace/platform?councilCreated=1");
 
   const schoolContext = await browser.newContext();
   const schoolPage = await schoolContext.newPage();
