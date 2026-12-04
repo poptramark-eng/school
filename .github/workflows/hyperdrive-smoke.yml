@@ -28,14 +28,10 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci
-      - name: Link the root lockfile dependencies into the isolated Worker project
-        run: ln -s ../../node_modules node_modules
-        working-directory: tools/hyperdrive-smoke
       - name: Deploy isolated Worker with the existing Hyperdrive binding
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        working-directory: tools/hyperdrive-smoke
-        run: ../../node_modules/.bin/cf deploy --no-provision --message "Temporary read-only Hyperdrive smoke check run ${{ github.run_id }}"
+        run: npx cf deploy --mode hyperdrive-smoke --no-provision --message "Temporary read-only Hyperdrive smoke check run ${{ github.run_id }}"
       - name: Run authenticated SELECT 1 through Hyperdrive
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
