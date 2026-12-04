@@ -102,6 +102,72 @@ jobs:
         run: node prisma/tests/council_action_transaction.integration.mjs
       - name: Test concurrent geography and enrolment conflicts
         run: node prisma/tests/concurrent_overlap.mjs
+      - name: Test access seed and guarded administrator bootstrap
+        env:
+          PLATFORM_ADMIN_AUTH_USER_ID: "00000000-0000-4000-8000-000000000001"
+          PLATFORM_ADMIN_NAME: "CI Test Administrator"
+          PLATFORM_ADMIN_EMAIL: "ci-admin@example.test"
+        run: |
+          npm run db:seed:access
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import pg from "pg";
+
+          const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
+          try {
+            await client.connect();
+            const { rows: [counts] } = await client.query(`
+              SELECT
+                (SELECT count(*)::int FROM public.role) AS roles,
+                (SELECT count(*)::int FROM public.permission) AS permissions,
+                (SELECT count(*)::int FROM public.role_permission) AS role_permissions
+            `);
+            assert.deepEqual(counts, { roles: 3, permissions: 20, role_permissions: 20 });
+            const workbookPermission = await client.query(
+              `SELECT r.code
+               FROM public.role_permission rp
+               JOIN public.role r ON r.id = rp.role_id
+               JOIN public.permission p ON p.id = rp.permission_id
+               WHERE p.code = 'council.assessments.workbooks.import'`
+            );
+            assert.deepEqual(workbookPermission.rows.map(row => row.code), ["COUNCIL_ADMIN"]);
+          } finally {
+            await client.end();
+          }
+          NODE
+          npm run db:bootstrap:platform-admin
+          npm run db:bootstrap:platform-admin
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import pg from "pg";
+
+          const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
+          try {
+            await client.connect();
+            const { rows: [counts] } = await client.query(`
+              SELECT
+                (SELECT count(*)::int FROM public.app_user WHERE auth_user_id = $1) AS profiles,
+                (SELECT count(*)::int FROM public.membership m
+                 JOIN public.app_user u ON u.id = m.app_user_id
+                 WHERE u.auth_user_id = $1 AND m.scope = 'PLATFORM' AND m.status = 'ACTIVE'
+                   AND m.council_id IS NULL AND m.school_id IS NULL) AS memberships,
+                (SELECT count(*)::int FROM public.audit_event
+                 WHERE action = 'PLATFORM_ADMIN_BOOTSTRAPPED') AS bootstrap_audits
+            `, [process.env.PLATFORM_ADMIN_AUTH_USER_ID]);
+            assert.deepEqual(counts, { profiles: 1, memberships: 1, bootstrap_audits: 1 });
+            const roleLink = await client.query(`
+              SELECT count(*)::int AS count
+              FROM public.membership_role mr
+              JOIN public.membership m ON m.id = mr.membership_id
+              JOIN public.app_user u ON u.id = m.app_user_id
+              JOIN public.role r ON r.id = mr.role_id
+              WHERE u.auth_user_id = $1 AND r.code = 'PLATFORM_ADMIN'
+            `, [process.env.PLATFORM_ADMIN_AUTH_USER_ID]);
+            assert.equal(roleLink.rows[0].count, 1);
+          } finally {
+            await client.end();
+          }
+          NODE
       - name: Verify clean migration replay
         run: |
           createdb school_replay
