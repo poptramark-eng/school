@@ -3,6 +3,30 @@ import test from "node:test";
 import { strToU8, zipSync } from "fflate";
 import { parseXlsxWorkbook, WorkbookParseError } from "../lib/imports/xlsx.ts";
 
+function workbookArchive(sheetXml: string, sheetCount = 1) {
+  const sheetDefinitions = Array.from({ length: sheetCount }, (_, index) =>
+    `<sheet name="Sheet${index + 1}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`
+  ).join("");
+  const relationships = sheetCount === 1
+    ? '<Relationship Id="rId1" Target="worksheets/sheet1.xml"/>'
+    : "";
+  return zipSync({
+    "xl/workbook.xml": strToU8(`<workbook xmlns:r="r"><sheets>${sheetDefinitions}</sheets></workbook>`),
+    "xl/_rels/workbook.xml.rels": strToU8(`<Relationships>${relationships}</Relationships>`),
+    "xl/worksheets/sheet1.xml": strToU8(sheetXml)
+  });
+}
+
+function excelColumn(number: number): string {
+  let result = "";
+  while (number > 0) {
+    const remainder = (number - 1) % 26;
+    result = String.fromCharCode(65 + remainder) + result;
+    number = Math.floor((number - 1) / 26);
+  }
+  return result;
+}
+
 function fixture() {
   return zipSync({
     "[Content_Types].xml": strToU8('<?xml version="1.0"?><Types/>'),
@@ -45,4 +69,27 @@ test("rejects archive expansion beyond the processing limit", () => {
     "large.txt": strToU8("A".repeat(33 * 1024 * 1024))
   }, { level: 6 });
   assert.throws(() => parseXlsxWorkbook(large), (error) => error instanceof WorkbookParseError && error.code === "ARCHIVE_LIMIT");
+});
+
+test("rejects workbooks above the worksheet-count limit", () => {
+  const workbook = workbookArchive("<worksheet/>", 51);
+  assert.throws(() => parseXlsxWorkbook(workbook), (error) => error instanceof WorkbookParseError && error.code === "SHEET_LIMIT");
+});
+
+test("rejects worksheets above the row-count limit", () => {
+  const rows = Array.from({ length: 10_001 }, (_, index) => `<row r="${index + 1}"></row>`).join("");
+  const workbook = workbookArchive(`<worksheet><sheetData>${rows}</sheetData></worksheet>`);
+  assert.throws(() => parseXlsxWorkbook(workbook), (error) => error instanceof WorkbookParseError && error.code === "ROW_LIMIT");
+});
+
+test("rejects workbooks above the total cell-count limit", () => {
+  const rows = Array.from({ length: 501 }, (_, rowIndex) => {
+    const rowNumber = rowIndex + 1;
+    const cells = Array.from({ length: 200 }, (_, columnIndex) =>
+      `<c r="${excelColumn(columnIndex + 1)}${rowNumber}"><v>1</v></c>`
+    ).join("");
+    return `<row r="${rowNumber}">${cells}</row>`;
+  }).join("");
+  const workbook = workbookArchive(`<worksheet><sheetData>${rows}</sheetData></worksheet>`);
+  assert.throws(() => parseXlsxWorkbook(workbook), (error) => error instanceof WorkbookParseError && error.code === "CELL_LIMIT");
 });
