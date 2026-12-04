@@ -599,6 +599,7 @@ export async function rejectCouncilWorkbookImport(formData: FormData): Promise<v
   const councilId=String(formData.get("councilId")??"");
   const assessmentId=String(formData.get("assessmentId")??"");
   const batchId=String(formData.get("batchId")??"");
+  const reason=String(formData.get("reason")??"").trim();
   const rejectionReason=String(formData.get("reason")??"").trim();
   const authUserId=await authenticatedUserId();
   if(!authUserId) redirect("/login");
@@ -607,6 +608,7 @@ export async function rejectCouncilWorkbookImport(formData: FormData): Promise<v
     const outcome=await prisma.$transaction(async(tx)=>{
       const access=await getCouncilImportAccess(tx,authUserId,councilId,assessmentId);
       if(!access) return "forbidden";
+      if(reason.length<10||reason.length>500) return "rejection_reason_required";
       if(rejectionReason.length<10||rejectionReason.length>500) return "rejection_reason_required";
       const parent=await tx.importBatch.findFirst({where:{id:batchId,assessmentId,batchKind:"COUNCIL_WORKBOOK",assessment:{councilId}},include:{childBatches:{select:{id:true,commit:{select:{id:true}}}}}});
       if(!parent) return "batch_unavailable";
