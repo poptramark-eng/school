@@ -54,6 +54,121 @@ jobs:
           SCHOOL_E2E_WORKER_NAME: school-e2e-ci
         run: npx cf build --mode e2e
 
+  real-supabase-auth:
+    name: Real GoTrue and authenticated Worker application E2E
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:18.7
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "24.22.1"
+          cache: npm
+      - name: Pin npm
+        run: npm install --global npm@12.2.1
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Generate Worker Prisma Client
+        run: npm run db:generate
+      - name: Start isolated Supabase Auth stack
+        run: |
+          npx --yes supabase@3.5.0 start --exclude realtime,storage-api,imgproxy,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+          npx --yes supabase@3.5.0 status --output env > "$RUNNER_TEMP/supabase-local.env"
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const values = Object.fromEntries(
+            fs.readFileSync(process.env.RUNNER_TEMP + "/supabase-local.env", "utf8")
+              .split(/\r?\n/)
+              .filter(line => /^[A-Z0-9_]+=/.test(line))
+              .map(line => {
+                const index = line.indexOf("=");
+                return [line.slice(0, index), line.slice(index + 1).replace(/^["']|["']$/g, "")];
+              })
+          );
+          const url = values.API_URL;
+          const publishable = values.PUBLISHABLE_KEY ?? values.ANON_KEY;
+          const secret = values.SECRET_KEY ?? values.SERVICE_ROLE_KEY;
+          if (!url || !publishable || !secret) throw new Error("Supabase CLI status did not expose the expected local API credentials.");
+          for (const value of [url, publishable, secret]) process.stdout.write("::add-mask::" + value + "\n");
+          for (const [key, value] of Object.entries({ SUPABASE_URL: url, SUPABASE_PUBLISHABLE_KEY: publishable, SUPABASE_SECRET_KEY: secret })) {
+            fs.appendFileSync(process.env.GITHUB_ENV, key + "=" + value + "\n", { mode: 0o600 });
+          }
+          NODE
+      - name: Verify real GoTrue password sign-in, refresh and SSR cookies
+        run: node tests/real-supabase-auth.integration.mjs
+      - name: Create and migrate disposable application database
+        env:
+          PGPASSWORD: postgres
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/school_application_e2e?schema=public
+        run: |
+          until pg_isready -h 127.0.0.1 -p 5432 -U postgres; do sleep 1; done
+          createdb -h 127.0.0.1 -p 5432 -U postgres school_application_e2e
+          echo "DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/school_application_e2e?schema=public" >> "$GITHUB_ENV"
+          echo "::add-mask::postgresql://postgres:postgres@127.0.0.1:5432/school_application_e2e?schema=public"
+          npx prisma migrate deploy
+          npm run db:seed:access
+      - name: Install pinned Playwright test browser
+        run: |
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Start local Cloudflare Worker with isolated bindings
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ env.SUPABASE_PUBLISHABLE_KEY }}
+          CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: postgresql://postgres:postgres@127.0.0.1:5432/school_application_e2e
+        run: |
+          npm run dev:vinext -- --host 127.0.0.1 > "$RUNNER_TEMP/school-worker.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/school-worker.pid"
+          for attempt in $(seq 1 90); do
+            if curl --silent --fail http://127.0.0.1:3001/login > /dev/null; then
+              echo "Local Cloudflare Worker is responding."
+              exit 0
+            fi
+            if ! kill -0 "$(cat "$RUNNER_TEMP/school-worker.pid")" 2>/dev/null; then
+              cat "$RUNNER_TEMP/school-worker.log"
+              exit 1
+            fi
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/school-worker.log"
+          echo "Local Cloudflare Worker did not become ready."
+          exit 1
+      - name: Exercise authenticated provisioning through the real Worker
+        env:
+          APP_BASE_URL: http://127.0.0.1:3001
+          SUPABASE_URL: ${{ env.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ env.SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_SECRET_KEY: ${{ env.SUPABASE_SECRET_KEY }}
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/school_application_e2e?schema=public
+        run: node tests/real-supabase-application.e2e.mjs
+      - name: Stop Worker and discard application database
+        if: always()
+        env:
+          PGPASSWORD: postgres
+        run: |
+          if [ -f "$RUNNER_TEMP/school-worker.pid" ]; then kill "$(cat "$RUNNER_TEMP/school-worker.pid")" 2>/dev/null || true; fi
+          dropdb -h 127.0.0.1 -p 5432 -U postgres --if-exists school_application_e2e || true
+          if [ -f "$RUNNER_TEMP/school-worker.log" ]; then tail -n 120 "$RUNNER_TEMP/school-worker.log"; fi
+      - name: Stop and discard the disposable Supabase stack
+        if: always()
+        run: npx --yes supabase@3.5.0 stop --no-backup
+
   postgres-integration:
     name: PostgreSQL 18.7 migration and integrity tests
     runs-on: ubuntu-latest

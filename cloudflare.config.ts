@@ -2,8 +2,8 @@ import { bindings, defineConfig, defineWorker } from "cf/config";
 
 const accountId = "8c18dba23f63bd897b29628ebb67a661";
 const hyperdriveId = "00068cedaef84d42a0431d6963f2587c";
-const supabaseUrl = "https://riairnyburqtgiyowubm.supabase.co";
-const supabasePublishableKey = "sb_publishable_FP9byq8BLjjzcTQXZB9ZLw_DSNdAueg";
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "https://riairnyburqtgiyowubm.supabase.co";
+const supabasePublishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "sb_publishable_FP9byq8BLjjzcTQXZB9ZLw_DSNdAueg";
 
 const applicationBindings = {
   HYPERDRIVE: bindings.hyperdrive({ id: hyperdriveId }),
