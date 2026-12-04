@@ -22,7 +22,7 @@ await expectPage("/", "Assessment management");
 await expectPage("/login", "Sign in");
 
 for (const path of ["/api/db-smoke", "/api/prisma-smoke"]) {
-  const response = await fetch(baseUrl + path, { redirect: "manual" });
+  const response = await fetch(baseUrl + path, { method: "POST", redirect: "manual" });
   if (response.status !== 404) {
     throw new Error(`Unauthenticated ${path} should return 404, received HTTP ${response.status}.`);
   }
