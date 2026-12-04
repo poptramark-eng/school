@@ -249,7 +249,8 @@ try {
   await councilPage.locator(`input[name="schoolGradePairs"][value="${councilSchoolId}:${gradeId}"]`).check();
   await councilPage.getByRole("button", { name: "Save school-grade selections" }).click();
   await councilPage.waitForURL("**?saved=schools");
-  await councilPage.getByRole("rowheader", { name: schoolName }).waitFor();
+  const participationSection = councilPage.getByRole("heading", { name: "Participating schools and grade eligibility" }).locator("xpath=ancestor::section");
+  await participationSection.getByRole("rowheader", { name: schoolName }).waitFor();
   await councilPage.getByRole("button", { name: "Validate and mark as configured" }).click();
   await councilPage.getByRole("button", { name: "Open assessment" }).waitFor();
 
