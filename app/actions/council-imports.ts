@@ -9,7 +9,7 @@ import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 import { parseXlsxWorkbook, XLSX_LIMITS } from "@/lib/imports/xlsx";
 import { parseWorkbookMark } from "@/lib/imports/validation";
 import { normalizeLearnerIdentifier, getCandidateCompleteness } from "@/lib/schools/validation";
-import { candidateGradeScopeKey, candidateScopeKey, findCrossSchoolIdentityConflictRows, findDuplicateSourceRowConflicts } from "@/lib/imports/council-reconciliation";
+import { candidateGradeScopeKey, candidateScopeKey, findCrossSchoolIdentityConflictRows, findDuplicateSourceRowConflicts, hasCompleteSheetClassification } from "@/lib/imports/council-reconciliation";
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 type DatabaseClient = PrismaClient | Prisma.TransactionClient;
 
@@ -149,11 +149,7 @@ export async function stageCouncilWorkbookImport(formData: FormData): Promise<vo
       }
       const visibleSheetIndexes = workbook.sheets.filter((sheet) => !sheet.hidden).map((sheet) => sheet.index);
       const classifiedSheetIndexes = [...mappedIndexes, ...ignoredSheetIndexes];
-      if (new Set(ignoredSheetIndexes).size !== ignoredSheetIndexes.length ||
-          ignoredSheetIndexes.some((index) => !visibleSheetIndexes.includes(index)) ||
-          classifiedSheetIndexes.length !== visibleSheetIndexes.length ||
-          new Set(classifiedSheetIndexes).size !== visibleSheetIndexes.length ||
-          visibleSheetIndexes.some((index) => !classifiedSheetIndexes.includes(index))) return "sheet_classification_required";
+      if (!hasCompleteSheetClassification(visibleSheetIndexes, [...mappedIndexes], ignoredSheetIndexes)) return "sheet_classification_required";
 
       const participationIds = [...new Set(mappings.map((item) => item.participationId))];
       const participations = await tx.assessmentSchool.findMany({
