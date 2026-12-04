@@ -85,8 +85,8 @@ jobs:
                 exit 1
               fi
 
-              object_count="$(psql "$DATABASE_URL" -Atqc "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname NOT IN (''pg_catalog'', ''information_schema'') AND n.nspname NOT LIKE ''pg_toast%'' AND c.relkind IN (''r'', ''p'', ''v'', ''m'', ''S'', ''f'')")"
-              migration_table_missing="$(psql "$DATABASE_URL" -Atqc "SELECT to_regclass(''public._prisma_migrations'') IS NULL")"
+              object_count="$(psql "$DATABASE_URL" -Atqc "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname NOT IN (\$\$pg_catalog\$\$, \$\$information_schema\$\$) AND n.nspname NOT LIKE \$\$pg_toast%\$\$ AND c.relkind IN (\$\$r\$\$, \$\$p\$\$, \$\$v\$\$, \$\$m\$\$, \$\$S\$\$, \$\$f\$\$)")"
+              migration_table_missing="$(psql "$DATABASE_URL" -Atqc "SELECT to_regclass(\$\$public._prisma_migrations\$\$) IS NULL")"
               if [ "$object_count" != "0" ] || [ "$migration_table_missing" != "t" ]; then
                 echo "Target is not an empty, uninitialized application database. Refusing to migrate."
                 exit 1
