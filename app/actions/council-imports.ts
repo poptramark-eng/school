@@ -6,6 +6,8 @@ import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 import { parseXlsxWorkbook, XLSX_LIMITS } from "@/lib/imports/xlsx";
+import type { Prisma, PrismaClient } from "@/generated/prisma/client";
+type DatabaseClient = PrismaClient | Prisma.TransactionClient;
 
 const BUCKET = "school-assessment-imports";
 const MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -22,7 +24,7 @@ async function authenticatedUserId(): Promise<string | null> {
 }
 
 async function getCouncilImportAccess(
-  db: ReturnType<typeof createApplicationPrisma>,
+  db: DatabaseClient,
   authUserId: string,
   councilId: string,
   assessmentId: string
@@ -61,7 +63,7 @@ export async function createCouncilWorkbookUpload(input: {
   const prisma = createApplicationPrisma();
   try {
     const access = await prisma.$transaction(async (tx) => {
-      const current = await getCouncilImportAccess(tx as never, authUserId, councilId, assessmentId);
+      const current = await getCouncilImportAccess(tx, authUserId, councilId, assessmentId);
       if (!current) return null;
       const pending = await tx.importBatch.count({
         where: { assessmentId, batchKind: "COUNCIL_WORKBOOK", status: { notIn: ["COMMITTED", "FAILED", "REJECTED"] } }
