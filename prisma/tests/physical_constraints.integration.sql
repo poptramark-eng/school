@@ -55,6 +55,7 @@ SELECT pg_temp.expect_rejected($q$INSERT INTO import_batch (id,source_file_id,as
 VALUES ('14000000-0000-0000-0000-000000000003','13000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000002','COUNCIL_CHILD','14000000-0000-0000-0000-000000000001','wrong-school-assessment','11000000-0000-0000-0000-000000000001','PARSING')$q$,'council child participation must belong to its assessment');
 SELECT pg_temp.expect_rejected($q$INSERT INTO import_batch (id,source_file_id,assessment_id,assessment_school_id,batch_kind,idempotency_key,initiated_by,status)
 VALUES ('14000000-0000-0000-0000-000000000004','13000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','COUNCIL_WORKBOOK','invalid-parent-scope','11000000-0000-0000-0000-000000000001','RECEIVED')$q$,'council workbook parent cannot be school-scoped');
+SELECT pg_temp.expect_rejected($q$UPDATE import_batch SET assessment_school_id='60000000-0000-0000-0000-000000000002' WHERE id='14000000-0000-0000-0000-000000000002'$q$,'council child school participation cannot be changed across assessments');
 
 
 SELECT pg_temp.expect_rejected($q$INSERT INTO assessment_school(id,assessment_id,council_id,council_school_id) VALUES ('60000000-0000-0000-0000-000000000004','40000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000002')$q$,'cross-council participation');
