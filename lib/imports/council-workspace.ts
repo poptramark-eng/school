@@ -9,7 +9,11 @@ const BUCKET = "school-assessment-imports";
 type PreviewSheet = { index: number; name: string; hidden: boolean; rows: Array<{ rowNumber: number; cells: Array<{ reference: string; value: string; type: string }> }> };
 
 export type CouncilWorkbookMappingWorkspace =
-  | { kind: "unauthenticated" | "profile_missing" | "forbidden" | "not_found" | "unavailable" }
+  | { kind: "unauthenticated" }
+  | { kind: "profile_missing" }
+  | { kind: "forbidden" }
+  | { kind: "not_found" }
+  | { kind: "unavailable" }
   | {
       kind: "ready";
       batch: { id: string; status: string; originalName: string; byteSize: string; createdAt: Date; children: Array<{ id: string; status: string; schoolName: string; participationId: string; stagedCount: number; issues: Array<{ id: string; code: string; severity: string; message: string; rowReference: string | null; status: string }>; stagedCandidates: Array<{ id: string; identityStatus: string; gradeCode: string; learnerIdentifier: string; learnerName: string; rowReference: string }> }> };
