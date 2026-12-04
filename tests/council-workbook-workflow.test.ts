@@ -50,7 +50,8 @@ test("rejects invalid identifiers, column names and row ordering", () => {
     validMapping({ identifierColumn: "A1" }),
     validMapping({ headerRow: 2, dataStartRow: 2 }),
     validMapping({ dataStartRow: 10_001 }),
-    validMapping({ areas: [{ areaId, column: "A" }] })
+    validMapping({ areas: [{ areaId, column: "A" }] }),
+    validMapping({ areas: [{ areaId, column: "B" }, { areaId, column: "C" }] })
   ]) {
     const result = validateCouncilWorkbookMappingPayload(JSON.stringify({ sheets: [mapping], ignoredSheetIndexes: [] }), limits);
     assert.equal(result.ok, false);
@@ -59,10 +60,10 @@ test("rejects invalid identifiers, column names and row ordering", () => {
 
 test("rejects duplicate sheet mappings and conflicting include/ignore classifications", () => {
   const duplicate = validateCouncilWorkbookMappingPayload(JSON.stringify({
-    sheets: [validMapping(), validMapping({ sheetIndex: 1 })],
+    sheets: [validMapping(), validMapping()],
     ignoredSheetIndexes: []
   }), limits);
-  assert.equal(duplicate.ok, true);
+  assert.equal(duplicate.ok, false);
 
   const conflict = validateCouncilWorkbookMappingPayload(JSON.stringify({
     sheets: [validMapping()],
