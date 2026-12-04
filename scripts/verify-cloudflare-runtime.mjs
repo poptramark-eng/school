@@ -9,8 +9,27 @@ if (!workerName || !smokeToken || !supabaseUrl || !publishableKey) {
 
 const baseUrl = `https://${workerName}.poptramark.workers.dev`;
 
+async function fetchWhenReady(url) {
+  let lastStatus = "no response";
+  for (let attempt = 1; attempt <= 15; attempt += 1) {
+    try {
+      const response = await fetch(url);
+      if (![404, 502, 503].includes(response.status)) return response;
+      lastStatus = `HTTP ${response.status}`;
+    } catch (error) {
+      lastStatus = error instanceof Error ? error.name : "network error";
+    }
+
+    if (attempt < 15) {
+      console.log(`Waiting for the temporary Worker route (${attempt}/15; ${lastStatus}).`);
+      await new Promise((resolve) => setTimeout(resolve, 2_000));
+    }
+  }
+  throw new Error(`Temporary Worker route did not become ready within 30 seconds (${lastStatus}).`);
+}
+
 async function expectPage(path, expectedText) {
-  const response = await fetch(baseUrl + path);
+  const response = path === "/" ? await fetchWhenReady(baseUrl + path) : await fetch(baseUrl + path);
   const body = await response.text();
   if (!response.ok || !body.includes(expectedText)) {
     throw new Error(`GET ${path} failed its page check (HTTP ${response.status}).`);
