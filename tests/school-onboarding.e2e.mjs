@@ -224,7 +224,7 @@ try {
   await councilPage.getByText("Mathematics", { exact: true }).waitFor();
 
   const opensAt = new Date(Date.now() - 120_000);
-  const closesAt = new Date(Date.now() + 90_000);
+  const closesAt = new Date(Date.now() + 240_000);
   closesAt.setSeconds(0, 0);
   const localDateTime = (date) => {
     const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
