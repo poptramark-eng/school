@@ -587,7 +587,7 @@ export async function rejectCouncilWorkbookImport(formData: FormData): Promise<v
       return "success";
     },{isolationLevel:"Serializable"});
     revalidatePath("/workspace/councils/"+councilId+"/assessments/"+assessmentId);
-    redirect("/workspace/councils/"+councilId+"/assessments/"+assessmentId+(outcome==="success"?"?importRejected=1":"?error="+outcome));
+    redirect("/workspace/councils/"+councilId+"/assessments/"+assessmentId+((outcome==="success"||outcome==="already_rejected")?"?importRejected=1":"?error="+outcome));
   } catch(error) {
     if(error&&typeof error==="object"&&"digest" in error) throw error;
     console.error("Council workbook rejection failed",{code:error&&typeof error==="object"?(error as {code?:string}).code:"UNKNOWN"});
