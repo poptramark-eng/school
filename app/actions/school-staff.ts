@@ -108,6 +108,18 @@ export async function inviteSchoolTeacher(formData: FormData): Promise<void> {
       return createdAuthIdentity ? "invited" as const : "added" as const;
     }, { isolationLevel: "Serializable" });
 
+    if (outcome !== "invited" && invitedAuthUserId) {
+      try {
+        const admin = createSupabaseAdminClient();
+        await admin.auth.admin.deleteUser(invitedAuthUserId);
+      } catch (cleanupError) {
+        console.error("Unused teacher invitation cleanup failed", {
+          name: cleanupError && typeof cleanupError === "object" && "name" in cleanupError ? String(cleanupError.name) : "UnknownError"
+        });
+      }
+      invitedAuthUserId = null;
+    }
+
     if (outcome === "invited" || outcome === "added") {
       revalidatePath("/workspace");
       revalidatePath("/workspace/schools/" + schoolId);
