@@ -20,7 +20,7 @@ async function lockSchoolGeographyAssignments(
     for (const level of GEOGRAPHY_LEVELS) {
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(
         hashtextextended('school_geography:' || ${schoolId}::text || ':' || ${level}::text, 0)
-      )`;
+      ) IS NULL AS lock_acquired`;
     }
   }
 }
