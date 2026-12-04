@@ -8,7 +8,8 @@ if (!connectionString) {
   throw new Error("DATABASE_URL is required. This test must run against the disposable CI PostgreSQL service.");
 }
 
-const pool = new pg.Pool({ connectionString, max: 2 });
+const pool = new pg.Pool({ connectionString, max: 1 });
+const client = await pool.connect();
 const authUserId = randomUUID();
 const appUserId = randomUUID();
 const councilId = randomUUID();
@@ -59,36 +60,36 @@ async function loadAccessUser(client) {
 }
 
 try {
-  await pool.query("BEGIN");
+  await client.query("BEGIN");
   try {
-    const roleResult = await pool.query(
+    const roleResult = await client.query(
       "SELECT id FROM public.role WHERE code = 'COUNCIL_ADMIN'"
     );
     assert.equal(roleResult.rowCount, 1, "COUNCIL_ADMIN must be seeded before provisioning");
 
-    await pool.query(
+    await client.query(
       `INSERT INTO public.app_user (id, auth_user_id, display_name, email_snapshot, status, updated_at)
        VALUES ($1, $2, 'Disposable Council Admin', 'council-admin@example.test', 'ACTIVE', now())`,
       [appUserId, authUserId]
     );
-    await pool.query(
+    await client.query(
       `INSERT INTO public.council (id, name, slug, timezone, status)
        VALUES ($1, 'Disposable E2E Council', $2, 'Africa/Nairobi', 'ACTIVE')`,
       [councilId, `e2e-${councilId}`]
     );
-    await pool.query(
+    await client.query(
       `INSERT INTO public.membership (id, app_user_id, scope, council_id, school_id, status)
        VALUES ($1, $2, 'COUNCIL', $3, NULL, 'ACTIVE')`,
       [membershipId, appUserId, councilId]
     );
-    await pool.query(
+    await client.query(
       `INSERT INTO public.membership_role (membership_id, role_id)
        VALUES ($1, $2)`,
       [membershipId, roleResult.rows[0].id]
     );
-    await pool.query("COMMIT");
+    await client.query("COMMIT");
   } catch (error) {
-    await pool.query("ROLLBACK");
+    await client.query("ROLLBACK");
     throw error;
   }
 
@@ -106,7 +107,7 @@ try {
   assert.equal(resolveAccessContext(provisioned, { type: "PLATFORM" }), null);
   console.log("PASS: profile + active council membership + COUNCIL_ADMIN role link resolves exact council permissions only");
 
-  await pool.query("DELETE FROM public.membership_role WHERE membership_id = $1", [membershipId]);
+  await client.query("DELETE FROM public.membership_role WHERE membership_id = $1", [membershipId]);
   const withoutRole = await loadAccessUser(pool);
   assert.ok(withoutRole);
   const noRoleContext = resolveAccessContext(withoutRole, { type: "COUNCIL", councilId });
@@ -115,7 +116,7 @@ try {
   assert.equal(hasPermission(noRoleContext, "council.assessments.workbooks.import"), false);
   console.log("PASS: membership without membership_role grants no council capabilities");
 
-  await pool.query(
+  await client.query(
     "UPDATE public.membership SET status = 'INVITED' WHERE id = $1",
     [membershipId]
   );
@@ -124,7 +125,6 @@ try {
   assert.equal(resolveAccessContext(invited, { type: "COUNCIL", councilId }), null);
   console.log("PASS: invited membership fails closed");
 } finally {
-  const client = await pool.connect();
   try {
     await client.query("BEGIN");
     await client.query("DELETE FROM public.membership_role WHERE membership_id = $1", [membershipId]);
