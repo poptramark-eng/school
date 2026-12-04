@@ -273,6 +273,13 @@ try {
   await schoolPage.getByLabel("Mark state for Mathematics").selectOption("RECORDED");
   await schoolPage.getByLabel("Numeric mark for Mathematics").fill("87");
   await schoolPage.getByRole("button", { name: "Save draft" }).click();
+  await schoolPage.waitForURL((url) => url.searchParams.has("result") || url.searchParams.has("error"));
+  const resultSaveUrl = new URL(schoolPage.url());
+  assert.equal(
+    resultSaveUrl.searchParams.get("result"),
+    "success",
+    `school result save outcome: ${resultSaveUrl.searchParams.get("error") ?? resultSaveUrl.searchParams.get("result")}`
+  );
   await schoolPage.getByText("Draft result saved and audited.", { exact: false }).waitFor();
   await schoolPage.getByRole("button", { name: "Submit completed results to council" }).click();
   await schoolPage.getByText("School results submitted.", { exact: false }).waitFor();
