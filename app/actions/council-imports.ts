@@ -725,12 +725,12 @@ export async function completeCouncilWorkbookUpload(input: {
   const downloaded = await supabase.storage.from(BUCKET).download(storageKey);
   if (downloaded.error || !downloaded.data) return { ok: false, error: "file_unavailable" };
   const bytes = new Uint8Array(await downloaded.data.arrayBuffer());
-  if (bytes.byteLength !== byteSize || bytes.byteLength > XLSX_LIMITS.compressedBytes) return { ok: false, error: "file_size_mismatch" };
+  if (bytes.byteLength !== byteSize || bytes.byteLength > XLSX_LIMITS.compressedBytes) { await supabase.storage.from(BUCKET).remove([storageKey]); return { ok: false, error: "file_size_mismatch" }; }
 
   let workbook;
   try { workbook = parseXlsxWorkbook(bytes); }
-  catch (error) { return { ok: false, error: error instanceof Error ? error.message : "invalid_workbook" }; }
-  if (!workbook.sheets.some((sheet) => !sheet.hidden && sheet.rows.length > 0)) return { ok: false, error: "no_visible_sheets" };
+  catch (error) { await supabase.storage.from(BUCKET).remove([storageKey]); return { ok: false, error: error instanceof Error ? error.message : "invalid_workbook" }; }
+  if (!workbook.sheets.some((sheet) => !sheet.hidden && sheet.rows.length > 0)) { await supabase.storage.from(BUCKET).remove([storageKey]); return { ok: false, error: "no_visible_sheets" }; }
 
   const hash = await crypto.subtle.digest("SHA-256", bytes);
   const digest = [...new Uint8Array(hash)].map((value) => value.toString(16).padStart(2, "0")).join("");
@@ -780,7 +780,7 @@ export async function completeCouncilWorkbookUpload(input: {
     }, { isolationLevel: "Serializable", timeout: 25_000 });
 
     if (!created || !created.id) {
-      if (created?.removeStorage) await supabase.storage.from(BUCKET).remove([storageKey]);
+      await supabase.storage.from(BUCKET).remove([storageKey]);
       return { ok: false, error: "forbidden_or_locked" };
     }
     revalidatePath("/workspace/councils/" + councilId + "/assessments/" + assessmentId);
