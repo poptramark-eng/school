@@ -680,10 +680,12 @@ export async function commitCouncilWorkbookImport(formData: FormData): Promise<v
           const identity=staged.row.identityFields as {learnerIdentifier?:string};
           const sourceIdentifier=normalizeLearnerIdentifier(identity.learnerIdentifier??"");
           const candidateIdentifier=normalizeLearnerIdentifier(staged.learner?.normalizedIdentifier??"");
-          const globalIdentity=sourceIdentifier||candidateIdentifier||staged.matchedLearnerId;
-          const priorParticipation=globallyMatched.get(globalIdentity);
-          if(priorParticipation && priorParticipation!==child.assessmentSchoolId) return "cross_school_duplicate_candidate";
-          globallyMatched.set(globalIdentity,child.assessmentSchoolId);
+          const globalIdentities=new Set([sourceIdentifier,candidateIdentifier,staged.matchedLearnerId].filter(Boolean));
+          for(const globalIdentity of globalIdentities) {
+            const priorParticipation=globallyMatched.get(globalIdentity);
+            if(priorParticipation && priorParticipation!==child.assessmentSchoolId) return "cross_school_duplicate_candidate";
+            globallyMatched.set(globalIdentity,child.assessmentSchoolId);
+          }
           stagedByKey.set(key,staged);
         }
         if(stagedByKey.size!==selected.length) return "candidate_coverage";
