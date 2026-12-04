@@ -89,6 +89,12 @@ enum RevisionStatus {
   SUPERSEDED
   @@map("revision_status")
 }
+enum ImportBatchKind {
+  SCHOOL_WORKBOOK
+  COUNCIL_WORKBOOK
+  COUNCIL_CHILD
+  @@map("import_batch_kind")
+}
 enum ImportStatus {
   RECEIVED
   PARSING
@@ -460,6 +466,8 @@ model ImportBatch {
   sourceFileId String @map("source_file_id") @db.Uuid
   assessmentId String @map("assessment_id") @db.Uuid
   assessmentSchoolId String? @map("assessment_school_id") @db.Uuid
+  batchKind ImportBatchKind @default(SCHOOL_WORKBOOK) @map("batch_kind")
+  parentBatchId String? @map("parent_batch_id") @db.Uuid
   profileVersionId String? @map("profile_version_id") @db.Uuid
   idempotencyKey String @map("idempotency_key")
   status ImportStatus @default(RECEIVED)
@@ -468,6 +476,8 @@ model ImportBatch {
   completedAt DateTime? @map("completed_at") @db.Timestamptz(6)
   sourceFile SourceFile @relation(fields:[sourceFileId], references:[id], onDelete:Restrict)
   assessment Assessment @relation(fields:[assessmentId], references:[id], onDelete:Restrict)
+  parentBatch ImportBatch? @relation("ImportBatchLineage", fields:[parentBatchId,assessmentId,sourceFileId], references:[id,assessmentId,sourceFileId], onDelete:Restrict)
+  childBatches ImportBatch[] @relation("ImportBatchLineage")
   participation AssessmentSchool? @relation(fields:[assessmentSchoolId], references:[id], onDelete:Restrict)
   profileVersion ImportProfileVersion? @relation(fields:[profileVersionId], references:[id], onDelete:Restrict)
   sheets ImportSheet[]
@@ -476,6 +486,8 @@ model ImportBatch {
   stagedResults StagedResult[]
   commit ImportCommit?
   @@unique([assessmentId,idempotencyKey])
+  @@unique([id,assessmentId,sourceFileId])
+  @@index([parentBatchId])
   @@index([assessmentId,status,createdAt])
   @@map("import_batch")
 }
