@@ -126,6 +126,12 @@ try {
   await platformPage.locator("#affiliationSchoolId").selectOption(schoolId);
   await platformPage.getByRole("button", { name: "Link school to council" }).click();
   await platformPage.waitForURL("**/workspace/platform?affiliationCreated=1");
+  const councilSchoolResult = await database.query(
+    "SELECT id FROM public.council_school WHERE council_id = $1 AND school_id = $2 AND status = 'ACTIVE'",
+    [councilId, schoolId]
+  );
+  assert.equal(councilSchoolResult.rowCount, 1, "school has one active council affiliation");
+  const councilSchoolId = councilSchoolResult.rows[0].id;
 
   const approved = await database.query(
     `SELECT s.status AS school_status, m.status AS membership_status, r.code AS role_code,
@@ -240,7 +246,7 @@ try {
   await councilPage.getByRole("button", { name: "Save assessment window" }).click();
   await councilPage.locator("#startsAt").waitFor();
 
-  await councilPage.locator(`input[name="schoolGradePairs"][value="${schoolId}:${gradeId}"]`).check();
+  await councilPage.locator(`input[name="schoolGradePairs"][value="${councilSchoolId}:${gradeId}"]`).check();
   await councilPage.getByRole("button", { name: "Save school-grade selections" }).click();
   await councilPage.getByRole("cell", { name: schoolName }).waitFor();
   await councilPage.getByRole("button", { name: "Validate and mark as configured" }).click();
