@@ -15,7 +15,7 @@ export type PlatformWorkspace =
       kind: "ready";
       actorName: string;
       councils: Array<{ id: string; name: string; slug: string }>;
-      schools: Array<{ id: string; name: string; officialCode: string | null }>;
+      schools: Array<{ id: string; name: string; officialCode: string | null }>;\n      pendingSchools: Array<{ id: string; name: string; officialCode: string | null; schoolType: string }>;\n      affiliations: Array<{ id: string; councilName: string; schoolName: string }>;
       users: Array<{
         id: string;
         displayName: string;
@@ -45,7 +45,7 @@ export async function getPlatformWorkspace(): Promise<PlatformWorkspace> {
     const context = resolveAccessContext(toAccessUser(profile), { type: "PLATFORM" });
     if (!context || !hasPermission(context, PLATFORM_WORKSPACE_READ)) return { kind: "forbidden" };
 
-    const [councils, schools, users] = await Promise.all([
+    const [councils, schools, pendingSchools, affiliations, users] = await Promise.all([
       prisma.council.findMany({
         where: { status: "ACTIVE" },
         orderBy: { name: "asc" },
