@@ -46,7 +46,7 @@ jobs:
           node --input-type=module <<'NODE'
           const baseUrl = "https://school.poptramark.workers.dev";
           const pages = [
-            { path: "/", text: "Assessment management" },
+            { path: "/", text: "Assessment workspace" },
             { path: "/login", text: "Sign in" }
           ];
           for (const page of pages) {
