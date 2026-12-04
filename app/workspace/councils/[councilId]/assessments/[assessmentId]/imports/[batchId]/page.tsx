@@ -36,6 +36,7 @@ export default async function CouncilWorkbookImportPage({
     file_size_mismatch:"The stored workbook size did not match its recorded size.",
     candidate_already_matched:"That candidate is already matched to another source row. Ignore the other row first.",
     resolution_reason_required:"Enter a reason of at least 10 characters for this reconciliation decision.",
+    rejection_reason_required:"Enter a rejection reason of at least 10 characters.",
     match_not_allowed:"This row is already matched or explicitly ignored and cannot be matched again.",
     candidate_unavailable:"The selected candidate does not belong to this school and grade.",
     batch_unavailable:"The import is no longer available for this action.",
