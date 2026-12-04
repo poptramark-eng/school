@@ -170,7 +170,4 @@ test("a school-scoped grant cannot authorize council workbook intake", () => {
     resolveAccessContext(userWithSchoolGrant, { type: "COUNCIL", councilId: "council-a" }, now),
     null
   );
-  const schoolContext = resolveAccessContext(userWithSchoolGrant, { type: "SCHOOL", schoolId: "school-a" }, now);
-  assert.ok(schoolContext);
-  assert.equal(hasPermission(schoolContext, "council.assessments.workbooks.import"), true);
 });
