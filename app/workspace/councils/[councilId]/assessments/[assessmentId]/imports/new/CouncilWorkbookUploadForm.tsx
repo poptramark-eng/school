@@ -47,7 +47,7 @@ export function CouncilWorkbookUploadForm({ councilId, assessmentId }:{ councilI
       <label htmlFor="council-workbook">Consolidated council workbook (.xlsx)</label>
       <input id="council-workbook" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         onChange={(event)=>setFile(event.target.files?.[0]??null)} disabled={busy}/>
-      <p className="field-hint">Maximum file size: 8 MiB. The original workbook is stored privately and its SHA-256 checksum is recorded. No results are imported or published at upload.</p>
+      <p className="field-hint">Limits: 8 MiB, 50 worksheets, 10,000 rows per worksheet, and 5,000 mapped candidate rows / 50,000 mapped cells per import. The original workbook is stored privately and its SHA-256 checksum is recorded. Upload does not import or publish results.</p>
       {error?<p className="form-alert" role="alert">{error}</p>:null}
       <button className="primary-button" type="submit" disabled={busy||!file}>{busy?"Uploading workbook…":"Upload workbook"}</button>
     </form>
