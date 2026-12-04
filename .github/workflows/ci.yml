@@ -98,6 +98,8 @@ jobs:
           fi
       - name: Test tenant, grade, mark, revision and publication invariants
         run: psql -v ON_ERROR_STOP=1 -d school_test -f prisma/tests/physical_constraints.integration.sql
+      - name: Test council server-action transaction authorization and rollback
+        run: node prisma/tests/council_action_transaction.integration.mjs
       - name: Test concurrent geography and enrolment conflicts
         run: node prisma/tests/concurrent_overlap.mjs
       - name: Verify clean migration replay
