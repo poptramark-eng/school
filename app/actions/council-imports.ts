@@ -9,7 +9,7 @@ import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 import { parseXlsxWorkbook, XLSX_LIMITS } from "@/lib/imports/xlsx";
 import { parseWorkbookMark } from "@/lib/imports/validation";
 import { normalizeLearnerIdentifier, getCandidateCompleteness } from "@/lib/schools/validation";
-import { candidateGradeScopeKey, candidateScopeKey, classifyDuplicateSourceRow, findCrossSchoolIdentityConflictRows, findDuplicateSourceRowConflicts } from "@/lib/imports/council-reconciliation";
+import { candidateGradeScopeKey, candidateScopeKey, findCrossSchoolIdentityConflictRows, findDuplicateSourceRowConflicts } from "@/lib/imports/council-reconciliation";
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 type DatabaseClient = PrismaClient | Prisma.TransactionClient;
 
@@ -256,12 +256,10 @@ export async function stageCouncilWorkbookImport(formData: FormData): Promise<vo
           const candidate = normalizedIdentifier
             ? candidateLookup.get(candidateScopeKey(participation.id, grade.id, normalizedIdentifier))
             : undefined;
-          const key = candidate ? candidateScopeKey(participation.id, grade.id, candidate.learner.normalizedIdentifier) : "";
           let identityStatus = !normalizedIdentifier ? "MISSING_IDENTIFIER" : !candidate ? "NOT_SELECTED" : "MATCHED";
           if (candidate && learnerName && learnerName.trim().replace(/\s+/g, " ").toLocaleLowerCase("en") !==
               candidate.learner.displayName.trim().replace(/\s+/g, " ").toLocaleLowerCase("en")) identityStatus = "NAME_MISMATCH";
           if (gradeValue && gradeValue.toUpperCase() !== grade.gradeCode.toUpperCase()) identityStatus = "GRADE_MISMATCH";
-          const duplicateKey = normalizedIdentifier ? candidateScopeKey(participation.id, grade.id, normalizedIdentifier) : "";
           const rowRef = sheet.index + ":" + sourceRow.rowNumber;
           const cells: PreparedRow["cells"] = [];
           const results: PreparedRow["results"] = [];
@@ -307,7 +305,6 @@ export async function stageCouncilWorkbookImport(formData: FormData): Promise<vo
             };
             addIssue(participation.id, { importRowReference: rowRef, code: identityStatus, severity: "ERROR", message: messages[identityStatus] ?? "Learner identity requires review." });
           }
-          if (candidate && identityStatus === "MATCHED") matchedCandidateKeys.add(key);
           preparedRows.push({
             participationId: participation.id, schoolId: participation.councilSchool.schoolId,
             schoolName: participation.councilSchool.school.name, importSheetId: item.importSheetId,
