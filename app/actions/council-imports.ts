@@ -550,14 +550,16 @@ export async function resolveCouncilWorkbookRow(formData: FormData): Promise<voi
         if(!candidate) return "candidate_unavailable";
         const otherMatchedRows=await tx.stagedCandidate.findMany({
           where:{identityStatus:"MATCHED",id:{not:staged.id},batch:{parentBatchId:parent.id}},
-          select:{matchedLearnerId:true,row:{select:{identityFields:true}},batch:{select:{assessmentSchoolId:true}}}
+          select:{matchedLearnerId:true,learner:{select:{normalizedIdentifier:true}},row:{select:{identityFields:true}},batch:{select:{assessmentSchoolId:true}}}
         });
         const candidateIdentifier=normalizeLearnerIdentifier(candidate.learner.normalizedIdentifier);
         const crossSchool=otherMatchedRows.some((other)=>{
           const identity=other.row.identityFields as {learnerIdentifier?:string};
-          const otherIdentifier=normalizeLearnerIdentifier(identity.learnerIdentifier??"");
+          const otherSourceIdentifier=normalizeLearnerIdentifier(identity.learnerIdentifier??"");
+          const otherCandidateIdentifier=normalizeLearnerIdentifier(other.learner?.normalizedIdentifier??"");
           return other.batch.assessmentSchoolId!==child.assessmentSchoolId &&
-            ((candidateIdentifier && otherIdentifier===candidateIdentifier) || other.matchedLearnerId===candidate.learnerId);
+            ((candidateIdentifier && (otherSourceIdentifier===candidateIdentifier || otherCandidateIdentifier===candidateIdentifier)) ||
+              other.matchedLearnerId===candidate.learnerId);
         });
         if(crossSchool) return "candidate_already_matched";
         await tx.stagedCandidate.update({where:{id:staged.id},data:{matchedLearnerId:candidate.learnerId,identityStatus:"MATCHED"}});
@@ -646,7 +648,7 @@ export async function commitCouncilWorkbookImport(formData: FormData): Promise<v
       if(!access) return "forbidden";
       const parent=await tx.importBatch.findFirst({
         where:{id:batchId,assessmentId,batchKind:"COUNCIL_WORKBOOK",assessment:{councilId}},
-        include:{commit:true,childBatches:{include:{commit:true,stagedCandidates:{where:{identityStatus:"MATCHED"},include:{row:true,results:{include:{learningArea:{select:{id:true,required:true,status:true,maxMark:true}}}}}}}}}
+        include:{commit:true,childBatches:{include:{commit:true,stagedCandidates:{where:{identityStatus:"MATCHED"},include:{row:true,learner:{select:{normalizedIdentifier:true}},results:{include:{learningArea:{select:{id:true,required:true,status:true,maxMark:true}}}}}}}}}
       });
       if(!parent) return "batch_not_ready";
       if(parent.status==="COMMITTED" && parent.childBatches.length>0 && parent.childBatches.every(child=>!!child.commit)) return "already_committed";
@@ -676,8 +678,9 @@ export async function commitCouncilWorkbookImport(formData: FormData): Promise<v
           const key=staged.matchedLearnerId+":"+context.gradeId;
           if(stagedByKey.has(key)) return "duplicate_candidate";
           const identity=staged.row.identityFields as {learnerIdentifier?:string};
-          const normalizedIdentifier=normalizeLearnerIdentifier(identity.learnerIdentifier??"");
-          const globalIdentity=normalizedIdentifier||staged.matchedLearnerId;
+          const sourceIdentifier=normalizeLearnerIdentifier(identity.learnerIdentifier??"");
+          const candidateIdentifier=normalizeLearnerIdentifier(staged.learner.normalizedIdentifier);
+          const globalIdentity=sourceIdentifier||candidateIdentifier||staged.matchedLearnerId;
           const priorParticipation=globallyMatched.get(globalIdentity);
           if(priorParticipation && priorParticipation!==child.assessmentSchoolId) return "cross_school_duplicate_candidate";
           globallyMatched.set(globalIdentity,child.assessmentSchoolId);
