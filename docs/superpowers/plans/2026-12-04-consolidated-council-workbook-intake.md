@@ -11,7 +11,8 @@
 - [x] Add migration constraints and indexes ensuring parent/child batches belong to the same assessment and source file; parent is council-scoped and child is school-scoped.
 - [x] Add a dedicated council workbook import permission and assign it only to the intended council administrator role.
 - [x] Add migration replay and integrity tests.
-- [ ] Add access tests for council membership, assessment ownership and school participation.
+- [x] Add a focused access test proving council workbook intake requires its dedicated permission; existing access tests continue to cover exact council scoping.
+- [ ] Add server-action integration tests for cross-tenant denial, participation changes, and transaction rollback.
 
 ## Phase 2 — Council upload and sheet mapping
 
@@ -43,13 +44,15 @@
 
 ## Phase 5 — Verification
 
-The application verification job passed on commit `22f65bf12874d3a611b1a71574da870359cce6bf`: dependency install, Prisma Client generation, security audit, lint, Cloudflare binding generation, typecheck, test and production build. The PostgreSQL job applied all five migrations successfully, then its schema-drift guard reported only the pre-existing intentional partial index `publication_snapshot_once_uq` (managed by `0002_physical_constraints` and not representable in the Prisma datamodel). The CI guard now explicitly allows that one known physical index and is awaiting a fresh run. The physical-constraint SQL tests did not run in that failed attempt.
+The final GitHub Actions run `47285201393` passed both jobs. The application job passed dependency install, Prisma Client generation, security audit, lint, Cloudflare binding generation, typecheck, tests and production build. The PostgreSQL job applied all five migrations, verified schema drift with the documented exception for the pre-existing partial index `publication_snapshot_once_uq`, passed tenant/grade/mark/revision/publication and concurrent geography/enrolment integrity tests, migration replay, and backup/restore recovery. The added council import lineage SQL tests and council reconciliation/access unit tests passed.
 
-- [ ] Unit tests for mapping, duplicate reconciliation, source provenance and bounds.
-- [ ] Integration tests for authorization, cross-tenant isolation, rollback, concurrency and idempotency.
+- [x] Unit tests for candidate scope keys, exact/conflicting duplicate classification and cross-school identity conflicts.
+- [ ] Add focused tests for worksheet mapping validation, source-cell provenance and parser/staging bounds.
+- [x] SQL integration tests for parent/child lineage, assessment/source-file consistency and scope constraints; dedicated permission unit test.
+- [ ] Add council action integration tests for cross-tenant isolation, atomic rollback and idempotent commit retry.
 - [x] Regression tests for the existing school workbook import flow.
-- [ ] Run lint, typecheck, unit tests, production build and PostgreSQL migration/integrity/replay/backup-restore CI.
-- [ ] Review complete diff and CI evidence; merge only when all required checks pass.
+- [x] Lint, typecheck, unit tests, production build, PostgreSQL migration/integrity, clean replay and backup/restore CI passed on `6c303b420975f95a57470e06929c4338c3837393` (GitHub Actions run `47285201393`).
+- [x] Review implementation diff and verify all CI jobs pass. PR remains draft and unmerged pending release/operational review.
 
 ## Operational gates (separate from code delivery)
 
