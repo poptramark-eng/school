@@ -93,7 +93,7 @@ try {
     throw error;
   }
 
-  const provisioned = await loadAccessUser(pool);
+  const provisioned = await loadAccessUser(client);
   assert.ok(provisioned, "the provisioned application profile and membership must be queryable");
   assert.equal(provisioned.memberships.length, 1);
   const context = resolveAccessContext(provisioned, { type: "COUNCIL", councilId });
@@ -108,7 +108,7 @@ try {
   console.log("PASS: profile + active council membership + COUNCIL_ADMIN role link resolves exact council permissions only");
 
   await client.query("DELETE FROM public.membership_role WHERE membership_id = $1", [membershipId]);
-  const withoutRole = await loadAccessUser(pool);
+  const withoutRole = await loadAccessUser(client);
   assert.ok(withoutRole);
   const noRoleContext = resolveAccessContext(withoutRole, { type: "COUNCIL", councilId });
   assert.ok(noRoleContext, "membership may exist without a role, but must grant no role permissions");
@@ -120,7 +120,7 @@ try {
     "UPDATE public.membership SET status = 'INVITED' WHERE id = $1",
     [membershipId]
   );
-  const invited = await loadAccessUser(pool);
+  const invited = await loadAccessUser(client);
   assert.ok(invited);
   assert.equal(resolveAccessContext(invited, { type: "COUNCIL", councilId }), null);
   console.log("PASS: invited membership fails closed");
