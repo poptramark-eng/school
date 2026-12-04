@@ -102,13 +102,16 @@ export async function stageCouncilWorkbookImport(formData: FormData): Promise<vo
     areas: Array<{ areaId: string; column: string }>;
   };
   let mappings: SheetMapping[] = [];
+  let ignoredSheetIndexes: number[] = [];
   try {
-    const parsed = JSON.parse(mappingText) as { sheets?: SheetMapping[] };
+    const parsed = JSON.parse(mappingText) as { sheets?: SheetMapping[]; ignoredSheetIndexes?: number[] };
     mappings = Array.isArray(parsed.sheets) ? parsed.sheets : [];
+    ignoredSheetIndexes = Array.isArray(parsed.ignoredSheetIndexes) ? parsed.ignoredSheetIndexes : [];
   } catch { mappings = []; }
   const columnPattern = /^[A-Z]{1,3}$/i;
   if (![councilId, assessmentId, batchId].every((value) => UUID.test(value)) ||
       !mappings.length || mappings.length > XLSX_LIMITS.sheets ||
+      !Array.isArray(ignoredSheetIndexes) || ignoredSheetIndexes.some((index) => !Number.isInteger(index) || index < 0) ||
       mappings.some((item) => !UUID.test(item.participationId) || !UUID.test(item.gradeId) ||
         !Number.isInteger(item.sheetIndex) || item.sheetIndex < 0 ||
         !Number.isInteger(item.headerRow) || item.headerRow < 1 ||
@@ -144,6 +147,13 @@ export async function stageCouncilWorkbookImport(formData: FormData): Promise<vo
         if (mappedIndexes.has(item.sheetIndex)) return "duplicate_sheet_mapping";
         mappedIndexes.add(item.sheetIndex);
       }
+      const visibleSheetIndexes = workbook.sheets.filter((sheet) => !sheet.hidden).map((sheet) => sheet.index);
+      const classifiedSheetIndexes = [...mappedIndexes, ...ignoredSheetIndexes];
+      if (new Set(ignoredSheetIndexes).size !== ignoredSheetIndexes.length ||
+          ignoredSheetIndexes.some((index) => !visibleSheetIndexes.includes(index)) ||
+          classifiedSheetIndexes.length !== visibleSheetIndexes.length ||
+          new Set(classifiedSheetIndexes).size !== visibleSheetIndexes.length ||
+          visibleSheetIndexes.some((index) => !classifiedSheetIndexes.includes(index))) return "sheet_classification_required";
 
       const participationIds = [...new Set(mappings.map((item) => item.participationId))];
       const participations = await tx.assessmentSchool.findMany({
@@ -390,7 +400,12 @@ export async function stageCouncilWorkbookImport(formData: FormData): Promise<vo
       const profileVersion = await tx.importProfileVersion.create({
         data: {
           importProfileId: profile.id, version: 1, parserVersion: "xlsx-parser/1",
-          mappingDefinition: mappings as unknown as Prisma.InputJsonValue
+          mappingDefinition: {
+            version: 1,
+            includedSheets: mappings,
+            ignoredSheets: workbook.sheets.filter((sheet) => !sheet.hidden && ignoredSheetIndexes.includes(sheet.index)).map((sheet) => ({ sheetIndex: sheet.index, sheetName: sheet.name, classification: "IGNORED" })),
+            hiddenSheets: workbook.sheets.filter((sheet) => sheet.hidden).map((sheet) => ({ sheetIndex: sheet.index, sheetName: sheet.name, classification: "HIDDEN" }))
+          } as unknown as Prisma.InputJsonValue
         }, select: { id: true }
       });
       for (const participationId of participationIds) {
