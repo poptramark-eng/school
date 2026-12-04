@@ -136,7 +136,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$RESUME_EXISTING_MIGRATIONS" = "true" ]; then
-            node --input-type=module <<'NODE'
+            node --input-type=module -e '
             import pg from "pg";
             const expected = [
               "0001_initial",
@@ -158,7 +158,7 @@ jobs:
             } finally {
               await client.end().catch(() => undefined);
             }
-            NODE
+            '
           fi
           npx prisma migrate deploy
           npx prisma migrate status
