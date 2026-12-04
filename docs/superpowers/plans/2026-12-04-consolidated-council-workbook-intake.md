@@ -3,7 +3,7 @@
 **Design:** `docs/superpowers/specs/2026-12-04-consolidated-council-workbook-intake-design.md`  
 **Base:** `4c52c381ffe18332fa4c6b2bbe7f94540fe68e3b`  
 **Branch:** `feat/council-workbook-intake`  
-**Status:** Implementation in progress on the feature branch. The first end-to-end code path is implemented; production migration, seed execution, deployment and final merge remain gated.
+**Status:** Implementation complete and CI-verified on the feature branch. PR #9 remains draft; production migration, seed execution, deployment and merge remain separately gated.
 
 ## Phase 1 — Data model and permission
 
@@ -53,6 +53,14 @@ The latest GitHub Actions run `47286755491` passed both jobs on commit `b6ec696d
 - [x] Regression tests for the existing school workbook import flow.
 - [x] Lint, typecheck, unit tests, production build, PostgreSQL migration/integrity, clean replay and backup/restore CI passed on `b6ec696d2cd2e5f9d77b9f4e4f2cc21fdb720093` (GitHub Actions run `47286755491`).
 - [ ] Review the complete implementation diff and remaining integration-test gaps before merge. PR remains draft and unmerged pending review and operational gates.
+
+### Additional hardening verified in the latest run
+
+- Every row in an identical or conflicting duplicate group is blocked until an explicit match/ignore decision is made.
+- Manual match/ignore and whole-import rejection require a reason; decisions are written to validation history/audit events.
+- Cross-school duplicate detection uses normalized learner identifiers, including when schools hold separate learner records; matching and final commit repeat the cross-school check.
+- The lineage trigger checks school participation against the batch assessment on insert and when assessment-school scope is updated.
+- Failed upload finalization paths attempt private-object cleanup.
 
 ## Operational gates (separate from code delivery)
 
