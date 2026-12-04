@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { createClient } from "@supabase/supabase-js";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "../../generated/prisma/client.ts";
+import { PrismaClient } from "../../generated/prisma-node/client.ts";
 import { parseCouncilAdminProvisionInput } from "../../lib/admin/validation.ts";
 import { provisionCouncilAdministratorForActor } from "../../lib/admin/provision-council-administrator.ts";
 import { findAccessProfile, toAccessUser } from "../../lib/authz/repository.ts";
