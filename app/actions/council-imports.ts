@@ -335,22 +335,6 @@ export async function stageCouncilWorkbookImport(formData: FormData): Promise<vo
       const cellCount = preparedRows.reduce((sum, row) => sum + row.cells.length, 0);
       if (cellCount > 50_000) return "cell_limit";
 
-      const mappedGroups = new Map<string, { participationId: string; gradeId: string }>();
-      for (const item of normalizedMappings) {
-        const group = item.participation.id + ":" + item.grade.id;
-        mappedGroups.set(group, { participationId: item.participation.id, gradeId: item.grade.id });
-      }
-      for (const { participationId, gradeId } of mappedGroups.values()) {
-        const candidates = candidateRowsByParticipationGrade.get(participationId + ":" + gradeId) ?? [];
-        for (const candidate of candidates) {
-          const key = participationId + ":" + gradeId + ":" + candidate.learnerId;
-          if (!matchedCandidateKeys.has(key)) addIssue(participationId, {
-            importRowReference: null, code: "CANDIDATE_NOT_IN_WORKBOOK", severity: "ERROR",
-            message: candidate.learner.displayName + " (" + candidate.learner.learnerIdentifier + ") is selected for this school and grade but is absent from the mapped source rows."
-          });
-        }
-      }
-
       const learnerSchools = new Map<string, Set<string>>();
       for (const row of preparedRows) {
         if (!row.matchedLearnerId) continue;
@@ -365,6 +349,27 @@ export async function stageCouncilWorkbookImport(formData: FormData): Promise<vo
           importRowReference: ref.rowReference ?? null, code: "CROSS_SCHOOL_IDENTITY_CONFLICT", severity: "ERROR",
           message: "The same registered learner identifier appears under more than one participating school in this council workbook."
         });
+      }
+      matchedCandidateKeys.clear();
+      for (const row of preparedRows) {
+        if (!row.matchedLearnerId || row.identityStatus !== "MATCHED") continue;
+        const context = row.parsedContext as { gradeId?: string };
+        if (context.gradeId) matchedCandidateKeys.add(row.participationId + ":" + context.gradeId + ":" + row.matchedLearnerId);
+      }
+      const mappedGroups = new Map<string, { participationId: string; gradeId: string }>();
+      for (const item of normalizedMappings) {
+        const group = item.participation.id + ":" + item.grade.id;
+        mappedGroups.set(group, { participationId: item.participation.id, gradeId: item.grade.id });
+      }
+      for (const { participationId, gradeId } of mappedGroups.values()) {
+        const candidates = candidateRowsByParticipationGrade.get(participationId + ":" + gradeId) ?? [];
+        for (const candidate of candidates) {
+          const key = participationId + ":" + gradeId + ":" + candidate.learnerId;
+          if (!matchedCandidateKeys.has(key)) addIssue(participationId, {
+            importRowReference: null, code: "CANDIDATE_NOT_IN_WORKBOOK", severity: "ERROR",
+            message: candidate.learner.displayName + " (" + candidate.learner.learnerIdentifier + ") is selected for this school and grade but is absent from the mapped source rows."
+          });
+        }
       }
 
       const childBatchByParticipation = new Map<string,string>();
@@ -667,7 +672,7 @@ export async function commitCouncilWorkbookImport(formData: FormData): Promise<v
             }
           });
         }
-        const commit=await tx.importCommit.create({data:{importBatchId:child.id,submissionRevisionId:revisionId,committedBy:access.actorId},select:{id:true}});
+        await tx.importCommit.create({data:{importBatchId:child.id,submissionRevisionId:revisionId,committedBy:access.actorId}});
         await tx.importBatch.update({where:{id:child.id},data:{status:"COMMITTED",completedAt:new Date()}});
         prepared.push({participationId:child.assessmentSchoolId,submissionId,revisionId,candidateCount:selected.length,batchId:child.id});
       }
