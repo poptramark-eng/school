@@ -130,3 +130,28 @@ test("resolves platform membership separately from organisation memberships", ()
   assert.equal(hasPermission(context, "platform.workspace.read"), true);
   assert.equal(resolveAccessContext(user(), { type: "PLATFORM" }, now), null);
 });
+
+
+test("council workbook intake requires its dedicated council permission", () => {
+  const grantedMembership = membership({
+    roles: [{ permissions: [{ code: "council.assessments.workbooks.import" }] }]
+  });
+  const granted = resolveAccessContext(
+    user({ memberships: [grantedMembership] }),
+    { type: "COUNCIL", councilId: "council-a" },
+    now
+  );
+  assert.ok(granted);
+  assert.equal(hasPermission(granted, "council.assessments.workbooks.import"), true);
+
+  const unrelatedMembership = membership({
+    roles: [{ permissions: [{ code: "council.reports.consolidate" }] }]
+  });
+  const unrelated = resolveAccessContext(
+    user({ memberships: [unrelatedMembership] }),
+    { type: "COUNCIL", councilId: "council-a" },
+    now
+  );
+  assert.ok(unrelated);
+  assert.equal(hasPermission(unrelated, "council.assessments.workbooks.import"), false);
+});
