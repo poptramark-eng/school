@@ -60,8 +60,9 @@ export async function createCouncilWorkbookUpload(input: {
 }): Promise<{ ok: true; path: string; token: string } | { ok: false; error: string }> {
   const { councilId, assessmentId, originalName, byteSize, mimeType } = input;
   if (!UUID.test(councilId) || !UUID.test(assessmentId)) return { ok: false, error: "invalid_scope" };
-  if (!originalName.toLowerCase().endsWith(".xlsx") || byteSize < 22 || byteSize > XLSX_LIMITS.compressedBytes ||
-      (mimeType && mimeType !== MIME && mimeType !== "application/octet-stream")) return { ok: false, error: "invalid_file" };
+  if (typeof originalName !== "string" || !originalName.toLowerCase().endsWith(".xlsx") ||
+      !Number.isSafeInteger(byteSize) || byteSize < 22 || byteSize > XLSX_LIMITS.compressedBytes ||
+      typeof mimeType !== "string" || (mimeType && mimeType !== MIME && mimeType !== "application/octet-stream")) return { ok: false, error: "invalid_file" };
   const authUserId = await authenticatedUserId();
   if (!authUserId) return { ok: false, error: "unauthenticated" };
   const prisma = createApplicationPrisma();
@@ -745,15 +746,22 @@ export async function completeCouncilWorkbookUpload(input: {
   const { councilId, assessmentId, storageKey, originalName, byteSize } = input;
   const authUserId = await authenticatedUserId();
   if (!authUserId) return { ok: false, error: "unauthenticated" };
-  if (!UUID.test(councilId) || !UUID.test(assessmentId) ||
+  if (typeof storageKey !== "string" || !UUID.test(councilId) || !UUID.test(assessmentId) ||
       !councilPathIsOwned(storageKey, authUserId, councilId, assessmentId)) return { ok: false, error: "invalid_upload" };
-  if (!originalName.toLowerCase().endsWith(".xlsx") || byteSize < 22 || byteSize > XLSX_LIMITS.compressedBytes) {
+  let supabase;
+  try { supabase = await createSupabaseServerClient(); }
+  catch { return { ok: false, error: "storage_unavailable" }; }
+  if (typeof originalName !== "string" || !originalName.toLowerCase().endsWith(".xlsx") ||
+      !Number.isSafeInteger(byteSize) || byteSize < 22 || byteSize > XLSX_LIMITS.compressedBytes) {
+    await supabase.storage.from(BUCKET).remove([storageKey]);
     return { ok: false, error: "invalid_file" };
   }
 
-  const supabase = await createSupabaseServerClient();
   const downloaded = await supabase.storage.from(BUCKET).download(storageKey);
-  if (downloaded.error || !downloaded.data) return { ok: false, error: "file_unavailable" };
+  if (downloaded.error || !downloaded.data) {
+    await supabase.storage.from(BUCKET).remove([storageKey]);
+    return { ok: false, error: "file_unavailable" };
+  }
   const bytes = new Uint8Array(await downloaded.data.arrayBuffer());
   if (bytes.byteLength !== byteSize || bytes.byteLength > XLSX_LIMITS.compressedBytes) { await supabase.storage.from(BUCKET).remove([storageKey]); return { ok: false, error: "file_size_mismatch" }; }
 
@@ -816,6 +824,7 @@ export async function completeCouncilWorkbookUpload(input: {
     revalidatePath("/workspace/councils/" + councilId + "/assessments/" + assessmentId);
     return { ok: true, batchId: created.id, sheetCount: created.sheetCount };
   } catch (error) {
+    await supabase.storage.from(BUCKET).remove([storageKey]).catch(() => undefined);
     console.error("Council workbook upload finalization failed", {
       code: error && typeof error === "object" ? (error as { code?: string }).code : "UNKNOWN"
     });
