@@ -1,5 +1,6 @@
 export type CouncilIdentityRow = {
   learnerId: string | null;
+  identityKey?: string | null;
   participationId: string;
   rowReference: string;
 };
@@ -18,16 +19,19 @@ export function classifyDuplicateSourceRow(firstMarkSignature: string, nextMarkS
 }
 
 export function findCrossSchoolIdentityConflictRows(rows: CouncilIdentityRow[]): Set<string> {
-  const schoolsByLearner = new Map<string, Set<string>>();
+  const schoolsByIdentity = new Map<string, Set<string>>();
+  const identityFor = (row: CouncilIdentityRow) => row.identityKey?.trim() || row.learnerId;
   for (const row of rows) {
-    if (!row.learnerId) continue;
-    const schools = schoolsByLearner.get(row.learnerId) ?? new Set<string>();
+    const identity = identityFor(row);
+    if (!identity) continue;
+    const schools = schoolsByIdentity.get(identity) ?? new Set<string>();
     schools.add(row.participationId);
-    schoolsByLearner.set(row.learnerId, schools);
+    schoolsByIdentity.set(identity, schools);
   }
   const conflicts = new Set<string>();
   for (const row of rows) {
-    if (row.learnerId && (schoolsByLearner.get(row.learnerId)?.size ?? 0) > 1) conflicts.add(row.rowReference);
+    const identity = identityFor(row);
+    if (identity && (schoolsByIdentity.get(identity)?.size ?? 0) > 1) conflicts.add(row.rowReference);
   }
   return conflicts;
 }
