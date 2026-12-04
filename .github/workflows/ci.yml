@@ -115,6 +115,7 @@ jobs:
       - name: Create and migrate disposable application database
         env:
           PGPASSWORD: postgres
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/school_application_e2e?schema=public
         run: |
           until pg_isready -h 127.0.0.1 -p 5432 -U postgres; do sleep 1; done
           createdb -h 127.0.0.1 -p 5432 -U postgres school_application_e2e
