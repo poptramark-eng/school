@@ -90,6 +90,8 @@ jobs:
         run: npm install --global npm@12.2.1
       - name: Install locked dependencies
         run: npm ci
+      - name: Generate Prisma Client for PostgreSQL integration tests
+        run: npm run db:generate
       - name: Confirm PostgreSQL server version
         run: |
           psql -v ON_ERROR_STOP=1 -d school_test -c "SELECT version();"
