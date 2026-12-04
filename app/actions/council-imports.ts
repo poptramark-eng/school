@@ -576,7 +576,9 @@ export async function rejectCouncilWorkbookImport(formData: FormData): Promise<v
       const access=await getCouncilImportAccess(tx,authUserId,councilId,assessmentId);
       if(!access) return "forbidden";
       const parent=await tx.importBatch.findFirst({where:{id:batchId,assessmentId,batchKind:"COUNCIL_WORKBOOK",assessment:{councilId}},include:{childBatches:{select:{id:true,commit:{select:{id:true}}}}}});
-      if(!parent||parent.status==="COMMITTED"||parent.childBatches.some(child=>!!child.commit)) return "batch_unavailable";
+      if(!parent) return "batch_unavailable";
+      if(parent.status==="REJECTED") return "already_rejected";
+      if(parent.status==="COMMITTED"||parent.childBatches.some(child=>!!child.commit)) return "batch_unavailable";
       await tx.importBatch.updateMany({where:{parentBatchId:parent.id,status:{notIn:["COMMITTED","REJECTED"]}},data:{status:"REJECTED",completedAt:new Date()}});
       await tx.importBatch.update({where:{id:parent.id},data:{status:"REJECTED",completedAt:new Date()}});
       await tx.auditEvent.create({data:{actorUserId:access.actorId,scopeType:"COUNCIL",scopeId:councilId,action:"COUNCIL_WORKBOOK_IMPORT_REJECTED",
@@ -605,10 +607,12 @@ export async function commitCouncilWorkbookImport(formData: FormData): Promise<v
       const access=await getCouncilImportAccess(tx,authUserId,councilId,assessmentId);
       if(!access) return "forbidden";
       const parent=await tx.importBatch.findFirst({
-        where:{id:batchId,assessmentId,batchKind:"COUNCIL_WORKBOOK",status:"READY_TO_COMMIT",assessment:{councilId}},
+        where:{id:batchId,assessmentId,batchKind:"COUNCIL_WORKBOOK",assessment:{councilId}},
         include:{commit:true,childBatches:{include:{commit:true,stagedCandidates:{where:{identityStatus:"MATCHED"},include:{row:true,results:{include:{learningArea:{select:{id:true,required:true,status:true,maxMark:true}}}}}}}}}
       });
-      if(!parent||parent.commit||!parent.childBatches.length) return "batch_not_ready";
+      if(!parent) return "batch_not_ready";
+      if(parent.status==="COMMITTED" && parent.childBatches.length>0 && parent.childBatches.every(child=>!!child.commit)) return "already_committed";
+      if(parent.status!=="READY_TO_COMMIT"||parent.commit||!parent.childBatches.length) return "batch_not_ready";
       const openIssues=await tx.validationIssue.count({where:{batch:{parentBatchId:parent.id},status:"OPEN",severity:"ERROR"}});
       if(openIssues) return "validation_issues";
 
@@ -691,7 +695,7 @@ export async function commitCouncilWorkbookImport(formData: FormData): Promise<v
     },{isolationLevel:"Serializable",timeout:60_000});
     revalidatePath("/workspace/councils/"+councilId+"/assessments/"+assessmentId);
     revalidatePath("/workspace/councils/"+councilId+"/assessments/"+assessmentId+"/imports/"+batchId);
-    redirect("/workspace/councils/"+councilId+"/assessments/"+assessmentId+"/imports/"+batchId+(outcome==="success"?"?committed=1":"?error="+outcome));
+    redirect("/workspace/councils/"+councilId+"/assessments/"+assessmentId+"/imports/"+batchId+((outcome==="success"||outcome==="already_committed")?"?committed=1":"?error="+outcome));
   } catch(error) {
     if(error&&typeof error==="object"&&"digest" in error) throw error;
     console.error("Council workbook commit failed",{code:error&&typeof error==="object"?(error as {code?:string}).code:"UNKNOWN"});
