@@ -8,6 +8,7 @@ import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 import { parseXlsxWorkbook, XLSX_LIMITS } from "@/lib/imports/xlsx";
+import { validateCouncilWorkbookMappingPayload, snapshotCouncilSourceCell, councilWorkbookStagingLimitExceeded, isCouncilWorkbookCommitRetry, runAuthorizedCouncilImportTransaction, type CouncilWorkbookSheetMapping } from "@/lib/imports/council-workbook-workflow";
 import { parseWorkbookMark } from "@/lib/imports/validation";
 import { normalizeLearnerIdentifier, getCandidateCompleteness } from "@/lib/schools/validation";
 import { candidateGradeScopeKey, candidateScopeKey, findCrossSchoolIdentityConflictRows, findDuplicateSourceRowConflicts, hasCompleteSheetClassification } from "@/lib/imports/council-reconciliation";
@@ -98,32 +99,12 @@ export async function stageCouncilWorkbookImport(formData: FormData): Promise<vo
   const assessmentId = String(formData.get("assessmentId") ?? "");
   const batchId = String(formData.get("batchId") ?? "");
   const mappingText = String(formData.get("mappingJson") ?? "");
-  type SheetMapping = {
-    sheetIndex: number; participationId: string; gradeId: string; headerRow: number; dataStartRow: number;
-    identifierColumn: string; learnerNameColumn?: string; gradeCodeColumn?: string;
-    areas: Array<{ areaId: string; column: string }>;
-  };
-  let mappings: SheetMapping[] = [];
-  let ignoredSheetIndexes: number[] = [];
-  try {
-    const parsed = JSON.parse(mappingText) as { sheets?: SheetMapping[]; ignoredSheetIndexes?: number[] };
-    mappings = Array.isArray(parsed.sheets) ? parsed.sheets : [];
-    ignoredSheetIndexes = Array.isArray(parsed.ignoredSheetIndexes) ? parsed.ignoredSheetIndexes : [];
-  } catch { mappings = []; }
-  const columnPattern = /^[A-Z]{1,3}$/i;
-  if (![councilId, assessmentId, batchId].every((value) => UUID.test(value)) ||
-      mappingText.length > 100_000 || !mappings.length || mappings.length > XLSX_LIMITS.sheets ||
-      !Array.isArray(ignoredSheetIndexes) || ignoredSheetIndexes.some((index) => !Number.isInteger(index) || index < 0) ||
-      mappings.some((item) => !item || typeof item !== "object" || !UUID.test(item.participationId) || !UUID.test(item.gradeId) ||
-        !Number.isInteger(item.sheetIndex) || item.sheetIndex < 0 || item.sheetIndex >= XLSX_LIMITS.sheets ||
-        !Number.isInteger(item.headerRow) || item.headerRow < 1 || item.headerRow > XLSX_LIMITS.rowsPerSheet ||
-        !Number.isInteger(item.dataStartRow) || item.dataStartRow <= item.headerRow || item.dataStartRow > XLSX_LIMITS.rowsPerSheet ||
-        !columnPattern.test(item.identifierColumn) ||
-        (!!item.learnerNameColumn && !columnPattern.test(item.learnerNameColumn)) ||
-        (!!item.gradeCodeColumn && !columnPattern.test(item.gradeCodeColumn)) ||
-        !Array.isArray(item.areas) || item.areas.length > 100 || item.areas.some((area) => !area || typeof area !== "object" || !UUID.test(area.areaId) || !columnPattern.test(area.column)))) {
+  type SheetMapping = CouncilWorkbookSheetMapping;
+  const mappingValidation = validateCouncilWorkbookMappingPayload(mappingText, XLSX_LIMITS);
+  if (!mappingValidation.ok) {
     redirect("/workspace/councils/" + councilId + "/assessments/" + assessmentId + "/imports/" + batchId + "?error=invalid_mapping");
   }
+  const { sheets: mappings, ignoredSheetIndexes } = mappingValidation.value;
 
   const authUserId = await authenticatedUserId();
   if (!authUserId) redirect("/login");
@@ -259,7 +240,11 @@ export async function stageCouncilWorkbookImport(formData: FormData): Promise<vo
           });
           if (!hasData) continue;
           rowCount++;
-          if (rowCount > 5_000) return "row_limit";
+          const rowLimit = councilWorkbookStagingLimitExceeded(
+            { mappedRows: rowCount, mappedCells: 0 },
+            { mappedRows: 5_000, mappedCells: 50_000 }
+          );
+          if (rowLimit) return rowLimit;
 
           const normalizedIdentifier = normalizeLearnerIdentifier(identifier);
           const candidate = normalizedIdentifier
@@ -285,11 +270,7 @@ export async function stageCouncilWorkbookImport(formData: FormData): Promise<vo
             const sourceCell = sourceRow.cells.find((cell) => cell.reference.replace(/[0-9]/g, "").toUpperCase() === column);
             const cellReference = sourceCell?.reference ?? (column ? column + sourceRow.rowNumber : "UNMAPPED_" + area.id);
             const parsed = parseWorkbookMark(sourceCell, area.maxMark.toString());
-            cells.push({
-              cellReference, rawType: sourceCell?.type ?? "blank", rawText: sourceCell?.rawText ?? null,
-              formulaText: sourceCell?.formulaText ?? null, cachedValueText: sourceCell?.cachedValueText ?? null,
-              mappedField: "learningArea:" + area.id
-            });
+            cells.push(snapshotCouncilSourceCell(sourceCell, cellReference, "learningArea:" + area.id));
             results.push({ assessmentLearningAreaId: area.id, cellReference, ...parsed });
             if (parsed.markState === "INVALID") addIssue(participation.id, {
               importRowReference: rowRef, code: "INVALID_MARK_" + area.id, severity: "ERROR",
@@ -303,10 +284,7 @@ export async function stageCouncilWorkbookImport(formData: FormData): Promise<vo
           for (const [column, field] of mappedColumns) {
             if (field.startsWith("learningArea:")) continue;
             const sourceCell = sourceRow.cells.find((cell) => cell.reference.replace(/[0-9]/g, "").toUpperCase() === column);
-            if (sourceCell) cells.push({
-              cellReference: sourceCell.reference, rawType: sourceCell.type, rawText: sourceCell.rawText,
-              formulaText: sourceCell.formulaText, cachedValueText: sourceCell.cachedValueText, mappedField: field
-            });
+            if (sourceCell) cells.push(snapshotCouncilSourceCell(sourceCell, sourceCell.reference, field));
           }
           if (identityStatus !== "MATCHED") {
             const messages: Record<string,string> = {
@@ -330,7 +308,11 @@ export async function stageCouncilWorkbookImport(formData: FormData): Promise<vo
       }
       if (!rowCount) return "no_data_rows";
       const cellCount = preparedRows.reduce((sum, row) => sum + row.cells.length, 0);
-      if (cellCount > 50_000) return "cell_limit";
+      const cellLimit = councilWorkbookStagingLimitExceeded(
+        { mappedRows: rowCount, mappedCells: cellCount },
+        { mappedRows: 5_000, mappedCells: 50_000 }
+      );
+      if (cellLimit) return cellLimit;
 
       const duplicateConflicts = findDuplicateSourceRowConflicts(preparedRows.map((row) => {
         const identity = row.identityFields as { learnerIdentifier?: string };
@@ -646,15 +628,16 @@ export async function commitCouncilWorkbookImport(formData: FormData): Promise<v
   if(!authUserId) redirect("/login");
   const prisma=createApplicationPrisma();
   try {
-    const outcome=await prisma.$transaction(async(tx)=>{
-      const access=await getCouncilImportAccess(tx,authUserId,councilId,assessmentId);
-      if(!access) return "forbidden";
+    const outcome=await runAuthorizedCouncilImportTransaction(
+      prisma,
+      (tx)=>getCouncilImportAccess(tx,authUserId,councilId,assessmentId),
+      async(tx,access)=>{
       const parent=await tx.importBatch.findFirst({
         where:{id:batchId,assessmentId,batchKind:"COUNCIL_WORKBOOK",assessment:{councilId}},
         include:{commit:true,childBatches:{include:{commit:true,stagedCandidates:{where:{identityStatus:"MATCHED"},include:{row:true,learner:{select:{normalizedIdentifier:true}},results:{include:{learningArea:{select:{id:true,required:true,status:true,maxMark:true}}}}}}}}}
       });
       if(!parent) return "batch_not_ready";
-      if(parent.status==="COMMITTED" && parent.childBatches.length>0 && parent.childBatches.every(child=>!!child.commit)) return "already_committed";
+      if(isCouncilWorkbookCommitRetry({status:parent.status,children:parent.childBatches.map(child=>({hasCommit:!!child.commit}))})) return "already_committed";
       if(parent.status!=="READY_TO_COMMIT"||parent.commit||!parent.childBatches.length) return "batch_not_ready";
       const openIssues=await tx.validationIssue.count({where:{batch:{parentBatchId:parent.id},status:"OPEN",severity:"ERROR"}});
       if(openIssues) return "validation_issues";
@@ -747,7 +730,10 @@ export async function commitCouncilWorkbookImport(formData: FormData): Promise<v
           afterRef:{assessmentId,parentBatchId:parent.id,schoolCommits:prepared}}
       });
       return "success";
-    },{isolationLevel:"Serializable",timeout:60_000});
+      },
+      "forbidden",
+      {isolationLevel:"Serializable",timeout:60_000}
+    );
     revalidatePath("/workspace/councils/"+councilId+"/assessments/"+assessmentId);
     revalidatePath("/workspace/councils/"+councilId+"/assessments/"+assessmentId+"/imports/"+batchId);
     redirect("/workspace/councils/"+councilId+"/assessments/"+assessmentId+"/imports/"+batchId+((outcome==="success"||outcome==="already_committed")?"?committed=1":"?error="+outcome));
