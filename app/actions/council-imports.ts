@@ -9,6 +9,7 @@ import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 import { parseXlsxWorkbook, XLSX_LIMITS } from "@/lib/imports/xlsx";
 import { parseWorkbookMark } from "@/lib/imports/validation";
 import { normalizeLearnerIdentifier, getCandidateCompleteness } from "@/lib/schools/validation";
+import { candidateGradeScopeKey, candidateScopeKey, classifyDuplicateSourceRow, findCrossSchoolIdentityConflictRows } from "@/lib/imports/council-reconciliation";
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 type DatabaseClient = PrismaClient | Prisma.TransactionClient;
 
@@ -222,9 +223,9 @@ export async function stageCouncilWorkbookImport(formData: FormData): Promise<vo
       const candidateRowsByParticipationGrade = new Map<string, typeof participations[number]["candidates"]>();
       for (const participation of participations) {
         for (const candidate of participation.candidates) {
-          const key = participation.id + ":" + candidate.assessmentGradeId + ":" + candidate.learner.normalizedIdentifier;
+          const key = candidateScopeKey(participation.id, candidate.assessmentGradeId, candidate.learner.normalizedIdentifier);
           candidateLookup.set(key, candidate);
-          const group = participation.id + ":" + candidate.assessmentGradeId;
+          const group = candidateGradeScopeKey(participation.id, candidate.assessmentGradeId);
           candidateRowsByParticipationGrade.set(group, [...(candidateRowsByParticipationGrade.get(group) ?? []), candidate]);
         }
       }
@@ -253,14 +254,14 @@ export async function stageCouncilWorkbookImport(formData: FormData): Promise<vo
 
           const normalizedIdentifier = normalizeLearnerIdentifier(identifier);
           const candidate = normalizedIdentifier
-            ? candidateLookup.get(participation.id + ":" + grade.id + ":" + normalizedIdentifier)
+            ? candidateLookup.get(candidateScopeKey(participation.id, grade.id, normalizedIdentifier))
             : undefined;
-          const key = candidate ? participation.id + ":" + grade.id + ":" + candidate.learnerId : "";
+          const key = candidate ? candidateScopeKey(participation.id, grade.id, candidate.learner.normalizedIdentifier) : "";
           let identityStatus = !normalizedIdentifier ? "MISSING_IDENTIFIER" : !candidate ? "NOT_SELECTED" : "MATCHED";
           if (candidate && learnerName && learnerName.trim().replace(/\s+/g, " ").toLocaleLowerCase("en") !==
               candidate.learner.displayName.trim().replace(/\s+/g, " ").toLocaleLowerCase("en")) identityStatus = "NAME_MISMATCH";
           if (gradeValue && gradeValue.toUpperCase() !== grade.gradeCode.toUpperCase()) identityStatus = "GRADE_MISMATCH";
-          const duplicateKey = normalizedIdentifier ? participation.id + ":" + grade.id + ":" + normalizedIdentifier : "";
+          const duplicateKey = normalizedIdentifier ? candidateScopeKey(participation.id, grade.id, normalizedIdentifier) : "";
           const rowRef = sheet.index + ":" + sourceRow.rowNumber;
           const cells: PreparedRow["cells"] = [];
           const results: PreparedRow["results"] = [];
@@ -312,7 +313,7 @@ export async function stageCouncilWorkbookImport(formData: FormData): Promise<vo
             identityStatus = "DUPLICATE";
             addIssue(participation.id, {
               importRowReference: rowRef,
-              code: firstSignature === signature ? "DUPLICATE_SOURCE_ROW" : "CONFLICTING_DUPLICATE_ROW",
+              code: classifyDuplicateSourceRow(firstSignature, signature),
               severity: "ERROR",
               message: firstSignature === signature
                 ? "An identical candidate result row appears more than once in the source workbook."
@@ -337,18 +338,17 @@ export async function stageCouncilWorkbookImport(formData: FormData): Promise<vo
       const cellCount = preparedRows.reduce((sum, row) => sum + row.cells.length, 0);
       if (cellCount > 50_000) return "cell_limit";
 
-      const learnerSchools = new Map<string, Set<string>>();
+      const conflictReferences = findCrossSchoolIdentityConflictRows(preparedRows.map((row) => ({
+        learnerId: row.matchedLearnerId, participationId: row.participationId,
+        rowReference: (row.parsedContext as { rowReference?: string }).rowReference ?? ""
+      })));
       for (const row of preparedRows) {
-        if (!row.matchedLearnerId) continue;
-        learnerSchools.set(row.matchedLearnerId, new Set([...(learnerSchools.get(row.matchedLearnerId) ?? []), row.participationId]));
-      }
-      for (const row of preparedRows) {
-        if (!row.matchedLearnerId || (learnerSchools.get(row.matchedLearnerId)?.size ?? 0) < 2) continue;
+        const ref = row.parsedContext as { rowReference?: string };
+        if (!ref.rowReference || !conflictReferences.has(ref.rowReference)) continue;
         row.identityStatus = "CROSS_SCHOOL_IDENTITY_CONFLICT";
         row.matchedLearnerId = null;
-        const ref = row.parsedContext as { rowReference?: string };
         addIssue(row.participationId, {
-          importRowReference: ref.rowReference ?? null, code: "CROSS_SCHOOL_IDENTITY_CONFLICT", severity: "ERROR",
+          importRowReference: ref.rowReference, code: "CROSS_SCHOOL_IDENTITY_CONFLICT", severity: "ERROR",
           message: "The same registered learner identifier appears under more than one participating school in this council workbook."
         });
       }
@@ -356,7 +356,7 @@ export async function stageCouncilWorkbookImport(formData: FormData): Promise<vo
       for (const row of preparedRows) {
         if (!row.matchedLearnerId || row.identityStatus !== "MATCHED") continue;
         const context = row.parsedContext as { gradeId?: string };
-        if (context.gradeId) matchedCandidateKeys.add(row.participationId + ":" + context.gradeId + ":" + row.matchedLearnerId);
+        if (context.gradeId) matchedCandidateKeys.add(candidateScopeKey(row.participationId, context.gradeId, row.matchedLearnerId));
       }
       const mappedGroups = new Map<string, { participationId: string; gradeId: string }>();
       for (const item of normalizedMappings) {
@@ -364,9 +364,9 @@ export async function stageCouncilWorkbookImport(formData: FormData): Promise<vo
         mappedGroups.set(group, { participationId: item.participation.id, gradeId: item.grade.id });
       }
       for (const { participationId, gradeId } of mappedGroups.values()) {
-        const candidates = candidateRowsByParticipationGrade.get(participationId + ":" + gradeId) ?? [];
+        const candidates = candidateRowsByParticipationGrade.get(candidateGradeScopeKey(participationId, gradeId)) ?? [];
         for (const candidate of candidates) {
-          const key = participationId + ":" + gradeId + ":" + candidate.learnerId;
+          const key = candidateScopeKey(participationId, gradeId, candidate.learner.normalizedIdentifier);
           if (!matchedCandidateKeys.has(key)) addIssue(participationId, {
             importRowReference: "CANDIDATE:" + candidate.id, code: "CANDIDATE_NOT_IN_WORKBOOK", severity: "ERROR",
             message: candidate.learner.displayName + " (" + candidate.learner.learnerIdentifier + ") is selected for this school and grade but is absent from the mapped source rows."
