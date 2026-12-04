@@ -14,7 +14,8 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3
 export async function inviteSchoolTeacher(formData: FormData): Promise<void> {
   const schoolId = String(formData.get("schoolId") ?? "");
   const parsed = parseSchoolTeacherInput({ displayName: formData.get("displayName"), email: formData.get("email") });
-  if (!UUID_PATTERN.test(schoolId) || !parsed) redirect("/workspace?error=invalid_teacher");
+  if (!UUID_PATTERN.test(schoolId)) redirect("/workspace");
+  if (!parsed) redirect("/workspace/schools/" + schoolId + "/staff?error=invalid_input");
 
   const supabase = await createSupabaseServerClient();
   const { data: { user }, error } = await supabase.auth.getUser();
@@ -35,10 +36,13 @@ export async function inviteSchoolTeacher(formData: FormData): Promise<void> {
     const role = await prisma.role.findUnique({ where: { code: "SCHOOL_TEACHER" }, select: { id: true } });
     if (!role) redirect("/workspace/schools/" + schoolId + "/staff?error=setup_unavailable");
 
-    let profile = await prisma.appUser.findFirst({
+    const matchingProfiles = await prisma.appUser.findMany({
       where: { emailSnapshot: { equals: parsed.email, mode: "insensitive" } },
+      take: 2,
       select: { id: true, authUserId: true, displayName: true, status: true }
     });
+    if (matchingProfiles.length > 1) redirect("/workspace/schools/" + schoolId + "/staff?error=ambiguous_profile");
+    const profile = matchingProfiles[0] ?? null;
     let createdAuthIdentity = false;
 
     if (!profile) {
@@ -98,7 +102,7 @@ export async function inviteSchoolTeacher(formData: FormData): Promise<void> {
           actorUserId: actor.id,
           scopeType: "SCHOOL",
           scopeId: schoolId,
-          action: "SCHOOL_TEACHER_INVITED",
+          action: "SCHOOL_TEACHER_ASSIGNED",
           resourceType: "MEMBERSHIP",
           resourceId: membership.id,
           reason: "School administrator added a teacher to the school's staff membership.",
