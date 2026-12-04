@@ -9,7 +9,7 @@ import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 import { parseXlsxWorkbook, XLSX_LIMITS } from "@/lib/imports/xlsx";
 import { parseWorkbookMark } from "@/lib/imports/validation";
 import { normalizeLearnerIdentifier, getCandidateCompleteness } from "@/lib/schools/validation";
-import { candidateGradeScopeKey, candidateScopeKey, classifyDuplicateSourceRow, findCrossSchoolIdentityConflictRows } from "@/lib/imports/council-reconciliation";
+import { candidateGradeScopeKey, candidateScopeKey, classifyDuplicateSourceRow, findCrossSchoolIdentityConflictRows, findDuplicateSourceRowConflicts } from "@/lib/imports/council-reconciliation";
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 type DatabaseClient = PrismaClient | Prisma.TransactionClient;
 
@@ -229,7 +229,7 @@ export async function stageCouncilWorkbookImport(formData: FormData): Promise<vo
           candidateRowsByParticipationGrade.set(group, [...(candidateRowsByParticipationGrade.get(group) ?? []), candidate]);
         }
       }
-      const seenRows = new Map<string, string>();
+
       const matchedCandidateKeys = new Set<string>();
       let rowCount = 0;
       for (const item of normalizedMappings) {
@@ -307,21 +307,6 @@ export async function stageCouncilWorkbookImport(formData: FormData): Promise<vo
             };
             addIssue(participation.id, { importRowReference: rowRef, code: identityStatus, severity: "ERROR", message: messages[identityStatus] ?? "Learner identity requires review." });
           }
-          if (duplicateKey && seenRows.has(duplicateKey)) {
-            const firstSignature = seenRows.get(duplicateKey)!;
-            const signature = results.map((result) => result.markState + ":" + (result.numericMark ?? "")).join("|");
-            identityStatus = "DUPLICATE";
-            addIssue(participation.id, {
-              importRowReference: rowRef,
-              code: classifyDuplicateSourceRow(firstSignature, signature),
-              severity: "ERROR",
-              message: firstSignature === signature
-                ? "An identical candidate result row appears more than once in the source workbook."
-                : "The same candidate appears more than once with conflicting marks. A council reviewer must resolve the source rows."
-            });
-          } else if (duplicateKey) {
-            seenRows.set(duplicateKey, results.map((result) => result.markState + ":" + (result.numericMark ?? "")).join("|"));
-          }
           if (candidate && identityStatus === "MATCHED") matchedCandidateKeys.add(key);
           preparedRows.push({
             participationId: participation.id, schoolId: participation.councilSchool.schoolId,
@@ -337,6 +322,30 @@ export async function stageCouncilWorkbookImport(formData: FormData): Promise<vo
       if (!rowCount) return "no_data_rows";
       const cellCount = preparedRows.reduce((sum, row) => sum + row.cells.length, 0);
       if (cellCount > 50_000) return "cell_limit";
+
+      const duplicateConflicts = findDuplicateSourceRowConflicts(preparedRows.map((row) => {
+        const identity = row.identityFields as { learnerIdentifier?: string };
+        const context = row.parsedContext as { gradeId?: string; rowReference?: string };
+        const identifier = normalizeLearnerIdentifier(identity.learnerIdentifier ?? "");
+        return {
+          candidateKey: identifier ? candidateScopeKey(row.participationId, context.gradeId ?? "", identifier) : "",
+          markSignature: row.results.map((result) => result.markState + ":" + (result.numericMark ?? "")).join("|"),
+          rowReference: context.rowReference ?? ""
+        };
+      }).filter((row) => row.candidateKey && row.rowReference));
+      for (const row of preparedRows) {
+        const context = row.parsedContext as { rowReference?: string };
+        const conflict = context.rowReference ? duplicateConflicts.get(context.rowReference) : undefined;
+        if (!conflict) continue;
+        row.identityStatus = "DUPLICATE";
+        row.matchedLearnerId = null;
+        addIssue(row.participationId, {
+          importRowReference: context.rowReference ?? null, code: conflict, severity: "ERROR",
+          message: conflict === "DUPLICATE_SOURCE_ROW"
+            ? "An identical candidate result row appears more than once in the source workbook. Choose which source row to keep and explicitly ignore the others."
+            : "The same candidate appears more than once with conflicting marks. Choose the authoritative source row and explicitly ignore the others."
+        });
+      }
 
       const conflictReferences = findCrossSchoolIdentityConflictRows(preparedRows.map((row) => ({
         learnerId: row.matchedLearnerId, participationId: row.participationId,
@@ -499,6 +508,7 @@ export async function resolveCouncilWorkbookRow(formData: FormData): Promise<voi
   const stagedCandidateId=String(formData.get("stagedCandidateId")??"");
   const candidateId=String(formData.get("candidateId")??"");
   const action=String(formData.get("action")??"MATCH");
+  const resolutionReason=String(formData.get("reason")??"").trim();
   const authUserId=await authenticatedUserId();
   if(!authUserId) redirect("/login");
   const prisma=createApplicationPrisma();
@@ -512,11 +522,13 @@ export async function resolveCouncilWorkbookRow(formData: FormData): Promise<voi
       if(!child?.assessmentSchoolId) return "school_batch_unavailable";
       const staged=await tx.stagedCandidate.findFirst({where:{id:stagedCandidateId,importBatchId:child.id},include:{row:{include:{sheet:true}}}});
       if(!staged) return "row_unavailable";
+      if(resolutionReason.length<10||resolutionReason.length>500) return "resolution_reason_required";
       const rowReference=staged.row.sheet.sheetIndex+":"+staged.row.rowNumber;
       if(action==="IGNORE") {
         if(!["DUPLICATE","NOT_SELECTED","MISSING_IDENTIFIER","GRADE_MISMATCH","NAME_MISMATCH","CROSS_SCHOOL_IDENTITY_CONFLICT"].includes(staged.identityStatus)) return "ignore_not_allowed";
         await tx.stagedCandidate.update({where:{id:staged.id},data:{identityStatus:"IGNORED_DUPLICATE",matchedLearnerId:null}});
       } else if(action==="MATCH") {
+        if(["MATCHED","IGNORED_DUPLICATE"].includes(staged.identityStatus)) return "match_not_allowed";
         if(!UUID.test(candidateId)) return "candidate_unavailable";
         const candidate=await tx.assessmentCandidate.findFirst({
           where:{id:candidateId,assessmentSchoolId:child.assessmentSchoolId,grade:{gradeCode:staged.gradeCode}},
@@ -536,7 +548,7 @@ export async function resolveCouncilWorkbookRow(formData: FormData): Promise<voi
           "MISSING_IDENTIFIER","NOT_SELECTED","NAME_MISMATCH","GRADE_MISMATCH","DUPLICATE",
           "DUPLICATE_SOURCE_ROW","CONFLICTING_DUPLICATE_ROW","CROSS_SCHOOL_IDENTITY_CONFLICT"
         ]}},
-        data:{status:"RESOLVED",resolution:action==="IGNORE"?"Source row explicitly ignored by council administrator.":"Source row explicitly matched to a registered candidate by council administrator.",resolvedBy:access.actorId,resolvedAt:new Date()}
+        data:{status:"RESOLVED",resolution:(action==="IGNORE"?"Ignored source row: ":"Matched source row: ")+resolutionReason,resolvedBy:access.actorId,resolvedAt:new Date()}
       });
       if(action==="MATCH") {
         await tx.validationIssue.updateMany({
@@ -551,7 +563,7 @@ export async function resolveCouncilWorkbookRow(formData: FormData): Promise<voi
       await tx.auditEvent.create({
         data:{actorUserId:access.actorId,scopeType:"COUNCIL",scopeId:councilId,action:"COUNCIL_WORKBOOK_ROW_RECONCILED",
           resourceType:"STAGED_CANDIDATE",resourceId:staged.id,
-          reason:action==="IGNORE"?"Council administrator explicitly ignored a duplicate or unresolved source row.":"Council administrator explicitly matched a source row to a selected school candidate.",
+          reason:resolutionReason,
           beforeRef:{identityStatus:staged.identityStatus,matchedLearnerId:staged.matchedLearnerId},
           afterRef:{identityStatus:action==="IGNORE"?"IGNORED_DUPLICATE":"MATCHED",candidateId:action==="MATCH"?candidateId:null,parentBatchId,childBatchId,rowReference}}
       });
