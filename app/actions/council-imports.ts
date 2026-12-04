@@ -196,6 +196,13 @@ export async function stageCouncilWorkbookImport(formData: FormData): Promise<vo
         normalizedMappings.push({ mapping, sheet, participation, grade, areaColumns, importSheetId: importSheet.id });
       }
       if (!normalizedMappings.length) return "invalid_mapping";
+      for (const participation of participations) {
+        const mappedGradeIds = new Set(normalizedMappings.filter((item) => item.participation.id === participation.id).map((item) => item.grade.id));
+        const candidateGradeIds = new Set(participation.candidates.map((candidate) => candidate.assessmentGradeId));
+        for (const gradeId of candidateGradeIds) {
+          if (!mappedGradeIds.has(gradeId)) return "school_grade_not_mapped";
+        }
+      }
 
       type PreparedRow = {
         participationId: string; schoolId: string; schoolName: string; importSheetId: string; rowNumber: number;
