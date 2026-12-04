@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
-import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
-import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
+import { hasPermission, resolveAccessContext } from "../authz/access.ts";
+import { findAccessProfile, toAccessUser } from "../authz/repository.ts";
 import type { parseCouncilAdminProvisionInput } from "@/lib/admin/validation";
 
 export type CouncilAdminProvisionInput = NonNullable<ReturnType<typeof parseCouncilAdminProvisionInput>>;
