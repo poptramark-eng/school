@@ -54,7 +54,7 @@ export default async function SchoolStaffPage({
           <section className="page-heading">
             <p className="eyebrow">SCHOOL STAFF</p>
             <h1>Staff and teachers</h1>
-            <p className="intro">Add teachers to this school. A teacher's account and other school memberships remain separate, so the same teacher can work with more than one school.</p>
+            <p className="intro">Add teachers to this school. A teacher&apos;s account and other school memberships remain separate, so the same teacher can work with more than one school.</p>
           </section>
           {query.result === "invited" ? <p className="form-notice" role="status">Teacher invitation sent. The teacher can accept the invitation and sign in to access this school.</p> : null}
           {query.result === "added" ? <p className="form-notice" role="status">Existing teacher account added to this school.</p> : null}
