@@ -69,7 +69,8 @@ export default async function AssessmentConfigurationPage({
       ) : (
         <>
           <nav className="breadcrumb" aria-label="Breadcrumb"><Link href="/workspace">Your workspaces</Link><span>/</span><Link href={`/workspace/councils/${councilId}`}>{result.council.name}</Link><span>/</span><span>{result.assessment.title}</span></nav>
-          <section className="page-heading"><p className="eyebrow">ASSESSMENT SETUP · {result.assessment.periodLabel}</p><h1>{result.assessment.title}</h1><p className="intro">Configure learning areas, participating schools and the assessment window. All date-times use {result.council.timezone}.</p></section>
+          <section className="page-heading"><p className="eyebrow">ASSESSMENT SETUP · {result.assessment.periodLabel}</p><h1>{result.assessment.title}</h1><p className="intro">Configure learning areas, participating schools and the assessment window. All date-times use {result.council.timezone}.</p>
+            {result.canImportWorkbooks ? <p className="form-help"><Link className="table-link" href={`/workspace/councils/${councilId}/assessments/${assessmentId}/imports/new`}>Import consolidated council workbook</Link></p> : null}</section>
           <section className="workspace-section" aria-label="Assessment details">
             <div className="table-scroll"><table className="overview-table"><tbody>
               <tr><th scope="row">Assessment status</th><td><span className="status-pill">{result.assessment.status.toLowerCase().replaceAll("_", " ")}</span></td></tr>

@@ -21,6 +21,18 @@ INSERT INTO assessment_grade (id,assessment_id,grade_code,grade_label) VALUES
 INSERT INTO assessment_school (id,assessment_id,council_id,council_school_id,status) VALUES
  ('60000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001','ACTIVE'),
  ('60000000-0000-0000-0000-000000000003','40000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000003','ACTIVE');
+INSERT INTO assessment_school (id,assessment_id,council_id,council_school_id,status) VALUES
+ ('60000000-0000-0000-0000-000000000002','40000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002','30000000-0000-0000-0000-000000000002','ACTIVE');
+INSERT INTO app_user (id,auth_user_id,display_name,updated_at) VALUES
+ ('11000000-0000-0000-0000-000000000001','12000000-0000-0000-0000-000000000001','Import Test User',now());
+INSERT INTO source_file (id,storage_key,original_name,mime_type,byte_size,sha256,uploaded_by) VALUES
+ ('13000000-0000-0000-0000-000000000001','test/council.xlsx','council.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',1024,repeat('a',64),'11000000-0000-0000-0000-000000000001');
+INSERT INTO import_batch (id,source_file_id,assessment_id,assessment_school_id,batch_kind,idempotency_key,initiated_by,status) VALUES
+ ('14000000-0000-0000-0000-000000000001','13000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001',NULL,'COUNCIL_WORKBOOK','parent-test','11000000-0000-0000-0000-000000000001','RECEIVED');
+INSERT INTO import_batch (id,source_file_id,assessment_id,assessment_school_id,batch_kind,parent_batch_id,idempotency_key,initiated_by,status) VALUES
+ ('14000000-0000-0000-0000-000000000002','13000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','COUNCIL_CHILD','14000000-0000-0000-0000-000000000001','child-test','11000000-0000-0000-0000-000000000001','PARSING');
+INSERT INTO import_batch (id,source_file_id,assessment_id,assessment_school_id,batch_kind,parent_batch_id,idempotency_key,initiated_by,status) VALUES
+ ('14000000-0000-0000-0000-000000000005','13000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000003','COUNCIL_CHILD','14000000-0000-0000-0000-000000000001','child-test-2','11000000-0000-0000-0000-000000000001','PARSING');
 INSERT INTO assessment_school_grade (assessment_school_id,assessment_id,assessment_grade_id) VALUES
  ('60000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001');
 INSERT INTO assessment_learning_area (id,assessment_grade_id,code,name,display_order,max_mark) VALUES
@@ -41,6 +53,12 @@ BEGIN
     THEN RAISE NOTICE 'PASS: %', label;
   END;
 END $$;
+SELECT pg_temp.expect_rejected($q$INSERT INTO import_batch (id,source_file_id,assessment_id,assessment_school_id,batch_kind,parent_batch_id,idempotency_key,initiated_by,status)
+VALUES ('14000000-0000-0000-0000-000000000003','13000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000002','COUNCIL_CHILD','14000000-0000-0000-0000-000000000001','wrong-school-assessment','11000000-0000-0000-0000-000000000001','PARSING')$q$,'council child participation must belong to its assessment');
+SELECT pg_temp.expect_rejected($q$INSERT INTO import_batch (id,source_file_id,assessment_id,assessment_school_id,batch_kind,idempotency_key,initiated_by,status)
+VALUES ('14000000-0000-0000-0000-000000000004','13000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','COUNCIL_WORKBOOK','invalid-parent-scope','11000000-0000-0000-0000-000000000001','RECEIVED')$q$,'council workbook parent cannot be school-scoped');
+SELECT pg_temp.expect_rejected($q$UPDATE import_batch SET assessment_school_id='60000000-0000-0000-0000-000000000002' WHERE id='14000000-0000-0000-0000-000000000002'$q$,'council child school participation cannot be changed across assessments');
+
 
 SELECT pg_temp.expect_rejected($q$INSERT INTO assessment_school(id,assessment_id,council_id,council_school_id) VALUES ('60000000-0000-0000-0000-000000000004','40000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000002')$q$,'cross-council participation');
 SELECT pg_temp.expect_rejected($q$INSERT INTO assessment_candidate(id,assessment_id,assessment_school_id,assessment_grade_id,learner_id,learner_name_snapshot,school_name_snapshot) VALUES ('a0000000-0000-0000-0000-000000000002','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000002','80000000-0000-0000-0000-000000000001','Bad grade','School A')$q$,'cross-grade candidate');
@@ -49,6 +67,22 @@ SELECT pg_temp.expect_rejected($q$INSERT INTO assessment_candidate(id,assessment
 INSERT INTO assessment_submission(id,assessment_school_id,status) VALUES ('b0000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','DRAFT');
 INSERT INTO submission_revision(id,assessment_submission_id,revision_number,status,created_by) VALUES
  ('c0000000-0000-0000-0000-000000000001','b0000000-0000-0000-0000-000000000001',1,'DRAFT',gen_random_uuid());
+
+DO $$
+BEGIN
+  BEGIN
+    INSERT INTO import_commit (id,import_batch_id,submission_revision_id,committed_by)
+    VALUES ('15000000-0000-0000-0000-000000000001','14000000-0000-0000-0000-000000000002','c0000000-0000-0000-0000-000000000001','11000000-0000-0000-0000-000000000001');
+    INSERT INTO import_commit (id,import_batch_id,submission_revision_id,committed_by)
+    VALUES ('15000000-0000-0000-0000-000000000002','14000000-0000-0000-0000-000000000005','16000000-0000-0000-0000-000000000099','11000000-0000-0000-0000-000000000001');
+    RAISE EXCEPTION 'Expected the second school commit to fail';
+  EXCEPTION WHEN foreign_key_violation THEN
+    IF EXISTS (SELECT 1 FROM import_commit WHERE id='15000000-0000-0000-0000-000000000001') THEN
+      RAISE EXCEPTION 'Atomic multi-school commit rollback left a partial child commit behind';
+    END IF;
+    RAISE NOTICE 'PASS: a failed later school commit rolls back the earlier child commit';
+  END;
+END $$;
 INSERT INTO candidate_result(id,submission_revision_id,assessment_candidate_id,assessment_grade_id,completeness_state)
 VALUES ('d0000000-0000-0000-0000-000000000001','c0000000-0000-0000-0000-000000000001','a0000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001','COMPLETE');
 INSERT INTO learning_area_result(id,candidate_result_id,assessment_grade_id,assessment_learning_area_id,mark_state,numeric_mark)
@@ -163,5 +197,36 @@ BEGIN
     RAISE EXCEPTION 'Assessment geography snapshot changed after source assignment deletion';
   END IF;
 END $geo_snapshot_test$;
+
+
+-- Council workbook parent/child lineage must preserve one assessment and one source file.
+INSERT INTO app_user(id,auth_user_id,display_name,status,updated_at)
+VALUES ('14000000-0000-0000-0000-000000000001','14000000-0000-0000-0000-000000000002','Import Test User','ACTIVE',CURRENT_TIMESTAMP);
+INSERT INTO source_file(id,storage_key,original_name,mime_type,byte_size,sha256,uploaded_by)
+VALUES
+ ('15000000-0000-0000-0000-000000000001','test/council/source.xlsx','source.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',1024,repeat('d',64),'14000000-0000-0000-0000-000000000001'),
+ ('15000000-0000-0000-0000-000000000002','test/council/other.xlsx','other.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',1024,repeat('e',64),'14000000-0000-0000-0000-000000000001');
+INSERT INTO import_batch(id,source_file_id,assessment_id,assessment_school_id,batch_kind,idempotency_key,initiated_by)
+VALUES ('16000000-0000-0000-0000-000000000001','15000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001',NULL,'COUNCIL_WORKBOOK','council-parent-1','14000000-0000-0000-0000-000000000001');
+INSERT INTO import_batch(id,source_file_id,assessment_id,assessment_school_id,batch_kind,parent_batch_id,idempotency_key,initiated_by)
+VALUES ('16000000-0000-0000-0000-000000000002','15000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','COUNCIL_CHILD','16000000-0000-0000-0000-000000000001','council-child-1','14000000-0000-0000-0000-000000000001');
+INSERT INTO import_batch(id,source_file_id,assessment_id,assessment_school_id,batch_kind,idempotency_key,initiated_by)
+VALUES ('16000000-0000-0000-0000-000000000003','15000000-0000-0000-0000-000000000002','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','SCHOOL_WORKBOOK','school-root-1','14000000-0000-0000-0000-000000000001');
+SELECT pg_temp.expect_rejected(
+  $q$INSERT INTO import_batch(id,source_file_id,assessment_id,assessment_school_id,batch_kind,parent_batch_id,idempotency_key,initiated_by) VALUES ('16000000-0000-0000-0000-000000000004','15000000-0000-0000-0000-000000000002','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','COUNCIL_CHILD','16000000-0000-0000-0000-000000000003','bad-school-parent','14000000-0000-0000-0000-000000000001')$q$,
+  'council child cannot reference a school workbook parent'
+);
+SELECT pg_temp.expect_rejected(
+  $q$INSERT INTO import_batch(id,source_file_id,assessment_id,assessment_school_id,batch_kind,parent_batch_id,idempotency_key,initiated_by) VALUES ('16000000-0000-0000-0000-000000000005','15000000-0000-0000-0000-000000000002','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','COUNCIL_CHILD','16000000-0000-0000-0000-000000000001','bad-source-parent','14000000-0000-0000-0000-000000000001')$q$,
+  'council child must use its parent source file'
+);
+SELECT pg_temp.expect_rejected(
+  $q$INSERT INTO import_batch(id,source_file_id,assessment_id,assessment_school_id,batch_kind,idempotency_key,initiated_by) VALUES ('16000000-0000-0000-0000-000000000006','15000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','COUNCIL_WORKBOOK','bad-council-scope','14000000-0000-0000-0000-000000000001')$q$,
+  'council workbook parent must not be school scoped'
+);
+SELECT pg_temp.expect_rejected(
+  $q$INSERT INTO import_batch(id,source_file_id,assessment_id,assessment_school_id,batch_kind,idempotency_key,initiated_by) VALUES ('16000000-0000-0000-0000-000000000007','15000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001',NULL,'SCHOOL_WORKBOOK','bad-school-scope','14000000-0000-0000-0000-000000000001')$q$,
+  'school workbook must be school scoped'
+);
 
 COMMIT;

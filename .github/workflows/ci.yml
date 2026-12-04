@@ -83,18 +83,23 @@ jobs:
         run: |
           psql -v ON_ERROR_STOP=1 -d school_test -c "SELECT version();"
           psql -v ON_ERROR_STOP=1 -d school_test -Atc "SHOW server_version_num" | awk '$1 >= 180000 && $1 < 190000 { ok=1 } END { exit !ok }'
-      - name: Generate initial migration from Prisma schema
-        run: |
-          mkdir -p prisma/migrations/0001_initial
-          npx prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script > prisma/migrations/0001_initial/migration.sql
-          test -s prisma/migrations/0001_initial/migration.sql
-          git diff --exit-code -- prisma/migrations/0001_initial/migration.sql
-      - name: Deploy committed migration history with Prisma Migrate
+      - name: Apply committed migrations and verify schema drift
         run: |
           npx prisma migrate deploy
           npx prisma migrate status
+          npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script > /tmp/schema-drift.sql
+          # This intentionally partial unique index is maintained by the physical-constraints migration
+          # and cannot be represented by the current Prisma datamodel.
+          sed '/^-- DropIndex$/d; /^DROP INDEX "publication_snapshot_once_uq";$/d; /^$/d' /tmp/schema-drift.sql > /tmp/unexpected-schema-drift.sql
+          if [ -s /tmp/unexpected-schema-drift.sql ]; then
+            cat /tmp/unexpected-schema-drift.sql
+            echo "Database schema differs from the committed Prisma schema beyond approved physical constraints."
+            exit 1
+          fi
       - name: Test tenant, grade, mark, revision and publication invariants
         run: psql -v ON_ERROR_STOP=1 -d school_test -f prisma/tests/physical_constraints.integration.sql
+      - name: Test council server-action transaction authorization and rollback
+        run: node prisma/tests/council_action_transaction.integration.mjs
       - name: Test concurrent geography and enrolment conflicts
         run: node prisma/tests/concurrent_overlap.mjs
       - name: Verify clean migration replay
