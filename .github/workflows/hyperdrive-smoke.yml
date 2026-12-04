@@ -1,0 +1,133 @@
+name: Hyperdrive runtime smoke check
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: hyperdrive-runtime-smoke
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Read-only Aiven connectivity through the deployed Worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "24.22.1"
+      - name: Run authenticated read-only checks and remove temporary secret
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "8c18dba23f63bd897b29628ebb67a661"
+        run: |
+          node --input-type=module <<'NODE'
+          import { randomBytes } from "node:crypto";
+
+          if (!process.env.CLOUDFLARE_API_TOKEN) {
+            throw new Error("Missing CLOUDFLARE_API_TOKEN repository Actions secret.");
+          }
+
+          const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
+          const workerName = "school";
+          const workerUrl = "https://school.poptramark.workers.dev";
+          const token = randomBytes(32).toString("hex");
+          process.stdout.write(`::add-mask::${token}\n`);
+
+          const secretCollectionUrl =
+            `https://api.cloudflare.com/client/v4/accounts/${accountId}/workers/scripts/${workerName}/secrets`;
+          const secretUrl = `${secretCollectionUrl}/DB_SMOKE_TEST_TOKEN`;
+          const cloudflareHeaders = {
+            Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`,
+            "Content-Type": "application/json"
+          };
+
+          let secretCreated = false;
+          let failure;
+
+          try {
+            const put = await fetch(secretCollectionUrl, {
+              method: "PUT",
+              headers: cloudflareHeaders,
+              body: JSON.stringify({
+                name: "DB_SMOKE_TEST_TOKEN",
+                type: "secret_text",
+                text: token
+              })
+            });
+            const putBody = await put.json();
+            if (!put.ok || !putBody.success) {
+              throw new Error(
+                "Could not create the temporary Worker smoke-test secret: " +
+                JSON.stringify(putBody.errors ?? [])
+              );
+            }
+            secretCreated = true;
+
+            const checks = [
+              { path: "/api/db-smoke", name: "node_postgres" },
+              { path: "/api/prisma-smoke", name: "prisma_client" }
+            ];
+
+            for (const check of checks) {
+              const response = await fetch(`${workerUrl}${check.path}`, {
+                method: "POST",
+                headers: { Authorization: `Bearer ${token}` },
+                signal: AbortSignal.timeout(15000)
+              });
+              const raw = await response.text();
+              let result;
+              try {
+                result = JSON.parse(raw);
+              } catch {
+                throw new Error(
+                  `${check.name} returned HTTP ${response.status} with a non-JSON response.`
+                );
+              }
+
+              console.log(JSON.stringify({
+                check: check.name,
+                httpStatus: response.status,
+                status: result.status,
+                database: result.database,
+                result: result.result
+              }));
+
+              if (!response.ok || result.status !== "ok" || result.result !== 1) {
+                throw new Error(`${check.name} read-only database check failed.`);
+              }
+            }
+          } catch (error) {
+            failure = error;
+          } finally {
+            if (secretCreated) {
+              const deletion = await fetch(secretUrl, {
+                method: "DELETE",
+                headers: {
+                  Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`
+                }
+              });
+              const raw = await deletion.text();
+              let body;
+              try {
+                body = JSON.parse(raw);
+              } catch {
+                body = null;
+              }
+              if (!deletion.ok || !body?.success) {
+                console.error("Temporary Worker smoke-test secret cleanup failed.");
+                failure ??= new Error("Temporary Worker smoke-test secret cleanup failed.");
+              } else {
+                console.log("Temporary Worker smoke-test secret removed.");
+              }
+            }
+          }
+
+          if (failure) {
+            throw failure;
+          }
+          NODE
