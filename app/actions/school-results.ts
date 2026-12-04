@@ -166,11 +166,15 @@ export async function saveSchoolAssessmentResult(formData: FormData): Promise<vo
     }, { isolationLevel: "Serializable" });
 
     revalidatePath("/workspace/schools/" + schoolId + "/assessments/" + assessmentId);
-    redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "?result=" + outcome);
+    redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + (outcome === "success" ? "?result=success" : "?error=" + outcome));
   } catch (caught) {
     if (caught && typeof caught === "object" && "digest" in caught) throw caught;
-    const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
-    console.error("School assessment result save failed", { code: typeof code === "string" ? code : "UNKNOWN" });
+    const value = caught && typeof caught === "object" ? caught as { name?: unknown; code?: unknown; meta?: { code?: unknown } } : {};
+    console.error("School assessment result save failed", {
+      name: typeof value.name === "string" ? value.name : "UnknownError",
+      code: typeof value.code === "string" ? value.code : "UNKNOWN",
+      databaseCode: typeof value.meta?.code === "string" ? value.meta.code : "UNKNOWN"
+    });
     redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "?error=result_save_failed");
   } finally {
     await prisma.$disconnect().catch(() => undefined);
