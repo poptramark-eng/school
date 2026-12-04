@@ -368,7 +368,7 @@ export async function stageCouncilWorkbookImport(formData: FormData): Promise<vo
         for (const candidate of candidates) {
           const key = participationId + ":" + gradeId + ":" + candidate.learnerId;
           if (!matchedCandidateKeys.has(key)) addIssue(participationId, {
-            importRowReference: null, code: "CANDIDATE_NOT_IN_WORKBOOK", severity: "ERROR",
+            importRowReference: "CANDIDATE:" + candidate.id, code: "CANDIDATE_NOT_IN_WORKBOOK", severity: "ERROR",
             message: candidate.learner.displayName + " (" + candidate.learner.learnerIdentifier + ") is selected for this school and grade but is absent from the mapped source rows."
           });
         }
@@ -541,6 +541,12 @@ export async function resolveCouncilWorkbookRow(formData: FormData): Promise<voi
         ]}},
         data:{status:"RESOLVED",resolution:action==="IGNORE"?"Source row explicitly ignored by council administrator.":"Source row explicitly matched to a registered candidate by council administrator.",resolvedBy:access.actorId,resolvedAt:new Date()}
       });
+      if(action==="MATCH") {
+        await tx.validationIssue.updateMany({
+          where:{importBatchId:child.id,importRowReference:"CANDIDATE:"+candidateId,code:"CANDIDATE_NOT_IN_WORKBOOK",status:"OPEN"},
+          data:{status:"RESOLVED",resolution:"The selected candidate was explicitly matched to a source workbook row.",resolvedBy:access.actorId,resolvedAt:new Date()}
+        });
+      }
       const remaining=await tx.validationIssue.count({where:{importBatchId:child.id,status:"OPEN",severity:"ERROR"}});
       await tx.importBatch.update({where:{id:child.id},data:{status:remaining?"NEEDS_REVIEW":"READY_TO_COMMIT"}});
       const allOpen=await tx.validationIssue.count({where:{batch:{parentBatchId:parent.id},status:"OPEN",severity:"ERROR"}});
