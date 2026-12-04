@@ -80,3 +80,11 @@ test("every visible worksheet must be explicitly included or ignored", () => {
   assert.equal(hasCompleteSheetClassification([0, 1], [0, 2], [1]), false);
   assert.equal(hasCompleteSheetClassification([0, 0], [0], []), false);
 });
+
+test("same normalized candidate identifier across distinct school learner records is a conflict", () => {
+  const conflicts = findCrossSchoolIdentityConflictRows([
+    { learnerId: "learner-school-a", identityKey: "L001", participationId: "school-a", rowReference: "0:4" },
+    { learnerId: "learner-school-b", identityKey: "L001", participationId: "school-b", rowReference: "5:8" }
+  ]);
+  assert.deepEqual([...conflicts].sort(), ["0:4", "5:8"]);
+});
