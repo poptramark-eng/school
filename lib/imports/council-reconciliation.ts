@@ -41,17 +41,20 @@ export type CouncilSourceRowSignature = {
 export function findDuplicateSourceRowConflicts(
   rows: CouncilSourceRowSignature[]
 ): Map<string, "DUPLICATE_SOURCE_ROW" | "CONFLICTING_DUPLICATE_ROW"> {
-  const firstByCandidate = new Map<string, { markSignature: string; rowReference: string }>();
-  const conflicts = new Map<string, "DUPLICATE_SOURCE_ROW" | "CONFLICTING_DUPLICATE_ROW">();
+  const groups = new Map<string, CouncilSourceRowSignature[]>();
   for (const row of rows) {
-    const first = firstByCandidate.get(row.candidateKey);
-    if (!first) {
-      firstByCandidate.set(row.candidateKey, { markSignature: row.markSignature, rowReference: row.rowReference });
-      continue;
-    }
-    const kind = classifyDuplicateSourceRow(first.markSignature, row.markSignature);
-    conflicts.set(first.rowReference, kind);
-    conflicts.set(row.rowReference, kind);
+    const group = groups.get(row.candidateKey) ?? [];
+    group.push(row);
+    groups.set(row.candidateKey, group);
+  }
+  const conflicts = new Map<string, "DUPLICATE_SOURCE_ROW" | "CONFLICTING_DUPLICATE_ROW">();
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    const firstSignature = group[0].markSignature;
+    const kind = group.every((row) => row.markSignature === firstSignature)
+      ? "DUPLICATE_SOURCE_ROW"
+      : "CONFLICTING_DUPLICATE_ROW";
+    for (const row of group) conflicts.set(row.rowReference, kind);
   }
   return conflicts;
 }
