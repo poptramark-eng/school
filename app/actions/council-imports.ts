@@ -110,16 +110,16 @@ export async function stageCouncilWorkbookImport(formData: FormData): Promise<vo
   } catch { mappings = []; }
   const columnPattern = /^[A-Z]{1,3}$/i;
   if (![councilId, assessmentId, batchId].every((value) => UUID.test(value)) ||
-      !mappings.length || mappings.length > XLSX_LIMITS.sheets ||
+      mappingText.length > 100_000 || !mappings.length || mappings.length > XLSX_LIMITS.sheets ||
       !Array.isArray(ignoredSheetIndexes) || ignoredSheetIndexes.some((index) => !Number.isInteger(index) || index < 0) ||
-      mappings.some((item) => !UUID.test(item.participationId) || !UUID.test(item.gradeId) ||
-        !Number.isInteger(item.sheetIndex) || item.sheetIndex < 0 ||
-        !Number.isInteger(item.headerRow) || item.headerRow < 1 ||
-        !Number.isInteger(item.dataStartRow) || item.dataStartRow <= item.headerRow ||
+      mappings.some((item) => !item || typeof item !== "object" || !UUID.test(item.participationId) || !UUID.test(item.gradeId) ||
+        !Number.isInteger(item.sheetIndex) || item.sheetIndex < 0 || item.sheetIndex >= XLSX_LIMITS.sheets ||
+        !Number.isInteger(item.headerRow) || item.headerRow < 1 || item.headerRow > XLSX_LIMITS.rowsPerSheet ||
+        !Number.isInteger(item.dataStartRow) || item.dataStartRow <= item.headerRow || item.dataStartRow > XLSX_LIMITS.rowsPerSheet ||
         !columnPattern.test(item.identifierColumn) ||
         (!!item.learnerNameColumn && !columnPattern.test(item.learnerNameColumn)) ||
         (!!item.gradeCodeColumn && !columnPattern.test(item.gradeCodeColumn)) ||
-        !Array.isArray(item.areas) || item.areas.some((area) => !UUID.test(area.areaId) || !columnPattern.test(area.column)))) {
+        !Array.isArray(item.areas) || item.areas.length > 100 || item.areas.some((area) => !area || typeof area !== "object" || !UUID.test(area.areaId) || !columnPattern.test(area.column)))) {
     redirect("/workspace/councils/" + councilId + "/assessments/" + assessmentId + "/imports/" + batchId + "?error=invalid_mapping");
   }
 
