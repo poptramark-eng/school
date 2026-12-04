@@ -103,14 +103,26 @@ export async function saveSchoolAssessmentResult(formData: FormData): Promise<vo
         for (const selected of selectedCandidates) {
           await tx.candidateResult.create({
             data: {
-              submissionRevisionId: revision.id,
-              assessmentCandidateId: selected.id,
-              assessmentGradeId: selected.assessmentGradeId,
+              revision: { connect: { id: revision.id } },
+              candidate: {
+                connect: {
+                  id_assessmentGradeId: {
+                    id: selected.id,
+                    assessmentGradeId: selected.assessmentGradeId
+                  }
+                }
+              },
               completenessState: "NOT_STARTED",
               learningAreaResults: {
                 create: selected.grade.areas.map((learningArea) => ({
-                  assessmentGradeId: selected.assessmentGradeId,
-                  assessmentLearningAreaId: learningArea.id,
+                  learningArea: {
+                    connect: {
+                      id_assessmentGradeId: {
+                        id: learningArea.id,
+                        assessmentGradeId: selected.assessmentGradeId
+                      }
+                    }
+                  },
                   markState: "MISSING"
                 }))
               }
