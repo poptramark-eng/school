@@ -275,8 +275,11 @@ export async function stageCouncilWorkbookImport(formData: FormData): Promise<vo
           if (mapping.gradeCodeColumn) mappedColumns.set(mapping.gradeCodeColumn.toUpperCase(), "gradeCode");
           for (const area of grade.areas) {
             const column = areaColumns.get(area.id);
-            if (column) mappedColumns.set(column, "learningArea:" + area.id);
-            const sourceCell = column ? sourceRow.cells.find((cell) => cell.reference.replace(/[0-9]/g, "").toUpperCase() === column) : undefined;
+            // Unmapped optional learning areas have no source cell and are omitted from staging;
+            // the final school draft records them as MISSING with a null source reference.
+            if (!column) continue;
+            mappedColumns.set(column, "learningArea:" + area.id);
+            const sourceCell = sourceRow.cells.find((cell) => cell.reference.replace(/[0-9]/g, "").toUpperCase() === column);
             const cellReference = sourceCell?.reference ?? (column ? column + sourceRow.rowNumber : "UNMAPPED_" + area.id);
             const parsed = parseWorkbookMark(sourceCell, area.maxMark.toString());
             cells.push({
