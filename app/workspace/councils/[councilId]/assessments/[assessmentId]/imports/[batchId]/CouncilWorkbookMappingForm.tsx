@@ -16,11 +16,10 @@ export function CouncilWorkbookMappingForm({councilId,assessmentId,batchId,sheet
 }) {
   const initial=useMemo(()=>Object.fromEntries(sheets.filter(sheet=>!sheet.hidden).map(sheet=>{
     const first=sheet.rows[0]?.rowNumber??1;
-    const school=schools[0];
-    const grade=school?.grades[0];
+    
     return [String(sheet.index),{
-      enabled:false,participationId:school?.participationId??"",gradeId:grade?.id??"",
-      headerRow:first,dataStartRow:first+1,identifierColumn:"A",learnerNameColumn:"",gradeCodeColumn:"",areaColumns:{}
+      enabled:false,participationId:"",gradeId:"",
+      headerRow:first,dataStartRow:first+1,identifierColumn:"",learnerNameColumn:"",gradeCodeColumn:"",areaColumns:{}
     } satisfies Mapping];
   })),[sheets,schools]);
   const [mappings,setMappings]=useState<Record<string,Mapping>>(initial);
@@ -55,7 +54,7 @@ export function CouncilWorkbookMappingForm({councilId,assessmentId,batchId,sheet
             <div className="grade-config-heading"><h3>{sheet.name}</h3><label><input type="checkbox" checked={value.enabled} onChange={event=>change(sheet.index,{enabled:event.target.checked})}/> Include worksheet</label></div>
             {value.enabled?<>
               <div className="table-scroll"><table className="overview-table"><tbody>
-                <tr><th scope="row">Participating school</th><td><select value={value.participationId} onChange={event=>{const next=schools.find(item=>item.participationId===event.target.value);change(sheet.index,{participationId:event.target.value,gradeId:next?.grades[0]?.id??"",areaColumns:{}});}} required>
+                <tr><th scope="row">Participating school</th><td><select value={value.participationId} onChange={event=>{const next=schools.find(item=>item.participationId===event.target.value);change(sheet.index,{participationId:event.target.value,gradeId:"",areaColumns:{}});}} required>
                   <option value="">Choose school</option>{schools.map(item=><option key={item.participationId} value={item.participationId}>{item.name}{item.officialCode?" · "+item.officialCode:""}</option>)}
                 </select></td></tr>
                 <tr><th scope="row">Assessment grade</th><td><select value={value.gradeId} onChange={event=>change(sheet.index,{gradeId:event.target.value,areaColumns:{}})} required>
