@@ -21,6 +21,16 @@ INSERT INTO assessment_grade (id,assessment_id,grade_code,grade_label) VALUES
 INSERT INTO assessment_school (id,assessment_id,council_id,council_school_id,status) VALUES
  ('60000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001','ACTIVE'),
  ('60000000-0000-0000-0000-000000000003','40000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000003','ACTIVE');
+INSERT INTO assessment_school (id,assessment_id,council_id,council_school_id,status) VALUES
+ ('60000000-0000-0000-0000-000000000002','40000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002','30000000-0000-0000-0000-000000000002','ACTIVE');
+INSERT INTO app_user (id,auth_user_id,display_name) VALUES
+ ('11000000-0000-0000-0000-000000000001','12000000-0000-0000-0000-000000000001','Import Test User');
+INSERT INTO source_file (id,storage_key,original_name,mime_type,byte_size,sha256,uploaded_by) VALUES
+ ('13000000-0000-0000-0000-000000000001','test/council.xlsx','council.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',1024,repeat('a',64),'11000000-0000-0000-0000-000000000001');
+INSERT INTO import_batch (id,source_file_id,assessment_id,assessment_school_id,batch_kind,idempotency_key,initiated_by,status) VALUES
+ ('14000000-0000-0000-0000-000000000001','13000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001',NULL,'COUNCIL_WORKBOOK','parent-test','11000000-0000-0000-0000-000000000001','RECEIVED');
+INSERT INTO import_batch (id,source_file_id,assessment_id,assessment_school_id,batch_kind,parent_batch_id,idempotency_key,initiated_by,status) VALUES
+ ('14000000-0000-0000-0000-000000000002','13000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','COUNCIL_CHILD','14000000-0000-0000-0000-000000000001','child-test','11000000-0000-0000-0000-000000000001','PARSING');
 INSERT INTO assessment_school_grade (assessment_school_id,assessment_id,assessment_grade_id) VALUES
  ('60000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001');
 INSERT INTO assessment_learning_area (id,assessment_grade_id,code,name,display_order,max_mark) VALUES
@@ -41,6 +51,11 @@ BEGIN
     THEN RAISE NOTICE 'PASS: %', label;
   END;
 END $$;
+SELECT pg_temp.expect_rejected($q$INSERT INTO import_batch (id,source_file_id,assessment_id,assessment_school_id,batch_kind,parent_batch_id,idempotency_key,initiated_by,status)
+VALUES ('14000000-0000-0000-0000-000000000003','13000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000002','COUNCIL_CHILD','14000000-0000-0000-0000-000000000001','wrong-school-assessment','11000000-0000-0000-0000-000000000001','PARSING')$q$,'council child participation must belong to its assessment');
+SELECT pg_temp.expect_rejected($q$INSERT INTO import_batch (id,source_file_id,assessment_id,assessment_school_id,batch_kind,idempotency_key,initiated_by,status)
+VALUES ('14000000-0000-0000-0000-000000000004','13000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','COUNCIL_WORKBOOK','invalid-parent-scope','11000000-0000-0000-0000-000000000001','RECEIVED')$q$,'council workbook parent cannot be school-scoped');
+
 
 SELECT pg_temp.expect_rejected($q$INSERT INTO assessment_school(id,assessment_id,council_id,council_school_id) VALUES ('60000000-0000-0000-0000-000000000004','40000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000002')$q$,'cross-council participation');
 SELECT pg_temp.expect_rejected($q$INSERT INTO assessment_candidate(id,assessment_id,assessment_school_id,assessment_grade_id,learner_id,learner_name_snapshot,school_name_snapshot) VALUES ('a0000000-0000-0000-0000-000000000002','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000002','80000000-0000-0000-0000-000000000001','Bad grade','School A')$q$,'cross-grade candidate');
