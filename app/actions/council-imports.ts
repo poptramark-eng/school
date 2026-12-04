@@ -148,7 +148,6 @@ export async function stageCouncilWorkbookImport(formData: FormData): Promise<vo
         mappedIndexes.add(item.sheetIndex);
       }
       const visibleSheetIndexes = workbook.sheets.filter((sheet) => !sheet.hidden).map((sheet) => sheet.index);
-      const classifiedSheetIndexes = [...mappedIndexes, ...ignoredSheetIndexes];
       if (!hasCompleteSheetClassification(visibleSheetIndexes, [...mappedIndexes], ignoredSheetIndexes)) return "sheet_classification_required";
 
       const participationIds = [...new Set(mappings.map((item) => item.participationId))];
