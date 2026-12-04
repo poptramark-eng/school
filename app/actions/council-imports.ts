@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
@@ -127,7 +128,6 @@ export async function stageCouncilWorkbookImport(formData: FormData): Promise<vo
   const authUserId = await authenticatedUserId();
   if (!authUserId) redirect("/login");
   const prisma = createApplicationPrisma();
-  const supabase = await createSupabaseServerClient();
   try {
     const outcome = await prisma.$transaction(async (tx) => {
       const access = await getCouncilImportAccess(tx, authUserId, councilId, assessmentId);
@@ -138,6 +138,9 @@ export async function stageCouncilWorkbookImport(formData: FormData): Promise<vo
       });
       if (!parent) return "batch_unavailable";
 
+      // The Aiven scope check above authorizes this council member. The uploader's
+      // storage path is private, so use the server-only key for this authorized read.
+      const supabase = createSupabaseAdminClient();
       const downloaded = await supabase.storage.from(BUCKET).download(parent.sourceFile.storageKey);
       if (downloaded.error || !downloaded.data) return "file_unavailable";
       const bytes = new Uint8Array(await downloaded.data.arrayBuffer());
