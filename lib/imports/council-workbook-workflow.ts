@@ -93,8 +93,18 @@ export function validateCouncilWorkbookMappingPayload(
     }
 
     const index = item.sheetIndex as number;
+    const mappedColumns = [
+      item.identifierColumn,
+      ...(typeof item.learnerNameColumn === "string" ? [item.learnerNameColumn] : []),
+      ...(typeof item.gradeCodeColumn === "string" ? [item.gradeCodeColumn] : []),
+      ...areas.map((area) => area.column)
+    ].map((column) => column.toUpperCase());
+    const areaIds = areas.map((area) => area.areaId);
     if (sheetIndexes.has(index) || ignored.includes(index)) {
       return { ok: false, reason: "duplicate_or_conflicting_sheet_classification" };
+    }
+    if (new Set(mappedColumns).size !== mappedColumns.length || new Set(areaIds).size !== areaIds.length) {
+      return { ok: false, reason: "duplicate_column_or_area_mapping" };
     }
     sheetIndexes.add(index);
     mappings.push({
@@ -158,13 +168,13 @@ export async function runAuthorizedCouncilImportTransaction<TTransaction, TAcces
   db: {
     $transaction: (
       operation: (transaction: TTransaction) => Promise<TResult>,
-      options?: { isolationLevel?: string; timeout?: number }
+      options?: { isolationLevel?: "Serializable"; timeout?: number }
     ) => Promise<TResult>;
   },
   authorize: (transaction: TTransaction) => Promise<TAccess | null>,
   operation: (transaction: TTransaction, access: TAccess) => Promise<TResult>,
   deniedResult: TResult,
-  options?: { isolationLevel?: string; timeout?: number }
+  options?: { isolationLevel?: "Serializable"; timeout?: number }
 ): Promise<TResult> {
   return db.$transaction(async (transaction) => {
     const access = await authorize(transaction);
