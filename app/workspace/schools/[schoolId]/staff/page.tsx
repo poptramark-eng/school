@@ -14,6 +14,7 @@ const errors: Record<string, string> = {
   setup_unavailable: "Teacher role setup is incomplete. Contact the platform team.",
   invite_failed: "The teacher invitation could not be completed. Check the email address or contact the platform team.",
   profile_inactive: "This application profile is inactive and cannot be added to the school.",
+  ambiguous_profile: "More than one application profile uses that email address. Ask the platform team to resolve the duplicate identities.",
   membership_inactive: "This person already has a non-active membership at this school. Ask the platform team to review it.",
   ambiguous_membership: "Multiple school memberships exist for this person. Ask the platform team to resolve the duplicate records.",
   already_staff: "This person already has the Teacher role at this school.",
