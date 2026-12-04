@@ -1,6 +1,5 @@
 import "dotenv/config";
-import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "../generated/prisma/client";
+import pg from "pg";
 
 const connectionString = process.env.DATABASE_URL;
 const authUserId = process.env.PLATFORM_ADMIN_AUTH_USER_ID?.trim() ?? "";
@@ -13,74 +12,121 @@ if (!uuidPattern.test(authUserId)) throw new Error("PLATFORM_ADMIN_AUTH_USER_ID 
 if (displayName.length < 2 || displayName.length > 120) throw new Error("PLATFORM_ADMIN_NAME must contain 2 to 120 characters.");
 if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("PLATFORM_ADMIN_EMAIL must be a valid email address.");
 
-const prisma = new PrismaClient({
-  adapter: new PrismaPg({ connectionString, connectionTimeoutMillis: 8_000, query_timeout: 12_000 })
+const client = new pg.Client({
+  connectionString,
+  connectionTimeoutMillis: 8_000,
+  query_timeout: 12_000
 });
 
 try {
-  await prisma.$transaction(async (tx) => {
-    const role = await tx.role.findUnique({ where: { code: "PLATFORM_ADMIN" }, select: { id: true } });
+  await client.connect();
+  await client.query("BEGIN");
+
+  try {
+    // Serialize this one-time operation so concurrent runs cannot both claim the initial admin slot.
+    await client.query("SELECT pg_advisory_xact_lock(91273401)");
+
+    const roleResult = await client.query(
+      "SELECT id FROM public.role WHERE code = 'PLATFORM_ADMIN' LIMIT 1"
+    );
+    const role = roleResult.rows[0];
     if (!role) throw new Error("Run npm run db:seed:access before bootstrapping the platform administrator.");
 
-    const existingProfile = await tx.appUser.findUnique({ where: { authUserId } });
+    const existingProfileResult = await client.query(
+      "SELECT id, status FROM public.app_user WHERE auth_user_id = $1 FOR UPDATE",
+      [authUserId]
+    );
+    const existingProfile = existingProfileResult.rows[0] ?? null;
     if (existingProfile && existingProfile.status !== "ACTIVE") {
       throw new Error("The existing application profile is not active. Resolve its status through an authorised process first.");
     }
 
-    const profile = existingProfile ?? await tx.appUser.create({
-      data: { authUserId, displayName, emailSnapshot: email, status: "ACTIVE" }
-    });
+    let profileId = existingProfile?.id;
+    if (!profileId) {
+      const created = await client.query(
+        `INSERT INTO public.app_user (auth_user_id, display_name, email_snapshot, status, updated_at)
+         VALUES ($1, $2, $3, 'ACTIVE', CURRENT_TIMESTAMP)
+         RETURNING id`,
+        [authUserId, displayName, email]
+      );
+      profileId = created.rows[0].id;
+    }
 
-    const otherPlatformAdmin = await tx.membership.findFirst({
-      where: {
-        scope: "PLATFORM",
-        status: "ACTIVE",
-        appUserId: { not: profile.id },
-        councilId: null,
-        schoolId: null,
-        roles: { some: { role: { code: "PLATFORM_ADMIN" } } }
-      },
-      select: { id: true }
-    });
-    if (otherPlatformAdmin) throw new Error("An active platform administrator already exists. Use the platform workspace to provision further council administrators.");
+    const otherPlatformAdmin = await client.query(
+      `SELECT m.id
+       FROM public.membership m
+       JOIN public.membership_role mr ON mr.membership_id = m.id
+       JOIN public.role r ON r.id = mr.role_id
+       WHERE m.scope = 'PLATFORM'
+         AND m.status = 'ACTIVE'
+         AND m.app_user_id <> $1
+         AND m.council_id IS NULL
+         AND m.school_id IS NULL
+         AND r.code = 'PLATFORM_ADMIN'
+       LIMIT 1`,
+      [profileId]
+    );
+    if (otherPlatformAdmin.rowCount) {
+      throw new Error("An active platform administrator already exists. Use the platform workspace to provision further council administrators.");
+    }
 
-    let membership = await tx.membership.findFirst({
-      where: { appUserId: profile.id, scope: "PLATFORM", councilId: null, schoolId: null },
-      include: { roles: { select: { roleId: true } } }
-    });
+    const membershipResult = await client.query(
+      `SELECT id, status
+       FROM public.membership
+       WHERE app_user_id = $1
+         AND scope = 'PLATFORM'
+         AND council_id IS NULL
+         AND school_id IS NULL
+       ORDER BY id
+       LIMIT 1
+       FOR UPDATE`,
+      [profileId]
+    );
+    let membershipId = membershipResult.rows[0]?.id;
     let changed = !existingProfile;
-    if (!membership) {
-      membership = await tx.membership.create({
-        data: { appUserId: profile.id, scope: "PLATFORM", status: "ACTIVE" },
-        include: { roles: { select: { roleId: true } } }
-      });
+
+    if (!membershipId) {
+      const created = await client.query(
+        `INSERT INTO public.membership (app_user_id, scope, status)
+         VALUES ($1, 'PLATFORM', 'ACTIVE')
+         RETURNING id`,
+        [profileId]
+      );
+      membershipId = created.rows[0].id;
       changed = true;
-    } else if (membership.status !== "ACTIVE") {
+    } else if (membershipResult.rows[0].status !== "ACTIVE") {
       throw new Error("An existing platform membership is not active. Refusing to reactivate it automatically.");
     }
 
-    if (!membership.roles.some((item) => item.roleId === role.id)) {
-      await tx.membershipRole.create({ data: { membershipId: membership.id, roleId: role.id } });
+    const roleLink = await client.query(
+      "SELECT 1 FROM public.membership_role WHERE membership_id = $1 AND role_id = $2",
+      [membershipId, role.id]
+    );
+    if (!roleLink.rowCount) {
+      await client.query(
+        "INSERT INTO public.membership_role (membership_id, role_id) VALUES ($1, $2)",
+        [membershipId, role.id]
+      );
       changed = true;
     }
 
     if (changed) {
-      await tx.auditEvent.create({
-        data: {
-          actorUserId: null,
-          scopeType: "PLATFORM",
-          scopeId: null,
-          action: "PLATFORM_ADMIN_BOOTSTRAPPED",
-          resourceType: "MEMBERSHIP",
-          resourceId: membership.id,
-          reason: "Initial platform administrator created by the explicit operator-controlled bootstrap script.",
-          afterRef: { appUserId: profile.id, membershipId: membership.id, roleCode: "PLATFORM_ADMIN" }
-        }
-      });
+      await client.query(
+        `INSERT INTO public.audit_event
+          (actor_user_id, scope_type, scope_id, action, resource_type, resource_id, reason, after_ref)
+         VALUES (NULL, 'PLATFORM', NULL, 'PLATFORM_ADMIN_BOOTSTRAPPED', 'MEMBERSHIP', $1,
+           'Initial platform administrator created by the explicit operator-controlled bootstrap script.',
+           $2::jsonb)`,
+        [membershipId, JSON.stringify({ appUserId: profileId, membershipId, roleCode: "PLATFORM_ADMIN" })]
+      );
     }
 
-    process.stdout.write("Platform administrator bootstrap verified for application user " + profile.id + ".\n");
-  });
+    await client.query("COMMIT");
+    process.stdout.write("Platform administrator bootstrap completed or already verified.\n");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  }
 } finally {
-  await prisma.$disconnect();
+  await client.end().catch(() => undefined);
 }
