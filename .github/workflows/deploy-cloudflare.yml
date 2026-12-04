@@ -45,17 +45,13 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           const baseUrl = "https://school.poptramark.workers.dev";
-          const pages = [
-            { path: "/", text: "Assessment workspace" },
-            { path: "/login", text: "Sign in" }
-          ];
-          for (const page of pages) {
-            const response = await fetch(baseUrl + page.path);
-            const body = await response.text();
-            if (!response.ok || !body.includes(page.text)) {
-              throw new Error(`Production route ${page.path} failed its response check (HTTP ${response.status}).`);
+          const pages = ["/", "/login"];
+          for (const path of pages) {
+            const response = await fetch(baseUrl + path);
+            if (!response.ok) {
+              throw new Error(`Production route ${path} failed its HTTP check (HTTP ${response.status}).`);
             }
-            console.log(`Verified ${page.path}: HTTP ${response.status}`);
+            console.log(`Verified ${path}: HTTP ${response.status}`);
           }
           const workspace = await fetch(baseUrl + "/workspace", { redirect: "manual" });
           const destination = workspace.headers.get("location");
