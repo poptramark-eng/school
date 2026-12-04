@@ -356,7 +356,9 @@ export async function stageCouncilWorkbookImport(formData: FormData): Promise<vo
       for (const row of preparedRows) {
         if (!row.matchedLearnerId || row.identityStatus !== "MATCHED") continue;
         const context = row.parsedContext as { gradeId?: string };
-        if (context.gradeId) matchedCandidateKeys.add(candidateScopeKey(row.participationId, context.gradeId, row.matchedLearnerId));
+        const identity = row.identityFields as { learnerIdentifier?: string };
+        const normalizedIdentifier = normalizeLearnerIdentifier(identity.learnerIdentifier ?? "");
+        if (context.gradeId && normalizedIdentifier) matchedCandidateKeys.add(candidateScopeKey(row.participationId, context.gradeId, normalizedIdentifier));
       }
       const mappedGroups = new Map<string, { participationId: string; gradeId: string }>();
       for (const item of normalizedMappings) {
