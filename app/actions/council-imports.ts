@@ -6,6 +6,7 @@ import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 import { parseXlsxWorkbook, XLSX_LIMITS } from "@/lib/imports/xlsx";
+import { normalizeLearnerIdentifier } from "@/lib/schools/validation";
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 type DatabaseClient = PrismaClient | Prisma.TransactionClient;
 
@@ -327,12 +328,16 @@ export async function stageCouncilWorkbookImport(formData: FormData): Promise<vo
       const cellCount = preparedRows.reduce((sum, row) => sum + row.cells.length, 0);
       if (cellCount > 50_000) return "cell_limit";
 
+      const mappedGroups = new Map<string, { participationId: string; gradeId: string }>();
       for (const item of normalizedMappings) {
         const group = item.participation.id + ":" + item.grade.id;
-        const candidates = candidateRowsByParticipationGrade.get(group) ?? [];
+        mappedGroups.set(group, { participationId: item.participation.id, gradeId: item.grade.id });
+      }
+      for (const { participationId, gradeId } of mappedGroups.values()) {
+        const candidates = candidateRowsByParticipationGrade.get(participationId + ":" + gradeId) ?? [];
         for (const candidate of candidates) {
-          const key = item.participation.id + ":" + item.grade.id + ":" + candidate.learnerId;
-          if (!matchedCandidateKeys.has(key)) addIssue(item.participation.id, {
+          const key = participationId + ":" + gradeId + ":" + candidate.learnerId;
+          if (!matchedCandidateKeys.has(key)) addIssue(participationId, {
             importRowReference: null, code: "CANDIDATE_NOT_IN_WORKBOOK", severity: "ERROR",
             message: candidate.learner.displayName + " (" + candidate.learner.learnerIdentifier + ") is selected for this school and grade but is absent from the mapped source rows."
           });
