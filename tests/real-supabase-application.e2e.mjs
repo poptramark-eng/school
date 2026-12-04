@@ -58,8 +58,8 @@ try {
   const councilId = council.rows[0].id;
 
   const actor = await database.query(
-    `INSERT INTO public.app_user (auth_user_id, display_name, email_snapshot, status)
-     VALUES ($1, $2, $3, 'ACTIVE')
+    `INSERT INTO public.app_user (auth_user_id, display_name, email_snapshot, status, updated_at)
+     VALUES ($1, $2, $3, 'ACTIVE', now())
      RETURNING id`,
     [actorId, actorName, actorEmail]
   );
