@@ -52,6 +52,8 @@ export async function getPlatformWorkspace(): Promise<PlatformWorkspace> {
         select: { id: true, name: true, slug: true }
       }),
       prisma.school.findMany({ where: { status: "ACTIVE" }, orderBy: { name: "asc" }, select: { id: true, name: true, officialCode: true } }),
+      prisma.school.findMany({ where: { status: "PENDING" }, orderBy: { name: "asc" }, select: { id: true, name: true, officialCode: true, schoolType: true } }),
+      prisma.councilSchool.findMany({ where: { status: "ACTIVE" }, orderBy: [{ council: { name: "asc" } }, { school: { name: "asc" } }], select: { id: true, council: { select: { name: true } }, school: { select: { name: true } } } }),
       prisma.appUser.findMany({
         orderBy: { createdAt: "desc" },
         take: 100,
@@ -69,6 +71,8 @@ export async function getPlatformWorkspace(): Promise<PlatformWorkspace> {
       actorName: profile.displayName,
       councils,
       schools,
+      pendingSchools,
+      affiliations: affiliations.map((item) => ({ id: item.id, councilName: item.council.name, schoolName: item.school.name })),
       users: users.map((user) => ({
         id: user.id,
         displayName: user.displayName,
