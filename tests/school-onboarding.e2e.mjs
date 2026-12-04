@@ -108,8 +108,10 @@ try {
   await pendingRow.getByRole("button", { name: "Approve school" }).click();
   await platformPage.waitForURL("**/workspace/platform?schoolApproved=1");
 
-  await platformPage.locator("#affiliationCouncilId").selectOption({ label: councilName });
-  await platformPage.locator("#affiliationSchoolId").selectOption({ label: new RegExp(schoolName) });
+  const councilResult = await database.query("SELECT id FROM public.council WHERE name = $1", [councilName]);
+  assert.equal(councilResult.rowCount, 1);
+  await platformPage.locator("#affiliationCouncilId").selectOption(councilResult.rows[0].id);
+  await platformPage.locator("#affiliationSchoolId").selectOption(schoolId);
   await platformPage.getByRole("button", { name: "Link school to council" }).click();
   await platformPage.waitForURL("**/workspace/platform?affiliationCreated=1");
 
