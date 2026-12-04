@@ -1,15 +1,10 @@
 import "dotenv/config";
-import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "../generated/prisma/client";
+import pg from "pg";
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
   throw new Error("Set DATABASE_URL to the intended development database before seeding access-control reference data.");
 }
-
-const prisma = new PrismaClient({
-  adapter: new PrismaPg({ connectionString, connectionTimeoutMillis: 8_000, query_timeout: 12_000 })
-});
 
 const permissions = [
   { code: "council.workspace.read", description: "View the council administration overview and its assessment summary." },
@@ -40,35 +35,60 @@ const roles = [
   { code: "SCHOOL_ADMIN", name: "School Administrator", description: "Can manage the school learner register, respond to assessment invitations, select candidates and enter draft results.", permissionCodes: ["school.workspace.read", "school.assessments.respond", "school.learners.manage", "school.assessments.candidates.manage", "school.assessments.results.enter", "school.assessments.results.import", "school.assessments.submit"] }
 ] as const;
 
+const client = new pg.Client({
+  connectionString,
+  connectionTimeoutMillis: 8_000,
+  query_timeout: 12_000
+});
+
 try {
-  const permissionIds = new Map<string, string>();
-  for (const item of permissions) {
-    const saved = await prisma.permission.upsert({
-      where: { code: item.code },
-      create: item,
-      update: { description: item.description }
-    });
-    permissionIds.set(item.code, saved.id);
-  }
+  await client.connect();
+  await client.query("BEGIN");
 
-  for (const item of roles) {
-    const role = await prisma.role.upsert({
-      where: { code: item.code },
-      create: { code: item.code, name: item.name, description: item.description },
-      update: { name: item.name, description: item.description }
-    });
-    for (const code of item.permissionCodes) {
-      const permissionId = permissionIds.get(code);
-      if (!permissionId) throw new Error("Missing permission reference: " + code);
-      await prisma.rolePermission.upsert({
-        where: { roleId_permissionId: { roleId: role.id, permissionId } },
-        create: { roleId: role.id, permissionId },
-        update: {}
-      });
+  try {
+    const permissionIds = new Map<string, string>();
+    for (const item of permissions) {
+      const saved = await client.query(
+        `INSERT INTO public.permission (code, description)
+         VALUES ($1, $2)
+         ON CONFLICT (code) DO UPDATE SET description = EXCLUDED.description
+         RETURNING id`,
+        [item.code, item.description]
+      );
+      permissionIds.set(item.code, saved.rows[0].id);
     }
+
+    for (const item of roles) {
+      const saved = await client.query(
+        `INSERT INTO public.role (code, name, description)
+         VALUES ($1, $2, $3)
+         ON CONFLICT (code) DO UPDATE
+           SET name = EXCLUDED.name, description = EXCLUDED.description
+         RETURNING id`,
+        [item.code, item.name, item.description]
+      );
+      const roleId = saved.rows[0].id;
+
+      for (const code of item.permissionCodes) {
+        const permissionId = permissionIds.get(code);
+        if (!permissionId) throw new Error("Missing permission reference: " + code);
+
+        await client.query(
+          `INSERT INTO public.role_permission (role_id, permission_id)
+           VALUES ($1, $2)
+           ON CONFLICT (role_id, permission_id) DO NOTHING`,
+          [roleId, permissionId]
+        );
+      }
+    }
+
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
   }
 
-  process.stdout.write("Access reference data ready: PLATFORM_ADMIN, COUNCIL_ADMIN and SCHOOL_ADMIN roles, including learner management, draft result entry and school submission permissions, plus council submission review.\n");
+  process.stdout.write("Access reference data ready: 3 roles, 20 permissions and 20 role-permission links.\n");
 } finally {
-  await prisma.$disconnect();
+  await client.end().catch(() => undefined);
 }
