@@ -68,7 +68,7 @@ INSERT INTO assessment_submission(id,assessment_school_id,status) VALUES ('b0000
 INSERT INTO submission_revision(id,assessment_submission_id,revision_number,status,created_by) VALUES
  ('c0000000-0000-0000-0000-000000000001','b0000000-0000-0000-0000-000000000001',1,'DRAFT',gen_random_uuid());
 
-DO $
+DO $block$
 BEGIN
   BEGIN
     INSERT INTO import_commit (id,import_batch_id,submission_revision_id,committed_by)
@@ -82,7 +82,7 @@ BEGIN
     END IF;
     RAISE NOTICE 'PASS: a failed later school commit rolls back the earlier child commit';
   END;
-END $;
+END $block$;
 INSERT INTO candidate_result(id,submission_revision_id,assessment_candidate_id,assessment_grade_id,completeness_state)
 VALUES ('d0000000-0000-0000-0000-000000000001','c0000000-0000-0000-0000-000000000001','a0000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001','COMPLETE');
 INSERT INTO learning_area_result(id,candidate_result_id,assessment_grade_id,assessment_learning_area_id,mark_state,numeric_mark)
