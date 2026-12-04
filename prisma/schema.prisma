@@ -476,7 +476,7 @@ model ImportBatch {
   completedAt DateTime? @map("completed_at") @db.Timestamptz(6)
   sourceFile SourceFile @relation(fields:[sourceFileId], references:[id], onDelete:Restrict)
   assessment Assessment @relation(fields:[assessmentId], references:[id], onDelete:Restrict)
-  parentBatch ImportBatch? @relation("ImportBatchLineage", fields:[parentBatchId,assessmentId,sourceFileId], references:[id,assessmentId,sourceFileId], onDelete:Restrict)
+  parentBatch ImportBatch? @relation("ImportBatchLineage", fields:[parentBatchId,assessmentId,sourceFileId], references:[id,assessmentId,sourceFileId], onDelete:Restrict, map:"import_batch_parent_assessment_source_fkey")
   childBatches ImportBatch[] @relation("ImportBatchLineage")
   participation AssessmentSchool? @relation(fields:[assessmentSchoolId], references:[id], onDelete:Restrict)
   profileVersion ImportProfileVersion? @relation(fields:[profileVersionId], references:[id], onDelete:Restrict)
@@ -486,7 +486,7 @@ model ImportBatch {
   stagedResults StagedResult[]
   commit ImportCommit?
   @@unique([assessmentId,idempotencyKey])
-  @@unique([id,assessmentId,sourceFileId])
+  @@unique([id,assessmentId,sourceFileId], map:"import_batch_id_assessment_source_key")
   @@index([parentBatchId])
   @@index([assessmentId,status,createdAt])
   @@map("import_batch")
