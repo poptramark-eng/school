@@ -6,7 +6,7 @@ import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 import { parseXlsxWorkbook, XLSX_LIMITS } from "@/lib/imports/xlsx";
-import { normalizeLearnerIdentifier } from "@/lib/schools/validation";
+import { normalizeLearnerIdentifier, getCandidateCompleteness } from "@/lib/schools/validation";
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 type DatabaseClient = PrismaClient | Prisma.TransactionClient;
 
@@ -480,6 +480,214 @@ export async function stageCouncilWorkbookImport(formData: FormData): Promise<vo
     console.error("Council workbook staging failed", { code: error && typeof error === "object" ? (error as { code?: string }).code : "UNKNOWN" });
     redirect("/workspace/councils/" + councilId + "/assessments/" + assessmentId + "/imports/" + batchId + "?error=staging_failed");
   } finally { await prisma.$disconnect().catch(() => undefined); }
+}
+
+export async function resolveCouncilWorkbookRow(formData: FormData): Promise<void> {
+  const councilId=String(formData.get("councilId")??"");
+  const assessmentId=String(formData.get("assessmentId")??"");
+  const parentBatchId=String(formData.get("batchId")??"");
+  const childBatchId=String(formData.get("childBatchId")??"");
+  const stagedCandidateId=String(formData.get("stagedCandidateId")??"");
+  const candidateId=String(formData.get("candidateId")??"");
+  const action=String(formData.get("action")??"MATCH");
+  const authUserId=await authenticatedUserId();
+  if(!authUserId) redirect("/login");
+  const prisma=createApplicationPrisma();
+  try {
+    const outcome=await prisma.$transaction(async(tx)=>{
+      const access=await getCouncilImportAccess(tx,authUserId,councilId,assessmentId);
+      if(!access) return "forbidden";
+      const parent=await tx.importBatch.findFirst({where:{id:parentBatchId,assessmentId,batchKind:"COUNCIL_WORKBOOK",status:"NEEDS_REVIEW",assessment:{councilId}},select:{id:true}});
+      if(!parent) return "batch_unavailable";
+      const child=await tx.importBatch.findFirst({where:{id:childBatchId,parentBatchId:parent.id,batchKind:"COUNCIL_CHILD"},select:{id:true,assessmentSchoolId:true}});
+      if(!child?.assessmentSchoolId) return "school_batch_unavailable";
+      const staged=await tx.stagedCandidate.findFirst({where:{id:stagedCandidateId,importBatchId:child.id},include:{row:{include:{sheet:true}}}});
+      if(!staged) return "row_unavailable";
+      const rowReference=staged.row.sheet.sheetIndex+":"+staged.row.rowNumber;
+      if(action==="IGNORE") {
+        if(!["DUPLICATE","NOT_SELECTED","MISSING_IDENTIFIER","GRADE_MISMATCH","NAME_MISMATCH","CROSS_SCHOOL_IDENTITY_CONFLICT"].includes(staged.identityStatus)) return "ignore_not_allowed";
+        await tx.stagedCandidate.update({where:{id:staged.id},data:{identityStatus:"IGNORED_DUPLICATE",matchedLearnerId:null}});
+      } else if(action==="MATCH") {
+        if(!UUID.test(candidateId)) return "candidate_unavailable";
+        const candidate=await tx.assessmentCandidate.findFirst({
+          where:{id:candidateId,assessmentSchoolId:child.assessmentSchoolId,grade:{gradeCode:staged.gradeCode}},
+          select:{learnerId:true}
+        });
+        if(!candidate) return "candidate_unavailable";
+        const existing=await tx.stagedCandidate.findFirst({
+          where:{matchedLearnerId:candidate.learnerId,identityStatus:"MATCHED",id:{not:staged.id},batch:{OR:[{id:child.id},{parentBatchId:parent.id}]}},
+          select:{id:true}
+        });
+        if(existing) return "candidate_already_matched";
+        const crossSchool=await tx.stagedCandidate.findFirst({
+          where:{matchedLearnerId:candidate.learnerId,identityStatus:"MATCHED",id:{not:staged.id},batch:{parentBatchId:parent.id}},
+          select:{id:true}
+        });
+        if(crossSchool) return "candidate_already_matched";
+        await tx.stagedCandidate.update({where:{id:staged.id},data:{matchedLearnerId:candidate.learnerId,identityStatus:"MATCHED"}});
+      } else return "invalid_action";
+
+      await tx.validationIssue.updateMany({
+        where:{importBatchId:child.id,importRowReference:rowReference,status:"OPEN",code:{in:[
+          "MISSING_IDENTIFIER","NOT_SELECTED","NAME_MISMATCH","GRADE_MISMATCH","DUPLICATE",
+          "DUPLICATE_SOURCE_ROW","CONFLICTING_DUPLICATE_ROW","CROSS_SCHOOL_IDENTITY_CONFLICT"
+        ]}},
+        data:{status:"RESOLVED",resolution:action==="IGNORE"?"Source row explicitly ignored by council administrator.":"Source row explicitly matched to a registered candidate by council administrator.",resolvedBy:access.actorId,resolvedAt:new Date()}
+      });
+      const remaining=await tx.validationIssue.count({where:{importBatchId:child.id,status:"OPEN",severity:"ERROR"}});
+      await tx.importBatch.update({where:{id:child.id},data:{status:remaining?"NEEDS_REVIEW":"READY_TO_COMMIT"}});
+      const allOpen=await tx.validationIssue.count({where:{batch:{parentBatchId:parent.id},status:"OPEN",severity:"ERROR"}});
+      await tx.importBatch.update({where:{id:parent.id},data:{status:allOpen?"NEEDS_REVIEW":"READY_TO_COMMIT"}});
+      await tx.auditEvent.create({
+        data:{actorUserId:access.actorId,scopeType:"COUNCIL",scopeId:councilId,action:"COUNCIL_WORKBOOK_ROW_RECONCILED",
+          resourceType:"STAGED_CANDIDATE",resourceId:staged.id,
+          reason:action==="IGNORE"?"Council administrator explicitly ignored a duplicate or unresolved source row.":"Council administrator explicitly matched a source row to a selected school candidate.",
+          beforeRef:{identityStatus:staged.identityStatus,matchedLearnerId:staged.matchedLearnerId},
+          afterRef:{identityStatus:action==="IGNORE"?"IGNORED_DUPLICATE":"MATCHED",candidateId:action==="MATCH"?candidateId:null,parentBatchId,childBatchId,rowReference}}
+      });
+      return "success";
+    },{isolationLevel:"Serializable",timeout:25_000});
+    revalidatePath("/workspace/councils/"+councilId+"/assessments/"+assessmentId+"/imports/"+parentBatchId);
+    redirect("/workspace/councils/"+councilId+"/assessments/"+assessmentId+"/imports/"+parentBatchId+(outcome==="success"?"":"?error="+outcome));
+  } catch(error) {
+    if(error&&typeof error==="object"&&"digest" in error) throw error;
+    console.error("Council workbook row reconciliation failed",{code:error&&typeof error==="object"?(error as {code?:string}).code:"UNKNOWN"});
+    redirect("/workspace/councils/"+councilId+"/assessments/"+assessmentId+"/imports/"+parentBatchId+"?error=reconciliation_failed");
+  } finally {await prisma.$disconnect().catch(()=>undefined);}
+}
+
+export async function rejectCouncilWorkbookImport(formData: FormData): Promise<void> {
+  const councilId=String(formData.get("councilId")??"");
+  const assessmentId=String(formData.get("assessmentId")??"");
+  const batchId=String(formData.get("batchId")??"");
+  const authUserId=await authenticatedUserId();
+  if(!authUserId) redirect("/login");
+  const prisma=createApplicationPrisma();
+  try {
+    const outcome=await prisma.$transaction(async(tx)=>{
+      const access=await getCouncilImportAccess(tx,authUserId,councilId,assessmentId);
+      if(!access) return "forbidden";
+      const parent=await tx.importBatch.findFirst({where:{id:batchId,assessmentId,batchKind:"COUNCIL_WORKBOOK",assessment:{councilId}},include:{childBatches:{select:{id:true,commit:{select:{id:true}}}}}});
+      if(!parent||parent.status==="COMMITTED"||parent.childBatches.some(child=>!!child.commit)) return "batch_unavailable";
+      await tx.importBatch.updateMany({where:{parentBatchId:parent.id,status:{notIn:["COMMITTED","REJECTED"]}},data:{status:"REJECTED",completedAt:new Date()}});
+      await tx.importBatch.update({where:{id:parent.id},data:{status:"REJECTED",completedAt:new Date()}});
+      await tx.auditEvent.create({data:{actorUserId:access.actorId,scopeType:"COUNCIL",scopeId:councilId,action:"COUNCIL_WORKBOOK_IMPORT_REJECTED",
+        resourceType:"IMPORT_BATCH",resourceId:parent.id,reason:"Council administrator rejected the workbook import. Source evidence is retained and no school submission was changed.",
+        afterRef:{assessmentId,parentBatchId:parent.id,childBatchIds:parent.childBatches.map(child=>child.id)}}});
+      return "success";
+    },{isolationLevel:"Serializable"});
+    revalidatePath("/workspace/councils/"+councilId+"/assessments/"+assessmentId);
+    redirect("/workspace/councils/"+councilId+"/assessments/"+assessmentId+(outcome==="success"?"?importRejected=1":"?error="+outcome));
+  } catch(error) {
+    if(error&&typeof error==="object"&&"digest" in error) throw error;
+    console.error("Council workbook rejection failed",{code:error&&typeof error==="object"?(error as {code?:string}).code:"UNKNOWN"});
+    redirect("/workspace/councils/"+councilId+"/assessments/"+assessmentId+"?error=reject_failed");
+  } finally {await prisma.$disconnect().catch(()=>undefined);}
+}
+
+export async function commitCouncilWorkbookImport(formData: FormData): Promise<void> {
+  const councilId=String(formData.get("councilId")??"");
+  const assessmentId=String(formData.get("assessmentId")??"");
+  const batchId=String(formData.get("batchId")??"");
+  const authUserId=await authenticatedUserId();
+  if(!authUserId) redirect("/login");
+  const prisma=createApplicationPrisma();
+  try {
+    const outcome=await prisma.$transaction(async(tx)=>{
+      const access=await getCouncilImportAccess(tx,authUserId,councilId,assessmentId);
+      if(!access) return "forbidden";
+      const parent=await tx.importBatch.findFirst({
+        where:{id:batchId,assessmentId,batchKind:"COUNCIL_WORKBOOK",status:"READY_TO_COMMIT",assessment:{councilId}},
+        include:{commit:true,childBatches:{include:{commit:true,stagedCandidates:{where:{identityStatus:"MATCHED"},include:{row:true,results:{include:{learningArea:{select:{id:true,required:true,status:true,maxMark:true}}}}}}}}}
+      });
+      if(!parent||parent.commit||!parent.childBatches.length) return "batch_not_ready";
+      const openIssues=await tx.validationIssue.count({where:{batch:{parentBatchId:parent.id},status:"OPEN",severity:"ERROR"}});
+      if(openIssues) return "validation_issues";
+
+      const prepared:Array<{participationId:string;submissionId:string;revisionId:string;candidateCount:number;batchId:string}>=[];
+      const globallyMatched=new Set<string>();
+      for(const child of parent.childBatches) {
+        if(child.status!=="READY_TO_COMMIT"||child.commit||!child.assessmentSchoolId) return "child_batch_not_ready";
+        const selected=await tx.assessmentCandidate.findMany({
+          where:{assessmentSchoolId:child.assessmentSchoolId},
+          include:{grade:{select:{gradeCode:true,areas:{where:{status:"ACTIVE"},select:{id:true,required:true}}}}}
+        });
+        if(!selected.length) return "no_candidates";
+        const stagedByKey=new Map<string,typeof child.stagedCandidates[number]>();
+        for(const staged of child.stagedCandidates) {
+          const context=staged.row.parsedContext as {gradeId?:string}|null;
+          if(!context?.gradeId||!staged.matchedLearnerId) continue;
+          const key=staged.matchedLearnerId+":"+context.gradeId;
+          if(stagedByKey.has(key)) return "duplicate_candidate";
+          if(globallyMatched.has(staged.matchedLearnerId)) return "cross_school_duplicate_candidate";
+          globallyMatched.add(staged.matchedLearnerId);
+          stagedByKey.set(key,staged);
+        }
+        if(stagedByKey.size!==selected.length) return "candidate_coverage";
+        for(const candidate of selected) {
+          const staged=stagedByKey.get(candidate.learnerId+":"+candidate.assessmentGradeId);
+          if(!staged) return "candidate_coverage";
+          const resultByArea=new Map(staged.results.map(item=>[item.assessmentLearningAreaId,item]));
+          for(const area of candidate.grade.areas.filter(item=>item.required)) {
+            const result=resultByArea.get(area.id);
+            if(!result||!["RECORDED","EXEMPT","NOT_ASSESSED"].includes(result.markState)) return "required_results_incomplete";
+          }
+        }
+
+        const submission=await tx.assessmentSubmission.findUnique({
+          where:{assessmentSchoolId:child.assessmentSchoolId},
+          include:{currentRevision:{select:{id:true,status:true,_count:{select:{candidateResults:true}}}}}
+        });
+        let submissionId=submission?.id;
+        let revisionId=submission?.currentRevision?.id;
+        if(submission) {
+          if(submission.status!=="DRAFT"||submission.currentRevision?.status!=="DRAFT"||
+            (submission.currentRevision?._count.candidateResults??0)>0) return "submission_locked";
+        } else {
+          const created=await tx.assessmentSubmission.create({data:{assessmentSchoolId:child.assessmentSchoolId,status:"DRAFT"},select:{id:true}});
+          const revision=await tx.submissionRevision.create({data:{assessmentSubmissionId:created.id,revisionNumber:1,status:"DRAFT",createdBy:access.actorId},select:{id:true}});
+          await tx.assessmentSubmission.update({where:{id:created.id},data:{currentRevisionId:revision.id}});
+          submissionId=created.id;revisionId=revision.id;
+        }
+        if(!submissionId||!revisionId) return "submission_unavailable";
+        for(const candidate of selected) {
+          const staged=stagedByKey.get(candidate.learnerId+":"+candidate.assessmentGradeId)!;
+          const resultsByArea=new Map(staged.results.map(item=>[item.assessmentLearningAreaId,item]));
+          const requiredStates=candidate.grade.areas.filter(area=>area.required).map(area=>resultsByArea.get(area.id)?.markState??"MISSING");
+          await tx.candidateResult.create({
+            data:{
+              submissionRevisionId:revisionId,assessmentCandidateId:candidate.id,assessmentGradeId:candidate.assessmentGradeId,
+              completenessState:getCandidateCompleteness(requiredStates as Array<"RECORDED"|"MISSING"|"EXEMPT"|"NOT_ASSESSED"|"INVALID">),
+              learningAreaResults:{create:candidate.grade.areas.map(area=>{
+                const stagedResult=resultsByArea.get(area.id);
+                return {assessmentGradeId:candidate.assessmentGradeId,assessmentLearningAreaId:area.id,
+                  markState:stagedResult?.markState??"MISSING",numericMark:stagedResult?.numericMark??null,
+                  sourceCellValueId:stagedResult?.sourceCellValueId??null};
+              })}
+            }
+          });
+        }
+        const commit=await tx.importCommit.create({data:{importBatchId:child.id,submissionRevisionId:revisionId,committedBy:access.actorId},select:{id:true}});
+        await tx.importBatch.update({where:{id:child.id},data:{status:"COMMITTED",completedAt:new Date()}});
+        prepared.push({participationId:child.assessmentSchoolId,submissionId,revisionId,candidateCount:selected.length,batchId:child.id});
+      }
+      await tx.importBatch.update({where:{id:parent.id},data:{status:"COMMITTED",completedAt:new Date()}});
+      await tx.auditEvent.create({
+        data:{actorUserId:access.actorId,scopeType:"COUNCIL",scopeId:councilId,action:"COUNCIL_ASSESSMENT_WORKBOOK_COMMITTED",
+          resourceType:"IMPORT_BATCH",resourceId:parent.id,
+          reason:"Validated council workbook rows were atomically committed as school-scoped DRAFT submission revisions. No school submission was submitted or accepted.",
+          afterRef:{assessmentId,parentBatchId:parent.id,schoolCommits:prepared}}
+      });
+      return "success";
+    },{isolationLevel:"Serializable",timeout:60_000});
+    revalidatePath("/workspace/councils/"+councilId+"/assessments/"+assessmentId);
+    revalidatePath("/workspace/councils/"+councilId+"/assessments/"+assessmentId+"/imports/"+batchId);
+    redirect("/workspace/councils/"+councilId+"/assessments/"+assessmentId+"/imports/"+batchId+(outcome==="success"?"?committed=1":"?error="+outcome));
+  } catch(error) {
+    if(error&&typeof error==="object"&&"digest" in error) throw error;
+    console.error("Council workbook commit failed",{code:error&&typeof error==="object"?(error as {code?:string}).code:"UNKNOWN"});
+    redirect("/workspace/councils/"+councilId+"/assessments/"+assessmentId+"/imports/"+batchId+"?error=commit_failed");
+  } finally {await prisma.$disconnect().catch(()=>undefined);}
 }
 
 export async function completeCouncilWorkbookUpload(input: {
