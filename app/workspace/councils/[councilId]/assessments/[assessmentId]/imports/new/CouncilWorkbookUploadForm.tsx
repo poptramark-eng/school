@@ -1,0 +1,55 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { createCouncilWorkbookUpload, completeCouncilWorkbookUpload } from "@/app/actions/council-imports";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+
+const MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+const MAX_BYTES = 8 * 1024 * 1024;
+
+export function CouncilWorkbookUploadForm({ councilId, assessmentId }:{ councilId:string; assessmentId:string }) {
+  const [file,setFile]=useState<File|null>(null);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const router=useRouter();
+
+  async function submit(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    if(!file){setError("Choose an Excel workbook first.");return;}
+    if(!file.name.toLowerCase().endsWith(".xlsx") || file.size<22 || file.size>MAX_BYTES){
+      setError("Choose a valid .xlsx workbook no larger than 8 MiB.");return;
+    }
+    setBusy(true);
+    try {
+      const prepared=await createCouncilWorkbookUpload({
+        councilId,assessmentId,originalName:file.name,byteSize:file.size,mimeType:file.type
+      });
+      if(!prepared.ok){setError(prepared.error.replaceAll("_"," "));return;}
+      const supabase=createSupabaseBrowserClient();
+      const uploaded=await supabase.storage.from("school-assessment-imports")
+        .uploadToSignedUrl(prepared.path,prepared.token,file,{contentType:MIME,upsert:false});
+      if(uploaded.error){setError("The workbook could not be uploaded. Try again.");return;}
+      const completed=await completeCouncilWorkbookUpload({
+        councilId,assessmentId,storageKey:prepared.path,originalName:file.name,byteSize:file.size
+      });
+      if(!completed.ok){setError(completed.error.replaceAll("_"," "));return;}
+      router.push("/workspace/councils/"+councilId+"/assessments/"+assessmentId+"/imports/"+completed.batchId);
+      router.refresh();
+    } catch {
+      setError("The upload could not be completed. No import was confirmed.");
+    } finally {setBusy(false);}
+  }
+
+  return (
+    <form className="admin-form" onSubmit={submit}>
+      <label htmlFor="council-workbook">Consolidated council workbook (.xlsx)</label>
+      <input id="council-workbook" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        onChange={(event)=>setFile(event.target.files?.[0]??null)} disabled={busy}/>
+      <p className="field-hint">Maximum file size: 8 MiB. The original workbook is stored privately and its SHA-256 checksum is recorded. No results are imported or published at upload.</p>
+      {error?<p className="form-alert" role="alert">{error}</p>:null}
+      <button className="primary-button" type="submit" disabled={busy||!file}>{busy?"Uploading workbook…":"Upload workbook"}</button>
+    </form>
+  );
+}
