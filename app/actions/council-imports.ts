@@ -620,6 +620,12 @@ export async function commitCouncilWorkbookImport(formData: FormData): Promise<v
       const globallyMatched=new Map<string,string>();
       for(const child of parent.childBatches) {
         if(child.status!=="READY_TO_COMMIT"||child.commit||!child.assessmentSchoolId) return "child_batch_not_ready";
+        const participation=await tx.assessmentSchool.findFirst({
+          where:{id:child.assessmentSchoolId,assessmentId,councilId,status:{in:["ACCEPTED","ACTIVE"]},
+            councilSchool:{status:"ACTIVE",school:{status:"ACTIVE"}}},
+          select:{id:true}
+        });
+        if(!participation) return "school_unavailable";
         const selected=await tx.assessmentCandidate.findMany({
           where:{assessmentSchoolId:child.assessmentSchoolId},
           include:{grade:{select:{gradeCode:true,areas:{where:{status:"ACTIVE"},select:{id:true,required:true}}}}}
