@@ -243,13 +243,17 @@ try {
   await councilPage.getByRole("cell", { name: schoolName }).waitFor();
   await councilPage.getByRole("button", { name: "Validate and mark as configured" }).click();
   await councilPage.getByRole("button", { name: "Open assessment" }).waitFor();
-  await councilPage.getByRole("button", { name: "Open assessment" }).click();
-  await councilPage.getByText("open", { exact: true }).waitFor();
 
+  // Required schools must explicitly accept the invitation before the council can open intake.
   await schoolPage.goto(`${baseUrl}/workspace/schools/${schoolId}`);
   const invitationRow = schoolPage.getByRole("row").filter({ hasText: assessmentTitle });
   await invitationRow.getByRole("button", { name: "Accept" }).click();
   await schoolPage.getByText("The school accepted the assessment invitation.", { exact: false }).waitFor();
+
+  await councilPage.getByRole("button", { name: "Open assessment" }).click();
+  await councilPage.getByText("open", { exact: true }).waitFor();
+
+  await schoolPage.goto(`${baseUrl}/workspace/schools/${schoolId}`);
   await schoolPage.getByRole("link", { name: "Manage learners and results" }).click();
   await schoolPage.getByRole("heading", { name: assessmentTitle }).waitFor();
   const candidateRow = schoolPage.getByRole("row").filter({ hasText: learnerName });
