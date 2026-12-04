@@ -23,8 +23,8 @@ INSERT INTO assessment_school (id,assessment_id,council_id,council_school_id,sta
  ('60000000-0000-0000-0000-000000000003','40000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000003','ACTIVE');
 INSERT INTO assessment_school (id,assessment_id,council_id,council_school_id,status) VALUES
  ('60000000-0000-0000-0000-000000000002','40000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002','30000000-0000-0000-0000-000000000002','ACTIVE');
-INSERT INTO app_user (id,auth_user_id,display_name) VALUES
- ('11000000-0000-0000-0000-000000000001','12000000-0000-0000-0000-000000000001','Import Test User');
+INSERT INTO app_user (id,auth_user_id,display_name,updated_at) VALUES
+ ('11000000-0000-0000-0000-000000000001','12000000-0000-0000-0000-000000000001','Import Test User',now());
 INSERT INTO source_file (id,storage_key,original_name,mime_type,byte_size,sha256,uploaded_by) VALUES
  ('13000000-0000-0000-0000-000000000001','test/council.xlsx','council.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',1024,repeat('a',64),'11000000-0000-0000-0000-000000000001');
 INSERT INTO import_batch (id,source_file_id,assessment_id,assessment_school_id,batch_kind,idempotency_key,initiated_by,status) VALUES
