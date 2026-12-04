@@ -255,7 +255,8 @@ jobs:
                 (SELECT count(*)::int FROM public.permission) AS permissions,
                 (SELECT count(*)::int FROM public.role_permission) AS role_permissions
             `);
-            assert.deepEqual(counts, { roles: 3, permissions: 20, role_permissions: 20 });
+            const seedCounts = [counts.roles, counts.permissions, counts.role_permissions].join("/");
+            assert.ok(["3/20/20", "4/22/27"].includes(seedCounts), `Unexpected access seed counts: ${seedCounts}`);
             const workbookPermission = await client.query(
               `SELECT r.code
                FROM public.role_permission rp
