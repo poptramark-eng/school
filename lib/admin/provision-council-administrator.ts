@@ -21,21 +21,21 @@ export async function provisionCouncilAdministratorForActor(
 ): Promise<CouncilAdminProvisionOutcome> {
   return prisma.$transaction(async (tx) => {
     const actor = await findAccessProfile(tx, actorAuthUserId);
-    if (!actor || actor.status !== "ACTIVE") return "forbidden";
+    if (!actor || actor.status !== "ACTIVE") return "forbidden" as const;
     const actorContext = resolveAccessContext(toAccessUser(actor), { type: "PLATFORM" });
-    if (!actorContext || !hasPermission(actorContext, "platform.users.provision")) return "forbidden";
+    if (!actorContext || !hasPermission(actorContext, "platform.users.provision")) return "forbidden" as const;
 
     const council = await tx.council.findUnique({
       where: { id: parsed.councilId },
       select: { id: true, status: true }
     });
-    if (!council || council.status !== "ACTIVE") return "council_unavailable";
+    if (!council || council.status !== "ACTIVE") return "council_unavailable" as const;
 
     const role = await tx.role.findUnique({ where: { code: "COUNCIL_ADMIN" }, select: { id: true } });
-    if (!role) return "configuration_missing";
+    if (!role) return "configuration_missing" as const;
 
     const existingProfile = await tx.appUser.findUnique({ where: { authUserId: parsed.authUserId } });
-    if (existingProfile && existingProfile.status !== "ACTIVE") return "profile_inactive";
+    if (existingProfile && existingProfile.status !== "ACTIVE") return "profile_inactive" as const;
     const profile = existingProfile ?? await tx.appUser.create({
       data: {
         authUserId: parsed.authUserId,
@@ -49,7 +49,7 @@ export async function provisionCouncilAdministratorForActor(
       where: { appUserId: profile.id, scope: "COUNCIL", councilId: parsed.councilId, schoolId: null },
       select: { id: true, status: true, startsAt: true, endsAt: true }
     });
-    if (memberships.length > 1) return "ambiguous_membership";
+    if (memberships.length > 1) return "ambiguous_membership" as const;
 
     let membership = memberships[0];
     let membershipCreated = false;
@@ -59,7 +59,7 @@ export async function provisionCouncilAdministratorForActor(
         membership.status !== "ACTIVE" ||
         (membership.startsAt && membership.startsAt > now) ||
         (membership.endsAt && membership.endsAt <= now)
-      ) return "membership_not_active";
+      ) return "membership_not_active" as const;
     } else {
       membership = await tx.membership.create({
         data: { appUserId: profile.id, scope: "COUNCIL", councilId: parsed.councilId, status: "ACTIVE" },
@@ -72,7 +72,7 @@ export async function provisionCouncilAdministratorForActor(
       where: { membershipId_roleId: { membershipId: membership.id, roleId: role.id } },
       select: { membershipId: true }
     });
-    if (existingRole) return "already_provisioned";
+    if (existingRole) return "already_provisioned" as const;
 
     await tx.membershipRole.create({ data: { membershipId: membership.id, roleId: role.id } });
 
@@ -108,6 +108,6 @@ export async function provisionCouncilAdministratorForActor(
         }
       }
     });
-    return "success";
+    return "success" as const;
   }, { isolationLevel: "Serializable" });
 }
