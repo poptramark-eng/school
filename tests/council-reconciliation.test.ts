@@ -4,7 +4,8 @@ import {
   candidateGradeScopeKey,
   candidateScopeKey,
   classifyDuplicateSourceRow,
-  findCrossSchoolIdentityConflictRows
+  findCrossSchoolIdentityConflictRows,
+  findDuplicateSourceRowConflicts
 } from "../lib/imports/council-reconciliation.ts";
 
 test("candidate matching keys are scoped by school participation and grade", () => {
@@ -36,4 +37,26 @@ test("repeated learner rows inside one school do not become cross-school conflic
     { learnerId: "learner-1", participationId: "school-a", rowReference: "1:7" }
   ]);
   assert.equal(conflicts.size, 0);
+});
+
+test("all source rows in an identical duplicate group require explicit review", () => {
+  const conflicts = findDuplicateSourceRowConflicts([
+    { candidateKey: "school-a:grade-1:L001", markSignature: "RECORDED:72", rowReference: "0:4" },
+    { candidateKey: "school-a:grade-1:L001", markSignature: "RECORDED:72", rowReference: "1:4" }
+  ]);
+  assert.equal(conflicts.size, 2);
+  assert.equal(conflicts.get("0:4"), "DUPLICATE_SOURCE_ROW");
+  assert.equal(conflicts.get("1:4"), "DUPLICATE_SOURCE_ROW");
+});
+
+test("all source rows in a conflicting-mark group require explicit review", () => {
+  const conflicts = findDuplicateSourceRowConflicts([
+    { candidateKey: "school-a:grade-1:L001", markSignature: "RECORDED:72", rowReference: "0:4" },
+    { candidateKey: "school-a:grade-1:L001", markSignature: "RECORDED:68", rowReference: "1:4" },
+    { candidateKey: "school-a:grade-1:L001", markSignature: "RECORDED:68", rowReference: "2:4" }
+  ]);
+  assert.equal(conflicts.size, 3);
+  assert.equal(conflicts.get("0:4"), "CONFLICTING_DUPLICATE_ROW");
+  assert.equal(conflicts.get("1:4"), "CONFLICTING_DUPLICATE_ROW");
+  assert.equal(conflicts.get("2:4"), "CONFLICTING_DUPLICATE_ROW");
 });
