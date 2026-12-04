@@ -350,7 +350,9 @@ export async function stageCouncilWorkbookImport(formData: FormData): Promise<vo
       }
 
       const conflictReferences = findCrossSchoolIdentityConflictRows(preparedRows.map((row) => ({
-        learnerId: row.matchedLearnerId, participationId: row.participationId,
+        learnerId: row.matchedLearnerId,
+        identityKey: normalizeLearnerIdentifier((row.identityFields as { learnerIdentifier?: string }).learnerIdentifier ?? ""),
+        participationId: row.participationId,
         rowReference: (row.parsedContext as { rowReference?: string }).rowReference ?? ""
       })));
       for (const row of preparedRows) {
@@ -539,12 +541,19 @@ export async function resolveCouncilWorkbookRow(formData: FormData): Promise<voi
         if(!UUID.test(candidateId)) return "candidate_unavailable";
         const candidate=await tx.assessmentCandidate.findFirst({
           where:{id:candidateId,assessmentSchoolId:child.assessmentSchoolId,grade:{gradeCode:staged.gradeCode}},
-          select:{learnerId:true}
+          select:{learnerId:true,learner:{select:{normalizedIdentifier:true}}}
         });
         if(!candidate) return "candidate_unavailable";
-        const crossSchool=await tx.stagedCandidate.findFirst({
-          where:{matchedLearnerId:candidate.learnerId,identityStatus:"MATCHED",id:{not:staged.id},batch:{parentBatchId:parent.id}},
-          select:{id:true}
+        const otherMatchedRows=await tx.stagedCandidate.findMany({
+          where:{identityStatus:"MATCHED",id:{not:staged.id},batch:{parentBatchId:parent.id}},
+          select:{matchedLearnerId:true,row:{select:{identityFields:true}},batch:{select:{assessmentSchoolId:true}}}
+        });
+        const candidateIdentifier=normalizeLearnerIdentifier(candidate.learner.normalizedIdentifier);
+        const crossSchool=otherMatchedRows.some((other)=>{
+          const identity=other.row.identityFields as {learnerIdentifier?:string};
+          const otherIdentifier=normalizeLearnerIdentifier(identity.learnerIdentifier??"");
+          return other.batch.assessmentSchoolId!==child.assessmentSchoolId &&
+            ((candidateIdentifier && otherIdentifier===candidateIdentifier) || other.matchedLearnerId===candidate.learnerId);
         });
         if(crossSchool) return "candidate_already_matched";
         await tx.stagedCandidate.update({where:{id:staged.id},data:{matchedLearnerId:candidate.learnerId,identityStatus:"MATCHED"}});
