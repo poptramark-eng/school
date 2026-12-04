@@ -83,16 +83,16 @@ jobs:
         run: |
           psql -v ON_ERROR_STOP=1 -d school_test -c "SELECT version();"
           psql -v ON_ERROR_STOP=1 -d school_test -Atc "SHOW server_version_num" | awk '$1 >= 180000 && $1 < 190000 { ok=1 } END { exit !ok }'
-      - name: Generate initial migration from Prisma schema
-        run: |
-          mkdir -p prisma/migrations/0001_initial
-          npx prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script > prisma/migrations/0001_initial/migration.sql
-          test -s prisma/migrations/0001_initial/migration.sql
-          git diff --exit-code -- prisma/migrations/0001_initial/migration.sql
-      - name: Deploy committed migration history with Prisma Migrate
+      - name: Apply committed migrations and verify schema drift
         run: |
           npx prisma migrate deploy
           npx prisma migrate status
+          npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema prisma/schema.prisma --script > /tmp/schema-drift.sql
+          if [ -s /tmp/schema-drift.sql ]; then
+            cat /tmp/schema-drift.sql
+            echo "Database schema differs from the committed Prisma schema."
+            exit 1
+          fi
       - name: Test tenant, grade, mark, revision and publication invariants
         run: psql -v ON_ERROR_STOP=1 -d school_test -f prisma/tests/physical_constraints.integration.sql
       - name: Test concurrent geography and enrolment conflicts
