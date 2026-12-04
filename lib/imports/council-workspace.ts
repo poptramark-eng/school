@@ -12,7 +12,7 @@ export type CouncilWorkbookMappingWorkspace =
   | { kind: "unauthenticated" | "profile_missing" | "forbidden" | "not_found" | "unavailable" }
   | {
       kind: "ready";
-      batch: { id: string; status: string; originalName: string; byteSize: string; createdAt: Date };
+      batch: { id: string; status: string; originalName: string; byteSize: string; createdAt: Date; children: Array<{ id: string; status: string; schoolName: string; stagedCount: number; issues: Array<{ id: string; code: string; severity: string; message: string; rowReference: string | null; status: string }>; stagedCandidates: Array<{ id: string; identityStatus: string; gradeCode: string; learnerIdentifier: string; learnerName: string; rowReference: string }> }> };
       assessment: { id: string; title: string; periodLabel: string };
       sheets: PreviewSheet[];
       schools: Array<{ participationId: string; schoolId: string; name: string; officialCode: string | null; grades: Array<{ id: string; code: string; label: string; areas: Array<{ id: string; code: string; name: string; maxMark: string; required: boolean }> }> }>;
@@ -38,7 +38,7 @@ export async function getCouncilWorkbookMappingWorkspace(
 
     const batch = await prisma.importBatch.findFirst({
       where: { id: batchId, assessmentId, batchKind: "COUNCIL_WORKBOOK", assessment: { councilId } },
-      include: { sourceFile: true, sheets: { orderBy: { sheetIndex: "asc" } }, assessment: { select: { id: true, title: true, periodLabel: true } } }
+      include: { sourceFile: true, sheets: { orderBy: { sheetIndex: "asc" } }, assessment: { select: { id: true, title: true, periodLabel: true } }, childBatches: { include: { participation: { select: { councilSchool: { select: { school: { select: { name: true } } } } } }, issues: { orderBy: [{ severity: "desc" }], select: { id: true, code: true, severity: true, message: true, importRowReference: true, status: true } }, stagedCandidates: { orderBy: [{ gradeCode: "asc" }, { row: { rowNumber: "asc" } }], include: { row: { include: { sheet: true } } } }, _count: { select: { stagedCandidates: true } } } } }
     });
     if (!batch) return { kind: "not_found" };
 
@@ -85,7 +85,7 @@ export async function getCouncilWorkbookMappingWorkspace(
 
     return {
       kind: "ready",
-      batch: { id: batch.id, status: batch.status, originalName: batch.sourceFile.originalName, byteSize: batch.sourceFile.byteSize.toString(), createdAt: batch.createdAt },
+      batch: { id: batch.id, status: batch.status, originalName: batch.sourceFile.originalName, byteSize: batch.sourceFile.byteSize.toString(), createdAt: batch.createdAt, children: batch.childBatches.map((child) => ({ id: child.id, status: child.status, schoolName: child.participation?.councilSchool.school.name ?? "Unknown school", stagedCount: child._count.stagedCandidates, issues: child.issues.map((issue) => ({ id: issue.id, code: issue.code, severity: issue.severity, message: issue.message, rowReference: issue.importRowReference, status: issue.status })), stagedCandidates: child.stagedCandidates.map((staged) => { const identity = staged.row.identityFields as { learnerIdentifier?: string; learnerName?: string } | null; return { id: staged.id, identityStatus: staged.identityStatus, gradeCode: staged.gradeCode, learnerIdentifier: identity?.learnerIdentifier ?? "", learnerName: identity?.learnerName ?? "", rowReference: staged.row.sheet.sheetIndex + ":" + staged.row.rowNumber }; }) })) },
       assessment: batch.assessment,
       sheets,
       schools: participations.map((item) => ({
