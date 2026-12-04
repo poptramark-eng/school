@@ -19,7 +19,7 @@
 - [x] Add council-scoped private XLSX upload using uploader/council/assessment storage path.
 - [x] Create parent batch and preserve source file hash and worksheet metadata.
 - [x] Add table-first upload and worksheet classification UI to the council assessment workspace.
-- [x] Require explicit mapping of each selected worksheet to a registered participating school, configured grade, header/data row, stable candidate identifier and learning-area columns.
+- [x] Require explicit classification of every visible worksheet as included or ignored; map each included worksheet to a registered participating school, configured grade, header/data row, stable candidate identifier and learning-area columns.
 - [x] Snapshot mapping on the parent batch; never mutate it after staging.
 - [x] Keep ignored tabs visible in the source manifest.
 
@@ -44,15 +44,15 @@
 
 ## Phase 5 — Verification
 
-The final GitHub Actions run `47285201393` passed both jobs. The application job passed dependency install, Prisma Client generation, security audit, lint, Cloudflare binding generation, typecheck, tests and production build. The PostgreSQL job applied all five migrations, verified schema drift with the documented exception for the pre-existing partial index `publication_snapshot_once_uq`, passed tenant/grade/mark/revision/publication and concurrent geography/enrolment integrity tests, migration replay, and backup/restore recovery. The added council import lineage SQL tests and council reconciliation/access unit tests passed.
+The latest GitHub Actions run `47286755491` passed both jobs on commit `b6ec696d2cd2e5f9d77b9f4e4f2cc21fdb720093`. The application job passed dependency install, Prisma Client generation, security audit, lint, Cloudflare binding generation, typecheck, unit tests and production build. The PostgreSQL job applied all five migrations, verified schema drift with the documented exception for the pre-existing partial index `publication_snapshot_once_uq`, passed tenant/grade/mark/revision/publication and concurrent geography/enrolment integrity tests, council import lineage/participation SQL tests, migration replay, and backup/restore recovery. The run is the latest verification of the current feature branch.
 
-- [x] Unit tests for candidate scope keys, exact/conflicting duplicate classification and cross-school identity conflicts.
-- [ ] Add focused tests for worksheet mapping validation, source-cell provenance and parser/staging bounds.
-- [x] SQL integration tests for parent/child lineage, assessment/source-file consistency and scope constraints; dedicated permission unit test.
-- [ ] Add council action integration tests for cross-tenant isolation, atomic rollback and idempotent commit retry.
+- [x] Unit tests for candidate scope keys, exact/conflicting duplicate groups, cross-school identity conflicts and complete worksheet classification.
+- [ ] Add focused tests for invalid mapping payloads, source-cell provenance and parser/staging bounds.
+- [x] SQL integration tests for parent/child lineage, assessment/source-file consistency, parent/child scope and same-assessment school participation; dedicated permission/scope unit tests.
+- [ ] Add council action integration tests for assessment ownership, cross-tenant isolation, atomic rollback and idempotent commit retry.
 - [x] Regression tests for the existing school workbook import flow.
-- [x] Lint, typecheck, unit tests, production build, PostgreSQL migration/integrity, clean replay and backup/restore CI passed on `6c303b420975f95a57470e06929c4338c3837393` (GitHub Actions run `47285201393`).
-- [x] Review implementation diff and verify all CI jobs pass. PR remains draft and unmerged pending release/operational review.
+- [x] Lint, typecheck, unit tests, production build, PostgreSQL migration/integrity, clean replay and backup/restore CI passed on `b6ec696d2cd2e5f9d77b9f4e4f2cc21fdb720093` (GitHub Actions run `47286755491`).
+- [ ] Review the complete implementation diff and remaining integration-test gaps before merge. PR remains draft and unmerged pending review and operational gates.
 
 ## Operational gates (separate from code delivery)
 
