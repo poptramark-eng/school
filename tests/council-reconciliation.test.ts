@@ -60,3 +60,14 @@ test("all source rows in a conflicting-mark group require explicit review", () =
   assert.equal(conflicts.get("1:4"), "CONFLICTING_DUPLICATE_ROW");
   assert.equal(conflicts.get("2:4"), "CONFLICTING_DUPLICATE_ROW");
 });
+
+test("one conflicting mark makes every row in the duplicate group conflicting", () => {
+  const conflicts = findDuplicateSourceRowConflicts([
+    { candidateKey: "school-a:grade-1:L002", markSignature: "RECORDED:72", rowReference: "0:8" },
+    { candidateKey: "school-a:grade-1:L002", markSignature: "RECORDED:68", rowReference: "1:8" },
+    { candidateKey: "school-a:grade-1:L002", markSignature: "RECORDED:72", rowReference: "2:8" }
+  ]);
+  assert.equal(conflicts.get("0:8"), "CONFLICTING_DUPLICATE_ROW");
+  assert.equal(conflicts.get("1:8"), "CONFLICTING_DUPLICATE_ROW");
+  assert.equal(conflicts.get("2:8"), "CONFLICTING_DUPLICATE_ROW");
+});
