@@ -42,7 +42,7 @@ export default async function LoginPage({
           <button className="primary-button" type="submit">Sign in</button>
         </form>
 
-        <p className="auth-footnote">Access is provisioned by an authorised platform or council administrator. Public self-registration is not available.</p>
+        <p className="auth-footnote">School administrator? <Link href="/register-school">Register your school</Link>. Existing accounts are provisioned by the platform team or council administrator.</p>
       </section>
       <footer className="page-footer"><span>Softflix Assessment Platform</span><span>Authorised users only</span></footer>
     </main>
