@@ -3,7 +3,7 @@
 **Design:** `docs/superpowers/specs/2026-12-04-consolidated-council-workbook-intake-design.md`  
 **Base:** `4c52c381ffe18332fa4c6b2bbe7f94540fe68e3b`  
 **Branch:** `feat/council-workbook-intake`  
-**Status:** Implementation complete and CI-verified on the feature branch. PR #9 remains draft; remaining server-action integration coverage, code review, production migration, seed execution, deployment and merge remain separately gated.
+**Status:** Core implementation and the previous hardening set are CI-verified. The latest server-authorized cross-admin storage-read change is awaiting CI; PR #9 remains draft. Server-action integration coverage, code review, production migration, seed execution, deployment and merge remain separately gated.
 
 ## Phase 1 — Data model and permission
 
@@ -44,7 +44,9 @@
 
 ## Phase 5 — Verification
 
-The latest GitHub Actions run `47288233225` passed both jobs on commit `ec68f1418059129dc0ee52f854526b0f572f096e`. The application job passed dependency install, Prisma Client generation, security audit, lint, Cloudflare binding generation, typecheck, unit tests and production build. The PostgreSQL job applied all five migrations, verified schema drift with the documented exception for the pre-existing partial index `publication_snapshot_once_uq`, passed tenant/grade/mark/revision/publication and concurrent geography/enrolment integrity tests, council import lineage/participation and atomic-rollback SQL tests, migration replay, and backup/restore recovery. This run verifies the latest feature branch code.
+The last fully green GitHub Actions run `47288233225` passed both jobs on commit `ec68f1418059129dc0ee52f854526b0f572f096e`. It passed dependency install, Prisma Client generation, security audit, lint, Cloudflare binding generation, typecheck, unit tests, production build, PostgreSQL migrations, schema drift, tenant/grade/mark/revision/publication integrity, council import lineage/participation and atomic-rollback SQL tests, migration replay, and backup/restore.
+
+A later change adds a server-only Supabase secret-key client for workbook downloads during mapping and staging after Aiven verifies the current council member's permission. This allows another authorized council administrator to review a colleague's uploader-owned object without broadening Storage RLS. The latest CI run `47288618267` is pending on commit `ef9a8635e310ed80cfdb1783456bafcdd65fd7ad`; do not treat this storage-access change as verified until that run succeeds.
 
 - [x] Unit tests for candidate scope keys, exact/conflicting duplicate groups, cross-school identity conflicts and complete worksheet classification.
 - [x] Parser boundary tests for worksheet count, per-sheet row count and total workbook cell count.
@@ -55,7 +57,7 @@ The latest GitHub Actions run `47288233225` passed both jobs on commit `ec68f141
 - [x] Lint, typecheck, unit tests, production build, PostgreSQL migration/integrity, clean replay and backup/restore CI passed on `ec68f1418059129dc0ee52f854526b0f572f096e` (GitHub Actions run `47288233225`).
 - [ ] Review the complete implementation diff and remaining integration-test gaps before merge. PR remains draft and unmerged pending review and operational gates.
 
-### Additional hardening verified in the latest run
+### Additional hardening verified in the last fully green run
 
 - Every row in an identical or conflicting duplicate group is blocked until an explicit match/ignore decision is made.
 - Manual match/ignore and whole-import rejection require a reason; decisions are written to validation history/audit events.
@@ -63,8 +65,11 @@ The latest GitHub Actions run `47288233225` passed both jobs on commit `ec68f141
 - Optional unmapped learning areas are omitted from source staging and become MISSING results in the final school draft; required areas still block readiness when unmapped.
 - The lineage trigger checks school participation against the batch assessment on insert and when assessment-school scope is updated.
 - Failed upload finalization paths attempt private-object cleanup.
+- A server-only Supabase admin client is used only after Aiven authorization for cross-admin workbook downloads during mapping and staging; `SUPABASE_SECRET_KEY` remains a required, unconfigured deployment secret.
 
 ## Operational gates (separate from code delivery)
+
+- [ ] Configure `SUPABASE_SECRET_KEY` in the server/Cloudflare secret manager before enabling cross-admin workbook review; never expose it through a `NEXT_PUBLIC_` variable.
 
 - [ ] Review migration and permission seed changes before applying to Aiven.
 - [ ] Run the access seed only after separately approved operational readiness.
