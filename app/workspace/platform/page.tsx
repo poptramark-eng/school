@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
-import { provisionCouncilAdministrator, provisionSchoolAdministrator } from "@/app/actions/platform";\nimport { affiliateSchoolToCouncil, approveSchoolRegistration, createCouncil } from "@/app/actions/platform-organisations";
+import { provisionCouncilAdministrator, provisionSchoolAdministrator } from "@/app/actions/platform";
+import { affiliateSchoolToCouncil, approveSchoolRegistration, createCouncil } from "@/app/actions/platform-organisations";
 import { getPlatformWorkspace } from "@/lib/authz/platform";
 
 export const metadata: Metadata = { title: "Platform administration" };
@@ -23,7 +24,18 @@ const errorMessages: Record<string, string> = {
   membership_not_active: "This user already has a non-active membership in the selected council. Reactivation is not part of this workflow.",
   ambiguous_membership: "Multiple memberships exist for this user and council. Resolve the duplicate records before proceeding.",
   already_provisioned: "This user already has the Council Administrator role in that council.",
-  provisioning_failed: "Provisioning failed. No success was recorded; check the application logs and try again.",\n  invalid_council: "Enter a council name containing at least three characters.",\n  council_exists: "A council with that name already exists.",\n  council_create_failed: "The council could not be created.",\n  invalid_school: "The selected school registration is invalid.",\n  school_not_pending: "This school is no longer awaiting approval.",\n  school_registration_incomplete: "The initial School Administrator membership is missing. Contact the platform team.",\n  school_approval_failed: "The school could not be approved.",\n  invalid_affiliation: "Select a valid council and school.",\n  organisation_unavailable: "The selected council or school is not active.",\n  affiliation_exists: "This school is already affiliated with that council.",\n  affiliation_failed: "The school could not be affiliated with the council."
+  provisioning_failed: "Provisioning failed. No success was recorded; check the application logs and try again.",
+  invalid_council: "Enter a council name containing at least three characters.",
+  council_exists: "A council with that name already exists.",
+  council_create_failed: "The council could not be created.",
+  invalid_school: "The selected school registration is invalid.",
+  school_not_pending: "This school is no longer awaiting approval.",
+  school_registration_incomplete: "The initial School Administrator membership is missing. Contact the platform team.",
+  school_approval_failed: "The school could not be approved.",
+  invalid_affiliation: "Select a valid council and school.",
+  organisation_unavailable: "The selected council or school is not active.",
+  affiliation_exists: "This school is already affiliated with that council.",
+  affiliation_failed: "The school could not be affiliated with the council."
 };
 
 export default async function PlatformWorkspacePage({
@@ -52,7 +64,10 @@ export default async function PlatformWorkspacePage({
           <nav className="breadcrumb" aria-label="Breadcrumb"><Link href="/workspace">Your workspaces</Link><span aria-hidden="true">/</span><span>Platform administration</span></nav>
           <section className="page-heading"><p className="eyebrow">PLATFORM ADMINISTRATION</p><h1>Platform administration</h1><p className="intro">Provision application profiles and council administrator memberships. Access to this workspace is restricted to active platform administrators.</p></section>
           {query.provisioned === "1" ? <p className="form-notice" role="status">Council administrator membership provisioned and recorded in the audit log.</p> : null}
-          {query.schoolProvisioned === "1" ? <p className="form-notice" role="status">School administrator membership provisioned and recorded in the audit log.</p> : null}\n          {query.councilCreated === "1" ? <p className="form-notice" role="status">Council created. You can now provision its administrator.</p> : null}\n          {query.schoolApproved === "1" ? <p className="form-notice" role="status">School approved. Its initial administrator can now access the school workspace.</p> : null}\n          {query.affiliationCreated === "1" ? <p className="form-notice" role="status">School affiliated with the council.</p> : null}
+          {query.schoolProvisioned === "1" ? <p className="form-notice" role="status">School administrator membership provisioned and recorded in the audit log.</p> : null}
+          {query.councilCreated === "1" ? <p className="form-notice" role="status">Council created. You can now provision its administrator.</p> : null}
+          {query.schoolApproved === "1" ? <p className="form-notice" role="status">School approved. Its initial administrator can now access the school workspace.</p> : null}
+          {query.affiliationCreated === "1" ? <p className="form-notice" role="status">School affiliated with the council.</p> : null}
           {query.error && errorMessages[query.error] ? <p className="form-alert" role="alert">{errorMessages[query.error]}</p> : null}
 
           <section className="workspace-section" aria-labelledby="council-create-title">
