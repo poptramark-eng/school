@@ -26,7 +26,7 @@ export default function HomePage() {
           <li>After approval, maintain your learner register.</li>
           <li>Accept assessment invitations from affiliated councils.</li>
           <li>Select candidates, enter marks manually or upload an Excel workbook.</li>
-          <li>Review and submit the school's results to the council.</li>
+          <li>Review and submit the school&apos;s results to the council.</li>
         </ol>
       </section>
 
