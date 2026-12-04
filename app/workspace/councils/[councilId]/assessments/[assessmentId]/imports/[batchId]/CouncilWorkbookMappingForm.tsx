@@ -7,7 +7,7 @@ type Area = { id:string; code:string; name:string; maxMark:string; required:bool
 type Grade = { id:string; code:string; label:string; areas:Area[] };
 type School = { participationId:string; schoolId:string; name:string; officialCode:string|null; grades:Grade[] };
 type Sheet = { index:number; name:string; hidden:boolean; rows:Array<{rowNumber:number;cells:Array<{reference:string;value:string;type:string}>}> };
-type Mapping = { enabled:boolean; participationId:string; gradeId:string; headerRow:number; dataStartRow:number; identifierColumn:string; learnerNameColumn:string; gradeCodeColumn:string; areaColumns:Record<string,string> };
+type Mapping = { classification:"UNCLASSIFIED"|"IGNORED"|"INCLUDED"; participationId:string; gradeId:string; headerRow:number; dataStartRow:number; identifierColumn:string; learnerNameColumn:string; gradeCodeColumn:string; areaColumns:Record<string,string> };
 
 function columnNumber(value:string){return [...value].reduce((total,char)=>total*26+char.charCodeAt(0)-64,0);}
 
@@ -18,13 +18,17 @@ export function CouncilWorkbookMappingForm({councilId,assessmentId,batchId,sheet
     const first=sheet.rows[0]?.rowNumber??1;
     
     return [String(sheet.index),{
-      enabled:false,participationId:"",gradeId:"",
+      classification:"UNCLASSIFIED" as const,participationId:"",gradeId:"",
       headerRow:first,dataStartRow:first+1,identifierColumn:"",learnerNameColumn:"",gradeCodeColumn:"",areaColumns:{}
     } satisfies Mapping];
   })),[sheets]);
   const [mappings,setMappings]=useState<Record<string,Mapping>>(initial);
-  const enabled=Object.entries(mappings).filter(([,value])=>value.enabled&&value.participationId&&value.gradeId);
-  const mappingJson=JSON.stringify({sheets:enabled.map(([index,value])=>({
+  const entries=Object.entries(mappings);
+  const included=entries.filter(([,value])=>value.classification==="INCLUDED");
+  const ignoredSheetIndexes=entries.filter(([,value])=>value.classification==="IGNORED").map(([index])=>Number(index));
+  const allClassified=entries.every(([,value])=>value.classification!=="UNCLASSIFIED");
+  const readyToStage=allClassified&&included.length>0&&included.every(([,value])=>value.participationId&&value.gradeId&&value.identifierColumn);
+  const mappingJson=JSON.stringify({ignoredSheetIndexes,sheets:included.map(([index,value])=>({
     sheetIndex:Number(index),participationId:value.participationId,gradeId:value.gradeId,
     headerRow:value.headerRow,dataStartRow:value.dataStartRow,identifierColumn:value.identifierColumn,
     learnerNameColumn:value.learnerNameColumn,gradeCodeColumn:value.gradeCodeColumn,
@@ -51,8 +55,8 @@ export function CouncilWorkbookMappingForm({councilId,assessmentId,batchId,sheet
         const preview=sheet.rows.filter(row=>row.rowNumber===value.headerRow||row.rowNumber>=value.dataStartRow).slice(0,7);
         return (
           <section className="grade-config" key={sheet.index} aria-label={"Mapping for "+sheet.name}>
-            <div className="grade-config-heading"><h3>{sheet.name}</h3><label><input type="checkbox" checked={value.enabled} onChange={event=>change(sheet.index,{enabled:event.target.checked})}/> Include worksheet</label></div>
-            {value.enabled?<>
+            <div className="grade-config-heading"><h3>{sheet.name}</h3><label>Worksheet classification <select value={value.classification} onChange={event=>change(sheet.index,{classification:event.target.value as Mapping["classification"],participationId:"",gradeId:"",identifierColumn:"",areaColumns:{}})}><option value="UNCLASSIFIED">Choose classification</option><option value="IGNORED">Ignore worksheet</option><option value="INCLUDED">Map worksheet</option></select></label></div>
+            {value.classification==="INCLUDED"?<>
               <div className="table-scroll"><table className="overview-table"><tbody>
                 <tr><th scope="row">Participating school</th><td><select value={value.participationId} onChange={event=>change(sheet.index,{participationId:event.target.value,gradeId:"",areaColumns:{}})} required>
                   <option value="">Choose school</option>{schools.map(item=><option key={item.participationId} value={item.participationId}>{item.name}{item.officialCode?" · "+item.officialCode:""}</option>)}
@@ -72,12 +76,13 @@ export function CouncilWorkbookMappingForm({councilId,assessmentId,batchId,sheet
               <h4>Worksheet preview</h4><div className="table-scroll"><table><thead><tr><th>Row</th>{columns.slice(0,12).map(col=><th key={col}>{col}</th>)}</tr></thead><tbody>
                 {preview.map(row=><tr key={row.rowNumber}><th scope="row">{row.rowNumber}</th>{columns.slice(0,12).map(col=><td key={col}>{row.cells.find(cell=>cell.reference.toUpperCase()===col)?.value??""}</td>)}</tr>)}
               </tbody></table></div>
-            </>:<p className="empty-state">This worksheet will be ignored. No rows will be staged from it.</p>}
+            </>:value.classification==="IGNORED"?<p className="empty-state">Explicitly classified as ignored. This worksheet will not be staged and its classification will be retained in the import record.</p>:<p className="empty-state">Choose whether this worksheet contains results for this assessment or should be excluded.</p>}
           </section>
         );
       })}
       <p className="field-hint">Learners are matched only within the mapped school and grade using their registered learner identifier. Names are used for mismatch warnings, never as an automatic identity key. Every unresolved duplicate or mismatch blocks commit.</p>
-      <button className="primary-button" type="submit" disabled={!enabled.length}>Validate and reconcile workbook</button>
+      <p className="field-hint">{allClassified?"All visible worksheets are classified.":"Classify every visible worksheet before continuing."}</p>
+      <button className="primary-button" type="submit" disabled={!readyToStage}>Validate and reconcile workbook</button>
     </form>
   );
 }
