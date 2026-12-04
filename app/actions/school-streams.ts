@@ -13,7 +13,8 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3
 export async function createSchoolStream(formData: FormData): Promise<void> {
   const schoolId = String(formData.get("schoolId") ?? "");
   const parsed = parseSchoolStreamInput({ code: formData.get("code"), name: formData.get("name") });
-  if (!UUID_PATTERN.test(schoolId) || !parsed) redirect("/workspace?error=invalid_stream");
+  if (!UUID_PATTERN.test(schoolId)) redirect("/workspace");
+  if (!parsed) redirect("/workspace/schools/" + schoolId + "/streams?error=invalid_input");
 
   let authUserId: string | null = null;
   try {
