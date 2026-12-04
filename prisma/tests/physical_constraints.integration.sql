@@ -31,6 +31,8 @@ INSERT INTO import_batch (id,source_file_id,assessment_id,assessment_school_id,b
  ('14000000-0000-0000-0000-000000000001','13000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001',NULL,'COUNCIL_WORKBOOK','parent-test','11000000-0000-0000-0000-000000000001','RECEIVED');
 INSERT INTO import_batch (id,source_file_id,assessment_id,assessment_school_id,batch_kind,parent_batch_id,idempotency_key,initiated_by,status) VALUES
  ('14000000-0000-0000-0000-000000000002','13000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','COUNCIL_CHILD','14000000-0000-0000-0000-000000000001','child-test','11000000-0000-0000-0000-000000000001','PARSING');
+INSERT INTO import_batch (id,source_file_id,assessment_id,assessment_school_id,batch_kind,parent_batch_id,idempotency_key,initiated_by,status) VALUES
+ ('14000000-0000-0000-0000-000000000005','13000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000003','COUNCIL_CHILD','14000000-0000-0000-0000-000000000001','child-test-2','11000000-0000-0000-0000-000000000001','PARSING');
 INSERT INTO assessment_school_grade (assessment_school_id,assessment_id,assessment_grade_id) VALUES
  ('60000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001');
 INSERT INTO assessment_learning_area (id,assessment_grade_id,code,name,display_order,max_mark) VALUES
@@ -65,6 +67,22 @@ SELECT pg_temp.expect_rejected($q$INSERT INTO assessment_candidate(id,assessment
 INSERT INTO assessment_submission(id,assessment_school_id,status) VALUES ('b0000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','DRAFT');
 INSERT INTO submission_revision(id,assessment_submission_id,revision_number,status,created_by) VALUES
  ('c0000000-0000-0000-0000-000000000001','b0000000-0000-0000-0000-000000000001',1,'DRAFT',gen_random_uuid());
+
+DO $
+BEGIN
+  BEGIN
+    INSERT INTO import_commit (id,import_batch_id,submission_revision_id,committed_by)
+    VALUES ('15000000-0000-0000-0000-000000000001','14000000-0000-0000-0000-000000000002','c0000000-0000-0000-0000-000000000001','11000000-0000-0000-0000-000000000001');
+    INSERT INTO import_commit (id,import_batch_id,submission_revision_id,committed_by)
+    VALUES ('15000000-0000-0000-0000-000000000002','14000000-0000-0000-0000-000000000005','16000000-0000-0000-0000-000000000099','11000000-0000-0000-0000-000000000001');
+    RAISE EXCEPTION 'Expected the second school commit to fail';
+  EXCEPTION WHEN foreign_key_violation THEN
+    IF EXISTS (SELECT 1 FROM import_commit WHERE id='15000000-0000-0000-0000-000000000001') THEN
+      RAISE EXCEPTION 'Atomic multi-school commit rollback left a partial child commit behind';
+    END IF;
+    RAISE NOTICE 'PASS: a failed later school commit rolls back the earlier child commit';
+  END;
+END $;
 INSERT INTO candidate_result(id,submission_revision_id,assessment_candidate_id,assessment_grade_id,completeness_state)
 VALUES ('d0000000-0000-0000-0000-000000000001','c0000000-0000-0000-0000-000000000001','a0000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001','COMPLETE');
 INSERT INTO learning_area_result(id,candidate_result_id,assessment_grade_id,assessment_learning_area_id,mark_state,numeric_mark)
