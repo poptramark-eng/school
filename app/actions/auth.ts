@@ -26,3 +26,21 @@ export async function signOut() {
   await supabase.auth.signOut();
   redirect("/login?signed_out=1");
 }
+
+
+export async function completeAccountSetup(): Promise<{ ok: boolean; reason?: string }> {
+  const supabase = await createSupabaseServerClient();
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (error || !user?.email || !user.email_confirmed_at) {
+    return { ok: false, reason: "email_not_verified" };
+  }
+
+  try {
+    const { acceptPendingIdentityInvitation } = await import("@/lib/auth/accept-identity-invitation");
+    const result = await acceptPendingIdentityInvitation(user.id, user.email);
+    if (result === "accepted" || result === "not_invited") return { ok: true };
+    return { ok: false, reason: result };
+  } catch {
+    return { ok: false, reason: "activation_failed" };
+  }
+}
