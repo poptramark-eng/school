@@ -569,7 +569,7 @@ try {
   assert.deepEqual(artifacts.rows.map((item) => item.format).sort(), ["docx", "pdf", "xlsx"]);
   const savedPdf = artifacts.rows.find((item) => item.format === "pdf");
   assert.ok(savedPdf.storage_key.startsWith(`${councilId}/${assessmentId}/${reportRunId}/`));
-  const savedPdfResponse = await reviewerContext.request.get(`${baseUrl}${reportPath.replace(/\\/export$/, "")}/artifacts/${savedPdf.id}`);
+  const savedPdfResponse = await reviewerContext.request.get(`${baseUrl}${reportPath.slice(0, -7)}/artifacts/${savedPdf.id}`);
   assert.equal(savedPdfResponse.status(), 200);
   assert.equal(savedPdfResponse.headers()["x-report-artifact-sha256"], savedPdf.sha256);
   assert.deepEqual(await savedPdfResponse.body(), pdfBytes);
