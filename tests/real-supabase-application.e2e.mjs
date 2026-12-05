@@ -60,7 +60,7 @@ try {
           if (detailResponse.ok) {
             const detail = await detailResponse.json();
             const body = [detail.Text, detail.HTML].filter(Boolean).join("\\n").replace(/&amp;/g, "&");
-            const links = body.match(/https?:\\/\\/[^\\s"'<>]+/g) ?? [];
+            const links = body.match(/https?:\/\/[^\s"'<>]+/g) ?? [];
             const link = links.find((value) => value.includes("/auth/v1/verify"));
             if (link) return link;
           }
