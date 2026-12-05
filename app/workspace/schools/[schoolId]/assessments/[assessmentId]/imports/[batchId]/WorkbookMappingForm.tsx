@@ -34,7 +34,7 @@ export function WorkbookMappingForm({ schoolId, assessmentId, batchId, sheets, g
       <input type="hidden" name="assessmentId" value={assessmentId} />
       <input type="hidden" name="batchId" value={batchId} />
       <input type="hidden" name="mappingJson" value={mappingJson} />
-      <p className="field-hint">Enable each worksheet that contains assessment results. Map each worksheet to one accepted grade. All enabled worksheets are staged together and committed as one draft revision.</p>
+      <p className="field-hint">Enable each worksheet that contains your assigned results. Map the learner identifier and the learning areas you teach. Only candidates in your assigned class streams and learning areas are staged; existing results for other teachers are preserved.</p>
       {sheets.filter((sheet) => !sheet.hidden).map((sheet) => {
         const value = mappings[String(sheet.index)];
         const grade = grades.find((item) => item.id === value?.gradeId);
