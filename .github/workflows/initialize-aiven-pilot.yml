@@ -210,7 +210,7 @@ jobs:
                 (SELECT count(*)::int FROM permission) AS permissions,
                 (SELECT count(*)::int FROM role_permission) AS role_permissions
             `);
-            if (counts.roles !== 3 || counts.permissions !== 20 || counts.role_permissions !== 20) {
+            if (counts.roles !== 4 || counts.permissions !== 22 || counts.role_permissions !== 27) {
               throw new Error("Access-control catalog counts did not match the committed seed.");
             }
             console.log(JSON.stringify({ roles: counts.roles, permissions: counts.permissions, rolePermissions: counts.role_permissions }));
