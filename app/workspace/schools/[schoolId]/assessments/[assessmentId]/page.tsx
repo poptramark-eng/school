@@ -14,7 +14,7 @@ const errors: Record<string, string> = {
   invalid_result: "The result values are invalid. Recorded marks must be numeric and within the learning-area maximum.",
   assessment_unavailable: "The assessment is no longer open for this school.",
   candidate_or_area_unavailable: "The selected learner or learning area is not available for this assessment.",
-  assignment_required: "You are not assigned to this learning area for the selected class stream. Ask your school administrator to update your teaching assignments.",
+  assignment_required: "Your teacher account is active, but it is not assigned to this learning area and class stream. Ask your school administrator to add the assignment under Teaching assignments before entering marks.",
   submission_locked: "This submission is no longer a draft and cannot be edited.",
   candidate_result_unavailable: "The draft result row could not be found.",
   result_row_unavailable: "The learning-area result row could not be found.",

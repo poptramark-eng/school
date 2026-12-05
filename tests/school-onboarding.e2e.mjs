@@ -114,6 +114,11 @@ try {
      VALUES ($1, $2, $3, 'ACTIVE', now()) RETURNING id`,
     [teacherAuthId, teacherName, teacherEmail]
   );
+  await database.query(
+    `INSERT INTO public.app_user (auth_user_id, display_name, email_snapshot, status, updated_at)
+     VALUES ($1, $2, $3, 'ACTIVE', now()), ($4, $5, $6, 'ACTIVE', now())`,
+    [councilAdminAuthId, councilAdminName, councilAdminEmail, reviewerAuthId, reviewerName, reviewerEmail]
+  );
 
   browser = await chromium.launch({ headless: true });
   const platformContext = await browser.newContext();
@@ -133,21 +138,19 @@ try {
   const councilResult = await database.query("SELECT id FROM public.council WHERE name = $1", [councilName]);
   assert.equal(councilResult.rowCount, 1);
   const councilId = councilResult.rows[0].id;
-  await platformPage.locator("#authUserId").fill(councilAdminAuthId);
-  await platformPage.locator("#displayName").fill(councilAdminName);
-  await platformPage.locator("#email").fill(councilAdminEmail);
-  await platformPage.locator("#councilId").selectOption(councilId);
-  await platformPage.locator("#reason").fill("Disposable browser E2E council administrator appointment.");
-  await platformPage.getByRole("button", { name: "Provision council administrator" }).click();
-  await platformPage.waitForURL("**/workspace/platform?provisioned=1");
+  await platformPage.locator("#councilInviteOrganisationId").selectOption(councilId);
+  await platformPage.locator("#councilInviteName").fill(councilAdminName);
+  await platformPage.locator("#councilInviteEmail").fill(councilAdminEmail);
+  await platformPage.locator("#councilInviteReason").fill("Disposable browser E2E council administrator appointment.");
+  await platformPage.getByRole("button", { name: "Assign or invite council administrator" }).click();
+  await platformPage.waitForURL("**/workspace/platform?administratorAssigned=1&invitationScope=council");
 
-  await platformPage.locator("#authUserId").fill(reviewerAuthId);
-  await platformPage.locator("#displayName").fill(reviewerName);
-  await platformPage.locator("#email").fill(reviewerEmail);
-  await platformPage.locator("#councilId").selectOption(councilId);
-  await platformPage.locator("#reason").fill("Independent report reviewer appointment for disposable E2E.");
-  await platformPage.getByRole("button", { name: "Provision council administrator" }).click();
-  await platformPage.waitForURL("**/workspace/platform?provisioned=1");
+  await platformPage.locator("#councilInviteOrganisationId").selectOption(councilId);
+  await platformPage.locator("#councilInviteName").fill(reviewerName);
+  await platformPage.locator("#councilInviteEmail").fill(reviewerEmail);
+  await platformPage.locator("#councilInviteReason").fill("Independent report reviewer appointment for disposable E2E.");
+  await platformPage.getByRole("button", { name: "Assign or invite council administrator" }).click();
+  await platformPage.waitForURL("**/workspace/platform?administratorAssigned=1&invitationScope=council");
 
   const schoolContext = await browser.newContext();
   const schoolPage = await schoolContext.newPage();
@@ -159,8 +162,9 @@ try {
   await schoolPage.locator("#email").fill(adminEmail);
   await schoolPage.locator("#password").fill(adminPassword);
   await schoolPage.getByRole("button", { name: "Submit school registration" }).click();
-  await schoolPage.waitForURL("**/register-school?submitted=1");
+  await schoolPage.waitForURL("**/register-school?submitted=1&verification=not-required");
   await schoolPage.getByRole("heading", { name: "Registration submitted" }).waitFor();
+  await schoolPage.getByText(/created without an email-verification step/).waitFor();
 
   const schoolResult = await database.query(
     "SELECT id, status FROM public.school WHERE normalized_official_code = $1",
@@ -179,6 +183,7 @@ try {
   await platformPage.locator("#affiliationSchoolId").selectOption(schoolId);
   await platformPage.getByRole("button", { name: "Link school to council" }).click();
   await platformPage.waitForURL("**/workspace/platform?affiliationCreated=1");
+
   const councilSchoolResult = await database.query(
     "SELECT id FROM public.council_school WHERE council_id = $1 AND school_id = $2 AND status = 'ACTIVE'",
     [councilId, schoolId]
@@ -202,6 +207,23 @@ try {
     school_status: "ACTIVE", membership_status: "ACTIVE", role_code: "SCHOOL_ADMIN", affiliation_status: "ACTIVE"
   });
 
+  await platformPage.locator("#schoolInviteOrganisationId").selectOption(schoolId);
+  await platformPage.locator("#schoolInviteName").fill(reviewerName);
+  await platformPage.locator("#schoolInviteEmail").fill(reviewerEmail);
+  await platformPage.locator("#schoolInviteReason").fill("Disposable browser E2E school administrator appointment.");
+  await platformPage.getByRole("button", { name: "Assign or invite school administrator" }).click();
+  await platformPage.waitForURL("**/workspace/platform?administratorAssigned=1&invitationScope=school");
+  const schoolAdminMembership = await database.query(
+    `SELECT m.status, r.code AS role_code
+     FROM public.membership m
+     JOIN public.membership_role mr ON mr.membership_id = m.id
+     JOIN public.role r ON r.id = mr.role_id
+     WHERE m.app_user_id = (SELECT id FROM public.app_user WHERE email_snapshot = $1)
+       AND m.scope = 'SCHOOL' AND m.school_id = $2`,
+    [reviewerEmail, schoolId]
+  );
+  assert.deepEqual(schoolAdminMembership.rows, [{ status: "ACTIVE", role_code: "SCHOOL_ADMIN" }]);
+
   await schoolPage.goto(`${baseUrl}/login`);
   await schoolPage.locator("#email").fill(adminEmail);
   await schoolPage.locator("#password").fill(adminPassword);
@@ -210,6 +232,27 @@ try {
   await schoolPage.getByText(schoolName, { exact: true }).waitFor();
   await schoolPage.getByRole("link", { name: "Open school workspace" }).click();
   await schoolPage.getByRole("heading", { name: schoolName }).waitFor();
+
+  for (const width of [390, 705]) {
+    await schoolPage.setViewportSize({ width, height: 900 });
+    const layout = await schoolPage.evaluate(() => {
+      const navLink = document.querySelector(".sidebar-nav a");
+      const navLabel = navLink?.querySelector("span:last-child");
+      const shortcut = document.querySelector(".page-heading .workspace-actions .text-button");
+      return {
+        viewportWidth: window.innerWidth,
+        documentWidth: document.documentElement.scrollWidth,
+        navigationLabelVisible: !!navLabel && getComputedStyle(navLabel).display !== "none" && navLabel.getBoundingClientRect().width > 0,
+        navigationIconIsSvg: !!navLink?.querySelector(".nav-symbol svg"),
+        shortcutColor: shortcut ? getComputedStyle(shortcut).color : null
+      };
+    });
+    assert.ok(layout.documentWidth <= layout.viewportWidth, `workspace must not overflow horizontally at ${width}px: ${JSON.stringify(layout)}`);
+    assert.equal(layout.navigationLabelVisible, true, `navigation labels remain visible at ${width}px`);
+    assert.equal(layout.navigationIconIsSvg, true, "navigation uses recognisable SVG icons");
+    assert.equal(layout.shortcutColor, "rgb(255, 255, 255)", "school dashboard shortcuts have readable contrast on the dark hero");
+  }
+  await schoolPage.setViewportSize({ width: 1280, height: 900 });
 
   await schoolPage.getByRole("link", { name: "Manage class streams" }).click();
   await schoolPage.getByRole("heading", { name: "Class streams" }).waitFor();
@@ -241,6 +284,8 @@ try {
   await schoolPage.getByRole("button", { name: "Add teacher" }).click();
   await schoolPage.waitForURL("**/staff?result=added");
   await schoolPage.getByRole("cell", { name: teacherEmail }).waitFor();
+  await schoolPage.getByRole("link", { name: "Teaching assignments", exact: true }).waitFor();
+  await schoolPage.getByText(/Without an assignment, the teacher cannot enter marks for an assessment/).waitFor();
   await schoolPage.getByRole("link", { name: "Back to school workspace" }).click();
   await schoolPage.getByRole("heading", { name: schoolName }).waitFor();
 

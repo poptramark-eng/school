@@ -21,6 +21,9 @@ const inviteeEmail = `invited-${suffix}@example.test`;
 const schoolInviteeEmail = `school-invited-${suffix}@example.test`;
 const schoolInviteePassword = `E2e-${randomUUID()}-Ff8!`;
 const schoolInviteeName = "Disposable Invited School Administrator";
+const teacherEmail = `teacher-${suffix}@example.test`;
+const teacherName = "Disposable Invited Teacher";
+const teacherPassword = `E2e-${randomUUID()}-Gg8!`;
 const actorPassword = `E2e-${randomUUID()}-Aa9!`;
 const targetPassword = `E2e-${randomUUID()}-Bb8!`;
 const outsiderPassword = `E2e-${randomUUID()}-Cc7!`;
@@ -124,6 +127,11 @@ try {
     [targetId]
   );
   assert.equal(targetLookup.rowCount, 0, "target has no application profile before provisioning");
+  await database.query(
+    `INSERT INTO public.app_user (auth_user_id, display_name, email_snapshot, status, updated_at)
+     VALUES ($1, $2, $3, 'ACTIVE', now())`,
+    [targetId, targetName, targetEmail]
+  );
 
 
   browser = await chromium.launch({ headless: true });
@@ -145,22 +153,21 @@ try {
 
   await actorPage.getByRole("link", { name: "Open platform workspace" }).click();
   await actorPage.getByRole("heading", { name: "Platform administration" }).waitFor();
-  await actorPage.locator("#authUserId").fill(targetId);
-  await actorPage.locator("#displayName").fill(targetName);
-  await actorPage.locator("#email").fill(targetEmail);
-  await actorPage.locator("#councilId").selectOption(councilId);
-  await actorPage.locator("#reason").fill("Disposable authenticated application E2E verification");
-  await actorPage.getByRole("button", { name: "Provision council administrator" }).click();
-  await actorPage.waitForURL("**/workspace/platform?provisioned=1");
-  await actorPage.getByRole("status").filter({ hasText: "Council administrator membership provisioned" }).waitFor();
+  await actorPage.locator("#councilInviteOrganisationId").selectOption(councilId);
+  await actorPage.locator("#councilInviteName").fill(targetName);
+  await actorPage.locator("#councilInviteEmail").fill(targetEmail);
+  await actorPage.locator("#councilInviteReason").fill("Disposable authenticated application E2E verification");
+  await actorPage.getByRole("button", { name: "Assign or invite council administrator" }).click();
+  await actorPage.waitForURL("**/workspace/platform?administratorAssigned=1&invitationScope=council");
+  await actorPage.getByRole("status").filter({ hasText: "existing account was assigned" }).waitFor();
 
   await actorPage.locator("#councilInviteOrganisationId").selectOption(councilId);
   await actorPage.locator("#councilInviteName").fill("Disposable Invited User");
   await actorPage.locator("#councilInviteEmail").fill(inviteeEmail);
   await actorPage.locator("#councilInviteReason").fill("Disposable invitation lifecycle E2E verification");
-  await actorPage.getByRole("button", { name: "Send council invitation" }).click();
+  await actorPage.getByRole("button", { name: "Assign or invite council administrator" }).click();
   await actorPage.waitForURL("**/workspace/platform?invitationSent=1&invitationScope=council");
-  await actorPage.getByRole("status").filter({ hasText: "Invitation email sent" }).waitFor();
+  await actorPage.getByRole("status").filter({ hasText: /council administrator invitation email sent/i }).waitFor();
 
   const inviteRecord = await database.query(
     `SELECT i.id AS invitation_id, i.auth_user_id, i.membership_id, m.status
@@ -199,7 +206,7 @@ try {
     `SELECT count(*)::int AS count
      FROM public.audit_event
      WHERE resource_id = $1 AND scope_type = 'COUNCIL' AND scope_id = $2
-       AND action = 'COUNCIL_ADMIN_PROVISIONED'`,
+       AND action = 'ORGANISATION_ADMINISTRATOR_ASSIGNED'`,
     [provisioned.rows[0].membership_id, councilId]
   );
   assert.equal(audit.rows[0].count, 1, "Server Action writes the council-scoped audit event");
@@ -247,7 +254,7 @@ try {
   await actorPage.locator("#schoolInviteName").fill(schoolInviteeName);
   await actorPage.locator("#schoolInviteEmail").fill(schoolInviteeEmail);
   await actorPage.locator("#schoolInviteReason").fill("Disposable school administrator invitation lifecycle E2E.");
-  await actorPage.getByRole("button", { name: "Send school invitation" }).click();
+  await actorPage.getByRole("button", { name: "Assign or invite school administrator" }).click();
   await actorPage.waitForURL("**/workspace/platform?invitationSent=1&invitationScope=school");
   await actorPage.getByRole("status").filter({ hasText: "Invitation email sent" }).waitFor();
 
@@ -304,6 +311,69 @@ try {
     [schoolInviteeMembershipId]
   );
   assert.equal(schoolInvitationAcceptedAudit.rows[0].count, 1, "school invitation acceptance is audited");
+  // Exercise the actual school-admin-to-teacher invitation journey. Teacher
+  // invitations must use the same token-aware acceptance page as admin invites.
+  await schoolInviteePage.goto(`${baseUrl}/workspace/schools/${schoolId}/staff`);
+  await schoolInviteePage.getByRole("heading", { name: "Staff and teachers" }).waitFor();
+  await schoolInviteePage.locator("#teacherName").fill(teacherName);
+  await schoolInviteePage.locator("#teacherEmail").fill(teacherEmail);
+  await schoolInviteePage.getByRole("button", { name: "Add teacher" }).click();
+  await schoolInviteePage.waitForURL(`**/workspace/schools/${schoolId}/staff?result=invited`);
+  await schoolInviteePage.getByRole("status").filter({ hasText: /teacher invitation email sent/i }).waitFor();
+
+  const teacherRecord = await database.query(
+    `SELECT i.auth_user_id, i.membership_id, m.status
+     FROM public.identity_invitation i
+     JOIN public.membership m ON m.id = i.membership_id
+     WHERE i.normalized_email = $1 AND i.school_id = $2 AND i.status = 'PENDING'
+     ORDER BY i.created_at DESC LIMIT 1`,
+    [teacherEmail.toLowerCase(), schoolId]
+  );
+  assert.equal(teacherRecord.rowCount, 1, "teacher invitation creates a pending school membership");
+  assert.equal(teacherRecord.rows[0].status, "INVITED");
+  const teacherAuthUserId = teacherRecord.rows[0].auth_user_id;
+  const teacherMembershipId = teacherRecord.rows[0].membership_id;
+  authUserIds.push(teacherAuthUserId);
+
+  const teacherInviteLink = await waitForInvitationLink(teacherEmail);
+  const teacherContext = await browser.newContext();
+  const teacherPage = await teacherContext.newPage();
+  await teacherPage.goto(teacherInviteLink);
+  await teacherPage.waitForURL("**/reset-password**");
+  await teacherPage.getByLabel("New password", { exact: true }).fill(teacherPassword);
+  await teacherPage.getByLabel("Confirm new password", { exact: true }).fill(teacherPassword);
+  await teacherPage.getByRole("button", { name: "Save password" }).click();
+  await teacherPage.waitForURL("**/workspace");
+  await teacherPage.getByRole("link", { name: "Open school workspace" }).waitFor();
+
+  const acceptedTeacher = await database.query(
+    `SELECT m.status AS membership_status, i.status AS invitation_status,
+            r.code AS role_code, m.school_id
+     FROM public.membership m
+     JOIN public.identity_invitation i ON i.membership_id = m.id
+     JOIN public.membership_role mr ON mr.membership_id = m.id
+     JOIN public.role r ON r.id = mr.role_id
+     WHERE m.id = $1`,
+    [teacherMembershipId]
+  );
+  assert.equal(acceptedTeacher.rowCount, 1);
+  assert.equal(acceptedTeacher.rows[0].membership_status, "ACTIVE");
+  assert.equal(acceptedTeacher.rows[0].invitation_status, "ACCEPTED");
+  assert.equal(acceptedTeacher.rows[0].role_code, "SCHOOL_TEACHER");
+  assert.equal(acceptedTeacher.rows[0].school_id, schoolId);
+
+  // Verify the new teacher can subsequently sign in with the password they set.
+  await teacherContext.close();
+  const teacherLoginContext = await browser.newContext();
+  const teacherLoginPage = await teacherLoginContext.newPage();
+  await teacherLoginPage.goto(`${baseUrl}/login`);
+  await teacherLoginPage.locator("#email").fill(teacherEmail);
+  await teacherLoginPage.locator("#password").fill(teacherPassword);
+  await teacherLoginPage.getByRole("button", { name: "Sign in" }).click();
+  await teacherLoginPage.waitForURL("**/workspace");
+  await teacherLoginPage.getByRole("link", { name: "Open school workspace" }).waitFor();
+  await teacherLoginContext.close();
+
   await schoolInviteeContext.close();
 
   const outsiderContext = await browser.newContext();
