@@ -28,7 +28,7 @@ const permissions = [
   { code: "school.assessments.submit", description: "Submit a complete draft assessment revision to the assigned council." },
   { code: "platform.workspace.read", description: "View the platform administration workspace." },
   { code: "platform.users.provision", description: "Provision application profiles and council administrator memberships." },
-  { code: "platform.geography.manage", description: "Manage operational zones and clusters and effective-dated school assignments against the fixed Kenya national geography reference." }
+  { code: "platform.geography.manage", description: "Manage operational zones and clusters and effective-dated school assignments against the fixed Kenya school geography reference." }
 ] as const;
 
 const roles = [
