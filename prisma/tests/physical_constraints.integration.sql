@@ -115,12 +115,8 @@ FROM geography_node
 WHERE level = 'REGION'
   AND code = 'WST'
   AND source_version = 'KE-KNBS-SCHOOL-CENSUS-2024';
-DO $
-BEGIN
-  IF (SELECT count(*) FROM test_geography_fixture) <> 1 THEN
-    RAISE EXCEPTION 'Expected the seeded Western region reference row';
-  END IF;
-END $;
+SELECT 1 / CASE WHEN count(*) = 1 THEN 1 ELSE 0 END
+FROM test_geography_fixture;
 INSERT INTO school_geography(id,school_id,geography_node_id,level,valid_from,valid_to)
 SELECT '12000000-0000-0000-0000-000000000001',
        '20000000-0000-0000-0000-000000000001',
