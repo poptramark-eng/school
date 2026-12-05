@@ -672,39 +672,70 @@ export async function commitSchoolWorkbookImport(formData: FormData): Promise<vo
         revisionId = revision.id;
       }
       if (!submissionId || !revisionId) return "submission_unavailable";
+      const existingRows = await tx.candidateResult.findMany({
+        where: { submissionRevisionId: revisionId, assessmentCandidateId: { in: selected.map((candidate) => candidate.id) } },
+        include: { learningAreaResults: true }
+      });
+      const existingByCandidate = new Map(existingRows.map((row) => [row.assessmentCandidateId, row]));
+      // Refuse to replace a result that has already been entered. Other subjects and streams
+      // are never touched by a teacher's partial workbook.
+      if (!access.isSchoolAdmin) {
+        for (const candidate of selected) {
+          const staged = stagedByKey.get(candidate.learnerId + ":" + candidate.assessmentGradeId)!;
+          const existing = existingByCandidate.get(candidate.id);
+          if (!existing) continue;
+          const currentByArea = new Map(existing.learningAreaResults.map((item) => [item.assessmentLearningAreaId, item]));
+          for (const item of staged.results) {
+            const current = currentByArea.get(item.assessmentLearningAreaId);
+            if (item.markState !== "MISSING" && current && current.markState !== "MISSING") return "existing_result_conflict";
+          }
+        }
+      }
       for (const candidate of selected) {
         const staged = stagedByKey.get(candidate.learnerId + ":" + candidate.assessmentGradeId)!;
-        const resultByArea = new Map(staged.results.map((item) => [item.assessmentLearningAreaId, item]));
-        const requiredStates = candidate.grade.areas.filter((item) => item.required).map((area) => resultByArea.get(area.id)?.markState ?? "MISSING");
-        await tx.candidateResult.create({
-          data: {
-            revision: { connect: { id: revisionId } },
-            candidate: {
-              connect: {
-                id_assessmentGradeId: {
-                  id: candidate.id,
-                  assessmentGradeId: candidate.assessmentGradeId
-                }
-              }
+        let candidateResult = existingByCandidate.get(candidate.id);
+        if (!candidateResult) {
+          candidateResult = await tx.candidateResult.create({
+            data: {
+              revision: { connect: { id: revisionId } },
+              candidate: { connect: { id_assessmentGradeId: { id: candidate.id, assessmentGradeId: candidate.assessmentGradeId } } },
+              completenessState: "NOT_STARTED",
+              learningAreaResults: { create: candidate.grade.areas.map((area) => ({
+                learningArea: { connect: { id_assessmentGradeId: { id: area.id, assessmentGradeId: candidate.assessmentGradeId } } },
+                markState: "MISSING"
+              })) }
             },
-            completenessState: getCandidateCompleteness(requiredStates as Array<"RECORDED" | "MISSING" | "EXEMPT" | "NOT_ASSESSED" | "INVALID">),
-            learningAreaResults: { create: candidate.grade.areas.map((area) => {
-              const stagedResult = resultByArea.get(area.id);
-              return {
-                learningArea: {
-                  connect: {
-                    id_assessmentGradeId: {
-                      id: area.id,
-                      assessmentGradeId: candidate.assessmentGradeId
-                    }
-                  }
-                },
-                markState: stagedResult?.markState ?? "MISSING", numericMark: stagedResult?.numericMark ?? null,
-                sourceCellValueId: stagedResult?.sourceCellValueId ?? null
-              };
-            }) }
+            include: { learningAreaResults: true }
+          });
+        }
+        for (const item of staged.results) {
+          if (item.markState === "MISSING") continue;
+          const existing = await tx.learningAreaResult.findUnique({
+            where: { candidateResultId_assessmentLearningAreaId: {
+              candidateResultId: candidateResult.id, assessmentLearningAreaId: item.assessmentLearningAreaId
+            } },
+            select: { id: true, markState: true }
+          });
+          if (existing) {
+            await tx.learningAreaResult.update({
+              where: { id: existing.id },
+              data: { markState: item.markState, numericMark: item.numericMark, sourceCellValueId: item.sourceCellValueId }
+            });
+          } else {
+            await tx.learningAreaResult.create({
+              data: {
+                candidateResultId: candidateResult.id, assessmentLearningAreaId: item.assessmentLearningAreaId,
+                markState: item.markState, numericMark: item.numericMark, sourceCellValueId: item.sourceCellValueId
+              }
+            });
           }
+        }
+        const requiredRows = await tx.learningAreaResult.findMany({
+          where: { candidateResultId: candidateResult.id, learningArea: { required: true, status: "ACTIVE" } },
+          select: { markState: true }
         });
+        const completenessState = getCandidateCompleteness(requiredRows.map((item) => item.markState as "RECORDED" | "MISSING" | "EXEMPT" | "NOT_ASSESSED" | "INVALID"));
+        await tx.candidateResult.update({ where: { id: candidateResult.id }, data: { completenessState } });
       }
       const commit = await tx.importCommit.create({ data: { importBatchId: batchId, submissionRevisionId: revisionId, committedBy: access.actorId }, select: { id: true } });
       await tx.importBatch.update({ where: { id: batchId }, data: { status: "COMMITTED", completedAt: new Date() } });
