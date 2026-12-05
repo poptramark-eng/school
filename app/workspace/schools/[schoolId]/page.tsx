@@ -41,7 +41,7 @@ export default async function SchoolWorkspacePage({
     <main className="page-shell">
       <header className="topbar">
         <Link className="wordmark" href="/" aria-label="Softflix Assessment Platform home">SOFTFLIX</Link>
-        <span className="product-label">School administration</span>
+        <span className="product-label">{result.kind === "ready" && (result.canManageStaff || result.canManageLearners || result.canManageStreams) ? "School administration" : "School workspace"}</span>
         <form className="topbar-action" action={signOut}><button className="text-button" type="submit">Sign out</button></form>
       </header>
       {result.kind === "unavailable" ? (
@@ -55,14 +55,23 @@ export default async function SchoolWorkspacePage({
           <section className="page-heading">
             <p className="eyebrow">SCHOOL ADMINISTRATION</p>
             <h1>{result.school.name}</h1>
-            <p className="intro">Review configured assessments issued by your affiliated councils, manage the school learner register and prepare accepted assessment results.</p>
-            <p className="workspace-actions"><Link className="text-button" href={"/workspace/schools/" + schoolId + "/learners"}>Manage learner register</Link><Link className="text-button" href={"/workspace/schools/" + schoolId + "/streams"}>Manage class streams</Link><Link className="text-button" href={"/workspace/schools/" + schoolId + "/staff"}>Manage staff and teachers</Link></p>
+            <p className="intro">{result.canManageStaff || result.canManageLearners || result.canManageStreams
+              ? "Review configured assessments, manage the school records available to your role and prepare accepted assessment results."
+              : "Open accepted assessments to work with your assigned candidates and learning areas."}</p>
+            {result.canManageLearners || result.canManageStreams || result.canManageStaff ? (
+              <p className="workspace-actions">
+                {result.canManageLearners ? <Link className="text-button" href={"/workspace/schools/" + schoolId + "/learners"}>Manage learner register</Link> : null}
+                {result.canManageStreams ? <Link className="text-button" href={"/workspace/schools/" + schoolId + "/streams"}>Manage class streams</Link> : null}
+                {result.canManageStaff ? <Link className="text-button" href={"/workspace/schools/" + schoolId + "/staff"}>Manage staff and teachers</Link> : null}
+                {result.canManageStaff ? <Link className="text-button" href={"/workspace/schools/" + schoolId + "/teaching-assignments"}>Manage teaching assignments</Link> : null}
+              </p>
+            ) : null}
           </section>
           <section className="workspace-section" aria-label="School details">
             <div className="table-scroll"><table className="overview-table"><tbody>
               <tr><th scope="row">School</th><td>{result.school.name}</td></tr>
               <tr><th scope="row">Official code</th><td>{result.school.officialCode ?? "Not recorded"}</td></tr>
-              <tr><th scope="row">Signed-in administrator</th><td>{result.actorName}</td></tr>
+              <tr><th scope="row">Signed-in member</th><td>{result.actorName}</td></tr>
             </tbody></table></div>
           </section>
           {query.responded === "accepted" ? <p className="form-notice" role="status">The school accepted the assessment invitation. The decision has been recorded in the audit log.</p> : null}
