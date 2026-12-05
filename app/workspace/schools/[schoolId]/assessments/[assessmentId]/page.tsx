@@ -14,6 +14,7 @@ const errors: Record<string, string> = {
   invalid_result: "The result values are invalid. Recorded marks must be numeric and within the learning-area maximum.",
   assessment_unavailable: "The assessment is no longer open for this school.",
   candidate_or_area_unavailable: "The selected learner or learning area is not available for this assessment.",
+  assignment_required: "You are not assigned to this learning area for the selected class stream. Ask your school administrator to update your teaching assignments.",
   submission_locked: "This submission is no longer a draft and cannot be edited.",
   candidate_result_unavailable: "The draft result row could not be found.",
   result_row_unavailable: "The learning-area result row could not be found.",
@@ -150,7 +151,7 @@ export default async function SchoolAssessmentPage({
                       <div className="table-scroll">
                         <table>
                           <thead><tr><th scope="col">Learning area</th><th scope="col">Maximum</th><th scope="col">Mark state</th><th scope="col">Mark</th><th scope="col">Save</th></tr></thead>
-                          <tbody>{grade.areas.map((area) => {
+                          <tbody>{grade.areas.filter((area) => candidate.assignedAreaIds.includes(area.id)).map((area) => {
                             const saved = candidate.results.find((item) => item.areaId === area.id);
                             return (
                               <tr key={area.id}>
@@ -194,7 +195,7 @@ export default async function SchoolAssessmentPage({
                 <SchoolWorkbookUpload schoolId={schoolId} assessmentId={assessmentId} />
               </>
             ) : (
-              <p className="empty-state">Workbook import is available while the assessment is open, candidates are selected, and the school draft has no manually entered results. This prevents an import from silently overwriting existing draft marks.</p>
+              <p className="empty-state">Workbook import is available to school administrators while the assessment is open and the school draft has no manually entered results. Teachers currently enter marks through their assigned learning areas.</p>
             )}
             {result.imports.length ? (
               <div className="table-scroll"><table><thead><tr><th>Workbook</th><th>Status</th><th>Uploaded</th><th>Action</th></tr></thead>
