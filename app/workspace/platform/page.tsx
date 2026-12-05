@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
 import { provisionCouncilAdministrator, provisionSchoolAdministrator } from "@/app/actions/platform";
+import { inviteCouncilAdministrator, inviteSchoolAdministrator } from "@/app/actions/platform-invitations";
 import { affiliateSchoolToCouncil, approveSchoolRegistration, createCouncil } from "@/app/actions/platform-organisations";
 import { getPlatformWorkspace } from "@/lib/authz/platform";
 
@@ -34,13 +35,18 @@ const errorMessages: Record<string, string> = {
   school_approval_failed: "The school could not be approved.",
   invalid_affiliation: "Select a valid council and school.",
   organisation_unavailable: "The selected council or school is not active.",
+  invalid_invitation: "Check the organisation, name, email address and reason for this invitation.",
+  role_unavailable: "The administrator role has not been seeded.",
+  existing_profile: "This email already has an application profile. Use the existing-identity provisioning workflow instead.",
+  already_invited: "A pending invitation already exists for this email and organisation.",
+  invite_failed: "The invitation could not be sent or saved. No success was recorded; check the application logs.",
   affiliation_exists: "This school is already affiliated with that council.",
   affiliation_failed: "The school could not be affiliated with the council."
 };
 
 export default async function PlatformWorkspacePage({
   searchParams
-}: { searchParams: Promise<{ error?: string; provisioned?: string; schoolProvisioned?: string; councilCreated?: string; schoolApproved?: string; affiliationCreated?: string }> }) {
+}: { searchParams: Promise<{ error?: string; provisioned?: string; schoolProvisioned?: string; councilCreated?: string; schoolApproved?: string; affiliationCreated?: string; invitationSent?: string }> }) {
   const query = await searchParams;
   const result = await getPlatformWorkspace();
   if (result.kind === "unauthenticated") redirect("/login");
@@ -167,6 +173,50 @@ export default async function PlatformWorkspacePage({
                   <button className="primary-button" type="submit">Provision school administrator</button>
                 </form>
               ) : <p className="empty-state">There are no active schools available for assignment.</p>}
+            </div>
+          </section>
+
+          <section className="workspace-section workspace-section--spaced" aria-labelledby="invitation-title">
+            <div className="section-heading"><h2 id="invitation-title">Invite administrators</h2><p>Send a secure email link and activate access after password setup</p></div>
+            <div className="admin-form-grid">
+              <div>
+                <h3>Council administrator</h3>
+                {result.councils.length > 0 ? (
+                  <form className="admin-form" action={inviteCouncilAdministrator}>
+                    <label htmlFor="councilInviteOrganisationId">Council</label>
+                    <select id="councilInviteOrganisationId" name="organisationId" required defaultValue="">
+                      <option value="" disabled>Select an active council</option>
+                      {result.councils.map((council) => <option key={council.id} value={council.id}>{council.name}</option>)}
+                    </select>
+                    <label htmlFor="councilInviteName">Full name</label>
+                    <input id="councilInviteName" name="displayName" required minLength={2} maxLength={120} autoComplete="name" />
+                    <label htmlFor="councilInviteEmail">Email address</label>
+                    <input id="councilInviteEmail" name="email" type="email" required maxLength={254} autoComplete="email" />
+                    <label htmlFor="councilInviteReason">Invitation reason</label>
+                    <textarea id="councilInviteReason" name="reason" required minLength={8} maxLength={500} rows={3} placeholder="Record the appointment or authority for this access." />
+                    <button className="primary-button" type="submit">Send council invitation</button>
+                  </form>
+                ) : <p className="empty-state">Create an active council before inviting its administrator.</p>}
+              </div>
+              <div>
+                <h3>School administrator</h3>
+                {result.schools.length > 0 ? (
+                  <form className="admin-form" action={inviteSchoolAdministrator}>
+                    <label htmlFor="schoolInviteOrganisationId">School</label>
+                    <select id="schoolInviteOrganisationId" name="organisationId" required defaultValue="">
+                      <option value="" disabled>Select an active school</option>
+                      {result.schools.map((school) => <option key={school.id} value={school.id}>{school.name}{school.officialCode ? " · " + school.officialCode : ""}</option>)}
+                    </select>
+                    <label htmlFor="schoolInviteName">Full name</label>
+                    <input id="schoolInviteName" name="displayName" required minLength={2} maxLength={120} autoComplete="name" />
+                    <label htmlFor="schoolInviteEmail">Email address</label>
+                    <input id="schoolInviteEmail" name="email" type="email" required maxLength={254} autoComplete="email" />
+                    <label htmlFor="schoolInviteReason">Invitation reason</label>
+                    <textarea id="schoolInviteReason" name="reason" required minLength={8} maxLength={500} rows={3} placeholder="Record the appointment or authority for this access." />
+                    <button className="primary-button" type="submit">Send school invitation</button>
+                  </form>
+                ) : <p className="empty-state">Approve a school registration before inviting its administrator.</p>}
+              </div>
             </div>
           </section>
 
