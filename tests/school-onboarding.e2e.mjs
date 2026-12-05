@@ -492,7 +492,7 @@ try {
       "teachers see only their assigned learning area");
   }
 
-  await runTeacherWorkbookImportE2E({
+  const teacherImportedAreaId = await runTeacherWorkbookImportE2E({
     database, schoolPage, teacherPage, schoolId, assessmentId,
     teacherMembershipId: teacherMembership.rows[0].id,
     teacherProfileId: teacherProfile.rows[0].id,
@@ -523,6 +523,25 @@ try {
   assert.equal(finalMarks.rows.find((row) => row.learner_identifier === secondLearnerIdentifier).numeric_mark, "95.000");
   assert.ok(finalMarks.rows.find((row) => row.learner_identifier === learnerIdentifier).source_cell_value_id,
     "the original workbook cell remains linked to the imported result");
+  const teacherResultInSubmission = await database.query(
+    `SELECT r.mark_state, r.numeric_mark::text AS numeric_mark, r.source_cell_value_id
+     FROM public.assessment_submission s
+     JOIN public.submission_revision revision ON revision.id = s.current_revision_id
+     JOIN public.candidate_result cr ON cr.submission_revision_id = revision.id
+     JOIN public.assessment_candidate ac ON ac.id = cr.assessment_candidate_id
+     JOIN public.learner l ON l.id = ac.learner_id
+     JOIN public.learning_area_result r ON r.candidate_result_id = cr.id
+     WHERE s.assessment_school_id = (
+       SELECT id FROM public.assessment_school WHERE assessment_id = $1 AND council_school_id = $2
+     ) AND l.learner_identifier = $3 AND r.assessment_learning_area_id = $4`,
+    [assessmentId, councilSchoolId, secondLearnerIdentifier, teacherImportedAreaId]
+  );
+  assert.equal(teacherResultInSubmission.rowCount, 1,
+    "the teacher-imported result remains in the current draft revision before school submission");
+  assert.equal(teacherResultInSubmission.rows[0].mark_state, "RECORDED");
+  assert.equal(teacherResultInSubmission.rows[0].numeric_mark, "96.000");
+  assert.ok(teacherResultInSubmission.rows[0].source_cell_value_id,
+    "the teacher-imported result retains source workbook lineage through submission readiness");
 
   await schoolPage.getByRole("button", { name: "Submit completed results to council" }).click();
   await schoolPage.getByText("School results submitted.", { exact: false }).waitFor();
