@@ -124,6 +124,11 @@ try {
     [targetId]
   );
   assert.equal(targetLookup.rowCount, 0, "target has no application profile before provisioning");
+  await database.query(
+    `INSERT INTO public.app_user (auth_user_id, display_name, email_snapshot, status, updated_at)
+     VALUES ($1, $2, $3, 'ACTIVE', now())`,
+    [targetId, targetName, targetEmail]
+  );
 
 
   browser = await chromium.launch({ headless: true });
@@ -145,22 +150,21 @@ try {
 
   await actorPage.getByRole("link", { name: "Open platform workspace" }).click();
   await actorPage.getByRole("heading", { name: "Platform administration" }).waitFor();
-  await actorPage.locator("#authUserId").fill(targetId);
-  await actorPage.locator("#displayName").fill(targetName);
-  await actorPage.locator("#email").fill(targetEmail);
-  await actorPage.locator("#councilId").selectOption(councilId);
-  await actorPage.locator("#reason").fill("Disposable authenticated application E2E verification");
-  await actorPage.getByRole("button", { name: "Provision council administrator" }).click();
-  await actorPage.waitForURL("**/workspace/platform?provisioned=1");
-  await actorPage.getByRole("status").filter({ hasText: "Council administrator membership provisioned" }).waitFor();
+  await actorPage.locator("#councilInviteOrganisationId").selectOption(councilId);
+  await actorPage.locator("#councilInviteName").fill(targetName);
+  await actorPage.locator("#councilInviteEmail").fill(targetEmail);
+  await actorPage.locator("#councilInviteReason").fill("Disposable authenticated application E2E verification");
+  await actorPage.getByRole("button", { name: "Assign or invite council administrator" }).click();
+  await actorPage.waitForURL("**/workspace/platform?administratorAssigned=1&invitationScope=council");
+  await actorPage.getByRole("status").filter({ hasText: "existing account was assigned" }).waitFor();
 
   await actorPage.locator("#councilInviteOrganisationId").selectOption(councilId);
   await actorPage.locator("#councilInviteName").fill("Disposable Invited User");
   await actorPage.locator("#councilInviteEmail").fill(inviteeEmail);
   await actorPage.locator("#councilInviteReason").fill("Disposable invitation lifecycle E2E verification");
-  await actorPage.getByRole("button", { name: "Send council invitation" }).click();
+  await actorPage.getByRole("button", { name: "Assign or invite council administrator" }).click();
   await actorPage.waitForURL("**/workspace/platform?invitationSent=1&invitationScope=council");
-  await actorPage.getByRole("status").filter({ hasText: "Invitation email sent" }).waitFor();
+  await actorPage.getByRole("status").filter({ hasText: /council administrator invitation email sent/i }).waitFor();
 
   const inviteRecord = await database.query(
     `SELECT i.id AS invitation_id, i.auth_user_id, i.membership_id, m.status
@@ -199,7 +203,7 @@ try {
     `SELECT count(*)::int AS count
      FROM public.audit_event
      WHERE resource_id = $1 AND scope_type = 'COUNCIL' AND scope_id = $2
-       AND action = 'COUNCIL_ADMIN_PROVISIONED'`,
+       AND action = 'ORGANISATION_ADMINISTRATOR_ASSIGNED'`,
     [provisioned.rows[0].membership_id, councilId]
   );
   assert.equal(audit.rows[0].count, 1, "Server Action writes the council-scoped audit event");
@@ -247,7 +251,7 @@ try {
   await actorPage.locator("#schoolInviteName").fill(schoolInviteeName);
   await actorPage.locator("#schoolInviteEmail").fill(schoolInviteeEmail);
   await actorPage.locator("#schoolInviteReason").fill("Disposable school administrator invitation lifecycle E2E.");
-  await actorPage.getByRole("button", { name: "Send school invitation" }).click();
+  await actorPage.getByRole("button", { name: "Assign or invite school administrator" }).click();
   await actorPage.waitForURL("**/workspace/platform?invitationSent=1&invitationScope=school");
   await actorPage.getByRole("status").filter({ hasText: "Invitation email sent" }).waitFor();
 
