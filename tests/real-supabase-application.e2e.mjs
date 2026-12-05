@@ -152,7 +152,7 @@ try {
   await actorPage.getByRole("status").filter({ hasText: "Invitation email sent" }).waitFor();
 
   const inviteRecord = await database.query(
-    `SELECT i.auth_user_id, i.membership_id, m.status
+    `SELECT i.id AS invitation_id, i.auth_user_id, i.membership_id, m.status
      FROM public.identity_invitation i
      JOIN public.membership m ON m.id = i.membership_id
      WHERE i.normalized_email = $1 AND i.council_id = $2 AND i.status = 'PENDING'
@@ -161,6 +161,11 @@ try {
   );
   assert.equal(inviteRecord.rowCount, 1, "the invitation action creates one pending invitation and membership");
   assert.equal(inviteRecord.rows[0].status, "INVITED", "an invited membership is not active before password setup");
+  const invitationSentAudit = await database.query(
+    "SELECT count(*)::int AS count FROM public.audit_event WHERE resource_id = $1 AND action = 'IDENTITY_INVITATION_SENT'",
+    [inviteRecord.rows[0].invitation_id]
+  );
+  assert.equal(invitationSentAudit.rows[0].count, 1, "sending the invitation is audited");
   const inviteeId = inviteRecord.rows[0].auth_user_id;
   const inviteeMembershipId = inviteRecord.rows[0].membership_id;
   authUserIds.push(inviteeId);
