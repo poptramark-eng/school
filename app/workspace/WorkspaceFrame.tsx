@@ -53,7 +53,7 @@ export function WorkspaceFrame({ children }: Readonly<{ children: React.ReactNod
         <nav className="sidebar-nav">
           {items.map((item) => {
             const active = pathname === item.href || (item.href !== "/workspace" && item.href.split("/").filter(Boolean).length > 3 && pathname.startsWith(item.href + "/"));
-            return <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined}><span className="nav-symbol" aria-hidden="true">{item.symbol}</span><span>{item.label}</span></Link>;
+            return <Link key={item.href} href={item.href} aria-label={item.label} aria-current={active ? "page" : undefined}><span className="nav-symbol" aria-hidden="true">{item.symbol}</span><span>{item.label}</span></Link>;
           })}
         </nav>
         <div className="sidebar-note"><span className="sidebar-note-dot" /><div><strong>Assessment operations</strong><small>Collection · Consolidation · Reporting</small></div></div>
