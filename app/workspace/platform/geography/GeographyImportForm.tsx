@@ -48,7 +48,7 @@ export function GeographyImportForm() {
 
   return (
     <div className="admin-form-wrap">
-      <p className="form-help">Upload one row per active school. Region, county and sub-county must match the fixed Kenya national reference list; they cannot be created or renamed here. This import manages operational zone and cluster values and each school’s effective-dated assignments. Existing assignments that overlap a later change are end-dated at the new valid_from date. Each file is limited to 250 school rows. The CSV is processed in memory and is not retained as an uploaded file.</p>
+      <p className="form-help">Upload one row per active school. Region, county and sub-county must match the fixed Kenya County Government reference list; they cannot be created or renamed here. This import manages operational zone and cluster values and each school’s effective-dated assignments. Existing assignments that overlap a later change are end-dated at the new valid_from date. Each file is limited to 250 school rows. The CSV is processed in memory and is not retained as an uploaded file.</p>
       <p><a className="text-button" href="/templates/school-geography-import.csv" download>Download CSV template</a></p>
       <form action={formAction} className="admin-form">
         <label htmlFor="geographyCsv">Geography CSV file</label>
@@ -97,7 +97,7 @@ export function GeographyImportForm() {
 
       <section className="workspace-section workspace-section--spaced" aria-labelledby="manual-geography-title">
         <div className="section-heading"><h3 id="manual-geography-title">Enter one school manually</h3><p>One school and its five-level path</p></div>
-        <p className="form-help">Use this when a school needs an initial assignment or a correction without preparing a CSV. Choose the national region, county and sub-county from the reference suggestions; only zone and cluster names are editable here. The same server-side checks, effective-date rules and audit logging apply.</p>
+        <p className="form-help">Use this when a school needs an initial assignment or a correction without preparing a CSV. Choose the County Government region, county and sub-county from the reference suggestions; only zone and cluster names are editable here. The same server-side checks, effective-date rules and audit logging apply.</p>
         <form className="admin-form" onSubmit={(event) => {
           event.preventDefault();
           const values = new FormData(event.currentTarget);
@@ -131,7 +131,7 @@ export function GeographyImportForm() {
               <input id={"manual-" + level + "-name"} name={level + "_name"} required maxLength={120} list={level === "region" ? "kenya-region-names" : level === "county" ? "kenya-county-names" : level === "subcounty" ? "kenya-subcounty-names" : undefined} />
               {level === "region" ? <p className="field-hint">Fixed national regions. Choose one of the eight listed values.</p> : null}
               {level === "county" ? <p className="field-hint">Fixed national counties. Choose one of the 47 listed values.</p> : null}
-              {level === "subcounty" ? <p className="field-hint">Fixed national administrative sub-counties. Choose the entry belonging to the selected county.</p> : null}
+              {level === "subcounty" ? <p className="field-hint">Fixed County Government sub-counties (constituency-equivalent). Choose the entry belonging to the selected county.</p> : null}
             </fieldset>
           ))}
           <button className="secondary-button" type="submit" disabled={pending}>{pending ? "Validating and saving…" : "Save school geography"}</button>
