@@ -109,11 +109,20 @@ INSERT INTO snapshot_candidate_result(id,published_snapshot_id,assessment_candid
 VALUES ('f3000000-0000-0000-0000-000000000001','f2000000-0000-0000-0000-000000000001','a0000000-0000-0000-0000-000000000001','{}','COMPLETE');
 SELECT pg_temp.expect_rejected($q$DELETE FROM snapshot_candidate_result WHERE id='f3000000-0000-0000-0000-000000000001'$q$,'published snapshot row delete');
 
-INSERT INTO geography_node(id,level,code,name,source_version) VALUES
- ('11000000-0000-0000-0000-000000000001','REGION','R1','Region','v1');
-INSERT INTO school_geography(id,school_id,geography_node_id,level,valid_from,valid_to) VALUES
- ('12000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','11000000-0000-0000-0000-000000000001','REGION','2026-01-01','2026-12-01');
-SELECT pg_temp.expect_rejected($q$INSERT INTO school_geography(id,school_id,geography_node_id,level,valid_from,valid_to) VALUES ('12000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000001','11000000-0000-0000-0000-000000000001','REGION','2026-06-01','2027-01-01')$q$,'overlapping geography assignment');
+CREATE TEMP TABLE test_geography_fixture ON COMMIT DROP AS
+SELECT id AS region_id, name AS region_name
+FROM geography_node
+WHERE level = 'REGION'
+  AND code = 'WST'
+  AND source_version = 'KE-KNBS-SCHOOL-CENSUS-2024';
+SELECT 1 / CASE WHEN count(*) = 1 THEN 1 ELSE 0 END
+FROM test_geography_fixture;
+INSERT INTO school_geography(id,school_id,geography_node_id,level,valid_from,valid_to)
+SELECT '12000000-0000-0000-0000-000000000001',
+       '20000000-0000-0000-0000-000000000001',
+       region_id, 'REGION', '2026-01-01', '2026-12-01'
+FROM test_geography_fixture;
+SELECT pg_temp.expect_rejected($q$INSERT INTO school_geography(id,school_id,geography_node_id,level,valid_from,valid_to) VALUES ('12000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000001',(SELECT region_id FROM test_geography_fixture),'REGION','2026-06-01','2027-01-01')$q$,'overlapping geography assignment');
 
 INSERT INTO school_enrolment(id,learner_id,school_id,starts_on,ends_on) VALUES
  ('13000000-0000-0000-0000-000000000001','80000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','2026-01-01','2026-12-01');
@@ -155,13 +164,23 @@ SELECT pg_temp.expect_rejected(
 );
 UPDATE assessment SET status='CONFIGURED' WHERE id='40000000-0000-0000-0000-000000000001';
 INSERT INTO school_geography(id,school_id,geography_node_id,level,valid_from,valid_to)
-VALUES ('12000000-0000-0000-0000-000000000003','20000000-0000-0000-0000-000000000001','11000000-0000-0000-0000-000000000001','REGION',now() - interval '1 day',NULL);
+SELECT '12000000-0000-0000-0000-000000000003','20000000-0000-0000-0000-000000000001',region_id,'REGION',now() - interval '1 day',NULL
+FROM test_geography_fixture;
 SELECT pg_temp.expect_rejected(
   $q$UPDATE assessment SET status='OPEN' WHERE id='40000000-0000-0000-0000-000000000001'$q$,
   'assessment cannot open while an accepted participation lacks a geography snapshot'
 );
 UPDATE assessment_school
-SET geography_snapshot='{"schemaVersion":1,"status":"COMPLETE","levels":{"REGION":{"nodeId":"11000000-0000-0000-0000-000000000001","name":"Region"}}}'::jsonb
+SET geography_snapshot=jsonb_build_object(
+  'schemaVersion', 1,
+  'status', 'COMPLETE',
+  'levels', jsonb_build_object(
+    'REGION', jsonb_build_object(
+      'nodeId', (SELECT region_id::text FROM test_geography_fixture),
+      'name', (SELECT region_name FROM test_geography_fixture)
+    )
+  )
+)
 WHERE id='60000000-0000-0000-0000-000000000001';
 UPDATE assessment_school
 SET geography_snapshot='{"schemaVersion":1,"status":"UNASSIGNED","levels":{}}'::jsonb
@@ -196,7 +215,7 @@ DO $geo_snapshot_test$
 BEGIN
   IF (SELECT geography_snapshot->'levels'->'REGION'->>'nodeId'
       FROM assessment_school WHERE id='60000000-0000-0000-0000-000000000001')
-     <> '11000000-0000-0000-0000-000000000001' THEN
+     <> (SELECT region_id::text FROM test_geography_fixture) THEN
     RAISE EXCEPTION 'Assessment geography snapshot changed after source assignment deletion';
   END IF;
 END $geo_snapshot_test$;

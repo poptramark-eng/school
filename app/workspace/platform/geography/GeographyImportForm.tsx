@@ -4,19 +4,7 @@ import { useActionState, useState } from "react";
 import { importSchoolGeography } from "@/app/actions/geography";
 import { GEOGRAPHY_IMPORT_HEADERS, getGeographyCsvPreview, parseGeographyCsv, type GeographyImportRow } from "@/lib/geography/import";
 import { INITIAL_GEOGRAPHY_IMPORT_STATE } from "@/lib/geography/import-state";
-
-const KENYA_COUNTIES = [
-  ["001", "Mombasa"], ["002", "Kwale"], ["003", "Kilifi"], ["004", "Tana River"], ["005", "Lamu"],
-  ["006", "Taita/Taveta"], ["007", "Garissa"], ["008", "Wajir"], ["009", "Mandera"], ["010", "Marsabit"],
-  ["011", "Isiolo"], ["012", "Meru"], ["013", "Tharaka-Nithi"], ["014", "Embu"], ["015", "Kitui"],
-  ["016", "Machakos"], ["017", "Makueni"], ["018", "Nyandarua"], ["019", "Nyeri"], ["020", "Kirinyaga"],
-  ["021", "Murang'a"], ["022", "Kiambu"], ["023", "Turkana"], ["024", "West Pokot"], ["025", "Samburu"],
-  ["026", "Trans Nzoia"], ["027", "Uasin Gishu"], ["028", "Elgeyo/Marakwet"], ["029", "Nandi"], ["030", "Baringo"],
-  ["031", "Laikipia"], ["032", "Nakuru"], ["033", "Narok"], ["034", "Kajiado"], ["035", "Kericho"],
-  ["036", "Bomet"], ["037", "Kakamega"], ["038", "Vihiga"], ["039", "Bungoma"], ["040", "Busia"],
-  ["041", "Siaya"], ["042", "Kisumu"], ["043", "Homa Bay"], ["044", "Migori"], ["045", "Kisii"],
-  ["046", "Nyamira"], ["047", "Nairobi City"]
-] as const;
+import { KENYA_COUNTIES, KENYA_REGIONS, KENYA_SUBCOUNTIES } from "@/lib/geography/kenya-reference";
 
 type Preview = {
   rowCount: number;
@@ -60,7 +48,7 @@ export function GeographyImportForm() {
 
   return (
     <div className="admin-form-wrap">
-      <p className="form-help">Upload one row per active school. The importer matches school_code to the registered official code, validates all five hierarchy levels, and records effective dates. Existing assignments that overlap a later change are end-dated at the new valid_from date. Each file is limited to 250 school rows. The CSV is processed in memory and is not retained as an uploaded file.</p>
+      <p className="form-help">Upload one row per active school. Region, county and sub-county must match the fixed Kenya school geography reference; they cannot be created or renamed here. This import manages operational zone and cluster values and each school’s effective-dated assignments. Existing assignments that overlap a later change are end-dated at the new valid_from date. Each file is limited to 250 school rows. The CSV is processed in memory and is not retained as an uploaded file.</p>
       <p><a className="text-button" href="/templates/school-geography-import.csv" download>Download CSV template</a></p>
       <form action={formAction} className="admin-form">
         <label htmlFor="geographyCsv">Geography CSV file</label>
@@ -71,7 +59,7 @@ export function GeographyImportForm() {
             {preview.error ? <p className="form-alert" role="alert">{preview.error}</p> : (
               <>
                 <div className="table-scroll"><table className="overview-table"><tbody>
-                  <tr><th scope="row">Source version</th><td>{preview.sourceVersion}</td></tr>
+                  <tr><th scope="row">Zone / cluster source version</th><td>{preview.sourceVersion}</td></tr>
                   <tr><th scope="row">Schools</th><td>{preview.schoolCount.toLocaleString("en-KE")}</td></tr>
                   <tr><th scope="row">Distinct regions / counties / subcounties / zones / clusters</th><td>{["REGION", "COUNTY", "SUBCOUNTY", "ZONE", "CLUSTER"].map((level) => preview.nodeCounts[level] ?? 0).join(" / ")}</td></tr>
                 </tbody></table></div>
@@ -109,7 +97,7 @@ export function GeographyImportForm() {
 
       <section className="workspace-section workspace-section--spaced" aria-labelledby="manual-geography-title">
         <div className="section-heading"><h3 id="manual-geography-title">Enter one school manually</h3><p>One school and its five-level path</p></div>
-        <p className="form-help">Use this when a school needs an initial assignment or a correction without preparing a CSV. The same server-side checks, effective-date rules and audit logging apply.</p>
+        <p className="form-help">Use this when a school needs an initial assignment or a correction without preparing a CSV. Choose the school geography region, county and sub-county from the reference suggestions; only zone and cluster names are editable here. The same server-side checks, effective-date rules and audit logging apply.</p>
         <form className="admin-form" onSubmit={(event) => {
           event.preventDefault();
           const values = new FormData(event.currentTarget);
@@ -128,8 +116,8 @@ export function GeographyImportForm() {
           <input id="manual-school-code" name="school_code" required maxLength={64} />
           <label htmlFor="manual-school-name">Registered school name (optional check)</label>
           <input id="manual-school-name" name="school_name" maxLength={160} />
-          <label htmlFor="manual-source-version">Geography source version</label>
-          <input id="manual-source-version" name="source_version" required maxLength={64} placeholder="e.g. KE-GEO-2026" />
+          <label htmlFor="manual-source-version">Zone / cluster source version</label>
+          <input id="manual-source-version" name="source_version" required maxLength={64} placeholder="e.g. NAVAKHOLO-2026" />
           <label htmlFor="manual-valid-from">Effective from</label>
           <input id="manual-valid-from" name="valid_from" type="date" required />
           <label htmlFor="manual-valid-to">Effective until (optional, exclusive)</label>
@@ -138,15 +126,21 @@ export function GeographyImportForm() {
             <fieldset className="school-grade-fieldset" key={level}>
               <legend>{level.charAt(0).toUpperCase() + level.slice(1)}</legend>
               <label htmlFor={"manual-" + level + "-code"}>Code</label>
-              <input id={"manual-" + level + "-code"} name={level + "_code"} required maxLength={64} list={level === "county" ? "kenya-county-codes" : undefined} />
+              <input id={"manual-" + level + "-code"} name={level + "_code"} required maxLength={64} list={level === "region" ? "kenya-region-codes" : level === "county" ? "kenya-county-codes" : level === "subcounty" ? "kenya-subcounty-codes" : undefined} />
               <label htmlFor={"manual-" + level + "-name"}>Name</label>
-              <input id={"manual-" + level + "-name"} name={level + "_name"} required maxLength={120} list={level === "county" ? "kenya-county-names" : undefined} />
-              {level === "county" ? <p className="field-hint">Search the official 47 county names or codes. County codes use the standard three-digit format.</p> : null}
+              <input id={"manual-" + level + "-name"} name={level + "_name"} required maxLength={120} list={level === "region" ? "kenya-region-names" : level === "county" ? "kenya-county-names" : level === "subcounty" ? "kenya-subcounty-names" : undefined} />
+              {level === "region" ? <p className="field-hint">Fixed national regions. Choose one of the eight listed values.</p> : null}
+              {level === "county" ? <p className="field-hint">Fixed national counties. Choose one of the 47 listed values.</p> : null}
+              {level === "subcounty" ? <p className="field-hint">Fixed school sub-counties from the 2024 Kenya School Census. Choose the entry belonging to the selected county.</p> : null}
             </fieldset>
           ))}
           <button className="secondary-button" type="submit" disabled={pending}>{pending ? "Validating and saving…" : "Save school geography"}</button>
-          <datalist id="kenya-county-codes">{KENYA_COUNTIES.map(([code, name]) => <option key={code} value={code} label={name} />)}</datalist>
-          <datalist id="kenya-county-names">{KENYA_COUNTIES.map(([code, name]) => <option key={code} value={name} label={code} />)}</datalist>
+          <datalist id="kenya-region-codes">{KENYA_REGIONS.map(({ code, name }) => <option key={code} value={code} label={name} />)}</datalist>
+          <datalist id="kenya-region-names">{KENYA_REGIONS.map(({ code, name }) => <option key={code} value={name} label={code} />)}</datalist>
+          <datalist id="kenya-county-codes">{KENYA_COUNTIES.map(({ code, name }) => <option key={code} value={code} label={name} />)}</datalist>
+          <datalist id="kenya-county-names">{KENYA_COUNTIES.map(({ code, name }) => <option key={code} value={name} label={code} />)}</datalist>
+          <datalist id="kenya-subcounty-codes">{KENYA_SUBCOUNTIES.map(({ code, name }) => <option key={code} value={code} label={name} />)}</datalist>
+          <datalist id="kenya-subcounty-names">{KENYA_SUBCOUNTIES.map(({ code, name }) => <option key={code} value={name} label={code} />)}</datalist>
         </form>
       </section>
     </div>
