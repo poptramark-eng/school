@@ -7,16 +7,16 @@ DECLARE
 BEGIN
   SELECT count(*) INTO region_count
   FROM public.geography_node
-  WHERE level = 'REGION' AND source_version = 'KE-CGA-290-2026';
+  WHERE level = 'REGION' AND source_version = 'KE-KNBS-SCHOOL-CENSUS-2024';
   SELECT count(*) INTO county_count
   FROM public.geography_node
-  WHERE level = 'COUNTY' AND source_version = 'KE-CGA-290-2026';
+  WHERE level = 'COUNTY' AND source_version = 'KE-KNBS-SCHOOL-CENSUS-2024';
   SELECT count(*) INTO subcounty_count
   FROM public.geography_node
-  WHERE level = 'SUBCOUNTY' AND source_version = 'KE-CGA-290-2026';
+  WHERE level = 'SUBCOUNTY' AND source_version = 'KE-KNBS-SCHOOL-CENSUS-2024';
 
-  IF region_count <> 8 OR county_count <> 47 OR subcounty_count <> 290 THEN
-    RAISE EXCEPTION 'Unexpected Kenya reference counts: regions %, counties %, County Government sub-counties %',
+  IF region_count <> 8 OR county_count <> 47 OR subcounty_count <> 381 THEN
+    RAISE EXCEPTION 'Unexpected Kenya reference counts: regions %, counties %, school sub-counties %',
       region_count, county_count, subcounty_count;
   END IF;
 
@@ -31,7 +31,7 @@ BEGIN
   BEGIN
     UPDATE public.geography_node
     SET name = name || ' changed'
-    WHERE level = 'COUNTY' AND code = '037' AND source_version = 'KE-CGA-290-2026';
+    WHERE level = 'COUNTY' AND code = '037' AND source_version = 'KE-KNBS-SCHOOL-CENSUS-2024';
     RAISE EXCEPTION 'County Government county update unexpectedly succeeded';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
@@ -39,7 +39,7 @@ BEGIN
 
   BEGIN
     DELETE FROM public.geography_node
-    WHERE level = 'SUBCOUNTY' AND code = 'KE037203' AND source_version = 'KE-CGA-290-2026';
+    WHERE level = 'SUBCOUNTY' AND code = 'SC-037-13' AND source_version = 'KE-KNBS-SCHOOL-CENSUS-2024';
     RAISE EXCEPTION 'County Government sub-county deletion unexpectedly succeeded';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
