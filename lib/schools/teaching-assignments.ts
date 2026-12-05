@@ -46,10 +46,15 @@ export async function getSchoolTeachingAssignmentsWorkspace(schoolId: string): P
     if (!school) return { kind: "not_found" };
     if (school.status !== "ACTIVE") return { kind: "forbidden" };
 
+    const now = new Date();
     const [memberships, streams, participationRows, assignmentRows] = await Promise.all([
       prisma.membership.findMany({
         where: {
           scope: "SCHOOL", schoolId, councilId: null, status: "ACTIVE",
+          AND: [
+            { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
+            { OR: [{ endsAt: null }, { endsAt: { gt: now } }] }
+          ],
           roles: { some: { role: { code: "SCHOOL_TEACHER" } } },
           user: { status: "ACTIVE" }
         },
