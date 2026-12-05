@@ -223,6 +223,15 @@ try {
     [schoolId]
   );
   assert.equal(stream.rowCount, 1, "stream form persists one school-scoped stream");
+  await schoolPage.locator("#streamCode").fill("G7W");
+  await schoolPage.locator("#streamName").fill("Grade 7 West");
+  await schoolPage.getByRole("button", { name: "Add stream" }).click();
+  await schoolPage.waitForURL("**/streams?result=created");
+  const secondStream = await database.query(
+    "SELECT id FROM public.school_stream WHERE school_id = $1 AND code = 'G7W'",
+    [schoolId]
+  );
+  assert.equal(secondStream.rowCount, 1, "second stream is created for stream-scope testing");
 
   await schoolPage.getByRole("link", { name: "Back to school workspace" }).click();
   await schoolPage.getByRole("link", { name: "Manage staff and teachers" }).click();
@@ -328,10 +337,12 @@ try {
   const learnerSelectionTable = schoolPage.locator('section[aria-labelledby="candidate-title"] table').first();
   const candidateRow = learnerSelectionTable.getByRole("row").filter({ hasText: learnerIdentifier });
   await candidateRow.locator('select[name="assessmentGradeId"]').selectOption(gradeId);
+  await candidateRow.locator('select[name="streamId"]').selectOption(secondStream.rows[0].id);
   await candidateRow.getByRole("button", { name: "Select learner" }).click();
   await schoolPage.getByText("Learner selected for this assessment.", { exact: false }).waitFor();
   const secondCandidateRow = learnerSelectionTable.getByRole("row").filter({ hasText: secondLearnerIdentifier });
   await secondCandidateRow.locator('select[name="assessmentGradeId"]').selectOption(gradeId);
+  await secondCandidateRow.locator('select[name="streamId"]').selectOption(stream.rows[0].id);
   await secondCandidateRow.getByRole("button", { name: "Select learner" }).click();
   await schoolPage.getByText("Learner selected for this assessment.", { exact: false }).waitFor();
 
@@ -421,17 +432,17 @@ try {
   await schoolPage.getByRole("heading", { name: "Assign teachers to learning areas" }).waitFor();
   await schoolPage.locator("#membershipId").selectOption(teacherMembership.rows[0].id);
   await schoolPage.locator("#areaId").selectOption(learningAreaResult.rows[0].id);
-  await schoolPage.locator("#schoolStreamId").selectOption("");
+  await schoolPage.locator("#schoolStreamId").selectOption(stream.rows[0].id);
   await schoolPage.getByRole("button", { name: "Save teaching assignment" }).click();
   await schoolPage.getByText("Teaching assignment saved.", { exact: false }).waitFor();
 
   const persistedAssignment = await database.query(
     `SELECT count(*)::int AS count FROM public.teacher_assignment
      WHERE membership_id = $1 AND assessment_learning_area_id = $2
-       AND school_stream_id IS NULL AND status = 'ACTIVE'`,
-    [teacherMembership.rows[0].id, learningAreaResult.rows[0].id]
+       AND school_stream_id = $3 AND status = 'ACTIVE'`,
+    [teacherMembership.rows[0].id, learningAreaResult.rows[0].id, stream.rows[0].id]
   );
-  assert.equal(persistedAssignment.rows[0].count, 1, "school administrator creates one all-stream Mathematics assignment");
+  assert.equal(persistedAssignment.rows[0].count, 1, "school administrator creates one Grade 7 East Mathematics assignment");
 
   const teacherContext = await browser.newContext();
   const teacherPage = await teacherContext.newPage();
@@ -444,11 +455,23 @@ try {
   await teacherPage.getByRole("heading", { name: assessmentTitle }).waitFor();
   assert.equal(await teacherPage.getByRole("button", { name: "Select learner" }).count(), 0,
     "teachers cannot select candidates for the school");
+  assert.equal(await teacherPage.getByRole("region", { name: "Results for " + learnerName }).count(), 0,
+    "a stream-specific teacher cannot see candidates assigned to another stream");
   const otherArea = await database.query(
     "SELECT name FROM public.assessment_learning_area WHERE assessment_grade_id = $1 AND name <> 'Mathematics' ORDER BY name LIMIT 1",
     [gradeId]
   );
-  const correctionSection = teacherPage.getByRole("region", { name: "Results for " + secondLearnerName });
+  let correctionSection = teacherPage.getByRole("region", { name: "Results for " + secondLearnerName });
+  if (otherArea.rowCount) {
+    const mathematicsForm = correctionSection.locator("form.inline-result-form").first();
+    await mathematicsForm.locator('input[name="areaId"]').evaluate((element, areaId) => {
+      element.value = areaId;
+    }, otherArea.rows[0].id);
+    await mathematicsForm.getByRole("button", { name: "Save draft" }).click();
+    await teacherPage.waitForURL((url) => url.searchParams.get("error") === "assignment_required");
+    await teacherPage.reload();
+    correctionSection = teacherPage.getByRole("region", { name: "Results for " + secondLearnerName });
+  }
   await correctionSection.getByLabel("Mark state for Mathematics").selectOption("RECORDED");
   await correctionSection.getByLabel("Numeric mark for Mathematics").fill("95");
   await correctionSection.getByRole("button", { name: "Save draft" }).click();
