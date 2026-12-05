@@ -81,7 +81,7 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
     const admin = createSupabaseAdminClient();
     const invited = await admin.auth.admin.inviteUserByEmail(email, {
       data: { display_name: displayName },
-      redirectTo: new URL("/auth/callback?next=/reset-password", getApplicationUrl()).toString()
+      redirectTo: new URL("/auth/accept-invite?next=/reset-password", getApplicationUrl()).toString()
     });
     if (invited.error || !invited.data.user) redirect(path + "?error=invite_failed");
     invitedAuthUserId = invited.data.user.id;
