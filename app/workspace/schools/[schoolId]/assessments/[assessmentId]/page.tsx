@@ -191,11 +191,11 @@ export default async function SchoolAssessmentPage({
             <div className="section-heading"><h2 id="workbook-import-title">Excel workbook import</h2><p>{result.imports.length} recent batches</p></div>
             {result.canImportResults ? (
               <>
-                <p className="field-hint">Upload a school workbook, preview its worksheets, map learner identifiers and configured learning areas, then correct staged rows before committing to the draft revision.</p>
+                <p className="field-hint">Upload a workbook, preview its worksheets, map learner identifiers and your assigned learning areas, then correct staged rows before merging your results into the school draft.</p>
                 <SchoolWorkbookUpload schoolId={schoolId} assessmentId={assessmentId} />
               </>
             ) : (
-              <p className="empty-state">Workbook import is available to school administrators while the assessment is open and the school draft has no manually entered results. Teachers currently enter marks through their assigned learning areas.</p>
+              <p className="empty-state">Workbook import is available to school administrators and teachers with active learning-area assignments while the assessment is open. Teacher imports merge only assigned results and do not replace other teachers' marks.</p>
             )}
             {result.imports.length ? (
               <div className="table-scroll"><table><thead><tr><th>Workbook</th><th>Status</th><th>Uploaded</th><th>Action</th></tr></thead>
