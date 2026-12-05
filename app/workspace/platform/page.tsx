@@ -11,6 +11,7 @@ export const metadata: Metadata = { title: "Platform administration" };
 
 const errorMessages: Record<string, string> = {
   invalid_input: "Check the identity UUID, name, email, council and reason. Some values are missing or invalid.",
+  identity_unverified: "The supplied Auth identity must have a verified email matching the email address entered. No membership was granted.",
   invalid_invitation: "Check the name, email address, organisation and invitation reason.",
   organisation_unavailable: "The selected organisation is not active or could not be found.",
   existing_profile: "An application profile already exists for this email. Use the existing-identity linking workflow instead.",
