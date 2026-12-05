@@ -4,6 +4,7 @@ import pg from "pg";
 import { createClient } from "@supabase/supabase-js";
 import { chromium } from "playwright";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { runTeacherWorkbookImportE2E } from "./teacher-workbook-import.e2e.mjs";
 
 const baseUrl = process.env.APP_BASE_URL ?? "http://127.0.0.1:3001";
 const supabaseUrl = process.env.SUPABASE_URL;
@@ -488,6 +489,17 @@ try {
       "teachers see only their assigned learning area");
   }
 
+  await runTeacherWorkbookImportE2E({
+    database, schoolPage, teacherPage, schoolId, assessmentId,
+    teacherMembershipId: teacherMembership.rows[0].id,
+    teacherProfileId: teacherProfile.rows[0].id,
+    teacherName, streamId: stream.rows[0].id, gradeId,
+    mathematicsAreaId: learningAreaResult.rows[0].id,
+    candidateIdentifier: secondLearnerIdentifier, candidateName: secondLearnerName,
+    outOfScopeCandidateIdentifier: learnerIdentifier, outOfScopeCandidateName: learnerName,
+    createTestWorkbook, suffix
+  });
+
   await schoolPage.goto(`${baseUrl}/workspace/schools/${schoolId}/assessments/${assessmentId}`);
   const finalMarks = await database.query(
     `SELECT l.learner_identifier, r.mark_state, r.numeric_mark::text AS numeric_mark,
@@ -499,8 +511,9 @@ try {
      JOIN public.learner l ON l.id = ac.learner_id
      JOIN public.learning_area_result r ON r.candidate_result_id = cr.id
      WHERE s.assessment_school_id = (SELECT id FROM public.assessment_school WHERE assessment_id = $1 AND council_school_id = $2)
+       AND r.assessment_learning_area_id = $3
      ORDER BY l.learner_identifier`,
-    [assessmentId, councilSchoolId]
+    [assessmentId, councilSchoolId, learningAreaResult.rows[0].id]
   );
   assert.equal(finalMarks.rowCount, 2);
   assert.equal(finalMarks.rows.find((row) => row.learner_identifier === learnerIdentifier).numeric_mark, "87.000");
@@ -660,7 +673,7 @@ try {
   assert.equal(finalSnapshot.rows[0].snapshot_hash, snapshotHash, "review, publication and exports preserve the immutable snapshot hash");
   await reviewerContext.close();
 
-  process.stdout.write("PASS: school and council onboarding, school setup, learner registration, assessment configuration/opening, invitation acceptance, candidate selection, marks entry, submission, council verification/acceptance, closure, consolidation, narrative revision, independent approval, publication, and PDF/Excel/Word exports.\\n");
+  process.stdout.write("PASS: school and council onboarding, school setup, learner registration, assessment configuration/opening, invitation acceptance, candidate selection, manual and teacher workbook marks entry, school submission, council verification/acceptance, closure, consolidation, narrative revision, independent approval, publication, and PDF/Excel/Word exports.\\n");
 
 } finally {
   if (browser) await browser.close().catch(() => undefined);
