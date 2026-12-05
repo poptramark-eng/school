@@ -1,15 +1,21 @@
 /**
- * Fixed Kenya national administrative reference data.
+ * Fixed Kenya County Government administrative reference data.
  *
- * Source: Kenya National Bureau of Statistics, Statistical Abstract 2026,
- * "Administrative Units" table (published 2026).
- * The report states CC BY-NC 4.0. Confirm reuse rights before commercial
- * redistribution or commercial deployment of this dataset.
+ * Legal basis: County Governments Act, 2012, section 48(1)(b): county
+ * government sub-counties are equivalent to constituencies, subject to the
+ * urban-area provision in section 48(2). This is distinct from National
+ * Government administrative sub-counties and is the County Government level
+ * used by the platform for school/council geography.
  *
- * This pinned reference edition contains 8 regions, 47 counties and 412
- * administrative sub-county entries. It is not user-editable council data.
+ * Sub-county names/parent mapping: Kenya Administrative Divisions dataset,
+ * open-admin-data/kenya-administrative-divisions, data/all-subcounty.json,
+ * snapshot last updated 2026-09-08, CC BY 4.0. Attribution is required.
+ * Region-to-county mapping: Kenya Police Service published regions/counties.
+ * County list: Constitution of Kenya, First Schedule.
+ *
+ * Pinned edition: 8 regions, 47 counties, 290 County Government sub-counties.
  */
-export const KENYA_REFERENCE_VERSION = "KE-KNBS-SA-2026";
+export const KENYA_REFERENCE_VERSION = "KE-CGA-290-2026";
 
 export const KENYA_REGIONS = [
   {
@@ -286,2063 +292,1453 @@ export const KENYA_COUNTIES = [
 
 export const KENYA_SUBCOUNTIES = [
   {
-    "code": "001-001",
-    "name": "Kisauni",
-    "countyCode": "001"
-  },
-  {
-    "code": "001-002",
-    "name": "Nyali",
-    "countyCode": "001"
-  },
-  {
-    "code": "001-003",
-    "name": "Mombasa",
-    "countyCode": "001"
-  },
-  {
-    "code": "001-004",
-    "name": "Changamwe",
-    "countyCode": "001"
-  },
-  {
-    "code": "001-005",
-    "name": "Jomvu",
-    "countyCode": "001"
-  },
-  {
-    "code": "001-006",
-    "name": "Likoni",
-    "countyCode": "001"
-  },
-  {
-    "code": "002-001",
-    "name": "Matuga",
-    "countyCode": "002"
-  },
-  {
-    "code": "002-002",
-    "name": "Shimba Hills",
-    "countyCode": "002"
-  },
-  {
-    "code": "002-003",
-    "name": "Msambweni",
-    "countyCode": "002"
-  },
-  {
-    "code": "002-004",
-    "name": "Kinango",
-    "countyCode": "002"
-  },
-  {
-    "code": "002-005",
-    "name": "Samburu",
-    "countyCode": "002"
-  },
-  {
-    "code": "002-006",
-    "name": "Lungalunga",
-    "countyCode": "002"
-  },
-  {
-    "code": "003-001",
-    "name": "Kilifi North",
-    "countyCode": "003"
-  },
-  {
-    "code": "003-002",
-    "name": "Kilifi South",
-    "countyCode": "003"
-  },
-  {
-    "code": "003-003",
-    "name": "Chonyi",
-    "countyCode": "003"
-  },
-  {
-    "code": "003-004",
-    "name": "Malindi",
-    "countyCode": "003"
-  },
-  {
-    "code": "003-005",
-    "name": "Rabai",
-    "countyCode": "003"
-  },
-  {
-    "code": "003-006",
-    "name": "Ganze",
-    "countyCode": "003"
-  },
-  {
-    "code": "003-007",
-    "name": "Kauma",
-    "countyCode": "003"
-  },
-  {
-    "code": "003-008",
-    "name": "Magarini",
-    "countyCode": "003"
-  },
-  {
-    "code": "003-009",
-    "name": "Kaloleni",
-    "countyCode": "003"
-  },
-  {
-    "code": "004-001",
-    "name": "Tana River",
-    "countyCode": "004"
-  },
-  {
-    "code": "004-002",
-    "name": "Galledyertu",
-    "countyCode": "004"
-  },
-  {
-    "code": "004-003",
-    "name": "Tana North",
-    "countyCode": "004"
-  },
-  {
-    "code": "004-004",
-    "name": "Bangale",
-    "countyCode": "004"
-  },
-  {
-    "code": "004-005",
-    "name": "Tana Delta",
-    "countyCode": "004"
-  },
-  {
-    "code": "004-006",
-    "name": "Tarasaa",
-    "countyCode": "004"
-  },
-  {
-    "code": "005-001",
-    "name": "Lamu Central",
-    "countyCode": "005"
-  },
-  {
-    "code": "005-002",
-    "name": "Lamu West",
-    "countyCode": "005"
-  },
-  {
-    "code": "005-003",
-    "name": "Lamu East",
-    "countyCode": "005"
-  },
-  {
-    "code": "006-001",
-    "name": "Taveta",
-    "countyCode": "006"
-  },
-  {
-    "code": "006-002",
-    "name": "Voi",
-    "countyCode": "006"
-  },
-  {
-    "code": "006-003",
-    "name": "Mwatate",
-    "countyCode": "006"
-  },
-  {
-    "code": "006-004",
-    "name": "Taita",
-    "countyCode": "006"
-  },
-  {
-    "code": "007-001",
-    "name": "Garissa",
-    "countyCode": "007"
-  },
-  {
-    "code": "007-002",
-    "name": "Bura East",
-    "countyCode": "007"
-  },
-  {
-    "code": "007-003",
-    "name": "Fafi",
-    "countyCode": "007"
-  },
-  {
-    "code": "007-004",
-    "name": "Balambala",
-    "countyCode": "007"
-  },
-  {
-    "code": "007-005",
-    "name": "Ijara",
-    "countyCode": "007"
-  },
-  {
-    "code": "007-006",
-    "name": "Lagdera",
-    "countyCode": "007"
-  },
-  {
-    "code": "007-007",
-    "name": "Shanta-Abaq",
-    "countyCode": "007"
-  },
-  {
-    "code": "007-008",
-    "name": "Dadaab",
-    "countyCode": "007"
-  },
-  {
-    "code": "007-009",
-    "name": "Liboi",
-    "countyCode": "007"
-  },
-  {
-    "code": "007-010",
-    "name": "Hulugho",
-    "countyCode": "007"
-  },
-  {
-    "code": "007-011",
-    "name": "Bothai",
-    "countyCode": "007"
-  },
-  {
-    "code": "008-001",
-    "name": "Tarbaj",
-    "countyCode": "008"
-  },
-  {
-    "code": "008-002",
-    "name": "Kotulo Wajir",
-    "countyCode": "008"
-  },
-  {
-    "code": "008-003",
-    "name": "Wajir North",
-    "countyCode": "008"
-  },
-  {
-    "code": "008-004",
-    "name": "Wajir East",
-    "countyCode": "008"
-  },
-  {
-    "code": "008-005",
-    "name": "Khorof Harar",
-    "countyCode": "008"
-  },
-  {
-    "code": "008-006",
-    "name": "Wajir West",
-    "countyCode": "008"
-  },
-  {
-    "code": "008-007",
-    "name": "Hadado",
-    "countyCode": "008"
-  },
-  {
-    "code": "008-008",
-    "name": "Buna",
-    "countyCode": "008"
-  },
-  {
-    "code": "008-009",
-    "name": "Korondille",
-    "countyCode": "008"
-  },
-  {
-    "code": "008-010",
-    "name": "Wajir South",
-    "countyCode": "008"
-  },
-  {
-    "code": "008-011",
-    "name": "Diff",
-    "countyCode": "008"
-  },
-  {
-    "code": "008-012",
-    "name": "Eldas",
-    "countyCode": "008"
-  },
-  {
-    "code": "008-013",
-    "name": "Eldas South",
-    "countyCode": "008"
-  },
-  {
-    "code": "008-014",
-    "name": "Habaswein",
-    "countyCode": "008"
-  },
-  {
-    "code": "009-001",
-    "name": "Mandera East",
-    "countyCode": "009"
-  },
-  {
-    "code": "009-002",
-    "name": "Khalalio",
-    "countyCode": "009"
-  },
-  {
-    "code": "009-003",
-    "name": "Arabia",
-    "countyCode": "009"
-  },
-  {
-    "code": "009-004",
-    "name": "Mandera Central",
-    "countyCode": "009"
-  },
-  {
-    "code": "009-005",
-    "name": "Kotulo",
-    "countyCode": "009"
-  },
-  {
-    "code": "009-006",
-    "name": "Mandera West",
-    "countyCode": "009"
-  },
-  {
-    "code": "009-007",
-    "name": "Dandu",
-    "countyCode": "009"
-  },
-  {
-    "code": "009-008",
-    "name": "Lafey",
-    "countyCode": "009"
-  },
-  {
-    "code": "009-009",
-    "name": "Banisa",
-    "countyCode": "009"
-  },
-  {
-    "code": "009-010",
-    "name": "Kiliwehiri",
-    "countyCode": "009"
-  },
-  {
-    "code": "009-011",
-    "name": "Mandera North",
-    "countyCode": "009"
-  },
-  {
-    "code": "009-012",
-    "name": "Ashabito",
-    "countyCode": "009"
-  },
-  {
-    "code": "010-001",
-    "name": "Marsabit Central",
-    "countyCode": "010"
-  },
-  {
-    "code": "010-002",
-    "name": "Marsabit South/Laisamis",
-    "countyCode": "010"
-  },
-  {
-    "code": "010-003",
-    "name": "Marsabit North",
-    "countyCode": "010"
-  },
-  {
-    "code": "010-004",
-    "name": "Turbi-Bubisa",
-    "countyCode": "010"
-  },
-  {
-    "code": "010-005",
-    "name": "Sololo",
-    "countyCode": "010"
-  },
-  {
-    "code": "010-006",
-    "name": "Loiyangalani",
-    "countyCode": "010"
-  },
-  {
-    "code": "010-007",
-    "name": "North Horr",
-    "countyCode": "010"
-  },
-  {
-    "code": "010-008",
-    "name": "Dukana",
-    "countyCode": "010"
-  },
-  {
-    "code": "010-009",
-    "name": "Moyale",
-    "countyCode": "010"
-  },
-  {
-    "code": "011-001",
-    "name": "Isiolo",
-    "countyCode": "011"
-  },
-  {
-    "code": "011-002",
-    "name": "Merti",
-    "countyCode": "011"
-  },
-  {
-    "code": "011-003",
-    "name": "Cherab",
-    "countyCode": "011"
-  },
-  {
-    "code": "011-004",
-    "name": "Garbatulla",
-    "countyCode": "011"
-  },
-  {
-    "code": "012-001",
-    "name": "Meru Central",
-    "countyCode": "012"
-  },
-  {
-    "code": "012-002",
-    "name": "Maua",
-    "countyCode": "012"
-  },
-  {
-    "code": "012-003",
-    "name": "Akachiu",
-    "countyCode": "012"
-  },
-  {
-    "code": "012-004",
-    "name": "Imenti South",
-    "countyCode": "012"
-  },
-  {
-    "code": "012-005",
-    "name": "Abogeta",
-    "countyCode": "012"
-  },
-  {
-    "code": "012-006",
-    "name": "Igoji",
-    "countyCode": "012"
-  },
-  {
-    "code": "012-007",
-    "name": "Tigania West",
-    "countyCode": "012"
-  },
-  {
-    "code": "012-008",
-    "name": "Tigania East",
-    "countyCode": "012"
-  },
-  {
-    "code": "012-009",
-    "name": "Igembe Central",
-    "countyCode": "012"
-  },
-  {
-    "code": "012-010",
-    "name": "Kiengu",
-    "countyCode": "012"
-  },
-  {
-    "code": "012-011",
-    "name": "Tigania Central",
-    "countyCode": "012"
-  },
-  {
-    "code": "012-012",
-    "name": "Igembe North",
-    "countyCode": "012"
-  },
-  {
-    "code": "012-013",
-    "name": "Mutuati",
-    "countyCode": "012"
-  },
-  {
-    "code": "012-014",
-    "name": "Buuri West",
-    "countyCode": "012"
-  },
-  {
-    "code": "012-015",
-    "name": "Buuri East",
-    "countyCode": "012"
-  },
-  {
-    "code": "012-016",
-    "name": "Imenti North",
-    "countyCode": "012"
-  },
-  {
-    "code": "013-001",
-    "name": "Chuka North",
-    "countyCode": "013"
-  },
-  {
-    "code": "013-002",
-    "name": "Chuka South",
-    "countyCode": "013"
-  },
-  {
-    "code": "013-003",
-    "name": "Igamba Ng'ombe",
-    "countyCode": "013"
-  },
-  {
-    "code": "013-004",
-    "name": "Maara",
-    "countyCode": "013"
-  },
-  {
-    "code": "013-005",
-    "name": "Muthambi",
-    "countyCode": "013"
-  },
-  {
-    "code": "013-006",
-    "name": "Tharaka South",
-    "countyCode": "013"
-  },
-  {
-    "code": "013-007",
-    "name": "Chiakariga",
-    "countyCode": "013"
-  },
-  {
-    "code": "013-008",
-    "name": "Tharaka North",
-    "countyCode": "013"
-  },
-  {
-    "code": "013-009",
-    "name": "Mukothima",
-    "countyCode": "013"
-  },
-  {
-    "code": "014-001",
-    "name": "Embu East",
-    "countyCode": "014"
-  },
-  {
-    "code": "014-002",
-    "name": "Embu North",
-    "countyCode": "014"
-  },
-  {
-    "code": "014-003",
-    "name": "Embu West",
-    "countyCode": "014"
-  },
-  {
-    "code": "014-004",
-    "name": "Mbeere North",
-    "countyCode": "014"
-  },
-  {
-    "code": "014-005",
-    "name": "Mbeere South",
-    "countyCode": "014"
-  },
-  {
-    "code": "014-006",
-    "name": "Mwea",
-    "countyCode": "014"
-  },
-  {
-    "code": "015-001",
-    "name": "Kitui West",
-    "countyCode": "015"
-  },
-  {
-    "code": "015-002",
-    "name": "Mwingi East",
-    "countyCode": "015"
-  },
-  {
-    "code": "015-003",
-    "name": "Migwani/Mwingi West",
-    "countyCode": "015"
-  },
-  {
-    "code": "015-004",
-    "name": "Lower Yatta",
-    "countyCode": "015"
-  },
-  {
-    "code": "015-005",
-    "name": "Kyuso",
-    "countyCode": "015"
-  },
-  {
-    "code": "015-006",
-    "name": "Kitui Central",
-    "countyCode": "015"
-  },
-  {
-    "code": "015-007",
-    "name": "Ikutha",
-    "countyCode": "015"
-  },
-  {
-    "code": "015-008",
-    "name": "Matinyani",
-    "countyCode": "015"
-  },
-  {
-    "code": "015-009",
-    "name": "Tseikuru",
-    "countyCode": "015"
-  },
-  {
-    "code": "015-010",
-    "name": "Kisasi",
-    "countyCode": "015"
-  },
-  {
-    "code": "015-011",
-    "name": "Mwingi Central",
-    "countyCode": "015"
-  },
-  {
-    "code": "015-012",
-    "name": "Katulani",
-    "countyCode": "015"
-  },
-  {
-    "code": "015-013",
-    "name": "Mutitu",
-    "countyCode": "015"
-  },
-  {
-    "code": "015-014",
-    "name": "Mutitu North",
-    "countyCode": "015"
-  },
-  {
-    "code": "015-015",
-    "name": "Mutomo",
-    "countyCode": "015"
-  },
-  {
-    "code": "015-016",
-    "name": "Mumoni",
-    "countyCode": "015"
-  },
-  {
-    "code": "015-017",
-    "name": "Thagichu",
-    "countyCode": "015"
-  },
-  {
-    "code": "015-018",
-    "name": "Nzambani",
-    "countyCode": "015"
-  },
-  {
-    "code": "016-001",
-    "name": "Matungulu",
-    "countyCode": "016"
-  },
-  {
-    "code": "016-002",
-    "name": "Masinga",
-    "countyCode": "016"
-  },
-  {
-    "code": "016-003",
-    "name": "Mwala",
-    "countyCode": "016"
-  },
-  {
-    "code": "016-004",
-    "name": "Kathiani",
-    "countyCode": "016"
-  },
-  {
-    "code": "016-005",
-    "name": "Athi River",
-    "countyCode": "016"
-  },
-  {
-    "code": "016-006",
-    "name": "Machakos",
-    "countyCode": "016"
-  },
-  {
-    "code": "016-007",
-    "name": "Kalama",
-    "countyCode": "016"
-  },
-  {
-    "code": "016-008",
-    "name": "Kangundo",
-    "countyCode": "016"
-  },
-  {
-    "code": "016-009",
-    "name": "Yatta",
-    "countyCode": "016"
-  },
-  {
-    "code": "017-001",
-    "name": "Kibwezi",
-    "countyCode": "017"
-  },
-  {
-    "code": "017-002",
-    "name": "Kambu",
-    "countyCode": "017"
-  },
-  {
-    "code": "017-003",
-    "name": "Kilungu",
-    "countyCode": "017"
-  },
-  {
-    "code": "017-004",
-    "name": "Mukaa",
-    "countyCode": "017"
-  },
-  {
-    "code": "017-005",
-    "name": "Makindu",
-    "countyCode": "017"
-  },
-  {
-    "code": "017-006",
-    "name": "Kathonzweni",
-    "countyCode": "017"
-  },
-  {
-    "code": "017-007",
-    "name": "Makueni",
-    "countyCode": "017"
-  },
-  {
-    "code": "017-008",
-    "name": "Mbooni West",
-    "countyCode": "017"
-  },
-  {
-    "code": "017-009",
-    "name": "Nzaui",
-    "countyCode": "017"
-  },
-  {
-    "code": "017-010",
-    "name": "Mbooni East",
-    "countyCode": "017"
-  },
-  {
-    "code": "018-001",
-    "name": "Nyandarua Central",
-    "countyCode": "018"
-  },
-  {
-    "code": "018-002",
-    "name": "Nyandarua North",
-    "countyCode": "018"
-  },
-  {
-    "code": "018-003",
-    "name": "Aberdares",
-    "countyCode": "018"
-  },
-  {
-    "code": "018-004",
-    "name": "Nyandarua West",
-    "countyCode": "018"
-  },
-  {
-    "code": "018-005",
-    "name": "Gathanji",
-    "countyCode": "018"
-  },
-  {
-    "code": "018-006",
-    "name": "Mirangine",
-    "countyCode": "018"
-  },
-  {
-    "code": "018-007",
-    "name": "Wanjohi",
-    "countyCode": "018"
-  },
-  {
-    "code": "018-008",
-    "name": "Kipipiri",
-    "countyCode": "018"
-  },
-  {
-    "code": "018-009",
-    "name": "North Kinangop",
-    "countyCode": "018"
-  },
-  {
-    "code": "018-010",
-    "name": "South Kinangop",
-    "countyCode": "018"
-  },
-  {
-    "code": "019-001",
-    "name": "Mathira West",
-    "countyCode": "019"
-  },
-  {
-    "code": "019-002",
-    "name": "Nyeri South",
-    "countyCode": "019"
-  },
-  {
-    "code": "019-003",
-    "name": "Kieni East",
-    "countyCode": "019"
-  },
-  {
-    "code": "019-004",
-    "name": "Nyeri Central",
-    "countyCode": "019"
-  },
-  {
-    "code": "019-005",
-    "name": "Mathira East",
-    "countyCode": "019"
-  },
-  {
-    "code": "019-006",
-    "name": "Tetu",
-    "countyCode": "019"
-  },
-  {
-    "code": "019-007",
-    "name": "Mukurweini",
-    "countyCode": "019"
-  },
-  {
-    "code": "019-008",
-    "name": "Kieni West",
-    "countyCode": "019"
-  },
-  {
-    "code": "020-001",
-    "name": "Kirinyaga East",
-    "countyCode": "020"
-  },
-  {
-    "code": "020-002",
-    "name": "Kirinyaga Central",
-    "countyCode": "020"
-  },
-  {
-    "code": "020-003",
-    "name": "Kirinyaga West",
-    "countyCode": "020"
-  },
-  {
-    "code": "020-004",
-    "name": "Mwea West",
-    "countyCode": "020"
-  },
-  {
-    "code": "020-005",
-    "name": "Mwea East",
-    "countyCode": "020"
-  },
-  {
-    "code": "021-001",
-    "name": "Murang'a East",
-    "countyCode": "021"
-  },
-  {
-    "code": "021-002",
-    "name": "Kigumo",
-    "countyCode": "021"
-  },
-  {
-    "code": "021-003",
-    "name": "Murang'a South",
-    "countyCode": "021"
-  },
-  {
-    "code": "021-004",
-    "name": "Gatanga",
-    "countyCode": "021"
-  },
-  {
-    "code": "021-005",
-    "name": "Ithanga/Kakuzi",
-    "countyCode": "021"
-  },
-  {
-    "code": "021-006",
-    "name": "Kahuro",
-    "countyCode": "021"
-  },
-  {
-    "code": "021-007",
-    "name": "Mathioya",
-    "countyCode": "021"
-  },
-  {
-    "code": "021-008",
-    "name": "Kandara",
-    "countyCode": "021"
-  },
-  {
-    "code": "021-009",
-    "name": "Kangema",
-    "countyCode": "021"
-  },
-  {
-    "code": "022-001",
-    "name": "Thika West",
-    "countyCode": "022"
-  },
-  {
-    "code": "022-002",
-    "name": "Juja",
-    "countyCode": "022"
-  },
-  {
-    "code": "022-003",
-    "name": "Kabete",
-    "countyCode": "022"
-  },
-  {
-    "code": "022-004",
-    "name": "Kikuyu",
-    "countyCode": "022"
-  },
-  {
-    "code": "022-005",
-    "name": "Kiambu",
-    "countyCode": "022"
-  },
-  {
-    "code": "022-006",
-    "name": "Kiambaa",
-    "countyCode": "022"
-  },
-  {
-    "code": "022-007",
-    "name": "Limuru",
-    "countyCode": "022"
-  },
-  {
-    "code": "022-008",
-    "name": "Ndeiya",
-    "countyCode": "022"
-  },
-  {
-    "code": "022-009",
-    "name": "Thika East",
-    "countyCode": "022"
-  },
-  {
-    "code": "022-010",
-    "name": "Ruiru",
-    "countyCode": "022"
-  },
-  {
-    "code": "022-011",
-    "name": "Githurai",
-    "countyCode": "022"
-  },
-  {
-    "code": "022-012",
-    "name": "Gatundu North",
-    "countyCode": "022"
-  },
-  {
-    "code": "022-013",
-    "name": "Gatundu South",
-    "countyCode": "022"
-  },
-  {
-    "code": "022-014",
-    "name": "Githunguri",
-    "countyCode": "022"
-  },
-  {
-    "code": "022-015",
-    "name": "Lari",
-    "countyCode": "022"
-  },
-  {
-    "code": "023-001",
-    "name": "Turkana Central",
-    "countyCode": "023"
-  },
-  {
-    "code": "023-002",
-    "name": "Turkana East",
-    "countyCode": "023"
-  },
-  {
-    "code": "023-003",
-    "name": "Suguta",
-    "countyCode": "023"
-  },
-  {
-    "code": "023-004",
-    "name": "Turkana West",
-    "countyCode": "023"
-  },
-  {
-    "code": "023-005",
-    "name": "Lokichoggio",
-    "countyCode": "023"
-  },
-  {
-    "code": "023-006",
-    "name": "Turkana North",
-    "countyCode": "023"
-  },
-  {
-    "code": "023-007",
-    "name": "Kibish",
-    "countyCode": "023"
-  },
-  {
-    "code": "023-008",
-    "name": "Loima",
-    "countyCode": "023"
-  },
-  {
-    "code": "023-009",
-    "name": "Lokiriama",
-    "countyCode": "023"
-  },
-  {
-    "code": "023-010",
-    "name": "Turkana South",
-    "countyCode": "023"
-  },
-  {
-    "code": "023-011",
-    "name": "Aroo",
-    "countyCode": "023"
-  },
-  {
-    "code": "024-001",
-    "name": "West Pokot",
-    "countyCode": "024"
-  },
-  {
-    "code": "024-002",
-    "name": "Kipkomo",
-    "countyCode": "024"
-  },
-  {
-    "code": "024-003",
-    "name": "Pokot South",
-    "countyCode": "024"
-  },
-  {
-    "code": "024-004",
-    "name": "Pokot Central",
-    "countyCode": "024"
-  },
-  {
-    "code": "024-005",
-    "name": "Pokot North",
-    "countyCode": "024"
-  },
-  {
-    "code": "024-006",
-    "name": "Kacheliba",
-    "countyCode": "024"
-  },
-  {
-    "code": "025-001",
-    "name": "Samburu Central",
-    "countyCode": "025"
-  },
-  {
-    "code": "025-002",
-    "name": "Samburu North",
-    "countyCode": "025"
-  },
-  {
-    "code": "025-003",
-    "name": "Samburu East",
-    "countyCode": "025"
-  },
-  {
-    "code": "026-001",
-    "name": "Saboti",
-    "countyCode": "026"
-  },
-  {
-    "code": "026-002",
-    "name": "Trans Nzoia West",
-    "countyCode": "026"
-  },
-  {
-    "code": "026-003",
-    "name": "Kiminini",
-    "countyCode": "026"
-  },
-  {
-    "code": "026-004",
-    "name": "Endebess",
-    "countyCode": "026"
-  },
-  {
-    "code": "026-005",
-    "name": "Kwanza",
-    "countyCode": "026"
-  },
-  {
-    "code": "026-006",
-    "name": "Trans Nzoia East",
-    "countyCode": "026"
-  },
-  {
-    "code": "027-001",
-    "name": "Turbo",
-    "countyCode": "027"
-  },
-  {
-    "code": "027-002",
-    "name": "Soy",
-    "countyCode": "027"
-  },
-  {
-    "code": "027-003",
+    "code": "KE027144",
     "name": "Ainabkoi",
     "countyCode": "027"
   },
   {
-    "code": "027-004",
-    "name": "Moiben",
-    "countyCode": "027"
+    "code": "KE035190",
+    "name": "Ainamoi",
+    "countyCode": "035"
   },
   {
-    "code": "027-005",
-    "name": "Kesses",
-    "countyCode": "027"
-  },
-  {
-    "code": "027-006",
-    "name": "Kapsaret",
-    "countyCode": "027"
-  },
-  {
-    "code": "028-001",
-    "name": "Keiyo North",
-    "countyCode": "028"
-  },
-  {
-    "code": "028-002",
-    "name": "Marakwet West",
-    "countyCode": "028"
-  },
-  {
-    "code": "028-003",
-    "name": "Keiyo South",
-    "countyCode": "028"
-  },
-  {
-    "code": "028-004",
-    "name": "Marakwet East",
-    "countyCode": "028"
-  },
-  {
-    "code": "029-001",
-    "name": "Nandi North",
+    "code": "KE029152",
+    "name": "Aldai",
     "countyCode": "029"
   },
   {
-    "code": "029-002",
-    "name": "Nandi South",
-    "countyCode": "029"
-  },
-  {
-    "code": "029-003",
-    "name": "Nandi East",
-    "countyCode": "029"
-  },
-  {
-    "code": "029-004",
-    "name": "Nandi Central",
-    "countyCode": "029"
-  },
-  {
-    "code": "029-005",
-    "name": "Tinderet",
-    "countyCode": "029"
-  },
-  {
-    "code": "029-006",
-    "name": "Chesumei",
-    "countyCode": "029"
-  },
-  {
-    "code": "030-001",
-    "name": "Kolowa",
-    "countyCode": "030"
-  },
-  {
-    "code": "030-002",
-    "name": "Tiaty West",
-    "countyCode": "030"
-  },
-  {
-    "code": "030-003",
-    "name": "Tiaty East",
-    "countyCode": "030"
-  },
-  {
-    "code": "030-004",
-    "name": "Mogotio",
-    "countyCode": "030"
-  },
-  {
-    "code": "030-005",
-    "name": "Koibatek",
-    "countyCode": "030"
-  },
-  {
-    "code": "030-006",
-    "name": "Baringo Central",
-    "countyCode": "030"
-  },
-  {
-    "code": "030-007",
-    "name": "Marigat",
-    "countyCode": "030"
-  },
-  {
-    "code": "030-008",
-    "name": "Mukutani",
-    "countyCode": "030"
-  },
-  {
-    "code": "030-009",
-    "name": "Baringo North",
-    "countyCode": "030"
-  },
-  {
-    "code": "030-010",
-    "name": "Baringo West",
-    "countyCode": "030"
-  },
-  {
-    "code": "031-001",
-    "name": "Laikipia East",
-    "countyCode": "031"
-  },
-  {
-    "code": "031-002",
-    "name": "Laikipia Central",
-    "countyCode": "031"
-  },
-  {
-    "code": "031-003",
-    "name": "Nyahururu",
-    "countyCode": "031"
-  },
-  {
-    "code": "031-004",
-    "name": "Laikipia West",
-    "countyCode": "031"
-  },
-  {
-    "code": "031-005",
-    "name": "Kirima",
-    "countyCode": "031"
-  },
-  {
-    "code": "031-006",
-    "name": "Laikipia North",
-    "countyCode": "031"
-  },
-  {
-    "code": "032-001",
-    "name": "Kuresoi South",
-    "countyCode": "032"
-  },
-  {
-    "code": "032-002",
-    "name": "Kuresoi North",
-    "countyCode": "032"
-  },
-  {
-    "code": "032-003",
-    "name": "Nakuru North",
-    "countyCode": "032"
-  },
-  {
-    "code": "032-004",
-    "name": "Gilgil",
-    "countyCode": "032"
-  },
-  {
-    "code": "032-005",
-    "name": "Rongai",
-    "countyCode": "032"
-  },
-  {
-    "code": "032-006",
-    "name": "Subukia",
-    "countyCode": "032"
-  },
-  {
-    "code": "032-007",
-    "name": "Naivasha",
-    "countyCode": "032"
-  },
-  {
-    "code": "032-008",
-    "name": "Molo",
-    "countyCode": "032"
-  },
-  {
-    "code": "032-009",
-    "name": "Nakuru East",
-    "countyCode": "032"
-  },
-  {
-    "code": "032-010",
-    "name": "Nakuru West",
-    "countyCode": "032"
-  },
-  {
-    "code": "032-011",
-    "name": "Njoro",
-    "countyCode": "032"
-  },
-  {
-    "code": "033-001",
-    "name": "Narok South",
-    "countyCode": "033"
-  },
-  {
-    "code": "033-002",
-    "name": "Narok Amalo",
-    "countyCode": "033"
-  },
-  {
-    "code": "033-003",
-    "name": "Narok North",
-    "countyCode": "033"
-  },
-  {
-    "code": "033-004",
-    "name": "Narok Central",
-    "countyCode": "033"
-  },
-  {
-    "code": "033-005",
-    "name": "Transmara West",
-    "countyCode": "033"
-  },
-  {
-    "code": "033-006",
-    "name": "Transmara South",
-    "countyCode": "033"
-  },
-  {
-    "code": "033-007",
-    "name": "Transmara East",
-    "countyCode": "033"
-  },
-  {
-    "code": "033-008",
-    "name": "Narok East",
-    "countyCode": "033"
-  },
-  {
-    "code": "033-009",
-    "name": "Narok West",
-    "countyCode": "033"
-  },
-  {
-    "code": "034-001",
-    "name": "Kajiado Central",
-    "countyCode": "034"
-  },
-  {
-    "code": "034-002",
-    "name": "Oloililai",
-    "countyCode": "034"
-  },
-  {
-    "code": "034-003",
-    "name": "Isinya",
-    "countyCode": "034"
-  },
-  {
-    "code": "034-004",
-    "name": "Mashuru",
-    "countyCode": "034"
-  },
-  {
-    "code": "034-005",
-    "name": "Kajiado North",
-    "countyCode": "034"
-  },
-  {
-    "code": "034-006",
-    "name": "Kajiado West",
-    "countyCode": "034"
-  },
-  {
-    "code": "034-007",
-    "name": "Elangata- Wuas",
-    "countyCode": "034"
-  },
-  {
-    "code": "034-008",
-    "name": "Loitoktok",
-    "countyCode": "034"
-  },
-  {
-    "code": "035-001",
-    "name": "Kericho East",
-    "countyCode": "035"
-  },
-  {
-    "code": "035-002",
-    "name": "Belgut",
-    "countyCode": "035"
-  },
-  {
-    "code": "035-003",
-    "name": "Sigowet",
-    "countyCode": "035"
-  },
-  {
-    "code": "035-004",
-    "name": "Soin",
-    "countyCode": "035"
-  },
-  {
-    "code": "035-005",
-    "name": "Kipkelion",
-    "countyCode": "035"
-  },
-  {
-    "code": "035-006",
-    "name": "Londiani",
-    "countyCode": "035"
-  },
-  {
-    "code": "035-007",
-    "name": "Bureti",
-    "countyCode": "035"
-  },
-  {
-    "code": "036-001",
-    "name": "Bomet Central",
-    "countyCode": "036"
-  },
-  {
-    "code": "036-002",
-    "name": "Bomet East",
-    "countyCode": "036"
-  },
-  {
-    "code": "036-003",
-    "name": "Chepalungu",
-    "countyCode": "036"
-  },
-  {
-    "code": "036-004",
-    "name": "Sotik",
-    "countyCode": "036"
-  },
-  {
-    "code": "036-005",
-    "name": "Konoin",
-    "countyCode": "036"
-  },
-  {
-    "code": "037-001",
-    "name": "Kakamega Central",
-    "countyCode": "037"
-  },
-  {
-    "code": "037-002",
-    "name": "Kakamega South",
-    "countyCode": "037"
-  },
-  {
-    "code": "037-003",
-    "name": "Kakamega East",
-    "countyCode": "037"
-  },
-  {
-    "code": "037-004",
-    "name": "Kabras West",
-    "countyCode": "037"
-  },
-  {
-    "code": "037-005",
-    "name": "Kabras East",
-    "countyCode": "037"
-  },
-  {
-    "code": "037-006",
-    "name": "Lugari",
-    "countyCode": "037"
-  },
-  {
-    "code": "037-007",
-    "name": "Likuyani",
-    "countyCode": "037"
-  },
-  {
-    "code": "037-008",
-    "name": "Navakholo",
-    "countyCode": "037"
-  },
-  {
-    "code": "037-009",
-    "name": "Matete",
-    "countyCode": "037"
-  },
-  {
-    "code": "037-010",
-    "name": "Khwisero",
-    "countyCode": "037"
-  },
-  {
-    "code": "037-011",
-    "name": "Mumias East",
-    "countyCode": "037"
-  },
-  {
-    "code": "037-012",
-    "name": "Matungu",
-    "countyCode": "037"
-  },
-  {
-    "code": "037-013",
-    "name": "Mumias West",
-    "countyCode": "037"
-  },
-  {
-    "code": "037-014",
-    "name": "Butere",
-    "countyCode": "037"
-  },
-  {
-    "code": "038-001",
-    "name": "Hamisi",
-    "countyCode": "038"
-  },
-  {
-    "code": "038-002",
-    "name": "Tiriki East",
-    "countyCode": "038"
-  },
-  {
-    "code": "038-003",
-    "name": "Luanda",
-    "countyCode": "038"
-  },
-  {
-    "code": "038-004",
-    "name": "Emuhaya",
-    "countyCode": "038"
-  },
-  {
-    "code": "038-005",
-    "name": "Sabatia",
-    "countyCode": "038"
-  },
-  {
-    "code": "038-006",
-    "name": "Vihiga",
-    "countyCode": "038"
-  },
-  {
-    "code": "039-001",
-    "name": "Bungoma North",
-    "countyCode": "039"
-  },
-  {
-    "code": "039-002",
-    "name": "Tongaren",
-    "countyCode": "039"
-  },
-  {
-    "code": "039-003",
-    "name": "Kimilili",
-    "countyCode": "039"
-  },
-  {
-    "code": "039-004",
-    "name": "Bungoma South",
-    "countyCode": "039"
-  },
-  {
-    "code": "039-005",
-    "name": "Bumula",
-    "countyCode": "039"
-  },
-  {
-    "code": "039-006",
-    "name": "Kimaeti",
-    "countyCode": "039"
-  },
-  {
-    "code": "039-007",
-    "name": "Bungoma West",
-    "countyCode": "039"
-  },
-  {
-    "code": "039-008",
-    "name": "Webuye West",
-    "countyCode": "039"
-  },
-  {
-    "code": "039-009",
-    "name": "Webuye East",
-    "countyCode": "039"
-  },
-  {
-    "code": "039-010",
-    "name": "Bungoma Central",
-    "countyCode": "039"
-  },
-  {
-    "code": "039-011",
-    "name": "Mt. Elgon",
-    "countyCode": "039"
-  },
-  {
-    "code": "039-012",
-    "name": "Kopsiro",
-    "countyCode": "039"
-  },
-  {
-    "code": "039-013",
-    "name": "Cheptais",
-    "countyCode": "039"
-  },
-  {
-    "code": "040-001",
-    "name": "Busia",
-    "countyCode": "040"
-  },
-  {
-    "code": "040-002",
-    "name": "Butula",
-    "countyCode": "040"
-  },
-  {
-    "code": "040-003",
-    "name": "Samia",
-    "countyCode": "040"
-  },
-  {
-    "code": "040-004",
-    "name": "Bunyala",
-    "countyCode": "040"
-  },
-  {
-    "code": "040-005",
-    "name": "Nambale",
-    "countyCode": "040"
-  },
-  {
-    "code": "040-006",
-    "name": "Teso North",
-    "countyCode": "040"
-  },
-  {
-    "code": "040-007",
-    "name": "Changara",
-    "countyCode": "040"
-  },
-  {
-    "code": "040-008",
-    "name": "Teso South",
-    "countyCode": "040"
-  },
-  {
-    "code": "040-009",
-    "name": "Teso Central",
-    "countyCode": "040"
-  },
-  {
-    "code": "041-001",
-    "name": "Siaya",
+    "code": "KE041234",
+    "name": "Alego Usonga",
     "countyCode": "041"
   },
   {
-    "code": "041-002",
-    "name": "Ugenya",
-    "countyCode": "041"
-  },
-  {
-    "code": "041-003",
-    "name": "Gem Yala",
-    "countyCode": "041"
-  },
-  {
-    "code": "041-004",
-    "name": "Gem Wagai",
-    "countyCode": "041"
-  },
-  {
-    "code": "041-005",
-    "name": "Ugunja",
-    "countyCode": "041"
-  },
-  {
-    "code": "041-006",
-    "name": "Bondo",
-    "countyCode": "041"
-  },
-  {
-    "code": "041-007",
-    "name": "Usigu",
-    "countyCode": "041"
-  },
-  {
-    "code": "041-008",
-    "name": "Rarieda",
-    "countyCode": "041"
-  },
-  {
-    "code": "042-001",
-    "name": "Kisumu Central",
-    "countyCode": "042"
-  },
-  {
-    "code": "042-002",
-    "name": "Kisumu East",
-    "countyCode": "042"
-  },
-  {
-    "code": "042-003",
-    "name": "Kisumu West",
-    "countyCode": "042"
-  },
-  {
-    "code": "042-004",
-    "name": "Seme",
-    "countyCode": "042"
-  },
-  {
-    "code": "042-005",
-    "name": "Nyando",
-    "countyCode": "042"
-  },
-  {
-    "code": "042-006",
-    "name": "Kadibo",
-    "countyCode": "042"
-  },
-  {
-    "code": "042-007",
-    "name": "Muhoroni",
-    "countyCode": "042"
-  },
-  {
-    "code": "042-008",
-    "name": "Nyakach",
-    "countyCode": "042"
-  },
-  {
-    "code": "043-001",
-    "name": "Homa Bay",
-    "countyCode": "043"
-  },
-  {
-    "code": "043-002",
-    "name": "Ndhiwa",
-    "countyCode": "043"
-  },
-  {
-    "code": "043-003",
-    "name": "Suba Central",
-    "countyCode": "043"
-  },
-  {
-    "code": "043-004",
-    "name": "Suba South",
-    "countyCode": "043"
-  },
-  {
-    "code": "043-005",
-    "name": "Mbita",
-    "countyCode": "043"
-  },
-  {
-    "code": "043-006",
-    "name": "Suba West",
-    "countyCode": "043"
-  },
-  {
-    "code": "043-007",
-    "name": "Rachuonyo South",
-    "countyCode": "043"
-  },
-  {
-    "code": "043-008",
-    "name": "Rachuonyo North",
-    "countyCode": "043"
-  },
-  {
-    "code": "043-009",
-    "name": "Rachuonyo West",
-    "countyCode": "043"
-  },
-  {
-    "code": "043-010",
-    "name": "Rachuonyo East",
-    "countyCode": "043"
-  },
-  {
-    "code": "043-011",
-    "name": "Rangwe",
-    "countyCode": "043"
-  },
-  {
-    "code": "044-001",
-    "name": "Suna East",
-    "countyCode": "044"
-  },
-  {
-    "code": "044-002",
-    "name": "Suna West",
-    "countyCode": "044"
-  },
-  {
-    "code": "044-003",
-    "name": "Nyatike North",
-    "countyCode": "044"
-  },
-  {
-    "code": "044-004",
-    "name": "Nyatike South",
-    "countyCode": "044"
-  },
-  {
-    "code": "044-005",
-    "name": "Nyatike West",
-    "countyCode": "044"
-  },
-  {
-    "code": "044-006",
-    "name": "Rongo",
-    "countyCode": "044"
-  },
-  {
-    "code": "044-007",
+    "code": "KE044254",
     "name": "Awendo",
     "countyCode": "044"
   },
   {
-    "code": "044-008",
-    "name": "Uriri",
-    "countyCode": "044"
+    "code": "KE032174",
+    "name": "Bahati",
+    "countyCode": "032"
   },
   {
-    "code": "044-009",
-    "name": "Kuria West",
-    "countyCode": "044"
+    "code": "KE007028",
+    "name": "Balambala",
+    "countyCode": "007"
   },
   {
-    "code": "044-010",
-    "name": "Mabera",
-    "countyCode": "044"
+    "code": "KE009040",
+    "name": "Banissa",
+    "countyCode": "009"
   },
   {
-    "code": "044-011",
-    "name": "Kuria East",
-    "countyCode": "044"
+    "code": "KE030159",
+    "name": "Baringo Central",
+    "countyCode": "030"
   },
   {
-    "code": "044-012",
-    "name": "Ntimaru",
-    "countyCode": "044"
+    "code": "KE030158",
+    "name": "Baringo North",
+    "countyCode": "030"
   },
   {
-    "code": "045-001",
-    "name": "Kisii Central",
+    "code": "KE030160",
+    "name": "Baringo South",
+    "countyCode": "030"
+  },
+  {
+    "code": "KE035192",
+    "name": "Belgut",
+    "countyCode": "035"
+  },
+  {
+    "code": "KE045264",
+    "name": "Bobasi",
     "countyCode": "045"
   },
   {
-    "code": "045-002",
-    "name": "Kisii South",
+    "code": "KE045263",
+    "name": "Bomachoge Borabu",
     "countyCode": "045"
   },
   {
-    "code": "045-003",
-    "name": "Marani",
+    "code": "KE045265",
+    "name": "Bomachoge Chache",
     "countyCode": "045"
   },
   {
-    "code": "045-004",
-    "name": "Masaba South",
+    "code": "KE036197",
+    "name": "Bomet Central",
+    "countyCode": "036"
+  },
+  {
+    "code": "KE036196",
+    "name": "Bomet East",
+    "countyCode": "036"
+  },
+  {
+    "code": "KE045261",
+    "name": "Bonchari",
     "countyCode": "045"
   },
   {
-    "code": "045-005",
-    "name": "Gucha",
-    "countyCode": "045"
+    "code": "KE041236",
+    "name": "Bondo",
+    "countyCode": "041"
   },
   {
-    "code": "045-006",
-    "name": "Gucha South",
-    "countyCode": "045"
-  },
-  {
-    "code": "045-007",
-    "name": "Etago",
-    "countyCode": "045"
-  },
-  {
-    "code": "045-008",
-    "name": "Sameta",
-    "countyCode": "045"
-  },
-  {
-    "code": "045-009",
-    "name": "Nyamache",
-    "countyCode": "045"
-  },
-  {
-    "code": "045-010",
-    "name": "Kenyenya",
-    "countyCode": "045"
-  },
-  {
-    "code": "045-011",
-    "name": "Kitutu Central",
-    "countyCode": "045"
-  },
-  {
-    "code": "046-001",
-    "name": "Nyamira South",
-    "countyCode": "046"
-  },
-  {
-    "code": "046-002",
-    "name": "Nyamira North",
-    "countyCode": "046"
-  },
-  {
-    "code": "046-003",
+    "code": "KE046273",
     "name": "Borabu",
     "countyCode": "046"
   },
   {
-    "code": "046-004",
-    "name": "Manga",
-    "countyCode": "046"
+    "code": "KE040231",
+    "name": "Budalangi",
+    "countyCode": "040"
   },
   {
-    "code": "046-005",
-    "name": "Masaba North",
-    "countyCode": "046"
+    "code": "KE039219",
+    "name": "Bumula",
+    "countyCode": "039"
   },
   {
-    "code": "047-001",
-    "name": "Kasarani",
+    "code": "KE004020",
+    "name": "Bura",
+    "countyCode": "004"
+  },
+  {
+    "code": "KE035191",
+    "name": "Buret",
+    "countyCode": "035"
+  },
+  {
+    "code": "KE037207",
+    "name": "Butere",
+    "countyCode": "037"
+  },
+  {
+    "code": "KE040229",
+    "name": "Butula",
+    "countyCode": "040"
+  },
+  {
+    "code": "KE012057",
+    "name": "Buuri",
+    "countyCode": "012"
+  },
+  {
+    "code": "KE012058",
+    "name": "Cental Imenti",
+    "countyCode": "012"
+  },
+  {
+    "code": "KE001001",
+    "name": "Changamwe",
+    "countyCode": "001"
+  },
+  {
+    "code": "KE036195",
+    "name": "Chepalungu",
+    "countyCode": "036"
+  },
+  {
+    "code": "KE026140",
+    "name": "Cherangany",
+    "countyCode": "026"
+  },
+  {
+    "code": "KE029154",
+    "name": "Chesumei",
+    "countyCode": "029"
+  },
+  {
+    "code": "KE007030",
+    "name": "Dadaab",
+    "countyCode": "007"
+  },
+  {
+    "code": "KE047276",
+    "name": "Dagoretti",
     "countyCode": "047"
   },
   {
-    "code": "047-002",
-    "name": "Roysambu",
-    "countyCode": "047"
+    "code": "KE007027",
+    "name": "Dujis",
+    "countyCode": "007"
   },
   {
-    "code": "047-003",
-    "name": "Embakasi North",
-    "countyCode": "047"
+    "code": "KE030162",
+    "name": "Eldama Ravine",
+    "countyCode": "030"
   },
   {
-    "code": "047-004",
-    "name": "Ruaraka",
-    "countyCode": "047"
+    "code": "KE008037",
+    "name": "Eldas",
+    "countyCode": "008"
   },
   {
-    "code": "047-005",
-    "name": "Kamukunji",
-    "countyCode": "047"
-  },
-  {
-    "code": "047-006",
-    "name": "Starehe",
-    "countyCode": "047"
-  },
-  {
-    "code": "047-007",
-    "name": "Embakasi South",
-    "countyCode": "047"
-  },
-  {
-    "code": "047-008",
-    "name": "Embakasi West",
-    "countyCode": "047"
-  },
-  {
-    "code": "047-009",
-    "name": "Embakasi East",
-    "countyCode": "047"
-  },
-  {
-    "code": "047-010",
+    "code": "KE047284",
     "name": "Embakasi Central",
     "countyCode": "047"
   },
   {
-    "code": "047-011",
-    "name": "Makadara",
+    "code": "KE047285",
+    "name": "Embakasi East",
     "countyCode": "047"
   },
   {
-    "code": "047-012",
+    "code": "KE047283",
+    "name": "Embakasi North",
+    "countyCode": "047"
+  },
+  {
+    "code": "KE047282",
+    "name": "Embakasi South",
+    "countyCode": "047"
+  },
+  {
+    "code": "KE047286",
+    "name": "Embakasi West",
+    "countyCode": "047"
+  },
+  {
+    "code": "KE029155",
+    "name": "Emgwen",
+    "countyCode": "029"
+  },
+  {
+    "code": "KE038215",
+    "name": "Emuhaya",
+    "countyCode": "038"
+  },
+  {
+    "code": "KE033178",
+    "name": "Emurua Dikirr",
+    "countyCode": "033"
+  },
+  {
+    "code": "KE026137",
+    "name": "Endebess",
+    "countyCode": "026"
+  },
+  {
+    "code": "KE007031",
+    "name": "Fafi",
+    "countyCode": "007"
+  },
+  {
+    "code": "KE040230",
+    "name": "Funyula",
+    "countyCode": "040"
+  },
+  {
+    "code": "KE014065",
+    "name": "Gachoka",
+    "countyCode": "014"
+  },
+  {
+    "code": "KE004019",
+    "name": "Galole",
+    "countyCode": "004"
+  },
+  {
+    "code": "KE003015",
+    "name": "Ganze",
+    "countyCode": "003"
+  },
+  {
+    "code": "KE004018",
+    "name": "Garsen",
+    "countyCode": "004"
+  },
+  {
+    "code": "KE021110",
+    "name": "Gatanga",
+    "countyCode": "021"
+  },
+  {
+    "code": "KE022112",
+    "name": "Gatundu North",
+    "countyCode": "022"
+  },
+  {
+    "code": "KE022111",
+    "name": "Gatundu South",
+    "countyCode": "022"
+  },
+  {
+    "code": "KE041235",
+    "name": "Gem",
+    "countyCode": "041"
+  },
+  {
+    "code": "KE020101",
+    "name": "Gichugu",
+    "countyCode": "020"
+  },
+  {
+    "code": "KE032169",
+    "name": "Gilgil",
+    "countyCode": "032"
+  },
+  {
+    "code": "KE022116",
+    "name": "Githunguri",
+    "countyCode": "022"
+  },
+  {
+    "code": "KE038213",
+    "name": "Hamisi",
+    "countyCode": "038"
+  },
+  {
+    "code": "KE043249",
+    "name": "Homa Bay",
+    "countyCode": "043"
+  },
+  {
+    "code": "KE012052",
+    "name": "Igembe Central",
+    "countyCode": "012"
+  },
+  {
+    "code": "KE012053",
+    "name": "Igembe North",
+    "countyCode": "012"
+  },
+  {
+    "code": "KE012051",
+    "name": "Igembe South",
+    "countyCode": "012"
+  },
+  {
+    "code": "KE007032",
+    "name": "Ijara",
+    "countyCode": "007"
+  },
+  {
+    "code": "KE037210",
+    "name": "Ikolomani",
+    "countyCode": "037"
+  },
+  {
+    "code": "KE011049",
+    "name": "Isiolo North",
+    "countyCode": "011"
+  },
+  {
+    "code": "KE011050",
+    "name": "Isiolo South",
+    "countyCode": "011"
+  },
+  {
+    "code": "KE001002",
+    "name": "Jomvu",
+    "countyCode": "001"
+  },
+  {
+    "code": "KE022113",
+    "name": "Juja",
+    "countyCode": "022"
+  },
+  {
+    "code": "KE022119",
+    "name": "Kabete",
+    "countyCode": "022"
+  },
+  {
+    "code": "KE043246",
+    "name": "Kabondo Kasipul",
+    "countyCode": "043"
+  },
+  {
+    "code": "KE039218",
+    "name": "Kabuchai",
+    "countyCode": "039"
+  },
+  {
+    "code": "KE024131",
+    "name": "Kacheliba",
+    "countyCode": "024"
+  },
+  {
+    "code": "KE017085",
+    "name": "Kaiti",
+    "countyCode": "017"
+  },
+  {
+    "code": "KE034184",
+    "name": "Kajiado Central",
+    "countyCode": "034"
+  },
+  {
+    "code": "KE034186",
+    "name": "Kajiado East",
+    "countyCode": "034"
+  },
+  {
+    "code": "KE034183",
+    "name": "Kajiado North",
+    "countyCode": "034"
+  },
+  {
+    "code": "KE034187",
+    "name": "Kajiado South",
+    "countyCode": "034"
+  },
+  {
+    "code": "KE034185",
+    "name": "Kajiado West",
+    "countyCode": "034"
+  },
+  {
+    "code": "KE003013",
+    "name": "Kaloleni",
+    "countyCode": "003"
+  },
+  {
+    "code": "KE047288",
+    "name": "Kamukunji",
+    "countyCode": "047"
+  },
+  {
+    "code": "KE021109",
+    "name": "Kandara",
+    "countyCode": "021"
+  },
+  {
+    "code": "KE039220",
+    "name": "Kanduyi",
+    "countyCode": "039"
+  },
+  {
+    "code": "KE021104",
+    "name": "Kangema",
+    "countyCode": "021"
+  },
+  {
+    "code": "KE016077",
+    "name": "Kangundo",
+    "countyCode": "016"
+  },
+  {
+    "code": "KE024129",
+    "name": "Kapenguria",
+    "countyCode": "024"
+  },
+  {
+    "code": "KE027145",
+    "name": "Kapseret",
+    "countyCode": "027"
+  },
+  {
+    "code": "KE043247",
+    "name": "Karachuonyo",
+    "countyCode": "043"
+  },
+  {
+    "code": "KE047280",
+    "name": "Kasarani",
+    "countyCode": "047"
+  },
+  {
+    "code": "KE043245",
+    "name": "Kasipul",
+    "countyCode": "043"
+  },
+  {
+    "code": "KE016079",
+    "name": "Kathiani",
+    "countyCode": "016"
+  },
+  {
+    "code": "KE028149",
+    "name": "Keiyo North",
+    "countyCode": "028"
+  },
+  {
+    "code": "KE028150",
+    "name": "Keiyo South",
+    "countyCode": "028"
+  },
+  {
+    "code": "KE027146",
+    "name": "Kesses",
+    "countyCode": "027"
+  },
+  {
+    "code": "KE037208",
+    "name": "Khwisero",
+    "countyCode": "037"
+  },
+  {
+    "code": "KE022118",
+    "name": "Kiambaa",
+    "countyCode": "022"
+  },
+  {
+    "code": "KE022117",
+    "name": "Kiambu",
+    "countyCode": "022"
+  },
+  {
+    "code": "KE047278",
+    "name": "Kibra",
+    "countyCode": "047"
+  },
+  {
+    "code": "KE017088",
+    "name": "Kibwezi East",
+    "countyCode": "017"
+  },
+  {
+    "code": "KE017087",
+    "name": "Kibwezi West",
+    "countyCode": "017"
+  },
+  {
+    "code": "KE019095",
+    "name": "Kieni",
+    "countyCode": "019"
+  },
+  {
+    "code": "KE021107",
+    "name": "Kigumo",
+    "countyCode": "021"
+  },
+  {
+    "code": "KE021106",
+    "name": "Kiharu",
+    "countyCode": "021"
+  },
+  {
+    "code": "KE022120",
+    "name": "Kikuyu",
+    "countyCode": "022"
+  },
+  {
+    "code": "KE033177",
+    "name": "Kilgoris",
+    "countyCode": "033"
+  },
+  {
+    "code": "KE003011",
+    "name": "Kilifi North",
+    "countyCode": "003"
+  },
+  {
+    "code": "KE003012",
+    "name": "Kilifi South",
+    "countyCode": "003"
+  },
+  {
+    "code": "KE047275",
+    "name": "Kilimani",
+    "countyCode": "047"
+  },
+  {
+    "code": "KE017084",
+    "name": "Kilome",
+    "countyCode": "017"
+  },
+  {
+    "code": "KE039223",
+    "name": "Kimilili",
+    "countyCode": "039"
+  },
+  {
+    "code": "KE026139",
+    "name": "Kiminini",
+    "countyCode": "026"
+  },
+  {
+    "code": "KE002010",
+    "name": "Kinango",
+    "countyCode": "002"
+  },
+  {
+    "code": "KE018089",
+    "name": "Kinangop",
+    "countyCode": "018"
+  },
+  {
+    "code": "KE018090",
+    "name": "Kipipiri",
+    "countyCode": "018"
+  },
+  {
+    "code": "KE035188",
+    "name": "Kipkelion East",
+    "countyCode": "035"
+  },
+  {
+    "code": "KE035189",
+    "name": "Kipkelion West",
+    "countyCode": "035"
+  },
+  {
+    "code": "KE020103",
+    "name": "Kirinyaga Central",
+    "countyCode": "020"
+  },
+  {
+    "code": "KE001003",
+    "name": "Kisauni",
+    "countyCode": "001"
+  },
+  {
+    "code": "KE042240",
+    "name": "Kisumu Central",
+    "countyCode": "042"
+  },
+  {
+    "code": "KE042238",
+    "name": "Kisumu East",
+    "countyCode": "042"
+  },
+  {
+    "code": "KE042239",
+    "name": "Kisumu West",
+    "countyCode": "042"
+  },
+  {
+    "code": "KE015072",
+    "name": "Kitui Central",
+    "countyCode": "015"
+  },
+  {
+    "code": "KE015073",
+    "name": "Kitui East",
+    "countyCode": "015"
+  },
+  {
+    "code": "KE015071",
+    "name": "Kitui Rural",
+    "countyCode": "015"
+  },
+  {
+    "code": "KE015074",
+    "name": "Kitui South",
+    "countyCode": "015"
+  },
+  {
+    "code": "KE015070",
+    "name": "Kitui West",
+    "countyCode": "015"
+  },
+  {
+    "code": "KE045268",
+    "name": "Kitutu Chache North",
+    "countyCode": "045"
+  },
+  {
+    "code": "KE045269",
+    "name": "Kitutu Chache South",
+    "countyCode": "045"
+  },
+  {
+    "code": "KE046270",
+    "name": "Kitutu Masaba",
+    "countyCode": "046"
+  },
+  {
+    "code": "KE036198",
+    "name": "Konoin",
+    "countyCode": "036"
+  },
+  {
+    "code": "KE032171",
+    "name": "Kuresoi North",
+    "countyCode": "032"
+  },
+  {
+    "code": "KE032170",
+    "name": "Kuresoi South",
+    "countyCode": "032"
+  },
+  {
+    "code": "KE044260",
+    "name": "Kuria East",
+    "countyCode": "044"
+  },
+  {
+    "code": "KE044259",
+    "name": "Kuria West",
+    "countyCode": "044"
+  },
+  {
+    "code": "KE026136",
+    "name": "Kwanza",
+    "countyCode": "026"
+  },
+  {
+    "code": "KE009044",
+    "name": "Lafey",
+    "countyCode": "009"
+  },
+  {
+    "code": "KE007029",
+    "name": "Lagdera",
+    "countyCode": "007"
+  },
+  {
+    "code": "KE031164",
+    "name": "Laikipia East",
+    "countyCode": "031"
+  },
+  {
+    "code": "KE031165",
+    "name": "Laikipia North",
+    "countyCode": "031"
+  },
+  {
+    "code": "KE031163",
+    "name": "Laikipia West",
+    "countyCode": "031"
+  },
+  {
+    "code": "KE010048",
+    "name": "Laisamis",
+    "countyCode": "010"
+  },
+  {
+    "code": "KE005021",
+    "name": "Lamu East",
+    "countyCode": "005"
+  },
+  {
+    "code": "KE005022",
+    "name": "Lamu West",
+    "countyCode": "005"
+  },
+  {
+    "code": "KE047277",
     "name": "Langata",
     "countyCode": "047"
   },
   {
-    "code": "047-013",
-    "name": "Westlands",
+    "code": "KE022122",
+    "name": "Lari",
+    "countyCode": "022"
+  },
+  {
+    "code": "KE001005",
+    "name": "Likoni",
+    "countyCode": "001"
+  },
+  {
+    "code": "KE037200",
+    "name": "Likuyani",
+    "countyCode": "037"
+  },
+  {
+    "code": "KE022121",
+    "name": "Limuru",
+    "countyCode": "022"
+  },
+  {
+    "code": "KE023126",
+    "name": "Loima",
+    "countyCode": "023"
+  },
+  {
+    "code": "KE038214",
+    "name": "Luanda",
+    "countyCode": "038"
+  },
+  {
+    "code": "KE037199",
+    "name": "Lugari",
+    "countyCode": "037"
+  },
+  {
+    "code": "KE002008",
+    "name": "Lunga Lunga",
+    "countyCode": "002"
+  },
+  {
+    "code": "KE037202",
+    "name": "Lurambi",
+    "countyCode": "037"
+  },
+  {
+    "code": "KE013061",
+    "name": "Maara",
+    "countyCode": "013"
+  },
+  {
+    "code": "KE016081",
+    "name": "Machakos Town",
+    "countyCode": "016"
+  },
+  {
+    "code": "KE003017",
+    "name": "Magarini",
+    "countyCode": "003"
+  },
+  {
+    "code": "KE047287",
+    "name": "Makadara",
     "countyCode": "047"
   },
   {
-    "code": "047-014",
-    "name": "Dagoretti North",
-    "countyCode": "047"
+    "code": "KE017086",
+    "name": "Makueni",
+    "countyCode": "017"
   },
   {
-    "code": "047-015",
-    "name": "Dagoretti South",
-    "countyCode": "047"
+    "code": "KE037201",
+    "name": "Malava",
+    "countyCode": "037"
   },
   {
-    "code": "047-016",
-    "name": "Njiru",
-    "countyCode": "047"
+    "code": "KE003016",
+    "name": "Malindi",
+    "countyCode": "003"
   },
   {
-    "code": "047-017",
+    "code": "KE009043",
+    "name": "Mandera East",
+    "countyCode": "009"
+  },
+  {
+    "code": "KE009041",
+    "name": "Mandera North",
+    "countyCode": "009"
+  },
+  {
+    "code": "KE009042",
+    "name": "Mandera South",
+    "countyCode": "009"
+  },
+  {
+    "code": "KE009039",
+    "name": "Mandera West",
+    "countyCode": "009"
+  },
+  {
+    "code": "KE014063",
+    "name": "Manyatta",
+    "countyCode": "014"
+  },
+  {
+    "code": "KE021108",
+    "name": "Maragwa",
+    "countyCode": "021"
+  },
+  {
+    "code": "KE028147",
+    "name": "Marakwet East",
+    "countyCode": "028"
+  },
+  {
+    "code": "KE028148",
+    "name": "Marakwet West",
+    "countyCode": "028"
+  },
+  {
+    "code": "KE016075",
+    "name": "Masinga",
+    "countyCode": "016"
+  },
+  {
+    "code": "KE040228",
+    "name": "Matayos",
+    "countyCode": "040"
+  },
+  {
+    "code": "KE047290",
     "name": "Mathare",
     "countyCode": "047"
   },
   {
-    "code": "047-018",
-    "name": "Kibra",
+    "code": "KE021105",
+    "name": "Mathioya",
+    "countyCode": "021"
+  },
+  {
+    "code": "KE019096",
+    "name": "Mathira",
+    "countyCode": "019"
+  },
+  {
+    "code": "KE002009",
+    "name": "Matuga",
+    "countyCode": "002"
+  },
+  {
+    "code": "KE037206",
+    "name": "Matungu",
+    "countyCode": "037"
+  },
+  {
+    "code": "KE016078",
+    "name": "Matungulu",
+    "countyCode": "016"
+  },
+  {
+    "code": "KE016080",
+    "name": "Mavoko",
+    "countyCode": "016"
+  },
+  {
+    "code": "KE017083",
+    "name": "Mbooni",
+    "countyCode": "017"
+  },
+  {
+    "code": "KE030161",
+    "name": "Mogotio",
+    "countyCode": "030"
+  },
+  {
+    "code": "KE027143",
+    "name": "Moiben",
+    "countyCode": "027"
+  },
+  {
+    "code": "KE032166",
+    "name": "Molo",
+    "countyCode": "032"
+  },
+  {
+    "code": "KE029156",
+    "name": "Mosop",
+    "countyCode": "029"
+  },
+  {
+    "code": "KE010045",
+    "name": "Moyale",
+    "countyCode": "010"
+  },
+  {
+    "code": "KE002007",
+    "name": "Msambweni",
+    "countyCode": "002"
+  },
+  {
+    "code": "KE039216",
+    "name": "Mt. Elgon",
+    "countyCode": "039"
+  },
+  {
+    "code": "KE042243",
+    "name": "Muhoroni",
+    "countyCode": "042"
+  },
+  {
+    "code": "KE019098",
+    "name": "Mukurweni",
+    "countyCode": "019"
+  },
+  {
+    "code": "KE037205",
+    "name": "Mumias East",
+    "countyCode": "037"
+  },
+  {
+    "code": "KE037204",
+    "name": "Mumias West",
+    "countyCode": "037"
+  },
+  {
+    "code": "KE001006",
+    "name": "Mvita",
+    "countyCode": "001"
+  },
+  {
+    "code": "KE016082",
+    "name": "Mwala",
+    "countyCode": "016"
+  },
+  {
+    "code": "KE006025",
+    "name": "Mwatate",
+    "countyCode": "006"
+  },
+  {
+    "code": "KE020100",
+    "name": "Mwea",
+    "countyCode": "020"
+  },
+  {
+    "code": "KE015069",
+    "name": "Mwingi East",
+    "countyCode": "015"
+  },
+  {
+    "code": "KE015067",
+    "name": "Mwingi North",
+    "countyCode": "015"
+  },
+  {
+    "code": "KE015068",
+    "name": "Mwingi West",
+    "countyCode": "015"
+  },
+  {
+    "code": "KE032168",
+    "name": "Naivasha",
+    "countyCode": "032"
+  },
+  {
+    "code": "KE032176",
+    "name": "Nakuru Town East",
+    "countyCode": "032"
+  },
+  {
+    "code": "KE032175",
+    "name": "Nakuru Town West",
+    "countyCode": "032"
+  },
+  {
+    "code": "KE040227",
+    "name": "Nambale",
+    "countyCode": "040"
+  },
+  {
+    "code": "KE029153",
+    "name": "Nandi Hills",
+    "countyCode": "029"
+  },
+  {
+    "code": "KE033180",
+    "name": "Narok East",
+    "countyCode": "033"
+  },
+  {
+    "code": "KE033179",
+    "name": "Narok North",
+    "countyCode": "033"
+  },
+  {
+    "code": "KE033181",
+    "name": "Narok South",
+    "countyCode": "033"
+  },
+  {
+    "code": "KE033182",
+    "name": "Narok West",
+    "countyCode": "033"
+  },
+  {
+    "code": "KE037203",
+    "name": "Navakholo",
+    "countyCode": "037"
+  },
+  {
+    "code": "KE018093",
+    "name": "Ndaragwa",
+    "countyCode": "018"
+  },
+  {
+    "code": "KE043250",
+    "name": "Ndhiwa",
+    "countyCode": "043"
+  },
+  {
+    "code": "KE020102",
+    "name": "Ndia",
+    "countyCode": "020"
+  },
+  {
+    "code": "KE013060",
+    "name": "Nithi",
+    "countyCode": "013"
+  },
+  {
+    "code": "KE032167",
+    "name": "Njoro",
+    "countyCode": "032"
+  },
+  {
+    "code": "KE010046",
+    "name": "North Horr",
+    "countyCode": "010"
+  },
+  {
+    "code": "KE012056",
+    "name": "North Imenti",
+    "countyCode": "012"
+  },
+  {
+    "code": "KE046272",
+    "name": "North Mugirango",
+    "countyCode": "046"
+  },
+  {
+    "code": "KE042244",
+    "name": "Nyakach",
+    "countyCode": "042"
+  },
+  {
+    "code": "KE001004",
+    "name": "Nyali",
+    "countyCode": "001"
+  },
+  {
+    "code": "KE042242",
+    "name": "Nyando",
+    "countyCode": "042"
+  },
+  {
+    "code": "KE045267",
+    "name": "Nyaribari Chache",
+    "countyCode": "045"
+  },
+  {
+    "code": "KE045266",
+    "name": "Nyaribari Masaba",
+    "countyCode": "045"
+  },
+  {
+    "code": "KE044258",
+    "name": "Nyatike",
+    "countyCode": "044"
+  },
+  {
+    "code": "KE019099",
+    "name": "Nyeri Town",
+    "countyCode": "019"
+  },
+  {
+    "code": "KE018092",
+    "name": "Ol Jorok",
+    "countyCode": "018"
+  },
+  {
+    "code": "KE018091",
+    "name": "Ol Kalou",
+    "countyCode": "018"
+  },
+  {
+    "code": "KE019097",
+    "name": "Othaya",
+    "countyCode": "019"
+  },
+  {
+    "code": "KE024132",
+    "name": "Pokot South",
+    "countyCode": "024"
+  },
+  {
+    "code": "KE003014",
+    "name": "Rabai",
+    "countyCode": "003"
+  },
+  {
+    "code": "KE043248",
+    "name": "Rangwe",
+    "countyCode": "043"
+  },
+  {
+    "code": "KE041237",
+    "name": "Rarieda",
+    "countyCode": "041"
+  },
+  {
+    "code": "KE032173",
+    "name": "Rongai",
+    "countyCode": "032"
+  },
+  {
+    "code": "KE044253",
+    "name": "Rongo",
+    "countyCode": "044"
+  },
+  {
+    "code": "KE047279",
+    "name": "Roysambu",
     "countyCode": "047"
+  },
+  {
+    "code": "KE047281",
+    "name": "Ruaraka",
+    "countyCode": "047"
+  },
+  {
+    "code": "KE022115",
+    "name": "Ruiru",
+    "countyCode": "022"
+  },
+  {
+    "code": "KE014064",
+    "name": "Runyenjes",
+    "countyCode": "014"
+  },
+  {
+    "code": "KE038212",
+    "name": "Sabatia",
+    "countyCode": "038"
+  },
+  {
+    "code": "KE026138",
+    "name": "Saboti",
+    "countyCode": "026"
+  },
+  {
+    "code": "KE010047",
+    "name": "Saku",
+    "countyCode": "010"
+  },
+  {
+    "code": "KE025135",
+    "name": "Samburu East",
+    "countyCode": "025"
+  },
+  {
+    "code": "KE025134",
+    "name": "Samburu North",
+    "countyCode": "025"
+  },
+  {
+    "code": "KE025133",
+    "name": "Samburu West",
+    "countyCode": "025"
+  },
+  {
+    "code": "KE042241",
+    "name": "Seme",
+    "countyCode": "042"
+  },
+  {
+    "code": "KE037209",
+    "name": "Shinyalu",
+    "countyCode": "037"
+  },
+  {
+    "code": "KE014066",
+    "name": "Siakago",
+    "countyCode": "014"
+  },
+  {
+    "code": "KE024130",
+    "name": "Sigor",
+    "countyCode": "024"
+  },
+  {
+    "code": "KE035193",
+    "name": "Sigowet/Soin",
+    "countyCode": "035"
+  },
+  {
+    "code": "KE039217",
+    "name": "Sirisia",
+    "countyCode": "039"
+  },
+  {
+    "code": "KE036194",
+    "name": "Sotik",
+    "countyCode": "036"
+  },
+  {
+    "code": "KE012059",
+    "name": "South Imenti",
+    "countyCode": "012"
+  },
+  {
+    "code": "KE045262",
+    "name": "South Mugirango",
+    "countyCode": "045"
+  },
+  {
+    "code": "KE027141",
+    "name": "Soy",
+    "countyCode": "027"
+  },
+  {
+    "code": "KE047289",
+    "name": "Starehe",
+    "countyCode": "047"
+  },
+  {
+    "code": "KE043251",
+    "name": "Suba North",
+    "countyCode": "043"
+  },
+  {
+    "code": "KE043252",
+    "name": "Suba South",
+    "countyCode": "043"
+  },
+  {
+    "code": "KE032172",
+    "name": "Subukia",
+    "countyCode": "032"
+  },
+  {
+    "code": "KE044255",
+    "name": "Suna East",
+    "countyCode": "044"
+  },
+  {
+    "code": "KE044256",
+    "name": "Suna West",
+    "countyCode": "044"
+  },
+  {
+    "code": "KE008035",
+    "name": "Tarbaj",
+    "countyCode": "008"
+  },
+  {
+    "code": "KE006023",
+    "name": "Taveta",
+    "countyCode": "006"
+  },
+  {
+    "code": "KE040225",
+    "name": "Teso North",
+    "countyCode": "040"
+  },
+  {
+    "code": "KE040226",
+    "name": "Teso South",
+    "countyCode": "040"
+  },
+  {
+    "code": "KE019094",
+    "name": "Tetu",
+    "countyCode": "019"
+  },
+  {
+    "code": "KE013062",
+    "name": "Tharaka",
+    "countyCode": "013"
+  },
+  {
+    "code": "KE022114",
+    "name": "Thika Town",
+    "countyCode": "022"
+  },
+  {
+    "code": "KE030157",
+    "name": "Tiaty",
+    "countyCode": "030"
+  },
+  {
+    "code": "KE012055",
+    "name": "Tigania East",
+    "countyCode": "012"
+  },
+  {
+    "code": "KE012054",
+    "name": "Tigania West",
+    "countyCode": "012"
+  },
+  {
+    "code": "KE029151",
+    "name": "Tinderet",
+    "countyCode": "029"
+  },
+  {
+    "code": "KE039224",
+    "name": "Tongaren",
+    "countyCode": "039"
+  },
+  {
+    "code": "KE027142",
+    "name": "Turbo",
+    "countyCode": "027"
+  },
+  {
+    "code": "KE023125",
+    "name": "Turkana Central",
+    "countyCode": "023"
+  },
+  {
+    "code": "KE023128",
+    "name": "Turkana East",
+    "countyCode": "023"
+  },
+  {
+    "code": "KE023123",
+    "name": "Turkana North",
+    "countyCode": "023"
+  },
+  {
+    "code": "KE023127",
+    "name": "Turkana South",
+    "countyCode": "023"
+  },
+  {
+    "code": "KE023124",
+    "name": "Turkana West",
+    "countyCode": "023"
+  },
+  {
+    "code": "KE041232",
+    "name": "Ugenya",
+    "countyCode": "041"
+  },
+  {
+    "code": "KE041233",
+    "name": "Ugunja",
+    "countyCode": "041"
+  },
+  {
+    "code": "KE044257",
+    "name": "Uriri",
+    "countyCode": "044"
+  },
+  {
+    "code": "KE038211",
+    "name": "Vihiga",
+    "countyCode": "038"
+  },
+  {
+    "code": "KE006026",
+    "name": "Voi",
+    "countyCode": "006"
+  },
+  {
+    "code": "KE008034",
+    "name": "Wajir East",
+    "countyCode": "008"
+  },
+  {
+    "code": "KE008033",
+    "name": "Wajir North",
+    "countyCode": "008"
+  },
+  {
+    "code": "KE008038",
+    "name": "Wajir South",
+    "countyCode": "008"
+  },
+  {
+    "code": "KE008036",
+    "name": "Wajir West",
+    "countyCode": "008"
+  },
+  {
+    "code": "KE039221",
+    "name": "Webuye East",
+    "countyCode": "039"
+  },
+  {
+    "code": "KE039222",
+    "name": "Webuye West",
+    "countyCode": "039"
+  },
+  {
+    "code": "KE046271",
+    "name": "West Mugirango",
+    "countyCode": "046"
+  },
+  {
+    "code": "KE047274",
+    "name": "Westlands",
+    "countyCode": "047"
+  },
+  {
+    "code": "KE006024",
+    "name": "Wundanyi",
+    "countyCode": "006"
+  },
+  {
+    "code": "KE016076",
+    "name": "Yatta",
+    "countyCode": "016"
   }
 ] as const;
