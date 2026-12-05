@@ -162,8 +162,9 @@ try {
   await schoolPage.locator("#email").fill(adminEmail);
   await schoolPage.locator("#password").fill(adminPassword);
   await schoolPage.getByRole("button", { name: "Submit school registration" }).click();
-  await schoolPage.waitForURL("**/register-school?submitted=1");
+  await schoolPage.waitForURL("**/register-school?submitted=1&verification=not-required");
   await schoolPage.getByRole("heading", { name: "Registration submitted" }).waitFor();
+  await schoolPage.getByText(/created without an email-verification step/).waitFor();
 
   const schoolResult = await database.query(
     "SELECT id, status FROM public.school WHERE normalized_official_code = $1",
