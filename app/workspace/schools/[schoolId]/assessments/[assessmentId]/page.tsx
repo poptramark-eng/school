@@ -195,7 +195,7 @@ export default async function SchoolAssessmentPage({
                 <SchoolWorkbookUpload schoolId={schoolId} assessmentId={assessmentId} />
               </>
             ) : (
-              <p className="empty-state">Workbook import is available to school administrators and teachers with active learning-area assignments while the assessment is open. Teacher imports merge only assigned results and do not replace other teachers' marks.</p>
+              <p className="empty-state">Workbook import is available to school administrators and teachers with active learning-area assignments while the assessment is open. Teacher imports merge only assigned results and do not replace other teachers&apos; marks.</p>
             )}
             {result.imports.length ? (
               <div className="table-scroll"><table><thead><tr><th>Workbook</th><th>Status</th><th>Uploaded</th><th>Action</th></tr></thead>
