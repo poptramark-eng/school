@@ -88,7 +88,7 @@ export async function getSchoolTeachingAssignmentsWorkspace(schoolId: string): P
         select: {
           id: true, createdAt: true,
           membership: { select: { user: { select: { displayName: true } } } },
-          learningArea: { select: { name: true, grade: { select: { gradeLabel: true, assessment: { select: { title: true, periodLabel: true } } } } },
+          learningArea: { select: { name: true, grade: { select: { gradeLabel: true, assessment: { select: { title: true, periodLabel: true } } } } } },
           schoolStream: { select: { name: true } }
         }
       })
