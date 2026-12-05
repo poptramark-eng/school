@@ -50,7 +50,7 @@ export async function inviteSchoolTeacher(formData: FormData): Promise<void> {
       const admin = createSupabaseAdminClient();
       const invited = await admin.auth.admin.inviteUserByEmail(parsed.email, {
         data: { display_name: parsed.displayName },
-        redirectTo: new URL("/auth/callback?next=/reset-password", getApplicationUrl()).toString()
+        redirectTo: new URL("/auth/accept-invite?next=/reset-password", getApplicationUrl()).toString()
       });
       if (invited.error || !invited.data.user) {
         redirect("/workspace/schools/" + schoolId + "/staff?error=invite_failed");
