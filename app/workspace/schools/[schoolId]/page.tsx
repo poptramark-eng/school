@@ -41,7 +41,7 @@ export default async function SchoolWorkspacePage({
     <main className="page-shell">
       <header className="topbar">
         <Link className="wordmark" href="/" aria-label="Softflix Assessment Platform home">SOFTFLIX</Link>
-        <span className="product-label">School administration</span>
+        <span className="product-label">{result.kind === "ready" && (result.canManageStaff || result.canManageLearners || result.canManageStreams) ? "School administration" : "School workspace"}</span>
         <form className="topbar-action" action={signOut}><button className="text-button" type="submit">Sign out</button></form>
       </header>
       {result.kind === "unavailable" ? (
@@ -71,7 +71,7 @@ export default async function SchoolWorkspacePage({
             <div className="table-scroll"><table className="overview-table"><tbody>
               <tr><th scope="row">School</th><td>{result.school.name}</td></tr>
               <tr><th scope="row">Official code</th><td>{result.school.officialCode ?? "Not recorded"}</td></tr>
-              <tr><th scope="row">Signed-in administrator</th><td>{result.actorName}</td></tr>
+              <tr><th scope="row">Signed-in member</th><td>{result.actorName}</td></tr>
             </tbody></table></div>
           </section>
           {query.responded === "accepted" ? <p className="form-notice" role="status">The school accepted the assessment invitation. The decision has been recorded in the audit log.</p> : null}
