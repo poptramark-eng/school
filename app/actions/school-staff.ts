@@ -8,6 +8,7 @@ import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 import { parseSchoolTeacherInput } from "@/lib/schools/staff-validation";
+import { getApplicationUrl } from "@/lib/app-url";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -47,7 +48,6 @@ export async function inviteSchoolTeacher(formData: FormData): Promise<void> {
 
     if (!profile) {
       const admin = createSupabaseAdminClient();
-      const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://school.poptramark.workers.dev";
       const invited = await admin.auth.admin.inviteUserByEmail(parsed.email, {
         data: { display_name: parsed.displayName },
         redirectTo: new URL("/auth/callback?next=/reset-password", appUrl).toString()
