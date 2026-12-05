@@ -47,8 +47,10 @@ export async function inviteSchoolTeacher(formData: FormData): Promise<void> {
 
     if (!profile) {
       const admin = createSupabaseAdminClient();
+      const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://school.poptramark.workers.dev";
       const invited = await admin.auth.admin.inviteUserByEmail(parsed.email, {
-        data: { display_name: parsed.displayName }
+        data: { display_name: parsed.displayName },
+        redirectTo: new URL("/auth/callback?next=/reset-password", appUrl).toString()
       });
       if (invited.error || !invited.data.user) {
         redirect("/workspace/schools/" + schoolId + "/staff?error=invite_failed");
@@ -85,7 +87,7 @@ export async function inviteSchoolTeacher(formData: FormData): Promise<void> {
         if (membership.status !== "ACTIVE") return "membership_inactive" as const;
       } else {
         membership = await tx.membership.create({
-          data: { appUserId, scope: "SCHOOL", schoolId, status: "ACTIVE" },
+          data: { appUserId, scope: "SCHOOL", schoolId, status: createdAuthIdentity ? "INVITED" : "ACTIVE" },
           select: { id: true, status: true }
         });
       }
@@ -97,6 +99,23 @@ export async function inviteSchoolTeacher(formData: FormData): Promise<void> {
       if (existingRole) return "already_staff" as const;
 
       await tx.membershipRole.create({ data: { membershipId: membership.id, roleId: role.id } });
+      if (createdAuthIdentity && invitedAuthUserId) {
+        await tx.identityInvitation.create({
+          data: {
+            email: parsed.email,
+            normalizedEmail: parsed.email.toLowerCase(),
+            displayName: parsed.displayName,
+            scope: "SCHOOL",
+            schoolId,
+            roleId: role.id,
+            membershipId: membership.id,
+            invitedByAppUserId: actor.id,
+            authUserId: invitedAuthUserId,
+            status: "PENDING",
+            expiresAt: new Date(Date.now() + 60 * 60 * 1000)
+          }
+        });
+      }
       await tx.auditEvent.create({
         data: {
           actorUserId: actor.id,
