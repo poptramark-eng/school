@@ -341,7 +341,10 @@ try {
   await candidateRow.locator('select[name="streamId"]').selectOption(secondStream.rows[0].id);
   await candidateRow.getByRole("button", { name: "Select learner" }).click();
   await schoolPage.getByText("Learner selected for this assessment.", { exact: false }).waitFor();
-  const secondCandidateRow = learnerSelectionTable.getByRole("row").filter({ hasText: secondLearnerIdentifier });
+  // Re-read the server-rendered candidate list after the first selection action.
+  await schoolPage.reload();
+  const refreshedLearnerSelectionTable = schoolPage.locator('section[aria-labelledby="candidate-title"] table').first();
+  const secondCandidateRow = refreshedLearnerSelectionTable.getByRole("row").filter({ hasText: secondLearnerIdentifier });
   await secondCandidateRow.locator('select[name="assessmentGradeId"]').selectOption(gradeId);
   await secondCandidateRow.locator('select[name="streamId"]').selectOption(stream.rows[0].id);
   await secondCandidateRow.getByRole("button", { name: "Select learner" }).click();
