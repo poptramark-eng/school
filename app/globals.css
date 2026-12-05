@@ -354,3 +354,119 @@ hr { border: 0; border-top: 1px solid var(--line); }
   *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
 
+
+
+/* Blue + yellow visual direction — inspired by the supplied school reference */
+:root {
+  --ink: #102b46;
+  --muted: #607386;
+  --line: #d9e2ea;
+  --surface: #ffffff;
+  --canvas: #f3f6f8;
+  --accent: #075b91;
+  --accent-strong: #06446f;
+  --accent-soft: #e8f2f8;
+  --navy: #06294d;
+  --navy-raised: #0a3a66;
+  --blue: #08699f;
+  --blue-soft: #eaf3f9;
+  --yellow: #ffca05;
+  --yellow-hover: #f1b900;
+  --success: #246344;
+  --success-bg: #eff7f1;
+  --danger: #963b3b;
+  --danger-bg: #fff3f2;
+  --radius-sm: 5px;
+  --radius-md: 9px;
+  --shadow-card: 0 3px 14px rgba(6, 41, 77, .055);
+}
+
+body { background: var(--canvas); color: var(--ink); }
+.page-shell { width: min(1320px, calc(100% - 56px)); }
+.topbar {
+  min-height: 66px;
+  margin-inline: calc((min(1320px, 100vw - 56px) - 100vw) / 2);
+  padding-inline: max(28px, calc((100vw - 1320px) / 2));
+  background: var(--navy);
+  border: 0;
+  color: #fff;
+}
+.wordmark { color: #fff; letter-spacing: .17em; }
+.product-label { color: #d5e4ef; border-color: rgba(255,255,255,.2); }
+.topbar .text-button { color: #fff; }
+.topbar .text-button:hover { color: var(--yellow); }
+.page-heading {
+  max-width: none;
+  margin: 26px 0 24px;
+  padding: 36px 38px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(115deg, var(--navy) 0%, var(--navy-raised) 68%, #075b91 100%);
+  color: #fff;
+  box-shadow: 0 8px 22px rgba(6, 41, 77, .12);
+}
+.page-heading h1 { max-width: 850px; color: #fff; }
+.page-heading .eyebrow { color: var(--yellow); }
+.page-heading .intro { max-width: 780px; color: #d9e7f1; }
+.page-heading .primary-link,
+.page-heading .primary-button { border-color: var(--yellow); background: var(--yellow); color: var(--navy); }
+.page-heading .primary-link:hover,
+.page-heading .primary-button:hover { border-color: var(--yellow-hover); background: var(--yellow-hover); }
+.primary-link, .primary-button {
+  border-color: var(--yellow);
+  background: var(--yellow);
+  color: var(--navy);
+  box-shadow: 0 1px 2px rgba(6, 41, 77, .12);
+  font-weight: 750;
+}
+.primary-link:hover, .primary-button:hover {
+  border-color: var(--yellow-hover);
+  background: var(--yellow-hover);
+  color: var(--navy);
+}
+.secondary-button { color: var(--accent); border-color: #a9c2d3; }
+.secondary-button:hover { background: var(--blue-soft); border-color: #6f9fbd; }
+.text-button, .table-link, .page-footer a, .breadcrumb a { color: var(--accent); }
+.workspace-section {
+  border-color: #d8e2e9;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+}
+.section-heading {
+  background: #f2f7fa;
+  border-bottom-color: #dce6ed;
+}
+.section-heading h2 { color: var(--navy); }
+thead th { background: #eaf2f7; color: #49657c; }
+tbody tr:hover { background: #f5f9fc; }
+.status-pill { background: #e9f3f8; border-color: #c8dce8; color: #174d70; }
+.breadcrumb { color: #6a7e90; }
+.workspace-message { border-radius: var(--radius-md); }
+.auth-shell .topbar { margin-inline: 0; padding-inline: 0; }
+.auth-panel {
+  border: 1px solid #dce5ec;
+  border-radius: 12px;
+  box-shadow: 0 12px 34px rgba(6, 41, 77, .09);
+}
+.auth-panel .eyebrow { color: var(--accent); }
+.auth-panel .primary-button { width: 100%; }
+.auth-form input:focus-visible,
+.admin-form input:focus-visible,
+.admin-form select:focus-visible,
+.admin-form textarea:focus-visible,
+.workspace-form input:focus-visible,
+.workspace-form select:focus-visible,
+.workspace-form textarea:focus-visible {
+  border-color: var(--blue);
+  outline: 3px solid rgba(8, 105, 159, .18);
+}
+.grade-option input { accent-color: var(--blue); }
+.access-notice { border-left-color: var(--yellow); background: #edf4f8; }
+.page-footer { color: #6b7d8e; }
+@media (max-width: 640px) {
+  .page-shell { width: min(100% - 28px, 1320px); }
+  .topbar {
+    margin-inline: calc((min(1320px, 100vw - 28px) - 100vw) / 2);
+    padding-inline: 14px;
+  }
+  .page-heading { margin-top: 18px; padding: 27px 22px; }
+}
