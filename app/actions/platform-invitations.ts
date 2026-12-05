@@ -75,7 +75,7 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
     if (invited.error || !invited.data.user) redirect(path + "?error=invite_failed");
     invitedAuthUserId = invited.data.user.id;
 
-    const outcome = await prisma.$transaction(async (tx) => {
+    await prisma.$transaction(async (tx) => {
       const actor = await findAccessProfile(tx, user.id);
       if (!actor || actor.status !== "ACTIVE") throw new Error("actor_access_changed");
       const context = resolveAccessContext(toAccessUser(actor), { type: "PLATFORM" });
@@ -128,7 +128,7 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
           afterRef: { invitationId: invitation.id, membershipId: membership.id, roleCode: preflight.roleCode, email }
         }
       });
-      return invitation.id;
+      return;
     }, { isolationLevel: "Serializable" });
 
     invitedAuthUserId = null;
