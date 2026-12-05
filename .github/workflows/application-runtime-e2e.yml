@@ -52,9 +52,11 @@ jobs:
           import { appendFileSync, writeFileSync } from "node:fs";
 
           const token = randomBytes(32).toString("hex");
+          const adminKey = process.env.SUPABASE_SECRET_KEY;
+          if (!adminKey) throw new Error("Missing SUPABASE_SECRET_KEY for isolated authenticated E2E.");
           const secretsFile = "/tmp/school-application-e2e-secrets.env";
           process.stdout.write(`::add-mask::${token}\n`);
-          writeFileSync(secretsFile, `DB_SMOKE_TEST_TOKEN=${token}\n`, { mode: 0o600 });
+          writeFileSync(secretsFile, `DB_SMOKE_TEST_TOKEN=${token}\nSUPABASE_SECRET_KEY=${adminKey}\n`, { mode: 0o600 });
           appendFileSync(process.env.GITHUB_ENV, `DB_SMOKE_TEST_TOKEN=${token}\nSCHOOL_E2E_SECRETS_FILE=${secretsFile}\n`);
           NODE
       - name: Deploy isolated application Worker
