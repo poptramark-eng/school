@@ -17,9 +17,12 @@ const suffix = randomUUID();
 const actorEmail = `platform-${suffix}@example.test`;
 const targetEmail = `council-admin-${suffix}@example.test`;
 const outsiderEmail = `outsider-${suffix}@example.test`;
+const inviteeEmail = `invited-${suffix}@example.test`;
 const actorPassword = `E2e-${randomUUID()}-Aa9!`;
 const targetPassword = `E2e-${randomUUID()}-Bb8!`;
 const outsiderPassword = `E2e-${randomUUID()}-Cc7!`;
+const inviteeInitialPassword = `E2e-${randomUUID()}-Dd8!`;
+const inviteeNewPassword = `E2e-${randomUUID()}-Ee9!`;
 const actorName = "Disposable Platform Administrator";
 const targetName = "Disposable Council Administrator";
 const councilName = "Disposable E2E Council";
@@ -48,6 +51,7 @@ try {
   const actorId = await createIdentity(actorEmail, actorPassword, actorName);
   const targetId = await createIdentity(targetEmail, targetPassword, targetName);
   const outsiderId = await createIdentity(outsiderEmail, outsiderPassword, "Disposable Unauthorised User");
+  const inviteeId = await createIdentity(inviteeEmail, inviteeInitialPassword, "Disposable Invited User");
 
   const council = await database.query(
     `INSERT INTO public.council (name, slug, timezone, status)
@@ -87,6 +91,35 @@ try {
     [targetId]
   );
   assert.equal(targetLookup.rowCount, 0, "target has no application profile before provisioning");
+
+  const inviteeProfile = await database.query(
+    `INSERT INTO public.app_user (auth_user_id, display_name, email_snapshot, status, updated_at)
+     VALUES ($1, $2, $3, 'ACTIVE', now()) RETURNING id`,
+    [inviteeId, "Disposable Invited User", inviteeEmail]
+  );
+  const inviteeMembership = await database.query(
+    `INSERT INTO public.membership (app_user_id, scope, council_id, status)
+     VALUES ($1, 'COUNCIL', $2, 'INVITED') RETURNING id`,
+    [inviteeProfile.rows[0].id, councilId]
+  );
+  const councilAdminRole = await database.query("SELECT id FROM public.role WHERE code = 'COUNCIL_ADMIN'");
+  await database.query(
+    "INSERT INTO public.membership_role (membership_id, role_id) VALUES ($1, $2)",
+    [inviteeMembership.rows[0].id, councilAdminRole.rows[0].id]
+  );
+  await database.query(
+    `INSERT INTO public.identity_invitation
+      (email, normalized_email, display_name, scope, council_id, role_id, membership_id,
+       invited_by_app_user_id, auth_user_id, status, expires_at, updated_at)
+     VALUES ($1, $2, $3, 'COUNCIL', $4, $5, $6, $7, $8, 'PENDING', now() + interval '1 hour', now())`,
+    [inviteeEmail, inviteeEmail.toLowerCase(), "Disposable Invited User", councilId,
+      councilAdminRole.rows[0].id, inviteeMembership.rows[0].id, actorAppUserId, inviteeId]
+  );
+  const pendingBeforeAcceptance = await database.query(
+    "SELECT status FROM public.membership WHERE id = $1",
+    [inviteeMembership.rows[0].id]
+  );
+  assert.equal(pendingBeforeAcceptance.rows[0].status, "INVITED", "an invited membership is not active before password setup");
 
   browser = await chromium.launch({ headless: true });
   const anonymous = await browser.newPage();
@@ -148,6 +181,38 @@ try {
   await targetPage.getByText(councilName, { exact: true }).waitFor();
   await targetPage.getByRole("link", { name: "Open council workspace" }).waitFor();
 
+  const inviteeContext = await browser.newContext();
+  const inviteePage = await inviteeContext.newPage();
+  await inviteePage.goto(`${baseUrl}/login`);
+  await inviteePage.locator("#email").fill(inviteeEmail);
+  await inviteePage.locator("#password").fill(inviteeInitialPassword);
+  await inviteePage.getByRole("button", { name: "Sign in" }).click();
+  await inviteePage.waitForURL("**/workspace");
+  await inviteePage.goto(`${baseUrl}/reset-password`);
+  await inviteePage.getByLabel("New password").fill(inviteeNewPassword);
+  await inviteePage.getByLabel("Confirm new password").fill(inviteeNewPassword);
+  await inviteePage.getByRole("button", { name: "Save password" }).click();
+  await inviteePage.waitForURL("**/workspace");
+  await inviteePage.getByRole("link", { name: "Open council workspace" }).waitFor();
+
+  const accepted = await database.query(
+    `SELECT m.status AS membership_status, i.status AS invitation_status, i.accepted_at
+     FROM public.membership m
+     JOIN public.identity_invitation i ON i.membership_id = m.id
+     WHERE m.id = $1`,
+    [inviteeMembership.rows[0].id]
+  );
+  assert.equal(accepted.rowCount, 1);
+  assert.equal(accepted.rows[0].membership_status, "ACTIVE", "membership activates after the invitee sets a password");
+  assert.equal(accepted.rows[0].invitation_status, "ACCEPTED", "invitation is marked accepted after password setup");
+  assert.ok(accepted.rows[0].accepted_at, "acceptance timestamp is recorded");
+  const invitationAudit = await database.query(
+    "SELECT count(*)::int AS count FROM public.audit_event WHERE resource_id = $1 AND action = 'IDENTITY_INVITATION_ACCEPTED'",
+    [inviteeMembership.rows[0].id]
+  );
+  assert.equal(invitationAudit.rows[0].count, 1, "invitation acceptance is audited");
+  await inviteeContext.close();
+
   const outsiderContext = await browser.newContext();
   const outsiderPage = await outsiderContext.newPage();
   await outsiderPage.goto(`${baseUrl}/login`);
@@ -158,7 +223,7 @@ try {
   const forbiddenResponse = await outsiderPage.goto(`${baseUrl}/workspace/platform`);
   assert.equal(forbiddenResponse?.status(), 404, "authenticated user without platform membership cannot access platform workspace");
 
-  process.stdout.write("PASS: real GoTrue login, SSR cookie persistence, unauthenticated redirect, authenticated Server Action provisioning, council membership/role/audit, and outsider denial.\n");
+  process.stdout.write("PASS: GoTrue login, SSR sessions, admin provisioning, invitation acceptance after password setup, membership activation, audit and outsider denial.\n");
 } finally {
   if (browser) await browser.close().catch(() => undefined);
   for (const id of authUserIds.reverse()) {
