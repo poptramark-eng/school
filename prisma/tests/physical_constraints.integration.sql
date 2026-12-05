@@ -24,15 +24,15 @@ INSERT INTO assessment_school (id,assessment_id,council_id,council_school_id,sta
 INSERT INTO assessment_school (id,assessment_id,council_id,council_school_id,status) VALUES
  ('60000000-0000-0000-0000-000000000002','40000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002','30000000-0000-0000-0000-000000000002','ACTIVE');
 INSERT INTO app_user (id,auth_user_id,display_name,updated_at) VALUES
- ('11000000-0000-0000-0000-000000000001','12000000-0000-0000-0000-000000000001','Import Test User',now());
+ ((SELECT region_id::text FROM test_geography_fixture),'12000000-0000-0000-0000-000000000001','Import Test User',now());
 INSERT INTO source_file (id,storage_key,original_name,mime_type,byte_size,sha256,uploaded_by) VALUES
- ('13000000-0000-0000-0000-000000000001','test/council.xlsx','council.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',1024,repeat('a',64),'11000000-0000-0000-0000-000000000001');
+ ('13000000-0000-0000-0000-000000000001','test/council.xlsx','council.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',1024,repeat('a',64),(SELECT region_id::text FROM test_geography_fixture));
 INSERT INTO import_batch (id,source_file_id,assessment_id,assessment_school_id,batch_kind,idempotency_key,initiated_by,status) VALUES
- ('14000000-0000-0000-0000-000000000001','13000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001',NULL,'COUNCIL_WORKBOOK','parent-test','11000000-0000-0000-0000-000000000001','RECEIVED');
+ ('14000000-0000-0000-0000-000000000001','13000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001',NULL,'COUNCIL_WORKBOOK','parent-test',(SELECT region_id::text FROM test_geography_fixture),'RECEIVED');
 INSERT INTO import_batch (id,source_file_id,assessment_id,assessment_school_id,batch_kind,parent_batch_id,idempotency_key,initiated_by,status) VALUES
- ('14000000-0000-0000-0000-000000000002','13000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','COUNCIL_CHILD','14000000-0000-0000-0000-000000000001','child-test','11000000-0000-0000-0000-000000000001','PARSING');
+ ('14000000-0000-0000-0000-000000000002','13000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','COUNCIL_CHILD','14000000-0000-0000-0000-000000000001','child-test',(SELECT region_id::text FROM test_geography_fixture),'PARSING');
 INSERT INTO import_batch (id,source_file_id,assessment_id,assessment_school_id,batch_kind,parent_batch_id,idempotency_key,initiated_by,status) VALUES
- ('14000000-0000-0000-0000-000000000005','13000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000003','COUNCIL_CHILD','14000000-0000-0000-0000-000000000001','child-test-2','11000000-0000-0000-0000-000000000001','PARSING');
+ ('14000000-0000-0000-0000-000000000005','13000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000003','COUNCIL_CHILD','14000000-0000-0000-0000-000000000001','child-test-2',(SELECT region_id::text FROM test_geography_fixture),'PARSING');
 INSERT INTO assessment_school_grade (assessment_school_id,assessment_id,assessment_grade_id) VALUES
  ('60000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001');
 INSERT INTO assessment_learning_area (id,assessment_grade_id,code,name,display_order,max_mark) VALUES
@@ -54,9 +54,9 @@ BEGIN
   END;
 END $$;
 SELECT pg_temp.expect_rejected($q$INSERT INTO import_batch (id,source_file_id,assessment_id,assessment_school_id,batch_kind,parent_batch_id,idempotency_key,initiated_by,status)
-VALUES ('14000000-0000-0000-0000-000000000003','13000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000002','COUNCIL_CHILD','14000000-0000-0000-0000-000000000001','wrong-school-assessment','11000000-0000-0000-0000-000000000001','PARSING')$q$,'council child participation must belong to its assessment');
+VALUES ('14000000-0000-0000-0000-000000000003','13000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000002','COUNCIL_CHILD','14000000-0000-0000-0000-000000000001','wrong-school-assessment',(SELECT region_id::text FROM test_geography_fixture),'PARSING')$q$,'council child participation must belong to its assessment');
 SELECT pg_temp.expect_rejected($q$INSERT INTO import_batch (id,source_file_id,assessment_id,assessment_school_id,batch_kind,idempotency_key,initiated_by,status)
-VALUES ('14000000-0000-0000-0000-000000000004','13000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','COUNCIL_WORKBOOK','invalid-parent-scope','11000000-0000-0000-0000-000000000001','RECEIVED')$q$,'council workbook parent cannot be school-scoped');
+VALUES ('14000000-0000-0000-0000-000000000004','13000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','COUNCIL_WORKBOOK','invalid-parent-scope',(SELECT region_id::text FROM test_geography_fixture),'RECEIVED')$q$,'council workbook parent cannot be school-scoped');
 SELECT pg_temp.expect_rejected($q$UPDATE import_batch SET assessment_school_id='60000000-0000-0000-0000-000000000002' WHERE id='14000000-0000-0000-0000-000000000002'$q$,'council child school participation cannot be changed across assessments');
 
 
@@ -72,9 +72,9 @@ DO $$
 BEGIN
   BEGIN
     INSERT INTO import_commit (id,import_batch_id,submission_revision_id,committed_by)
-    VALUES ('15000000-0000-0000-0000-000000000001','14000000-0000-0000-0000-000000000002','c0000000-0000-0000-0000-000000000001','11000000-0000-0000-0000-000000000001');
+    VALUES ('15000000-0000-0000-0000-000000000001','14000000-0000-0000-0000-000000000002','c0000000-0000-0000-0000-000000000001',(SELECT region_id::text FROM test_geography_fixture));
     INSERT INTO import_commit (id,import_batch_id,submission_revision_id,committed_by)
-    VALUES ('15000000-0000-0000-0000-000000000002','14000000-0000-0000-0000-000000000005','16000000-0000-0000-0000-000000000099','11000000-0000-0000-0000-000000000001');
+    VALUES ('15000000-0000-0000-0000-000000000002','14000000-0000-0000-0000-000000000005','16000000-0000-0000-0000-000000000099',(SELECT region_id::text FROM test_geography_fixture));
     RAISE EXCEPTION 'Expected the second school commit to fail';
   EXCEPTION WHEN foreign_key_violation THEN
     IF EXISTS (SELECT 1 FROM import_commit WHERE id='15000000-0000-0000-0000-000000000001') THEN
@@ -109,11 +109,24 @@ INSERT INTO snapshot_candidate_result(id,published_snapshot_id,assessment_candid
 VALUES ('f3000000-0000-0000-0000-000000000001','f2000000-0000-0000-0000-000000000001','a0000000-0000-0000-0000-000000000001','{}','COMPLETE');
 SELECT pg_temp.expect_rejected($q$DELETE FROM snapshot_candidate_result WHERE id='f3000000-0000-0000-0000-000000000001'$q$,'published snapshot row delete');
 
-INSERT INTO geography_node(id,level,code,name,source_version) VALUES
- ('11000000-0000-0000-0000-000000000001','REGION','R1','Region','v1');
-INSERT INTO school_geography(id,school_id,geography_node_id,level,valid_from,valid_to) VALUES
- ('12000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','11000000-0000-0000-0000-000000000001','REGION','2026-01-01','2026-12-01');
-SELECT pg_temp.expect_rejected($q$INSERT INTO school_geography(id,school_id,geography_node_id,level,valid_from,valid_to) VALUES ('12000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000001','11000000-0000-0000-0000-000000000001','REGION','2026-06-01','2027-01-01')$q$,'overlapping geography assignment');
+CREATE TEMP TABLE test_geography_fixture ON COMMIT DROP AS
+SELECT id AS region_id, name AS region_name
+FROM geography_node
+WHERE level = 'REGION'
+  AND code = 'WST'
+  AND source_version = 'KE-KNBS-SCHOOL-CENSUS-2024';
+DO $
+BEGIN
+  IF (SELECT count(*) FROM test_geography_fixture) <> 1 THEN
+    RAISE EXCEPTION 'Expected the seeded Western region reference row';
+  END IF;
+END $;
+INSERT INTO school_geography(id,school_id,geography_node_id,level,valid_from,valid_to)
+SELECT '12000000-0000-0000-0000-000000000001',
+       '20000000-0000-0000-0000-000000000001',
+       region_id, 'REGION', '2026-01-01', '2026-12-01'
+FROM test_geography_fixture;
+SELECT pg_temp.expect_rejected($q$INSERT INTO school_geography(id,school_id,geography_node_id,level,valid_from,valid_to) VALUES ('12000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000001',(SELECT region_id::text FROM test_geography_fixture),'REGION','2026-06-01','2027-01-01')$q$,'overlapping geography assignment');
 
 INSERT INTO school_enrolment(id,learner_id,school_id,starts_on,ends_on) VALUES
  ('13000000-0000-0000-0000-000000000001','80000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','2026-01-01','2026-12-01');
@@ -155,7 +168,8 @@ SELECT pg_temp.expect_rejected(
 );
 UPDATE assessment SET status='CONFIGURED' WHERE id='40000000-0000-0000-0000-000000000001';
 INSERT INTO school_geography(id,school_id,geography_node_id,level,valid_from,valid_to)
-VALUES ('12000000-0000-0000-0000-000000000003','20000000-0000-0000-0000-000000000001','11000000-0000-0000-0000-000000000001','REGION',now() - interval '1 day',NULL);
+SELECT '12000000-0000-0000-0000-000000000003','20000000-0000-0000-0000-000000000001',region_id,'REGION',now() - interval '1 day',NULL
+FROM test_geography_fixture;
 SELECT pg_temp.expect_rejected(
   $q$UPDATE assessment SET status='OPEN' WHERE id='40000000-0000-0000-0000-000000000001'$q$,
   'assessment cannot open while an accepted participation lacks a geography snapshot'
@@ -196,7 +210,7 @@ DO $geo_snapshot_test$
 BEGIN
   IF (SELECT geography_snapshot->'levels'->'REGION'->>'nodeId'
       FROM assessment_school WHERE id='60000000-0000-0000-0000-000000000001')
-     <> '11000000-0000-0000-0000-000000000001' THEN
+     <> (SELECT region_id::text FROM test_geography_fixture) THEN
     RAISE EXCEPTION 'Assessment geography snapshot changed after source assignment deletion';
   END IF;
 END $geo_snapshot_test$;
