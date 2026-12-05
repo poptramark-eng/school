@@ -1,19 +1,19 @@
 -- School-admin-managed teacher assignments for assessment learning areas and class streams.
 CREATE TABLE teacher_assignment (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  membership_id uuid NOT NULL REFERENCES membership(id) ON DELETE RESTRICT,
-  assessment_learning_area_id uuid NOT NULL REFERENCES assessment_learning_area(id) ON DELETE RESTRICT,
-  school_stream_id uuid REFERENCES school_stream(id) ON DELETE RESTRICT,
-  assigned_by uuid NOT NULL REFERENCES app_user(id) ON DELETE RESTRICT,
+  membership_id uuid NOT NULL REFERENCES membership(id) ON DELETE RESTRICT ON UPDATE CASCADE,
+  assessment_learning_area_id uuid NOT NULL REFERENCES assessment_learning_area(id) ON DELETE RESTRICT ON UPDATE CASCADE,
+  school_stream_id uuid REFERENCES school_stream(id) ON DELETE RESTRICT ON UPDATE CASCADE,
+  assigned_by uuid NOT NULL REFERENCES app_user(id) ON DELETE RESTRICT ON UPDATE CASCADE,
   status account_status NOT NULL DEFAULT 'ACTIVE',
   created_at timestamptz(6) NOT NULL DEFAULT now()
 );
 
-CREATE INDEX teacher_assignment_membership_status_idx
+CREATE INDEX teacher_assignment_membership_id_status_idx
   ON teacher_assignment (membership_id, status);
-CREATE INDEX teacher_assignment_learning_area_status_idx
+CREATE INDEX teacher_assignment_assessment_learning_area_id_status_idx
   ON teacher_assignment (assessment_learning_area_id, status);
-CREATE INDEX teacher_assignment_stream_status_idx
+CREATE INDEX teacher_assignment_school_stream_id_status_idx
   ON teacher_assignment (school_stream_id, status);
 
 CREATE UNIQUE INDEX teacher_assignment_active_school_scope_uq
