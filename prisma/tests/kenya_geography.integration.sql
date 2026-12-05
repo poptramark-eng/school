@@ -1,4 +1,4 @@
--- Verify the pinned County Government geography is complete and immutable.
+-- Verify the pinned school/council geography is complete and immutable.
 DO $$
 DECLARE
   region_count integer;
@@ -32,7 +32,7 @@ BEGIN
     UPDATE public.geography_node
     SET name = name || ' changed'
     WHERE level = 'COUNTY' AND code = '037' AND source_version = 'KE-KNBS-SCHOOL-CENSUS-2024';
-    RAISE EXCEPTION 'County Government county update unexpectedly succeeded';
+    RAISE EXCEPTION 'School geography county update unexpectedly succeeded';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
   END;
@@ -40,7 +40,7 @@ BEGIN
   BEGIN
     DELETE FROM public.geography_node
     WHERE level = 'SUBCOUNTY' AND code = 'SC-037-13' AND source_version = 'KE-KNBS-SCHOOL-CENSUS-2024';
-    RAISE EXCEPTION 'County Government sub-county deletion unexpectedly succeeded';
+    RAISE EXCEPTION 'School sub-county deletion unexpectedly succeeded';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
   END;
