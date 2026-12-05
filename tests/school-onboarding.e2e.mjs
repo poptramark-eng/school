@@ -266,7 +266,7 @@ try {
   await schoolPage.waitForURL("**/staff?result=added");
   await schoolPage.getByRole("cell", { name: teacherEmail }).waitFor();
   await schoolPage.getByRole("link", { name: "Teaching assignments" }).waitFor();
-  await schoolPage.getByText(/Adding a teacher does not automatically assign classes or subjects/).waitFor();
+  await schoolPage.getByText(/Without an assignment, the teacher cannot enter marks for an assessment/).waitFor();
   await schoolPage.getByRole("link", { name: "Back to school workspace" }).click();
   await schoolPage.getByRole("heading", { name: schoolName }).waitFor();
 
