@@ -6,6 +6,7 @@ import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 import { GEOGRAPHY_LEVELS, type GeographyLevel } from "@/lib/geography/snapshot";
+import { KENYA_COUNTIES, KENYA_REFERENCE_VERSION, KENYA_REGIONS, KENYA_SUBCOUNTIES } from "@/lib/geography/kenya-reference";
 import { parseGeographyCsv, type GeographyImportIssue, type GeographyImportRow } from "@/lib/geography/import";
 import { planGeographyAssignment } from "@/lib/geography/assignment-plan";
 import type { GeographyImportActionState } from "@/lib/geography/import-state";
@@ -128,11 +129,46 @@ export async function importSchoolGeography(
       });
 
       const sourceVersion = rows[0].sourceVersion;
+      if (sourceVersion === KENYA_REFERENCE_VERSION) {
+        throw new GeographyImportFailure([{
+          rowNumber: null,
+          code: "RESERVED_SOURCE_VERSION",
+          message: "The national Kenya reference version is reserved. Choose a source version for the council's zones and clusters."
+        }]);
+      }
+
+      for (const { row } of resolvedRows) {
+        const region = KENYA_REGIONS.find((item) => item.code === row.levels.REGION.code);
+        const county = KENYA_COUNTIES.find((item) => item.code === row.levels.COUNTY.code);
+        const subcounty = KENYA_SUBCOUNTIES.find((item) => item.code === row.levels.SUBCOUNTY.code);
+        const validReferencePath = Boolean(
+          region &&
+          county &&
+          subcounty &&
+          normalizeName(region.name) === normalizeName(row.levels.REGION.name) &&
+          normalizeName(county.name) === normalizeName(row.levels.COUNTY.name) &&
+          normalizeName(subcounty.name) === normalizeName(row.levels.SUBCOUNTY.name) &&
+          county.regionCode === region.code &&
+          subcounty.countyCode === county.code
+        );
+        if (!validReferencePath) {
+          throw new GeographyImportFailure([{
+            rowNumber: row.rowNumber,
+            code: "INVALID_NATIONAL_GEOGRAPHY",
+            message: "Region, county and sub-county must match the pinned Kenya national reference list and its parent hierarchy. These national units cannot be created or renamed by an import."
+          }]);
+        }
+      }
+
+      const sourceVersionForLevel = (level: GeographyLevel) =>
+        level === "REGION" || level === "COUNTY" || level === "SUBCOUNTY"
+          ? KENYA_REFERENCE_VERSION
+          : sourceVersion;
       const existingNodes = await tx.geographyNode.findMany({
-        where: { sourceVersion },
+        where: { sourceVersion: { in: [...new Set([sourceVersion, KENYA_REFERENCE_VERSION])] } },
         select: { id: true, level: true, code: true, name: true, parentId: true, sourceVersion: true }
       });
-      const nodeKey = (level: GeographyLevel, code: string) => level + ":" + sourceVersion + ":" + code;
+      const nodeKey = (level: GeographyLevel, code: string) => level + ":" + sourceVersionForLevel(level) + ":" + code;
       const nodeByKey = new Map(existingNodes.map((node) => [nodeKey(node.level, node.code), node]));
       const definitions = new Map<string, { level: GeographyLevel; code: string; name: string; parentKey: string | null; rowNumber: number }>();
 
@@ -161,6 +197,7 @@ export async function importSchoolGeography(
         for (const [key, definition] of levelDefinitions) {
           const expectedParentId = definition.parentKey ? nodeByKey.get(definition.parentKey)?.id ?? null : null;
           const existing = nodeByKey.get(key);
+          const isNationalReference = level === "REGION" || level === "COUNTY" || level === "SUBCOUNTY";
           if (existing && (existing.name !== definition.name || existing.parentId !== expectedParentId)) {
             throw new GeographyImportFailure([{
               rowNumber: definition.rowNumber,
@@ -175,6 +212,13 @@ export async function importSchoolGeography(
               message: "An existing " + level.toLowerCase() + " node points to a parent that is not present in this source version."
             }]);
           }
+          if (isNationalReference && !existing) {
+            throw new GeographyImportFailure([{
+              rowNumber: definition.rowNumber,
+              code: "NATIONAL_GEOGRAPHY_NOT_SEEDED",
+              message: "The fixed Kenya national geography reference is not installed yet. Contact the platform administrator; no geography was imported."
+            }]);
+          }
           if (!existing) {
             if (definition.parentKey && !expectedParentId) {
               throw new GeographyImportFailure([{
@@ -183,13 +227,13 @@ export async function importSchoolGeography(
                 message: "The parent geography node could not be resolved for code " + definition.code + "."
               }]);
             }
-            missing.push({ level, code: definition.code, name: definition.name, parentId: expectedParentId, sourceVersion });
+            missing.push({ level, code: definition.code, name: definition.name, parentId: expectedParentId, sourceVersion: sourceVersionForLevel(level) });
           }
         }
         if (missing.length) {
           await tx.geographyNode.createMany({ data: missing });
           const createdNodes = await tx.geographyNode.findMany({
-            where: { sourceVersion, level, code: { in: missing.map((item) => item.code) } },
+            where: { sourceVersion: sourceVersionForLevel(level), level, code: { in: missing.map((item) => item.code) } },
             select: { id: true, level: true, code: true, name: true, parentId: true, sourceVersion: true }
           });
           for (const node of createdNodes) nodeByKey.set(nodeKey(node.level, node.code), node);
