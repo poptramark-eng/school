@@ -128,6 +128,23 @@ export async function runTeacherWorkbookImportE2E({
     [batchId]
   );
   assert.equal(committedBatch.rows[0].status, "COMMITTED", "teacher workbook import is committed");
+  const revisionCommitCount = await database.query(
+    `SELECT count(*)::int AS count
+     FROM public.import_commit
+     WHERE submission_revision_id = (
+       SELECT current_revision_id
+       FROM public.assessment_submission
+       WHERE assessment_school_id = (
+         SELECT id FROM public.assessment_school
+         WHERE assessment_id = $1 AND council_school_id = (
+           SELECT id FROM public.council_school WHERE school_id = $2 LIMIT 1
+         ) LIMIT 1
+       )
+     )`,
+    [assessmentId, schoolId]
+  );
+  assert.equal(revisionCommitCount.rows[0].count, 2,
+    "the same draft revision retains both the council workbook and teacher workbook commit records");
 
   const importedResult = await database.query(
     `SELECT r.mark_state, r.numeric_mark::text AS numeric_mark, r.source_cell_value_id
