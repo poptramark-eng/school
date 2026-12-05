@@ -17,7 +17,14 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const COLUMN = /^[A-Z]{1,3}$/i;
 const MAX_STAGED_ROWS = 1000;
 
-type ImportAccess = { actorId: string; authUserId: string; participationId: string; councilId: string };
+type ImportAccess = { actorId: string; authUserId: string; participationId: string; councilId: string; isSchoolAdmin: boolean; assignments: Array<{ assessmentLearningAreaId: string; schoolStreamId: string | null; learningArea: { assessmentGradeId: string } }> };
+
+function isAssignedArea(access: ImportAccess, areaId: string, gradeId: string, streamId: string | null): boolean {
+  return access.isSchoolAdmin || access.assignments.some((assignment) =>
+    assignment.assessmentLearningAreaId === areaId && assignment.learningArea.assessmentGradeId === gradeId &&
+    (assignment.schoolStreamId === null || assignment.schoolStreamId === streamId)
+  );
+}
 
 async function authenticatedUserId(): Promise<string | null> {
   try {
@@ -36,7 +43,14 @@ async function getImportAccess(
   const actor = await findAccessProfile(tx, authUserId);
   if (!actor || actor.status !== "ACTIVE") return null;
   const context = resolveAccessContext(toAccessUser(actor), { type: "SCHOOL", schoolId });
-  if (!context || !hasPermission(context, "school.assessments.results.import")) return null;
+  if (!context) return null;
+  const isSchoolAdmin = hasPermission(context, "school.staff.manage");
+  if (!isSchoolAdmin && !hasPermission(context, "school.assessments.results.enter")) return null;
+  const assignments = isSchoolAdmin ? [] : await tx.teacherAssignment.findMany({
+    where: { membershipId: context.membership.id, status: "ACTIVE", learningArea: { is: { grade: { is: { assessmentId } } } } },
+    select: { assessmentLearningAreaId: true, schoolStreamId: true, learningArea: { select: { assessmentGradeId: true } } }
+  });
+  if (!isSchoolAdmin && assignments.length === 0) return null;
   const now = new Date();
   const participation = await tx.assessmentSchool.findFirst({
     where: {
@@ -54,10 +68,10 @@ async function getImportAccess(
   if (!participation) return null;
   const submission = participation.submission;
   if (submission && (submission.status !== "DRAFT" || submission.currentRevision?.status !== "DRAFT" ||
-      (submission.currentRevision?._count.candidateResults ?? 0) > 0)) return null;
+      (isSchoolAdmin && (submission.currentRevision?._count.candidateResults ?? 0) > 0))) return null;
   const candidates = await tx.assessmentCandidate.count({ where: { assessmentSchoolId: participation.id } });
   if (!candidates) return null;
-  return { actorId: actor.id, authUserId, participationId: participation.id, councilId: participation.councilId };
+  return { actorId: actor.id, authUserId, participationId: participation.id, councilId: participation.councilId, isSchoolAdmin, assignments };
 }
 
 function importPathIsOwned(path: string, authUserId: string, schoolId: string, assessmentId: string): boolean {
@@ -228,14 +242,17 @@ export async function stageSchoolWorkbookImport(formData: FormData): Promise<voi
       const selectedCandidates = await tx.assessmentCandidate.findMany({
         where: { assessmentSchoolId: access.participationId },
         select: {
-          id: true, learnerId: true, assessmentGradeId: true,
+          id: true, learnerId: true, assessmentGradeId: true, schoolStreamId: true,
           grade: { select: { gradeCode: true, gradeLabel: true, areas: { where: { status: "ACTIVE" }, orderBy: { displayOrder: "asc" }, select: { id: true, name: true, maxMark: true, required: true } } } },
           learner: { select: { learnerIdentifier: true, normalizedIdentifier: true, displayName: true } }
         }
       });
-      if (!selectedCandidates.length) return "no_selected_candidates";
-      const selectedByGrade = new Map<string, typeof selectedCandidates>();
-      for (const candidate of selectedCandidates) selectedByGrade.set(candidate.assessmentGradeId, [...(selectedByGrade.get(candidate.assessmentGradeId) ?? []), candidate]);
+      const eligibleCandidates = selectedCandidates.filter((candidate) =>
+        access.isSchoolAdmin || candidate.grade.areas.some((area) => isAssignedArea(access, area.id, candidate.assessmentGradeId, candidate.schoolStreamId))
+      );
+      if (!eligibleCandidates.length) return "no_selected_candidates";
+      const selectedByGrade = new Map<string, typeof eligibleCandidates>();
+      for (const candidate of eligibleCandidates) selectedByGrade.set(candidate.assessmentGradeId, [...(selectedByGrade.get(candidate.assessmentGradeId) ?? []), candidate]);
       const mappedSheetIndexes = new Set<number>(), mappedGradeIds = new Set<string>();
       const normalizedMappings = [];
       for (const mapping of mappings) {
@@ -250,9 +267,13 @@ export async function stageSchoolWorkbookImport(formData: FormData): Promise<voi
           select: { id: true, gradeCode: true, areas: { where: { status: "ACTIVE" }, orderBy: { displayOrder: "asc" }, select: { id: true, name: true, maxMark: true, required: true } } }
         });
         if (!grade || !grade.areas.length) return "grade_unavailable";
+        const importAreas = grade.areas.filter((area) =>
+          access.isSchoolAdmin || access.assignments.some((assignment) => assignment.assessmentLearningAreaId === area.id && assignment.learningArea.assessmentGradeId === grade.id)
+        );
+        if (!importAreas.length) return "no_assigned_learning_areas";
         const areaMap = new Map(mapping.areas.map((area) => [area.areaId, area.column.toUpperCase()]));
-        if (grade.areas.some((area) => area.required && !areaMap.has(area.id))) return "required_area_unmapped";
-        if (mapping.areas.some((area) => !grade.areas.some((item) => item.id === area.areaId))) return "area_unavailable";
+        if (importAreas.some((area) => area.required && !areaMap.has(area.id))) return "required_area_unmapped";
+        if (mapping.areas.some((area) => !importAreas.some((item) => item.id === area.areaId))) return "area_unavailable";
         if (new Set(mapping.areas.map((area) => area.column.toUpperCase())).size !== mapping.areas.length) return "duplicate_column_mapping";
         const allColumns = [mapping.identifierColumn.toUpperCase(), mapping.learnerNameColumn?.toUpperCase(), mapping.gradeCodeColumn?.toUpperCase(), ...mapping.areas.map((area) => area.column.toUpperCase())]
           .filter((column): column is string => typeof column === "string" && column.length > 0);
@@ -263,7 +284,7 @@ export async function stageSchoolWorkbookImport(formData: FormData): Promise<voi
         if (allColumns.some((column) => !headerValues.has(column) || !headerValues.get(column)?.trim())) return "mapped_header_missing";
         const importSheet = batch.sheets.find((item) => item.sheetIndex === sheet.index);
         if (!importSheet) return "sheet_unavailable";
-        normalizedMappings.push({ mapping, sheet, grade, areaMap, importSheetId: importSheet.id });
+        normalizedMappings.push({ mapping, sheet, grade, importAreas, areaMap, importSheetId: importSheet.id });
       }
       if (!normalizedMappings.length) return "invalid_mapping";
 
@@ -280,7 +301,7 @@ export async function stageSchoolWorkbookImport(formData: FormData): Promise<voi
       let actualRows = 0;
 
       for (const item of normalizedMappings) {
-        const { mapping, sheet, grade, areaMap, importSheetId } = item;
+        const { mapping, sheet, grade, importAreas, areaMap, importSheetId } = item;
         const candidates = selectedByGrade.get(grade.id) ?? [];
         const byIdentifier = new Map(candidates.map((candidate) => [candidate.learner.normalizedIdentifier, candidate]));
         const sourceRows = sheet.rows.filter((row) => row.rowNumber >= mapping.dataStartRow);
@@ -297,6 +318,7 @@ export async function stageSchoolWorkbookImport(formData: FormData): Promise<voi
           const key = matched ? matched.learnerId + ":" + grade.id : "";
           const duplicateKey = normalized ? grade.id + ":" + normalized : "";
           let identityStatus = !normalized ? "MISSING_IDENTIFIER" : !matched ? "NOT_SELECTED" : "MATCHED";
+          if (matched && !access.isSchoolAdmin && !importAreas.some((area) => isAssignedArea(access, area.id, grade.id, matched.schoolStreamId))) identityStatus = "NOT_ASSIGNED";
           if (matched && learnerName && nameKey(learnerName) !== nameKey(matched.learner.displayName)) identityStatus = "NAME_MISMATCH";
           if (gradeValue && gradeValue.toUpperCase() !== grade.gradeCode.toUpperCase()) identityStatus = "GRADE_MISMATCH";
           if (duplicateKey && seenIdentifiers.has(duplicateKey)) identityStatus = "DUPLICATE";
@@ -304,7 +326,8 @@ export async function stageSchoolWorkbookImport(formData: FormData): Promise<voi
           if (matched && ["MATCHED", "NAME_MISMATCH"].includes(identityStatus) && key) stagedLearnerKeys.add(key);
           const ref = rowReference(sheet.index, sourceRow.rowNumber);
           const cells: PreparedRow["cells"] = [], results: PreparedRow["results"] = [];
-          for (const area of grade.areas) {
+          const rowAreas = matched ? grade.areas.filter((area) => isAssignedArea(access, area.id, grade.id, matched.schoolStreamId)) : [];
+          for (const area of rowAreas) {
             const column = areaMap.get(area.id), sourceCell = column ? cellByColumn(sourceRow, column) : undefined;
             const cellReference = sourceCell?.reference ?? (column ? column + sourceRow.rowNumber : "UNMAPPED_" + area.id);
             const parsed = parseWorkbookMark(sourceCell, area.maxMark.toString());
@@ -326,6 +349,7 @@ export async function stageSchoolWorkbookImport(formData: FormData): Promise<voi
           if (identityStatus !== "MATCHED") {
             const messages: Record<string, string> = {
               MISSING_IDENTIFIER: "Learner identifier is missing.", NOT_SELECTED: "The identifier does not match a selected candidate for this grade.",
+              NOT_ASSIGNED: "The learner is outside your assigned class streams or learning areas.",
               NAME_MISMATCH: "The workbook name differs from the learner register.", GRADE_MISMATCH: "The row grade code differs from the selected worksheet grade.",
               DUPLICATE: "This learner appears more than once in the workbook for this grade."
             };
@@ -341,7 +365,7 @@ export async function stageSchoolWorkbookImport(formData: FormData): Promise<voi
         }
       }
       if (!actualRows) return "no_data_rows";
-      const missingCandidates = selectedCandidates.filter((candidate) => !stagedLearnerKeys.has(candidate.learnerId + ":" + candidate.assessmentGradeId));
+      const missingCandidates = eligibleCandidates.filter((candidate) => !stagedLearnerKeys.has(candidate.learnerId + ":" + candidate.assessmentGradeId));
       const totalStagedRows = preparedRows.length + missingCandidates.length;
       const stagedCellCount = preparedRows.reduce((sum, row) => sum + row.cells.length, 0) +
         missingCandidates.reduce((sum, candidate) => sum + candidate.grade.areas.length, 0);
@@ -365,11 +389,12 @@ export async function stageSchoolWorkbookImport(formData: FormData): Promise<voi
         });
         for (let index = 0; index < missingCandidates.length; index++) {
           const candidate = missingCandidates[index], rowNumber = index + 1, ref = rowReference(999, rowNumber);
-          const cells = candidate.grade.areas.map((area) => ({
+          const assignedAreas = candidate.grade.areas.filter((area) => isAssignedArea(access, area.id, candidate.assessmentGradeId, candidate.schoolStreamId));
+          const cells = assignedAreas.map((area) => ({
             cellReference: "MANUAL_" + area.id, rawType: "blank", rawText: null, formulaText: null, cachedValueText: null,
             mappedField: "learningArea:" + area.id
           }));
-          const results = candidate.grade.areas.map((area) => ({
+          const results = assignedAreas.map((area) => ({
             assessmentLearningAreaId: area.id, cellReference: "MANUAL_" + area.id, markState: "MISSING" as const, numericMark: null
           }));
           preparedRows.push({
@@ -380,7 +405,7 @@ export async function stageSchoolWorkbookImport(formData: FormData): Promise<voi
           });
           issueData.push({ importBatchId: batch.id, importRowReference: ref, code: "CANDIDATE_NOT_IN_WORKBOOK", severity: "ERROR",
             message: "This selected learner was not in the source workbook. Enter the results manually in this correction row." });
-          for (const area of candidate.grade.areas.filter((item) => item.required)) issueData.push({
+          for (const area of assignedAreas.filter((item) => item.required)) issueData.push({
             importBatchId: batch.id, importRowReference: ref, code: "REQUIRED_MARK_MISSING_" + area.id, severity: "ERROR",
             message: "A valid result is required for " + area.name + "."
           });
@@ -603,10 +628,13 @@ export async function commitSchoolWorkbookImport(formData: FormData): Promise<vo
       if (!batch || batch.commit) return "batch_not_ready";
       const openIssues = await tx.validationIssue.count({ where: { importBatchId: batchId, status: "OPEN", severity: "ERROR" } });
       if (openIssues) return "validation_issues";
-      const selected = await tx.assessmentCandidate.findMany({
+      const allSelected = await tx.assessmentCandidate.findMany({
         where: { assessmentSchoolId: access.participationId },
         include: { grade: { select: { gradeCode: true, areas: { where: { status: "ACTIVE" }, select: { id: true, required: true } } } } }
       });
+      const selected = allSelected.filter((candidate) =>
+        access.isSchoolAdmin || candidate.grade.areas.some((area) => isAssignedArea(access, area.id, candidate.assessmentGradeId, candidate.schoolStreamId))
+      );
       if (!selected.length) return "no_candidates";
       const stagedByKey = new Map<string, typeof batch.stagedCandidates[number]>();
       for (const staged of batch.stagedCandidates) {
@@ -621,7 +649,8 @@ export async function commitSchoolWorkbookImport(formData: FormData): Promise<vo
         const staged = stagedByKey.get(candidate.learnerId + ":" + candidate.assessmentGradeId);
         if (!staged) return "candidate_coverage";
         const results = new Map(staged.results.map((item) => [item.assessmentLearningAreaId, item]));
-        for (const area of candidate.grade.areas.filter((item) => item.required)) {
+        const requiredAreas = candidate.grade.areas.filter((area) => area.required && isAssignedArea(access, area.id, candidate.assessmentGradeId, candidate.schoolStreamId));
+        for (const area of requiredAreas) {
           const result = results.get(area.id);
           if (!result || !["RECORDED", "EXEMPT", "NOT_ASSESSED"].includes(result.markState)) return "required_results_incomplete";
         }
@@ -633,7 +662,8 @@ export async function commitSchoolWorkbookImport(formData: FormData): Promise<vo
       let submissionId = submission?.id;
       let revisionId = submission?.currentRevision?.id;
       if (submission) {
-        if (submission.status !== "DRAFT" || submission.currentRevision?.status !== "DRAFT" || (submission.currentRevision?._count.candidateResults ?? 0) > 0) return "submission_locked";
+        if (submission.status !== "DRAFT" || submission.currentRevision?.status !== "DRAFT" ||
+            (access.isSchoolAdmin && (submission.currentRevision?._count.candidateResults ?? 0) > 0)) return "submission_locked";
       } else {
         const createdSubmission = await tx.assessmentSubmission.create({ data: { assessmentSchoolId: access.participationId, status: "DRAFT" }, select: { id: true } });
         const revision = await tx.submissionRevision.create({ data: { assessmentSubmissionId: createdSubmission.id, revisionNumber: 1, status: "DRAFT", createdBy: access.actorId }, select: { id: true } });
