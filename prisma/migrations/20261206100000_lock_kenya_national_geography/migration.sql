@@ -15,7 +15,7 @@ BEGIN
 
   IF TG_OP = 'DELETE' THEN
     IF OLD.level IN ('REGION'::geography_level, 'COUNTY'::geography_level, 'SUBCOUNTY'::geography_level) THEN
-      RAISE EXCEPTION 'National administrative geography is immutable'
+      RAISE EXCEPTION 'County Government administrative geography is immutable'
         USING ERRCODE = 'insufficient_privilege';
     END IF;
     RETURN OLD;
@@ -23,7 +23,7 @@ BEGIN
 
   IF OLD.level IN ('REGION'::geography_level, 'COUNTY'::geography_level, 'SUBCOUNTY'::geography_level)
      OR NEW.level IN ('REGION'::geography_level, 'COUNTY'::geography_level, 'SUBCOUNTY'::geography_level) THEN
-    RAISE EXCEPTION 'National administrative geography is immutable'
+    RAISE EXCEPTION 'County Government administrative geography is immutable'
       USING ERRCODE = 'insufficient_privilege';
   END IF;
   RETURN NEW;
