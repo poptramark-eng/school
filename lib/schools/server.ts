@@ -13,6 +13,9 @@ export type SchoolWorkspace =
       kind: "ready";
       actorName: string;
       canRespond: boolean;
+      canManageLearners: boolean;
+      canManageStreams: boolean;
+      canManageStaff: boolean;
       school: { id: string; name: string; officialCode: string | null };
       invitations: Array<{
         id: string;
@@ -86,6 +89,9 @@ export async function getSchoolWorkspace(schoolId: string): Promise<SchoolWorksp
       kind: "ready",
       actorName: profile.displayName,
       canRespond,
+      canManageLearners: hasPermission(context, "school.learners.manage"),
+      canManageStreams: hasPermission(context, "school.streams.manage"),
+      canManageStaff: hasPermission(context, "school.staff.manage"),
       school: { id: school.id, name: school.name, officialCode: school.officialCode },
       invitations: rows.map((row) => ({
         id: row.id,
