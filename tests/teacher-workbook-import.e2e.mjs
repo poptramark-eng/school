@@ -98,9 +98,9 @@ export async function runTeacherWorkbookImportE2E({
   await mappingSelects.nth(0).selectOption(gradeId);
   await mappingSelects.nth(1).selectOption("A");
   await mappingSelects.nth(2).selectOption("B");
-  await mappingSelects.nth(4).selectOption(optionalAreaId);
-  assert.equal(await mappingSection.locator("select").nth(4).inputValue(), optionalAreaId,
-    "teacher mapping offers the assigned learning area");
+  await mappingSelects.nth(4).selectOption("C");
+  assert.equal(await mappingSection.locator("select").nth(4).inputValue(), "C",
+    "the assigned learning-area row maps to the workbook's Mathematics/optional-area column");
   await teacherPage.getByRole("button", { name: "Validate and stage workbook" }).click();
 
   const commitButton = teacherPage.getByRole("button", { name: "Commit validated results to draft revision" });
