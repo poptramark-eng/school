@@ -99,7 +99,7 @@ export async function getSchoolImportWorkspace(schoolId: string, assessmentId: s
         }
       }
     });
-    if (!batch) return { kind: "not_found" };
+    if (!batch || (!isSchoolAdmin && batch.sourceFile.uploadedBy !== profile.id)) return { kind: "not_found" };
     let sheets: Array<{ index: number; name: string; hidden: boolean; rows: Array<{ rowNumber: number; cells: Array<{ reference: string; value: string; type: string }> }> }> = [];
     if (batch.status === "RECEIVED") {
       const supabase = await createSupabaseServerClient();
