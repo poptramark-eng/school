@@ -155,7 +155,7 @@ export async function importSchoolGeography(
           throw new GeographyImportFailure([{
             rowNumber: row.rowNumber,
             code: "INVALID_NATIONAL_GEOGRAPHY",
-            message: "Region, county and sub-county must match the pinned Kenya County Government reference list and its parent hierarchy. These national units cannot be created or renamed by an import."
+            message: "Region, county and sub-county must match the pinned Kenya County Government reference list and its parent hierarchy. These fixed County Government units cannot be created or renamed by an import."
           }]);
         }
       }
@@ -203,7 +203,7 @@ export async function importSchoolGeography(
               rowNumber: definition.rowNumber,
               code: isNationalReference ? "NATIONAL_REFERENCE_MISMATCH" : "GEOGRAPHY_SOURCE_CONFLICT",
               message: isNationalReference
-                ? "The installed Kenya national reference data does not match the pinned catalogue. No records were changed; the platform reference seed must be reconciled."
+                ? "The installed Kenya County Government reference data does not match the pinned catalogue. No records were changed; the platform reference seed must be reconciled."
                 : "Geography code " + definition.code + " already exists in source version " + sourceVersion + " with a different name or parent. Use a new source_version for a changed zone or cluster."
             }]);
           }
