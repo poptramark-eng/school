@@ -29,6 +29,13 @@ enum MembershipStatus {
   EXPIRED
   @@map("membership_status")
 }
+enum IdentityInvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+  EXPIRED
+  @@map("identity_invitation_status")
+}
 enum OverrideEffect {
   ALLOW
   DENY
@@ -144,6 +151,7 @@ model AppUser {
   memberships Membership[]
   uploadedFiles SourceFile[] @relation("Uploader")
   auditEvents AuditEvent[]
+  sentInvitations IdentityInvitation[] @relation("InvitationIssuer")
   @@map("app_user")
 }
 model Role {
@@ -153,6 +161,7 @@ model Role {
   description String?
   memberships MembershipRole[]
   permissions RolePermission[]
+  identityInvitations IdentityInvitation[]
   @@map("role")
 }
 model Permission {
@@ -178,6 +187,7 @@ model Council {
   timezone String @default("Africa/Nairobi")
   status AccountStatus @default(ACTIVE)
   memberships Membership[]
+  identityInvitations IdentityInvitation[]
   affiliations CouncilSchool[]
   assessments Assessment[]
   importProfiles ImportProfile[]
@@ -192,6 +202,7 @@ model School {
   specialSchool Boolean @default(false) @map("special_school")
   status AccountStatus @default(PENDING)
   memberships Membership[]
+  identityInvitations IdentityInvitation[]
   affiliations CouncilSchool[]
   geography SchoolGeography[]
   streams SchoolStream[]
@@ -214,6 +225,7 @@ model Membership {
   assessmentScopes MembershipAssessmentScope[]
   geographyScopes MembershipGeographyScope[]
   overrides CapabilityOverride[]
+  identityInvitation IdentityInvitation?
   @@index([appUserId,status])
   @@index([councilId,status])
   @@index([schoolId,status])
@@ -226,6 +238,33 @@ model MembershipRole {
   role Role @relation(fields:[roleId], references:[id], onDelete:Restrict)
   @@id([membershipId,roleId])
   @@map("membership_role")
+}
+model IdentityInvitation {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email String
+  normalizedEmail String @map("normalized_email")
+  displayName String @map("display_name")
+  scope MembershipScope
+  councilId String? @map("council_id") @db.Uuid
+  schoolId String? @map("school_id") @db.Uuid
+  roleId String @map("role_id") @db.Uuid
+  membershipId String? @unique @map("membership_id") @db.Uuid
+  invitedByAppUserId String @map("invited_by_app_user_id") @db.Uuid
+  authUserId String? @map("auth_user_id") @db.Uuid
+  status IdentityInvitationStatus @default(PENDING)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  acceptedAt DateTime? @map("accepted_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  council Council? @relation(fields:[councilId], references:[id], onDelete:Restrict)
+  school School? @relation(fields:[schoolId], references:[id], onDelete:Restrict)
+  role Role @relation(fields:[roleId], references:[id], onDelete:Restrict)
+  membership Membership? @relation(fields:[membershipId], references:[id], onDelete:Restrict)
+  invitedBy AppUser @relation("InvitationIssuer", fields:[invitedByAppUserId], references:[id], onDelete:Restrict)
+  @@index([normalizedEmail,status])
+  @@index([authUserId,status])
+  @@index([expiresAt,status])
+  @@map("identity_invitation")
 }
 model CapabilityOverride {
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid

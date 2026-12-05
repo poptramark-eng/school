@@ -4,12 +4,15 @@ const accountId = "8c18dba23f63bd897b29628ebb67a661";
 const hyperdriveId = "00068cedaef84d42a0431d6963f2587c";
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "https://riairnyburqtgiyowubm.supabase.co";
 const supabasePublishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "sb_publishable_FP9byq8BLjjzcTQXZB9ZLw_DSNdAueg";
+const applicationUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://school.poptramark.workers.dev";
 
 const applicationBindings = {
   HYPERDRIVE: bindings.hyperdrive({ id: hyperdriveId }),
   ASSETS: bindings.assets(),
   NEXT_PUBLIC_SUPABASE_URL: bindings.text(supabaseUrl),
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: bindings.text(supabasePublishableKey),
+  NEXT_PUBLIC_APP_URL: bindings.text(applicationUrl),
+  SUPABASE_SECRET_KEY: bindings.secret(),
 };
 
 const applicationAssets = {

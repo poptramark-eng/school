@@ -88,7 +88,7 @@ jobs:
         run: npm run db:generate
       - name: Start isolated Supabase Auth stack
         run: |
-          npx --yes supabase@3.5.0 start --exclude realtime,storage-api,imgproxy,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+          npx --yes supabase@3.5.0 start --exclude realtime,storage-api,imgproxy,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
           npx --yes supabase@3.5.0 status --output env > "$RUNNER_TEMP/supabase-local.env"
           node --input-type=module <<'NODE'
           import fs from "node:fs";
@@ -130,6 +130,7 @@ jobs:
       - name: Start local Cloudflare Worker with isolated bindings
         env:
           NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+          NEXT_PUBLIC_APP_URL: http://127.0.0.1:3001
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ env.SUPABASE_PUBLISHABLE_KEY }}
           CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: postgresql://postgres:postgres@127.0.0.1:5432/school_application_e2e
         run: |
