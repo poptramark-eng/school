@@ -230,7 +230,7 @@ export async function stageSchoolWorkbookImport(formData: FormData): Promise<voi
       const access = await getImportAccess(tx, authUserId, schoolId, assessmentId);
       if (!access) return "forbidden";
       const batch = await tx.importBatch.findFirst({
-        where: { id: batchId, assessmentId, assessmentSchoolId: access.participationId, status: "RECEIVED" },
+        where: { id: batchId, assessmentId, assessmentSchoolId: access.participationId, status: "RECEIVED", ...(access.isSchoolAdmin ? {} : { sourceFile: { uploadedBy: access.actorId } }) },
         include: { sourceFile: true, sheets: true }
       });
       if (!batch) return "batch_unavailable";
@@ -497,7 +497,7 @@ export async function resolveSchoolWorkbookCandidate(formData: FormData): Promis
       const access = await getImportAccess(tx, authUserId, schoolId, assessmentId);
       if (!access) return "forbidden";
       const staged = await tx.stagedCandidate.findFirst({
-        where: { id: stagedCandidateId, importBatchId: batchId, batch: { assessmentId, assessmentSchoolId: access.participationId, status: "NEEDS_REVIEW" } },
+        where: { id: stagedCandidateId, importBatchId: batchId, batch: { assessmentId, assessmentSchoolId: access.participationId, status: "NEEDS_REVIEW", ...(access.isSchoolAdmin ? {} : { sourceFile: { uploadedBy: access.actorId } }) } },
         include: { row: { include: { sheet: true } } }
       });
       if (!staged) return "row_unavailable";
@@ -567,7 +567,7 @@ export async function correctSchoolWorkbookResult(formData: FormData): Promise<v
       const access = await getImportAccess(tx, authUserId, schoolId, assessmentId);
       if (!access) return "forbidden";
       const staged = await tx.stagedResult.findFirst({
-        where: { id: stagedResultId, importBatchId: batchId, batch: { assessmentId, assessmentSchoolId: access.participationId, status: "NEEDS_REVIEW" } },
+        where: { id: stagedResultId, importBatchId: batchId, batch: { assessmentId, assessmentSchoolId: access.participationId, status: "NEEDS_REVIEW", ...(access.isSchoolAdmin ? {} : { sourceFile: { uploadedBy: access.actorId } }) } },
         include: { learningArea: { select: { maxMark: true, required: true } }, candidate: { include: { row: { include: { sheet: true } } } } }
       });
       if (!staged) return "result_unavailable";
@@ -639,7 +639,7 @@ export async function commitSchoolWorkbookImport(formData: FormData): Promise<vo
       const access = await getImportAccess(tx, authUserId, schoolId, assessmentId);
       if (!access) return "forbidden";
       const batch = await tx.importBatch.findFirst({
-        where: { id: batchId, assessmentId, assessmentSchoolId: access.participationId, status: "READY_TO_COMMIT" },
+        where: { id: batchId, assessmentId, assessmentSchoolId: access.participationId, status: "READY_TO_COMMIT", ...(access.isSchoolAdmin ? {} : { sourceFile: { uploadedBy: access.actorId } }) },
         include: { commit: true, stagedCandidates: { where: { identityStatus: "MATCHED" }, include: { row: true, results: { include: { learningArea: { select: { required: true, status: true, maxMark: true } } } } } } }
       });
       if (!batch || batch.commit) return "batch_not_ready";
