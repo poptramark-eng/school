@@ -10,6 +10,7 @@ const applicationBindings = {
   ASSETS: bindings.assets(),
   NEXT_PUBLIC_SUPABASE_URL: bindings.text(supabaseUrl),
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: bindings.text(supabasePublishableKey),
+  SUPABASE_SECRET_KEY: bindings.secret(),
 };
 
 const applicationAssets = {
