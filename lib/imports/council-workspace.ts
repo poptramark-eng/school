@@ -3,7 +3,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
-import { parseXlsxWorkbook } from "@/lib/imports/xlsx";
+import { parseXlsxWorkbook, WorkbookParseError } from "@/lib/imports/xlsx";
 
 const BUCKET = "school-assessment-imports";
 
@@ -58,9 +58,18 @@ export async function getCouncilWorkbookMappingWorkspace(
       // Use the server-only Supabase secret so a different authorized council admin can review an uploader-owned object.
       const supabase = createSupabaseAdminClient();
       const download = await supabase.storage.from(BUCKET).download(batch.sourceFile.storageKey);
-      if (download.error || !download.data) return { kind: "unavailable" };
+      if (download.error || !download.data) {
+        console.error("Council workbook source download unavailable", {
+          code: download.error?.name ?? "NO_DATA",
+          ...(process.env.NODE_ENV === "production" || !download.error ? {} : { diagnostic: download.error.message.slice(0, 200) })
+        });
+        return { kind: "unavailable" };
+      }
       const bytes = new Uint8Array(await download.data.arrayBuffer());
-      if (bytes.byteLength !== Number(batch.sourceFile.byteSize)) return { kind: "unavailable" };
+      if (bytes.byteLength !== Number(batch.sourceFile.byteSize)) {
+        console.error("Council workbook source size mismatch", { expectedBytes: Number(batch.sourceFile.byteSize), actualBytes: bytes.byteLength });
+        return { kind: "unavailable" };
+      }
       const workbook = parseXlsxWorkbook(bytes);
       sheets = workbook.sheets.map((sheet) => ({
         index: sheet.index, name: sheet.name, hidden: sheet.hidden,
@@ -107,7 +116,12 @@ export async function getCouncilWorkbookMappingWorkspace(
       }))
     };
   } catch (error) {
-    console.error("Council workbook mapping workspace failed", { name: error instanceof Error ? error.name : "UnknownError" });
+    const value = error && typeof error === "object" ? error as { code?: unknown } : {};
+    console.error("Council workbook mapping workspace failed", {
+      name: error instanceof Error ? error.name : "UnknownError",
+      code: error instanceof WorkbookParseError ? error.code : typeof value.code === "string" ? value.code : "UNKNOWN",
+      ...(process.env.NODE_ENV === "production" || !(error instanceof Error) ? {} : { diagnostic: error.message.slice(0, 240) })
+    });
     return { kind: "unavailable" };
   } finally { await prisma.$disconnect().catch(() => undefined); }
 }

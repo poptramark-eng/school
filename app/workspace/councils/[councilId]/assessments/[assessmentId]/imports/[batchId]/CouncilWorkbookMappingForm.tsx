@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { stageCouncilWorkbookImport } from "@/app/actions/council-imports";
 
 type Area = { id:string; code:string; name:string; maxMark:string; required:boolean };
@@ -23,6 +23,7 @@ export function CouncilWorkbookMappingForm({councilId,assessmentId,batchId,sheet
     } satisfies Mapping];
   })),[sheets]);
   const [mappings,setMappings]=useState<Record<string,Mapping>>(initial);
+  const hydrated=useSyncExternalStore(()=>()=>{},()=>true,()=>false);
   const entries=Object.entries(mappings);
   const included=entries.filter(([,value])=>value.classification==="INCLUDED");
   const ignoredSheetIndexes=entries.filter(([,value])=>value.classification==="IGNORED").map(([index])=>Number(index));
@@ -31,7 +32,8 @@ export function CouncilWorkbookMappingForm({councilId,assessmentId,batchId,sheet
   const mappingJson=JSON.stringify({ignoredSheetIndexes,sheets:included.map(([index,value])=>({
     sheetIndex:Number(index),participationId:value.participationId,gradeId:value.gradeId,
     headerRow:value.headerRow,dataStartRow:value.dataStartRow,identifierColumn:value.identifierColumn,
-    learnerNameColumn:value.learnerNameColumn,gradeCodeColumn:value.gradeCodeColumn,
+    ...(value.learnerNameColumn?{learnerNameColumn:value.learnerNameColumn}:{}),
+    ...(value.gradeCodeColumn?{gradeCodeColumn:value.gradeCodeColumn}:{}),
     areas:Object.entries(value.areaColumns).map(([areaId,column])=>({areaId,column}))
   }))});
   function change(index:number,patch:Partial<Mapping>){
@@ -39,7 +41,7 @@ export function CouncilWorkbookMappingForm({councilId,assessmentId,batchId,sheet
   }
 
   return (
-    <form action={stageCouncilWorkbookImport} className="workspace-section workspace-section--spaced">
+    <form action={stageCouncilWorkbookImport} className="workspace-section workspace-section--spaced" data-hydrated={hydrated?"true":"false"}>
       <input type="hidden" name="councilId" value={councilId}/>
       <input type="hidden" name="assessmentId" value={assessmentId}/>
       <input type="hidden" name="batchId" value={batchId}/>

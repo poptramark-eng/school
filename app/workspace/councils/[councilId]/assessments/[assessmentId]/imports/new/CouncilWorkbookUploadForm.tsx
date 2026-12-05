@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createCouncilWorkbookUpload, completeCouncilWorkbookUpload } from "@/app/actions/council-imports";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -10,9 +10,12 @@ const MAX_BYTES = 8 * 1024 * 1024;
 
 export function CouncilWorkbookUploadForm({ councilId, assessmentId }:{ councilId:string; assessmentId:string }) {
   const [file,setFile]=useState<File|null>(null);
+  const [hydrated,setHydrated]=useState(false);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const router=useRouter();
+
+  useEffect(()=>{const frame=window.requestAnimationFrame(()=>setHydrated(true));return()=>window.cancelAnimationFrame(frame);},[]);
 
   async function submit(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -43,7 +46,7 @@ export function CouncilWorkbookUploadForm({ councilId, assessmentId }:{ councilI
   }
 
   return (
-    <form className="admin-form" onSubmit={submit}>
+    <form className="admin-form" onSubmit={submit} data-hydrated={hydrated}>
       <label htmlFor="council-workbook">Consolidated council workbook (.xlsx)</label>
       <input id="council-workbook" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         onChange={(event)=>setFile(event.target.files?.[0]??null)} disabled={busy}/>

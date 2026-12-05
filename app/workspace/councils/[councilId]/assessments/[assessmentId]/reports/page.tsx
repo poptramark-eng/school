@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
 import { createCouncilConsolidationPreview } from "@/app/actions/council-consolidation";
 import { decideCouncilReportReview, publishCouncilReport, submitCouncilReportForReview } from "@/app/actions/council-report-publication";
+import { saveCouncilReportNarrative } from "@/app/actions/council-report-narrative";
 import { getCouncilConsolidationWorkspace, type CouncilReportAggregate } from "@/lib/assessments/reports";
 
 export const metadata: Metadata = { title: "Council consolidation and reports" };
@@ -176,6 +177,41 @@ export default async function CouncilConsolidationPage({
             </tbody></table></div>
             <p className="form-notice" role="status">The candidate snapshot is immutable. Review decisions bind to its verified SHA-256 hash.</p>
           </section>
+
+          <section className="workspace-section workspace-section--spaced" aria-labelledby="report-narrative-title">
+            <div className="section-heading"><h2 id="report-narrative-title">Report narrative</h2><p>Versioned commentary, separate from calculated results</p></div>
+            {run.status === "PREVIEW_COMPLETE" && result.canApprove ? (
+              <form action={saveCouncilReportNarrative} className="admin-form-wrap">
+                <input type="hidden" name="councilId" value={councilId} />
+                <input type="hidden" name="assessmentId" value={assessmentId} />
+                <input type="hidden" name="reportRunId" value={run.id} />
+                <p className="form-help">Add the council&apos;s introduction, interpretation and recommendations. This text is versioned separately and cannot change marks, totals, averages, ranks or the snapshot hash. Editing locks when the report is submitted for review.</p>
+                <label className="form-label" htmlFor="report-narrative">Narrative</label>
+                <textarea id="report-narrative" name="content" rows={7} maxLength={5000} defaultValue={run.narrative?.content ?? ""} />
+                <p className="field-hint">{(run.narrative?.content ?? "").length.toLocaleString("en-KE")} / 5,000 characters in the saved version</p>
+                <button className="primary-button" type="submit">Save narrative revision</button>
+              </form>
+            ) : (
+              <div className="admin-form-wrap">
+                {run.narrative?.content ? <p className="report-narrative-content">{run.narrative.content}</p> : <p className="empty-state">No narrative has been saved for this report run.</p>}
+                {run.narrative ? <p className="field-hint">Narrative revision {run.narrative.version} · {displayDate(run.narrative.editedAt, result.council.timezone)}</p> : null}
+              </div>
+            )}
+          </section>
+
+          {(run.status === "APPROVED" || run.status === "PUBLISHED") ? (
+            <section className="workspace-section workspace-section--spaced" aria-labelledby="report-export-title">
+              <div className="section-heading"><h2 id="report-export-title">Export approved report</h2><p>Generated from the verified immutable snapshot</p></div>
+              <div className="admin-form-wrap">
+                <p className="form-help">Exports are available only after independent approval. Each download re-verifies the snapshot hash and is audit logged.</p>
+                <div className="workspace-actions">
+                  <a className="secondary-button" href={`/api/councils/${councilId}/assessments/${assessmentId}/reports/${run.id}/export?format=pdf`}>Download PDF</a>
+                  <a className="secondary-button" href={`/api/councils/${councilId}/assessments/${assessmentId}/reports/${run.id}/export?format=xlsx`}>Download Excel</a>
+                  <a className="secondary-button" href={`/api/councils/${councilId}/assessments/${assessmentId}/reports/${run.id}/export?format=docx`}>Download Word</a>
+                </div>
+              </div>
+            </section>
+          ) : null}
 
           <section className="workspace-section workspace-section--spaced" aria-labelledby="report-lifecycle-title">
             <div className="section-heading"><h2 id="report-lifecycle-title">Review and publication</h2><span className="status-pill">{run.status.replaceAll("_", " ").toLowerCase()}</span></div>

@@ -71,9 +71,9 @@ export function validateCouncilWorkbookMappingPayload(
         !Number.isInteger(item.dataStartRow) || (item.dataStartRow as number) <= (item.headerRow as number) ||
         (item.dataStartRow as number) > limits.rowsPerSheet ||
         typeof item.identifierColumn !== "string" || !COLUMN_PATTERN.test(item.identifierColumn) ||
-        (item.learnerNameColumn !== undefined &&
+        (item.learnerNameColumn !== undefined && item.learnerNameColumn !== "" &&
           (typeof item.learnerNameColumn !== "string" || !COLUMN_PATTERN.test(item.learnerNameColumn))) ||
-        (item.gradeCodeColumn !== undefined &&
+        (item.gradeCodeColumn !== undefined && item.gradeCodeColumn !== "" &&
           (typeof item.gradeCodeColumn !== "string" || !COLUMN_PATTERN.test(item.gradeCodeColumn))) ||
         !Array.isArray(item.areas) || item.areas.length > 100) {
       return { ok: false, reason: "invalid_sheet_mapping" };
@@ -95,8 +95,8 @@ export function validateCouncilWorkbookMappingPayload(
     const index = item.sheetIndex as number;
     const mappedColumns = [
       item.identifierColumn,
-      ...(typeof item.learnerNameColumn === "string" ? [item.learnerNameColumn] : []),
-      ...(typeof item.gradeCodeColumn === "string" ? [item.gradeCodeColumn] : []),
+      ...(typeof item.learnerNameColumn === "string" && item.learnerNameColumn.length > 0 ? [item.learnerNameColumn] : []),
+      ...(typeof item.gradeCodeColumn === "string" && item.gradeCodeColumn.length > 0 ? [item.gradeCodeColumn] : []),
       ...areas.map((area) => area.column)
     ].map((column) => column.toUpperCase());
     const areaIds = areas.map((area) => area.areaId);
@@ -114,8 +114,8 @@ export function validateCouncilWorkbookMappingPayload(
       headerRow: item.headerRow as number,
       dataStartRow: item.dataStartRow as number,
       identifierColumn: item.identifierColumn,
-      ...(typeof item.learnerNameColumn === "string" ? { learnerNameColumn: item.learnerNameColumn } : {}),
-      ...(typeof item.gradeCodeColumn === "string" ? { gradeCodeColumn: item.gradeCodeColumn } : {}),
+      ...(typeof item.learnerNameColumn === "string" && item.learnerNameColumn.length > 0 ? { learnerNameColumn: item.learnerNameColumn } : {}),
+      ...(typeof item.gradeCodeColumn === "string" && item.gradeCodeColumn.length > 0 ? { gradeCodeColumn: item.gradeCodeColumn } : {}),
       areas
     });
   }
