@@ -20,6 +20,7 @@ export async function runTeacherWorkbookImportE2E({
   candidateIdentifier,
   candidateName,
   outOfScopeCandidateIdentifier,
+  outOfScopeCandidateName,
   createTestWorkbook,
   suffix
 }) {
