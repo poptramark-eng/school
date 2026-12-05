@@ -33,7 +33,10 @@ export async function registerSchool(formData: FormData): Promise<void> {
   const { data, error } = await supabase.auth.signUp({
     email: parsed.email,
     password: parsed.password,
-    options: { data: { display_name: parsed.displayName } }
+    options: {
+      data: { display_name: parsed.displayName },
+      emailRedirectTo: new URL("/auth/callback?next=/workspace", process.env.NEXT_PUBLIC_APP_URL ?? "https://school.poptramark.workers.dev").toString()
+    }
   });
   if (error || !data.user || data.user.identities?.length === 0) {
     redirect("/register-school?error=registration_failed");
