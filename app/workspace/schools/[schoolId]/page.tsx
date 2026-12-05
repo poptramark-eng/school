@@ -55,8 +55,17 @@ export default async function SchoolWorkspacePage({
           <section className="page-heading">
             <p className="eyebrow">SCHOOL ADMINISTRATION</p>
             <h1>{result.school.name}</h1>
-            <p className="intro">Review configured assessments issued by your affiliated councils, manage the school learner register and prepare accepted assessment results.</p>
-            <p className="workspace-actions"><Link className="text-button" href={"/workspace/schools/" + schoolId + "/learners"}>Manage learner register</Link><Link className="text-button" href={"/workspace/schools/" + schoolId + "/streams"}>Manage class streams</Link><Link className="text-button" href={"/workspace/schools/" + schoolId + "/staff"}>Manage staff and teachers</Link></p>
+            <p className="intro">{result.canManageStaff || result.canManageLearners || result.canManageStreams
+              ? "Review configured assessments, manage the school records available to your role and prepare accepted assessment results."
+              : "Open accepted assessments to work with your assigned candidates and learning areas."}</p>
+            {result.canManageLearners || result.canManageStreams || result.canManageStaff ? (
+              <p className="workspace-actions">
+                {result.canManageLearners ? <Link className="text-button" href={"/workspace/schools/" + schoolId + "/learners"}>Manage learner register</Link> : null}
+                {result.canManageStreams ? <Link className="text-button" href={"/workspace/schools/" + schoolId + "/streams"}>Manage class streams</Link> : null}
+                {result.canManageStaff ? <Link className="text-button" href={"/workspace/schools/" + schoolId + "/staff"}>Manage staff and teachers</Link> : null}
+                {result.canManageStaff ? <Link className="text-button" href={"/workspace/schools/" + schoolId + "/teaching-assignments"}>Manage teaching assignments</Link> : null}
+              </p>
+            ) : null}
           </section>
           <section className="workspace-section" aria-label="School details">
             <div className="table-scroll"><table className="overview-table"><tbody>
