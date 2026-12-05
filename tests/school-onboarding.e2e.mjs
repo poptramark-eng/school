@@ -114,6 +114,11 @@ try {
      VALUES ($1, $2, $3, 'ACTIVE', now()) RETURNING id`,
     [teacherAuthId, teacherName, teacherEmail]
   );
+  await database.query(
+    `INSERT INTO public.app_user (auth_user_id, display_name, email_snapshot, status, updated_at)
+     VALUES ($1, $2, $3, 'ACTIVE', now()), ($4, $5, $6, 'ACTIVE', now())`,
+    [councilAdminAuthId, councilAdminName, councilAdminEmail, reviewerAuthId, reviewerName, reviewerEmail]
+  );
 
   browser = await chromium.launch({ headless: true });
   const platformContext = await browser.newContext();
@@ -133,21 +138,19 @@ try {
   const councilResult = await database.query("SELECT id FROM public.council WHERE name = $1", [councilName]);
   assert.equal(councilResult.rowCount, 1);
   const councilId = councilResult.rows[0].id;
-  await platformPage.locator("#authUserId").fill(councilAdminAuthId);
-  await platformPage.locator("#displayName").fill(councilAdminName);
-  await platformPage.locator("#email").fill(councilAdminEmail);
-  await platformPage.locator("#councilId").selectOption(councilId);
-  await platformPage.locator("#reason").fill("Disposable browser E2E council administrator appointment.");
-  await platformPage.getByRole("button", { name: "Provision council administrator" }).click();
-  await platformPage.waitForURL("**/workspace/platform?provisioned=1");
+  await platformPage.locator("#councilInviteOrganisationId").selectOption(councilId);
+  await platformPage.locator("#councilInviteName").fill(councilAdminName);
+  await platformPage.locator("#councilInviteEmail").fill(councilAdminEmail);
+  await platformPage.locator("#councilInviteReason").fill("Disposable browser E2E council administrator appointment.");
+  await platformPage.getByRole("button", { name: "Assign or invite council administrator" }).click();
+  await platformPage.waitForURL("**/workspace/platform?administratorAssigned=1&invitationScope=council");
 
-  await platformPage.locator("#authUserId").fill(reviewerAuthId);
-  await platformPage.locator("#displayName").fill(reviewerName);
-  await platformPage.locator("#email").fill(reviewerEmail);
-  await platformPage.locator("#councilId").selectOption(councilId);
-  await platformPage.locator("#reason").fill("Independent report reviewer appointment for disposable E2E.");
-  await platformPage.getByRole("button", { name: "Provision council administrator" }).click();
-  await platformPage.waitForURL("**/workspace/platform?provisioned=1");
+  await platformPage.locator("#councilInviteOrganisationId").selectOption(councilId);
+  await platformPage.locator("#councilInviteName").fill(reviewerName);
+  await platformPage.locator("#councilInviteEmail").fill(reviewerEmail);
+  await platformPage.locator("#councilInviteReason").fill("Independent report reviewer appointment for disposable E2E.");
+  await platformPage.getByRole("button", { name: "Assign or invite council administrator" }).click();
+  await platformPage.waitForURL("**/workspace/platform?administratorAssigned=1&invitationScope=council");
 
   const schoolContext = await browser.newContext();
   const schoolPage = await schoolContext.newPage();
