@@ -93,6 +93,7 @@ export async function registerSchool(formData: FormData): Promise<void> {
     await db.$disconnect().catch(() => undefined);
   }
 
+  const verificationRequired = !data.session;
   await supabase.auth.signOut().catch(() => undefined);
-  redirect("/register-school?submitted=1");
+  redirect("/register-school?submitted=1&verification=" + (verificationRequired ? "required" : "not-required"));
 }
