@@ -201,8 +201,10 @@ export async function importSchoolGeography(
           if (existing && (existing.name !== definition.name || existing.parentId !== expectedParentId)) {
             throw new GeographyImportFailure([{
               rowNumber: definition.rowNumber,
-              code: "GEOGRAPHY_SOURCE_CONFLICT",
-              message: "Geography code " + definition.code + " already exists in source version " + sourceVersion + " with a different name or parent. Use a new source_version for a changed hierarchy."
+              code: isNationalReference ? "NATIONAL_REFERENCE_MISMATCH" : "GEOGRAPHY_SOURCE_CONFLICT",
+              message: isNationalReference
+                ? "The installed Kenya national reference data does not match the pinned catalogue. No records were changed; the platform reference seed must be reconciled."
+                : "Geography code " + definition.code + " already exists in source version " + sourceVersion + " with a different name or parent. Use a new source_version for a changed zone or cluster."
             }]);
           }
           if (definition.parentKey && !nodeByKey.has(definition.parentKey) && existing) {
