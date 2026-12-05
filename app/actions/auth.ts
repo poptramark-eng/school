@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { acceptPendingIdentityInvitation } from "@/lib/auth/accept-identity-invitation";
 
 export async function signIn(formData: FormData) {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
@@ -36,7 +37,6 @@ export async function completeAccountSetup(): Promise<{ ok: boolean; reason?: st
   }
 
   try {
-    const { acceptPendingIdentityInvitation } = await import("@/lib/auth/accept-identity-invitation");
     const result = await acceptPendingIdentityInvitation(user.id, user.email);
     if (result === "accepted" || result === "not_invited") return { ok: true };
     return { ok: false, reason: result };
