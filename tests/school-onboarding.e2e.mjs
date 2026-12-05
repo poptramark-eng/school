@@ -341,6 +341,21 @@ try {
   await candidateRow.locator('select[name="streamId"]').selectOption(secondStream.rows[0].id);
   await candidateRow.getByRole("button", { name: "Select learner" }).click();
   await schoolPage.getByText("Learner selected for this assessment.", { exact: false }).waitFor();
+  const candidateDiagnostics = await database.query(
+    `SELECT l.learner_identifier, e.status, e.starts_on, e.ends_on,
+            (e.starts_on <= ((now() AT TIME ZONE 'Africa/Nairobi')::date)) AS started_today,
+            (e.ends_on IS NULL OR e.ends_on > ((now() AT TIME ZONE 'Africa/Nairobi')::date)) AS not_ended
+     FROM public.learner l
+     LEFT JOIN public.school_enrolment e ON e.learner_id = l.id AND e.school_id = $1
+     WHERE l.learner_identifier IN ($2, $3)
+     ORDER BY l.learner_identifier`,
+    [schoolId, learnerIdentifier, secondLearnerIdentifier]
+  );
+  console.log("Candidate selection diagnostics", {
+    assessment: (await database.query("SELECT status, closes_at, now() AS database_now FROM public.assessment WHERE id = $1", [assessmentId])).rows,
+    enrolments: candidateDiagnostics.rows,
+    candidateSection: await learnerSelectionTable.innerText().catch((error) => String(error))
+  });
   const secondCandidateRow = learnerSelectionTable.getByRole("row").filter({ hasText: secondLearnerIdentifier });
   await secondCandidateRow.locator('select[name="assessmentGradeId"]').selectOption(gradeId);
   await secondCandidateRow.locator('select[name="streamId"]').selectOption(stream.rows[0].id);
