@@ -2,12 +2,17 @@ name: Deploy school Worker
 
 on:
   workflow_dispatch:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
 
 permissions:
   contents: read
 
 jobs:
   deploy:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_sha == github.sha)
     runs-on: ubuntu-latest
     env:
       NEXT_PUBLIC_SUPABASE_URL: https://riairnyburqtgiyowubm.supabase.co
@@ -16,7 +21,7 @@ jobs:
       - name: Check out verified commit
         uses: actions/checkout@v5
         with:
-          ref: main
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - name: Set up Node.js
         uses: actions/setup-node@v5
         with:
@@ -51,7 +56,7 @@ jobs:
           chmod 600 "$secrets_file"
           trap 'rm -f "$secrets_file"' EXIT
           printf 'SUPABASE_SECRET_KEY=%s\n' "$SUPABASE_SECRET_KEY" > "$secrets_file"
-          npx cf deploy --no-provision --secrets-file "$secrets_file" --message "Production deployment from ${{ github.sha }}"
+          npx cf deploy --no-provision --secrets-file "$secrets_file" --message "Production deployment from ${{ github.event.workflow_run.head_sha || github.sha }}"
       - name: Verify public application routes
         run: |
           node --input-type=module <<'NODE'
