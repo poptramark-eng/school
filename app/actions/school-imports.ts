@@ -502,9 +502,14 @@ export async function resolveSchoolWorkbookCandidate(formData: FormData): Promis
       } else {
         const candidate = await tx.assessmentCandidate.findFirst({
           where: { id: candidateId, assessmentSchoolId: access.participationId, grade: { gradeCode: staged.gradeCode } },
-          select: { learnerId: true }
+          select: {
+            learnerId: true, assessmentGradeId: true, schoolStreamId: true,
+            grade: { select: { areas: { where: { status: "ACTIVE" }, select: { id: true } } } }
+          }
         });
-        if (!candidate) return "candidate_unavailable";
+        if (!candidate || (!access.isSchoolAdmin && !candidate.grade.areas.some((area) =>
+          isAssignedArea(access, area.id, candidate.assessmentGradeId, candidate.schoolStreamId)
+        ))) return "candidate_unavailable";
         const alreadyMatched = await tx.stagedCandidate.findFirst({
           where: { importBatchId: batchId, matchedLearnerId: candidate.learnerId, id: { not: staged.id }, identityStatus: "MATCHED" },
           include: { row: { include: { sheet: true } }, results: true }
@@ -561,6 +566,13 @@ export async function correctSchoolWorkbookResult(formData: FormData): Promise<v
         include: { learningArea: { select: { maxMark: true, required: true } }, candidate: { include: { row: { include: { sheet: true } } } } }
       });
       if (!staged) return "result_unavailable";
+      if (!access.isSchoolAdmin) {
+        const ownerCandidate = await tx.assessmentCandidate.findFirst({
+          where: { learnerId: staged.candidate.matchedLearnerId ?? "", assessmentSchoolId: access.participationId },
+          select: { assessmentGradeId: true, schoolStreamId: true }
+        });
+        if (!ownerCandidate || !isAssignedArea(access, staged.assessmentLearningAreaId, ownerCandidate.assessmentGradeId, ownerCandidate.schoolStreamId)) return "forbidden";
+      }
       const parsed = parseManualResultInput({ markState, numericMark: markState === "RECORDED" ? numericMark : "", maxMark: staged.learningArea.maxMark.toString() });
       if (!parsed) return "invalid_mark";
       const before = { markState: staged.markState, numericMark: staged.numericMark?.toString() ?? null };
