@@ -265,7 +265,16 @@ jobs:
                 (SELECT count(*)::int FROM public.role_permission) AS role_permissions
             `);
             const seedCounts = [counts.roles, counts.permissions, counts.role_permissions].join("/");
-            assert.ok(["3/20/20", "4/22/27"].includes(seedCounts), `Unexpected access seed counts: ${seedCounts}`);
+            assert.ok(["3/20/20", "4/22/27", "4/22/24"].includes(seedCounts), `Unexpected access seed counts: ${seedCounts}`);
+            const teacherPermissions = await client.query(`
+              SELECT p.code
+              FROM public.role_permission rp
+              JOIN public.role r ON r.id = rp.role_id
+              JOIN public.permission p ON p.id = rp.permission_id
+              WHERE r.code = 'SCHOOL_TEACHER'
+              ORDER BY p.code
+            `);
+            assert.deepEqual(teacherPermissions.rows.map(row => row.code), ["school.assessments.results.enter", "school.workspace.read"]);
             const workbookPermission = await client.query(
               `SELECT r.code
                FROM public.role_permission rp
