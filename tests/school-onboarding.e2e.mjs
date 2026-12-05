@@ -535,7 +535,8 @@ try {
   assert.equal(pdfResponse.headers()["x-report-snapshot-sha256"], snapshotHash);
   const pdfBytes = await pdfResponse.body();
   assert.equal(pdfBytes.subarray(0, 8).toString("ascii"), "%PDF-1.4");
-  assert.ok(pdfBytes.toString("ascii").includes(reportNarrative));
+  const pdfTextRuns = [...pdfBytes.toString("ascii").matchAll(/\((.*?)\) Tj/g)].map((match) => match[1]);
+  assert.ok(pdfTextRuns.join(" ").includes(reportNarrative), "the PDF preserves the complete narrative across wrapped text lines");
 
   const xlsxResponse = await reviewerContext.request.get(`${baseUrl}${reportPath}?format=xlsx`);
   assert.equal(xlsxResponse.status(), 200, "approved report Excel export is available to an authorised reviewer");
