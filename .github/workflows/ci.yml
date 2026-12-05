@@ -239,7 +239,7 @@ jobs:
             echo "Database schema differs from the committed Prisma schema beyond approved physical constraints."
             exit 1
           fi
-      - name: Seed and verify immutable Kenya administrative geography
+      - name: Seed and verify immutable Kenya school/council geography
         run: |
           npm run db:seed:geography
           npm run db:seed:geography
