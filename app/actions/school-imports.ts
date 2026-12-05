@@ -9,6 +9,7 @@ import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 import { parseManualResultInput, normalizeLearnerIdentifier, getCandidateCompleteness } from "@/lib/schools/validation";
 import { parseXlsxWorkbook, XLSX_LIMITS, type WorkbookCell } from "@/lib/imports/xlsx";
 import { parseWorkbookMark } from "@/lib/imports/validation";
+import { isLearningAreaAssigned } from "@/lib/imports/teacher-scope";
 import type { Prisma } from "@/generated/prisma/client";
 
 const BUCKET = "school-assessment-imports";
@@ -20,10 +21,7 @@ const MAX_STAGED_ROWS = 1000;
 type ImportAccess = { actorId: string; authUserId: string; participationId: string; councilId: string; isSchoolAdmin: boolean; assignments: Array<{ assessmentLearningAreaId: string; schoolStreamId: string | null; learningArea: { assessmentGradeId: string } }> };
 
 function isAssignedArea(access: ImportAccess, areaId: string, gradeId: string, streamId: string | null): boolean {
-  return access.isSchoolAdmin || access.assignments.some((assignment) =>
-    assignment.assessmentLearningAreaId === areaId && assignment.learningArea.assessmentGradeId === gradeId &&
-    (assignment.schoolStreamId === null || assignment.schoolStreamId === streamId)
-  );
+  return access.isSchoolAdmin || isLearningAreaAssigned(access.assignments, areaId, gradeId, streamId);
 }
 
 async function authenticatedUserId(): Promise<string | null> {
