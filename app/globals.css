@@ -366,12 +366,12 @@ hr { border: 0; border-top: 1px solid var(--line); }
   --accent: #075b91;
   --accent-strong: #06446f;
   --accent-soft: #e8f2f8;
-  --navy: #06294d;
-  --navy-raised: #0a3a66;
-  --blue: #08699f;
+  --navy: #012650;
+  --navy-raised: #063c6a;
+  --blue: #01568d;
   --blue-soft: #eaf3f9;
-  --yellow: #ffca05;
-  --yellow-hover: #f1b900;
+  --yellow: #ffcc03;
+  --yellow-hover: #e8b900;
   --success: #246344;
   --success-bg: #eff7f1;
   --danger: #963b3b;
