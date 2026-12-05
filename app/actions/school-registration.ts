@@ -5,6 +5,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createApplicationPrisma } from "@/lib/db/prisma";
 import { parseSchoolRegistrationInput } from "@/lib/schools/registration";
+import { getApplicationUrl } from "@/lib/app-url";
 
 export async function registerSchool(formData: FormData): Promise<void> {
   const parsed = parseSchoolRegistrationInput({
@@ -35,7 +36,7 @@ export async function registerSchool(formData: FormData): Promise<void> {
     password: parsed.password,
     options: {
       data: { display_name: parsed.displayName },
-      emailRedirectTo: new URL("/auth/callback?next=/workspace", process.env.NEXT_PUBLIC_APP_URL ?? "https://school.poptramark.workers.dev").toString()
+      emailRedirectTo: new URL("/auth/callback?next=/workspace", getApplicationUrl()).toString()
     }
   });
   if (error || !data.user || data.user.identities?.length === 0) {
