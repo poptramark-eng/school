@@ -660,26 +660,43 @@ export async function commitSchoolWorkbookImport(formData: FormData): Promise<vo
         stagedByKey.set(key, staged);
       }
       if (stagedByKey.size !== selected.length) return "candidate_coverage";
-      for (const candidate of selected) {
-        const staged = stagedByKey.get(candidate.learnerId + ":" + candidate.assessmentGradeId);
-        if (!staged) return "candidate_coverage";
-        const results = new Map(staged.results.map((item) => [item.assessmentLearningAreaId, item]));
-        const requiredAreas = candidate.grade.areas.filter((area) => area.required && isAssignedArea(access, area.id, candidate.assessmentGradeId, candidate.schoolStreamId));
-        for (const area of requiredAreas) {
-          const result = results.get(area.id);
-          if (!result || !["RECORDED", "EXEMPT", "NOT_ASSESSED"].includes(result.markState)) return "required_results_incomplete";
-        }
-      }
       const submission = await tx.assessmentSubmission.findUnique({
         where: { assessmentSchoolId: access.participationId },
         include: { currentRevision: { select: { id: true, status: true, _count: { select: { candidateResults: true } } } } }
       });
+      if (submission && (submission.status !== "DRAFT" || submission.currentRevision?.status !== "DRAFT" ||
+          (access.isSchoolAdmin && (submission.currentRevision?._count.candidateResults ?? 0) > 0))) return "submission_locked";
+      const existingRevisionId = submission?.currentRevision?.id;
+      if (submission && !existingRevisionId) return "submission_unavailable";
+      const existingRows = existingRevisionId ? await tx.candidateResult.findMany({
+        where: { submissionRevisionId: existingRevisionId, assessmentCandidateId: { in: selected.map((candidate) => candidate.id) } },
+        include: { learningAreaResults: true }
+      }) : [];
+      const existingByCandidate = new Map(existingRows.map((row) => [row.assessmentCandidateId, row]));
+      for (const candidate of selected) {
+        const staged = stagedByKey.get(candidate.learnerId + ":" + candidate.assessmentGradeId);
+        if (!staged) return "candidate_coverage";
+        const scopedResults = staged.results.filter((item) =>
+          isAssignedArea(access, item.assessmentLearningAreaId, candidate.assessmentGradeId, candidate.schoolStreamId)
+        );
+        const stagedByArea = new Map(scopedResults.map((item) => [item.assessmentLearningAreaId, item]));
+        const currentByArea = new Map((existingByCandidate.get(candidate.id)?.learningAreaResults ?? [])
+          .map((item) => [item.assessmentLearningAreaId, item]));
+        const requiredAreas = candidate.grade.areas.filter((area) =>
+          area.required && isAssignedArea(access, area.id, candidate.assessmentGradeId, candidate.schoolStreamId)
+        );
+        for (const area of requiredAreas) {
+          const stagedResult = stagedByArea.get(area.id);
+          const currentResult = currentByArea.get(area.id);
+          const effectiveState = stagedResult && stagedResult.markState !== "MISSING"
+            ? stagedResult.markState
+            : currentResult?.markState ?? stagedResult?.markState ?? "MISSING";
+          if (!["RECORDED", "EXEMPT", "NOT_ASSESSED"].includes(effectiveState)) return "required_results_incomplete";
+        }
+      }
       let submissionId = submission?.id;
-      let revisionId = submission?.currentRevision?.id;
-      if (submission) {
-        if (submission.status !== "DRAFT" || submission.currentRevision?.status !== "DRAFT" ||
-            (access.isSchoolAdmin && (submission.currentRevision?._count.candidateResults ?? 0) > 0)) return "submission_locked";
-      } else {
+      let revisionId = existingRevisionId;
+      if (!submission) {
         const createdSubmission = await tx.assessmentSubmission.create({ data: { assessmentSchoolId: access.participationId, status: "DRAFT" }, select: { id: true } });
         const revision = await tx.submissionRevision.create({ data: { assessmentSubmissionId: createdSubmission.id, revisionNumber: 1, status: "DRAFT", createdBy: access.actorId }, select: { id: true } });
         await tx.assessmentSubmission.update({ where: { id: createdSubmission.id }, data: { currentRevisionId: revision.id } });
@@ -687,11 +704,6 @@ export async function commitSchoolWorkbookImport(formData: FormData): Promise<vo
         revisionId = revision.id;
       }
       if (!submissionId || !revisionId) return "submission_unavailable";
-      const existingRows = await tx.candidateResult.findMany({
-        where: { submissionRevisionId: revisionId, assessmentCandidateId: { in: selected.map((candidate) => candidate.id) } },
-        include: { learningAreaResults: true }
-      });
-      const existingByCandidate = new Map(existingRows.map((row) => [row.assessmentCandidateId, row]));
       // Refuse to replace a result that has already been entered. Other subjects and streams
       // are never touched by a teacher's partial workbook.
       if (!access.isSchoolAdmin) {
