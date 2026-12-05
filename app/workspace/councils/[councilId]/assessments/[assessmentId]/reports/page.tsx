@@ -209,6 +209,14 @@ export default async function CouncilConsolidationPage({
                   <a className="secondary-button" href={`/api/councils/${councilId}/assessments/${assessmentId}/reports/${run.id}/export?format=xlsx`}>Download Excel</a>
                   <a className="secondary-button" href={`/api/councils/${councilId}/assessments/${assessmentId}/reports/${run.id}/export?format=docx`}>Download Word</a>
                 </div>
+                <div className="workspace-section workspace-section--subtle" aria-labelledby="saved-artifacts-title">
+                  <div className="section-heading"><h3 id="saved-artifacts-title">Saved exports</h3><p>{run.artifacts.length} stored artifact{run.artifacts.length === 1 ? "" : "s"}</p></div>
+                  {run.artifacts.length ? (
+                    <div className="table-scroll"><table><thead><tr><th scope="col">Format</th><th scope="col">Generated</th><th scope="col">SHA-256</th><th scope="col">File</th></tr></thead><tbody>
+                      {run.artifacts.map((artifact) => <tr key={artifact.id}><th scope="row">{artifact.format.toUpperCase()}</th><td>{displayDate(artifact.generatedAt, result.council.timezone)}</td><td><code>{artifact.sha256.slice(0, 12)}</code></td><td><a className="table-link" href={`/api/councils/${councilId}/assessments/${assessmentId}/reports/${run.id}/artifacts/${artifact.id}`}>Download saved file</a></td></tr>)}
+                    </tbody></table></div>
+                  ) : <p className="empty-state">No saved exports yet. Generate a PDF, Excel or Word file to add it to this report&apos;s artifact history.</p>}
+                </div>
               </div>
             </section>
           ) : null}

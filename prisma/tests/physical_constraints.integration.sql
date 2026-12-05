@@ -142,7 +142,10 @@ SELECT pg_temp.expect_rejected($q$DELETE FROM publication_approval WHERE id='f50
 
 UPDATE report_run SET status='PUBLISHED' WHERE id='f1000000-0000-0000-0000-000000000002';
 SELECT pg_temp.expect_rejected($q$UPDATE report_run SET source_manifest='{"tampered":true}' WHERE id='f1000000-0000-0000-0000-000000000002'$q$,'published report manifest update');
-SELECT pg_temp.expect_rejected($q$INSERT INTO report_artifact(report_run_id,format,storage_key,sha256) VALUES ('f1000000-0000-0000-0000-000000000002','PDF','reports/test.pdf',repeat('c',64))$q$,'published report artifact insert');
+INSERT INTO report_artifact(report_run_id,format,storage_key,sha256)
+VALUES ('f1000000-0000-0000-0000-000000000002','pdf','reports/test.pdf',repeat('c',64));
+SELECT pg_temp.expect_rejected($q$UPDATE report_artifact SET sha256=repeat('d',64) WHERE storage_key='reports/test.pdf'$q$,'published report artifact update');
+SELECT pg_temp.expect_rejected($q$DELETE FROM report_artifact WHERE storage_key='reports/test.pdf'$q$,'published report artifact delete');
 
 
 -- Assessment-time geography snapshots are required for accepted participants before opening.

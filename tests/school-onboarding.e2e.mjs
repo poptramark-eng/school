@@ -41,6 +41,12 @@ const storageBucketSetup = await supabaseAdmin.storage.createBucket("school-asse
 if (storageBucketSetup.error && !/already exists/i.test(storageBucketSetup.error.message)) {
   throw storageBucketSetup.error;
 }
+const reportBucketSetup = await supabaseAdmin.storage.createBucket("council-report-artifacts", {
+  public: false,
+  allowedMimeTypes: ["application/pdf", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
+  fileSizeLimit: "32MB"
+});
+if (reportBucketSetup.error && !/already exists/i.test(reportBucketSetup.error.message)) throw reportBucketSetup.error;
 const database = new pg.Client({ connectionString: databaseUrl, connectionTimeoutMillis: 8000, query_timeout: 12000 });
 const authUserIds = [];
 let browser;
@@ -554,6 +560,22 @@ try {
   const docxDocument = strFromU8(docxFiles["word/document.xml"]);
   assert.ok(docxDocument.includes(reportNarrative));
   assert.ok(docxDocument.includes("Disposable Assessment Candidate"));
+
+  const artifacts = await database.query(
+    "SELECT id, format, storage_key, sha256 FROM public.report_artifact WHERE report_run_id = $1 ORDER BY format",
+    [reportRunId]
+  );
+  assert.equal(artifacts.rowCount, 3, "PDF, Excel and Word exports are persisted as report artifacts");
+  assert.deepEqual(artifacts.rows.map((item) => item.format).sort(), ["docx", "pdf", "xlsx"]);
+  const savedPdf = artifacts.rows.find((item) => item.format === "pdf");
+  assert.ok(savedPdf.storage_key.startsWith(`${councilId}/${assessmentId}/${reportRunId}/`));
+  const savedPdfResponse = await reviewerContext.request.get(`${baseUrl}${reportPath.slice(0, -7)}/artifacts/${savedPdf.id}`);
+  assert.equal(savedPdfResponse.status(), 200);
+  assert.equal(savedPdfResponse.headers()["x-report-artifact-sha256"], savedPdf.sha256);
+  assert.deepEqual(await savedPdfResponse.body(), pdfBytes);
+  await reviewerPage.reload();
+  await reviewerPage.getByRole("heading", { name: "Saved exports" }).waitFor();
+  assert.equal(await reviewerPage.getByRole("link", { name: "Download saved file" }).count(), 3);
 
   const publication = await database.query(
     `SELECT p.status, p.version, r.status AS report_status
