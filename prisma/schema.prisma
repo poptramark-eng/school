@@ -629,7 +629,7 @@ model SubmissionRevision {
   submission AssessmentSubmission @relation("RevisionOwner",fields:[assessmentSubmissionId], references:[id], onDelete:Restrict)
   currentFor AssessmentSubmission? @relation("CurrentRevision")
   candidateResults CandidateResult[]
-  importCommit ImportCommit?
+  importCommits ImportCommit[]
   reviews VerificationReview[]
   @@unique([assessmentSubmissionId,revisionNumber])
   @@unique([id,assessmentSubmissionId])
@@ -668,11 +668,12 @@ model LearningAreaResult {
 model ImportCommit {
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   importBatchId String @unique @map("import_batch_id") @db.Uuid
-  submissionRevisionId String @unique @map("submission_revision_id") @db.Uuid
+  submissionRevisionId String @map("submission_revision_id") @db.Uuid
   committedBy String @map("committed_by") @db.Uuid
   committedAt DateTime @default(now()) @map("committed_at") @db.Timestamptz(6)
   batch ImportBatch @relation(fields:[importBatchId], references:[id], onDelete:Restrict)
   revision SubmissionRevision @relation(fields:[submissionRevisionId], references:[id], onDelete:Restrict)
+  @@index([submissionRevisionId])
   @@map("import_commit")
 }
 model ValidationIssue {
