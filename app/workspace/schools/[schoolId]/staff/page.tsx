@@ -54,7 +54,7 @@ export default async function SchoolStaffPage({
           <section className="page-heading">
             <p className="eyebrow">SCHOOL STAFF</p>
             <h1>Staff and teachers</h1>
-            <p className="intro">Add teachers to this school. A teacher&apos;s account and other school memberships remain separate, so the same teacher can work with more than one school.</p>
+            <p className="intro">Add teachers to this school. A teacher&apos;s account and other school memberships remain separate, so the same teacher can work with more than one school. This grants the Teacher role only; School Administrator access is assigned separately by a platform administrator.</p>
           </section>
           {result.canManage ? <p className="field-hint"><Link href={"/workspace/schools/" + schoolId + "/teaching-assignments"}>Manage teaching assignments</Link> · Assign teachers to assessment learning areas and class streams.</p> : null}
           {query.result === "invited" ? (
