@@ -159,7 +159,7 @@ try {
   await actorPage.locator("#councilInviteEmail").fill(inviteeEmail);
   await actorPage.locator("#councilInviteReason").fill("Disposable invitation lifecycle E2E verification");
   await actorPage.getByRole("button", { name: "Send council invitation" }).click();
-  await actorPage.waitForURL("**/workspace/platform?invitationSent=1");
+  await actorPage.waitForURL("**/workspace/platform?invitationSent=1&invitationScope=council");
   await actorPage.getByRole("status").filter({ hasText: "Invitation email sent" }).waitFor();
 
   const inviteRecord = await database.query(
@@ -248,7 +248,7 @@ try {
   await actorPage.locator("#schoolInviteEmail").fill(schoolInviteeEmail);
   await actorPage.locator("#schoolInviteReason").fill("Disposable school administrator invitation lifecycle E2E.");
   await actorPage.getByRole("button", { name: "Send school invitation" }).click();
-  await actorPage.waitForURL("**/workspace/platform?invitationSent=1");
+  await actorPage.waitForURL("**/workspace/platform?invitationSent=1&invitationScope=school");
   await actorPage.getByRole("status").filter({ hasText: "Invitation email sent" }).waitFor();
 
   const schoolInviteRecord = await database.query(
