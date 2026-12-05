@@ -34,13 +34,19 @@ export function WorkbookMappingForm({ schoolId, assessmentId, batchId, sheets, g
       <input type="hidden" name="assessmentId" value={assessmentId} />
       <input type="hidden" name="batchId" value={batchId} />
       <input type="hidden" name="mappingJson" value={mappingJson} />
-      <p className="field-hint">Enable each worksheet that contains assessment results. Map each worksheet to one accepted grade. All enabled worksheets are staged together and committed as one draft revision.</p>
+      <p className="field-hint">Enable each worksheet that contains your assigned results. Map the learner identifier and the learning areas you teach. Only candidates in your assigned class streams and learning areas are staged; existing results for other teachers are preserved.</p>
       {sheets.filter((sheet) => !sheet.hidden).map((sheet) => {
         const value = mappings[String(sheet.index)];
         const grade = grades.find((item) => item.id === value?.gradeId);
         const header = sheet.rows.find((row) => row.rowNumber === value?.headerRow);
         const previewRows = sheet.rows.filter((row) => row.rowNumber === value?.headerRow || row.rowNumber >= (value?.dataStartRow ?? 1)).slice(0, 8);
         const columns = [...new Set((header?.cells ?? []).map((cell) => cell.reference.toUpperCase()))].sort((a,b) => {
+          const n=(v:string)=>[...v].reduce((x,c)=>x*26+c.charCodeAt(0)-64,0); return n(a)-n(b);
+        });
+        const previewColumns = [...new Set([
+          value?.identifierColumn, value?.learnerNameColumn, value?.gradeCodeColumn,
+          ...Object.values(value?.areaColumns ?? {})
+        ].filter((column): column is string => !!column))].sort((a,b) => {
           const n=(v:string)=>[...v].reduce((x,c)=>x*26+c.charCodeAt(0)-64,0); return n(a)-n(b);
         });
         return (
@@ -57,8 +63,8 @@ export function WorkbookMappingForm({ schoolId, assessmentId, batchId, sheets, g
                   </select></td></tr>
                   <tr><th scope="row">Header row</th><td><input type="number" min="1" max="50" value={value.headerRow} onChange={(e)=>change(sheet.index,{headerRow:Number(e.target.value)})}/></td></tr>
                   <tr><th scope="row">First data row</th><td><input type="number" min="2" max="10000" value={value.dataStartRow} onChange={(e)=>change(sheet.index,{dataStartRow:Number(e.target.value)})}/></td></tr>
-                  <tr><th scope="row">Learner identifier column</th><td><select value={value.identifierColumn} onChange={(e)=>change(sheet.index,{identifierColumn:e.target.value})}>{columns.map((col)=><option key={col} value={col}>{col}</option>)}</select></td></tr>
-                  <tr><th scope="row">Learner name column</th><td><select value={value.learnerNameColumn} onChange={(e)=>change(sheet.index,{learnerNameColumn:e.target.value})}><option value="">Not provided</option>{columns.map((col)=><option key={col} value={col}>{col}</option>)}</select></td></tr>
+                  <tr><th scope="row">Learner identifier column</th><td><select value={value.identifierColumn} onChange={(e)=>change(sheet.index,{identifierColumn:e.target.value})}>{columns.map((col)=><option key={col} value={col}>{col}{header?.cells.find((cell)=>cell.reference.toUpperCase()===col)?.value ? " — " + header.cells.find((cell)=>cell.reference.toUpperCase()===col)?.value : ""}</option>)}</select></td></tr>
+                  <tr><th scope="row">Learner name column</th><td><select value={value.learnerNameColumn} onChange={(e)=>change(sheet.index,{learnerNameColumn:e.target.value})}><option value="">Not provided</option>{columns.map((col)=><option key={col} value={col}>{col}{header?.cells.find((cell)=>cell.reference.toUpperCase()===col)?.value ? " — " + header.cells.find((cell)=>cell.reference.toUpperCase()===col)?.value : ""}</option>)}</select></td></tr>
                   <tr><th scope="row">Grade code column</th><td><select value={value.gradeCodeColumn} onChange={(e)=>change(sheet.index,{gradeCodeColumn:e.target.value})}><option value="">Use selected grade</option>{columns.map((col)=><option key={col} value={col}>{col}</option>)}</select></td></tr>
                 </tbody></table></div>
                 {grade ? (
@@ -70,8 +76,8 @@ export function WorkbookMappingForm({ schoolId, assessmentId, batchId, sheets, g
                   </tbody></table></div>
                 ) : <p className="empty-state">Choose the grade to load its configured learning areas.</p>}
                 <h4>Worksheet preview</h4>
-                <div className="table-scroll"><table><thead><tr><th>Row</th>{columns.slice(0,12).map((col)=><th key={col}>{col}</th>)}</tr></thead>
-                  <tbody>{previewRows.map((row)=><tr key={row.rowNumber}><th scope="row">{row.rowNumber}</th>{columns.slice(0,12).map((col)=>{const cell=row.cells.find((item)=>item.reference.toUpperCase()===col);return <td key={col}>{cell?.value ?? ""}</td>;})}</tr>)}</tbody>
+                <div className="table-scroll"><table><thead><tr><th>Row</th>{previewColumns.map((col)=><th key={col}>{col}</th>)}</tr></thead>
+                  <tbody>{previewRows.map((row)=><tr key={row.rowNumber}><th scope="row">{row.rowNumber}</th>{previewColumns.map((col)=>{const cell=row.cells.find((item)=>item.reference.toUpperCase()===col);return <td key={col}>{cell?.value ?? ""}</td>;})}</tr>)}</tbody>
                 </table></div>
               </>
             ) : <p className="empty-state">This worksheet will be skipped.</p>}

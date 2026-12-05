@@ -119,7 +119,7 @@ export async function getSchoolAssessmentWorkspace(schoolId: string, assessmentI
     const importRows = await prisma.importBatch.findMany({
       where: { assessmentId, assessmentSchoolId: participation.id },
       orderBy: { createdAt: "desc" }, take: 20,
-      select: { id: true, status: true, createdAt: true, sourceFile: { select: { originalName: true } } }
+      select: { id: true, status: true, createdAt: true, sourceFile: { select: { originalName: true, uploadedBy: true } } }
     });
     const resultsByCandidate = new Map((currentRevision?.candidateResults ?? []).map((item) => [item.assessmentCandidateId, item]));
     const selectedLearnerIds = new Set(candidateRows.map((item) => item.learnerId));
@@ -162,8 +162,10 @@ export async function getSchoolAssessmentWorkspace(schoolId: string, assessmentI
     const canSubmitResults = assessmentOpen && !!participation.submission && participation.submission.status === "DRAFT" && currentRevision?.status === "DRAFT" &&
       hasPermission(context, "school.assessments.submit") && submissionBlocker === null;
     const hasPendingImport = importRows.some((item) => !["COMMITTED", "FAILED", "REJECTED"].includes(item.status));
-    const canImportResults = assessmentOpen && candidates.length > 0 && !hasPendingImport && hasPermission(context, "school.assessments.results.import") &&
-      (!participation.submission || (participation.submission.status === "DRAFT" && currentRevision?.status === "DRAFT" && (currentRevision?.candidateResults.length ?? 0) === 0));
+    const canManageImport = schoolAdmin || (hasPermission(context, "school.assessments.results.enter") && teacherAssignments.length > 0);
+    const canImportResults = assessmentOpen && candidates.length > 0 && !hasPendingImport && canManageImport &&
+      (!participation.submission || (participation.submission.status === "DRAFT" && currentRevision?.status === "DRAFT" &&
+        (!schoolAdmin || (currentRevision?.candidateResults.length ?? 0) === 0)));
 
     return {
       kind: "ready",
@@ -187,7 +189,7 @@ export async function getSchoolAssessmentWorkspace(schoolId: string, assessmentI
       canEnterResults,
       canSubmitResults,
       canImportResults,
-      imports: hasPermission(context, "school.assessments.results.import") ? importRows.map((item) => ({ id: item.id, status: item.status, createdAt: item.createdAt, originalName: item.sourceFile.originalName })) : []
+      imports: canManageImport ? importRows.filter((item) => schoolAdmin || item.sourceFile.uploadedBy === profile.id).map((item) => ({ id: item.id, status: item.status, createdAt: item.createdAt, originalName: item.sourceFile.originalName })) : []
     };
   } catch (error) {
     const value = error && typeof error === "object" ? error as { name?: unknown; code?: unknown } : {};

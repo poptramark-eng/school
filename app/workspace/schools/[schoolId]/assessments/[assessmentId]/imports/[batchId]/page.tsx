@@ -23,7 +23,8 @@ const errorMessages: Record<string, string> = {
   duplicate_column_mapping: "A workbook column is mapped more than once. Use a distinct column for each field.",
   header_row_unavailable: "The selected header row could not be found.",
   mapped_header_missing: "A mapped column has no header value in the selected header row.",
-  no_selected_candidates: "Select learners for this assessment before importing marks.",
+  no_selected_candidates: "There are no selected learners in your assigned learning areas or class streams for this assessment.",
+  no_assigned_learning_areas: "No active learning areas are assigned to your account for the selected grade.",
   no_selected_candidates_for_grade: "A worksheet is mapped to a grade with no selected learners.",
   duplicate_sheet_or_grade: "Map each worksheet and grade only once per import batch.",
   no_data_rows: "No data rows were found below the selected header.",
@@ -36,7 +37,8 @@ const errorMessages: Record<string, string> = {
   candidate_coverage: "Every selected learner must appear exactly once in the staged import.",
   duplicate_candidate: "A selected learner is mapped more than once. Resolve duplicate rows.",
   required_results_incomplete: "Complete every required learning-area result before committing.",
-  submission_locked: "A draft result already exists or the school submission is no longer editable.",
+  submission_locked: "The school submission is no longer editable, or a school administrator must resolve the existing draft before importing a complete school workbook.",
+  existing_result_conflict: "One or more assigned learning-area results already contain marks. This import was not committed so existing results cannot be overwritten. Review the current draft first.",
   batch_not_ready: "This import batch is not ready to commit.",
   commit_failed: "The workbook could not be committed. The draft revision was not partially changed."
 };
@@ -98,7 +100,7 @@ export default async function SchoolImportPage({
             <>
               <section className="workspace-section workspace-section--spaced">
                 <div className="section-heading"><h2>Staged learner rows</h2><p>{result.stagedCandidates.length} rows</p></div>
-                <p className="field-hint">Learner identity and marks are staged separately from the current draft revision. Correct every blocking issue before committing.</p>
+                <p className="field-hint">Learner identity and marks are staged separately from the current draft revision. Only your assigned learning areas and class streams are included. Correct every blocking issue before committing.</p>
                 <div className="table-scroll"><table><thead><tr><th>Source row</th><th>Learner identifier</th><th>Learner name</th><th>Grade</th><th>Identity</th><th>Correction</th></tr></thead>
                   <tbody>{result.stagedCandidates.map((candidate) => (
                     <tr key={candidate.id}>
