@@ -98,7 +98,7 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
     if ("error" in preflight) redirect(path + "?error=" + preflight.error);
 
     if (preflight.existingProfileId) {
-      const outcome = await prisma.$transaction(async (tx) => {
+      await prisma.$transaction(async (tx) => {
         const actor = await findAccessProfile(tx, user.id);
         if (!actor || actor.status !== "ACTIVE") throw new Error("actor_access_changed");
         const context = resolveAccessContext(toAccessUser(actor), { type: "PLATFORM" });
@@ -147,7 +147,7 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
             afterRef: { membershipId: membership.id, roleCode: preflight.roleCode, email, existingAccount: true }
           }
         });
-        return "assigned" as const;
+        return;
       }, { isolationLevel: "Serializable" });
 
       revalidatePath("/workspace/platform");
