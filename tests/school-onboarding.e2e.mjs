@@ -214,6 +214,27 @@ try {
   await schoolPage.getByRole("link", { name: "Open school workspace" }).click();
   await schoolPage.getByRole("heading", { name: schoolName }).waitFor();
 
+  for (const width of [390, 705]) {
+    await schoolPage.setViewportSize({ width, height: 900 });
+    const layout = await schoolPage.evaluate(() => {
+      const navLink = document.querySelector(".sidebar-nav a");
+      const navLabel = navLink?.querySelector("span:last-child");
+      const shortcut = document.querySelector(".page-heading .workspace-actions .text-button");
+      return {
+        viewportWidth: window.innerWidth,
+        documentWidth: document.documentElement.scrollWidth,
+        navigationLabelVisible: !!navLabel && getComputedStyle(navLabel).display !== "none" && navLabel.getBoundingClientRect().width > 0,
+        navigationIconIsSvg: !!navLink?.querySelector(".nav-symbol svg"),
+        shortcutColor: shortcut ? getComputedStyle(shortcut).color : null
+      };
+    });
+    assert.ok(layout.documentWidth <= layout.viewportWidth, `workspace must not overflow horizontally at ${width}px: ${JSON.stringify(layout)}`);
+    assert.equal(layout.navigationLabelVisible, true, `navigation labels remain visible at ${width}px`);
+    assert.equal(layout.navigationIconIsSvg, true, "navigation uses recognisable SVG icons");
+    assert.equal(layout.shortcutColor, "rgb(255, 255, 255)", "school dashboard shortcuts have readable contrast on the dark hero");
+  }
+  await schoolPage.setViewportSize({ width: 1280, height: 900 });
+
   await schoolPage.getByRole("link", { name: "Manage class streams" }).click();
   await schoolPage.getByRole("heading", { name: "Class streams" }).waitFor();
   await schoolPage.locator("#streamCode").fill("G7E");
@@ -244,6 +265,8 @@ try {
   await schoolPage.getByRole("button", { name: "Add teacher" }).click();
   await schoolPage.waitForURL("**/staff?result=added");
   await schoolPage.getByRole("cell", { name: teacherEmail }).waitFor();
+  await schoolPage.getByRole("link", { name: "Teaching assignments" }).waitFor();
+  await schoolPage.getByText(/Adding a teacher does not automatically assign classes or subjects/).waitFor();
   await schoolPage.getByRole("link", { name: "Back to school workspace" }).click();
   await schoolPage.getByRole("heading", { name: schoolName }).waitFor();
 
