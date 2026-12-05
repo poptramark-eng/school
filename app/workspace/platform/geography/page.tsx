@@ -31,7 +31,7 @@ export default async function PlatformGeographyPage() {
       ) : (
         <>
           <nav className="breadcrumb" aria-label="Breadcrumb"><Link href="/workspace">Your workspaces</Link><span aria-hidden="true">/</span><Link href="/workspace/platform">Platform administration</Link><span aria-hidden="true">/</span><span>Administrative geography</span></nav>
-          <section className="page-heading"><p className="eyebrow">PLATFORM ADMINISTRATION</p><h1>Administrative geography</h1><p className="intro">Kenya’s national Region → County → Subcounty reference is fixed and shared across councils. Platform administrators maintain operational zones and clusters and assign schools to the five-level path. Reference edition KE-KNBS-SA-2026 contains 8 regions, 47 counties and 412 sub-counties. Changes affect future assessment snapshots only; previously captured snapshots remain unchanged.</p></section>
+          <section className="page-heading"><p className="eyebrow">PLATFORM ADMINISTRATION</p><h1>Administrative geography</h1><p className="intro">Kenya’s County Government Region → County → Subcounty reference is fixed and shared across councils. Platform administrators maintain operational zones and clusters and assign schools to the five-level path. Reference edition KE-CGA-290-2026 contains 8 regions, 47 counties and 290 County Government sub-counties. Changes affect future assessment snapshots only; previously captured snapshots remain unchanged.</p></section>
 
           <section className="workspace-section" aria-labelledby="coverage-title">
             <div className="section-heading"><h2 id="coverage-title">Current school coverage</h2><p>Active schools and assignments effective now</p></div>
