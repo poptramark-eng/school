@@ -326,7 +326,12 @@ export async function stageSchoolWorkbookImport(formData: FormData): Promise<voi
           if (matched && ["MATCHED", "NAME_MISMATCH"].includes(identityStatus) && key) stagedLearnerKeys.add(key);
           const ref = rowReference(sheet.index, sourceRow.rowNumber);
           const cells: PreparedRow["cells"] = [], results: PreparedRow["results"] = [];
-          const rowAreas = matched ? grade.areas.filter((area) => isAssignedArea(access, area.id, grade.id, matched.schoolStreamId)) : [];
+          // Unmatched rows retain only the teacher's assigned-area union so a later
+          // identity correction can recover their marks. Commit re-filters by the
+          // matched learner's exact stream before writing anything.
+          const rowAreas = matched
+            ? grade.areas.filter((area) => isAssignedArea(access, area.id, grade.id, matched.schoolStreamId))
+            : importAreas;
           for (const area of rowAreas) {
             const column = areaMap.get(area.id), sourceCell = column ? cellByColumn(sourceRow, column) : undefined;
             const cellReference = sourceCell?.reference ?? (column ? column + sourceRow.rowNumber : "UNMAPPED_" + area.id);
@@ -697,7 +702,9 @@ export async function commitSchoolWorkbookImport(formData: FormData): Promise<vo
           const existing = existingByCandidate.get(candidate.id);
           if (!existing) continue;
           const currentByArea = new Map(existing.learningAreaResults.map((item) => [item.assessmentLearningAreaId, item]));
-          for (const item of staged.results) {
+          for (const item of staged.results.filter((result) =>
+            isAssignedArea(access, result.assessmentLearningAreaId, candidate.assessmentGradeId, candidate.schoolStreamId)
+          )) {
             const current = currentByArea.get(item.assessmentLearningAreaId);
             if (item.markState !== "MISSING" && current && current.markState !== "MISSING") return "existing_result_conflict";
           }
@@ -720,7 +727,9 @@ export async function commitSchoolWorkbookImport(formData: FormData): Promise<vo
             include: { learningAreaResults: true }
           });
         }
-        for (const item of staged.results) {
+        for (const item of staged.results.filter((result) =>
+          isAssignedArea(access, result.assessmentLearningAreaId, candidate.assessmentGradeId, candidate.schoolStreamId)
+        )) {
           if (item.markState === "MISSING") continue;
           const existing = await tx.learningAreaResult.findUnique({
             where: { candidateResultId_assessmentLearningAreaId: {
