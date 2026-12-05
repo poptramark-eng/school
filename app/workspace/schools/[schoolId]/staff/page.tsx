@@ -61,13 +61,13 @@ export default async function SchoolStaffPage({
             <section className="workspace-message" role="status">
               <h2>Teacher invitation email sent</h2>
               <p>The invitation has been sent to the email address entered. Ask the teacher to check their inbox and spam folder, open the invitation link and set a password. Their school access becomes active after they accept.</p>
-              <p>After acceptance, assign the teacher's grades, learning areas and (where applicable) class streams in <Link href={"/workspace/schools/" + schoolId + "/teaching-assignments"}>Teaching assignments</Link>. Adding a teacher does not automatically assign classes or subjects.</p>
+              <p>After acceptance, assign the teacher&apos;s grades, learning areas and (where applicable) class streams in <Link href={"/workspace/schools/" + schoolId + "/teaching-assignments"}>Teaching assignments</Link>. Adding a teacher does not automatically assign classes or subjects.</p>
             </section>
           ) : null}
           {query.result === "added" ? (
             <section className="workspace-message" role="status">
               <h2>Existing teacher account added</h2>
-              <p>The account is now linked to this school. Next, assign the teacher's grades, learning areas and (where applicable) class streams in <Link href={"/workspace/schools/" + schoolId + "/teaching-assignments"}>Teaching assignments</Link>. Without an assignment, the teacher cannot enter marks for an assessment.</p>
+              <p>The account is now linked to this school. Next, assign the teacher&apos;s grades, learning areas and (where applicable) class streams in <Link href={"/workspace/schools/" + schoolId + "/teaching-assignments"}>Teaching assignments</Link>. Without an assignment, the teacher cannot enter marks for an assessment.</p>
             </section>
           ) : null}
           {query.error && errors[query.error] ? <p className="form-alert" role="alert">{errors[query.error]}</p> : null}
