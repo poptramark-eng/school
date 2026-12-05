@@ -25,7 +25,7 @@ export async function GET(request: Request) {
         return NextResponse.redirect(new URL("/login?error=invitation_expired", requestUrl.origin));
       }
       if (invitationResult === "membership_unavailable" || invitationResult === "organisation_unavailable" || invitationResult === "invalid_invitation") {
-        return NextResponse.redirect(new URL("/workspace?error=invitation_unavailable", requestUrl.origin));
+        return NextResponse.redirect(new URL("/login?error=invitation_unavailable", requestUrl.origin));
       }
     } catch {
       return NextResponse.redirect(new URL("/workspace?error=identity_activation_failed", requestUrl.origin));
