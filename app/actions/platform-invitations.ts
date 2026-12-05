@@ -7,6 +7,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
+import { getApplicationUrl } from "@/lib/app-url";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -66,7 +67,6 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
 
     if ("error" in preflight) redirect(path + "?error=" + preflight.error);
 
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://school.poptramark.workers.dev";
     const admin = createSupabaseAdminClient();
     const invited = await admin.auth.admin.inviteUserByEmail(email, {
       data: { display_name: displayName },
