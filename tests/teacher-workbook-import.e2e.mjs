@@ -91,9 +91,8 @@ export async function runTeacherWorkbookImportE2E({
   const batchId = new URL(teacherPage.url()).pathname.split("/").at(-1);
   assert.match(batchId, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
     "teacher upload creates an import batch");
-  await teacherPage.locator('form[data-hydrated="true"]').waitFor({ timeout: 15_000 });
-
   const mappingSection = teacherPage.locator('section[aria-label="Mapping for School Results"]');
+  await mappingSection.waitFor({ timeout: 15_000 });
   await mappingSection.locator('input[type="checkbox"]').check();
   const mappingSelects = mappingSection.locator("select");
   await mappingSelects.nth(0).selectOption(gradeId);
