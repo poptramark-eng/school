@@ -189,8 +189,8 @@ try {
   await inviteePage.getByRole("button", { name: "Sign in" }).click();
   await inviteePage.waitForURL("**/workspace");
   await inviteePage.goto(`${baseUrl}/reset-password`);
-  await inviteePage.getByLabel("New password").fill(inviteeNewPassword);
-  await inviteePage.getByLabel("Confirm new password").fill(inviteeNewPassword);
+  await inviteePage.getByLabel("New password", { exact: true }).fill(inviteeNewPassword);
+  await inviteePage.getByLabel("Confirm new password", { exact: true }).fill(inviteeNewPassword);
   await inviteePage.getByRole("button", { name: "Save password" }).click();
   await inviteePage.waitForURL("**/workspace");
   await inviteePage.getByRole("link", { name: "Open council workspace" }).waitFor();
