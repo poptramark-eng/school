@@ -124,12 +124,6 @@ export default async function PlatformWorkspacePage({
             </table></div>
           </section>
 
-          <section className="workspace-section" aria-labelledby="geography-admin-title">
-            <div className="section-heading"><h2 id="geography-admin-title">Administrative geography</h2><p>Shared school location hierarchy</p></div>
-            <p className="form-help">Import and review the Region, County, Subcounty, Zone and Cluster hierarchy and effective-dated school assignments. Assessment-time snapshots remain immutable.</p>
-            <p><Link className="primary-link" href="/workspace/platform/geography">Manage geography</Link></p>
-          </section>
-
           <section className="workspace-section workspace-section--spaced" aria-labelledby="invitation-title">
             <div className="section-heading"><h2 id="invitation-title">Assign or invite administrators</h2><p>Email-based access · no Supabase UUID required</p></div>
             <p className="form-help">Enter the person's name and email address. If they already have a Softflix account, the role is assigned to that account immediately. If they are new, an invitation email is sent so they can verify their address and set a password.</p>
@@ -173,6 +167,12 @@ export default async function PlatformWorkspacePage({
                 ) : <p className="empty-state">Approve a school registration before inviting its administrator.</p>}
               </div>
             </div>
+          </section>
+
+          <section className="workspace-section" aria-labelledby="geography-admin-title">
+            <div className="section-heading"><h2 id="geography-admin-title">Administrative geography</h2><p>Shared school location hierarchy</p></div>
+            <p className="form-help">Import and review the Region, County, Subcounty, Zone and Cluster hierarchy and effective-dated school assignments. Assessment-time snapshots remain immutable.</p>
+            <p><Link className="primary-link" href="/workspace/platform/geography">Manage geography</Link></p>
           </section>
 
           <section className="workspace-section workspace-section--spaced" aria-labelledby="users-title">
