@@ -42,6 +42,10 @@ export async function createSchoolTeacherAssignment(formData: FormData): Promise
       const teacher = await tx.membership.findFirst({
         where: {
           id: membershipId, scope: "SCHOOL", schoolId, councilId: null, status: "ACTIVE",
+          AND: [
+            { OR: [{ startsAt: null }, { startsAt: { lte: new Date() } }] },
+            { OR: [{ endsAt: null }, { endsAt: { gt: new Date() } }] }
+          ],
           user: { status: "ACTIVE" },
           roles: { some: { role: { code: "SCHOOL_TEACHER" } } }
         },

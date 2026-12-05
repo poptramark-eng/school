@@ -28,13 +28,15 @@ RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
   assignment_school_id uuid;
   assignment_membership_status membership_status;
+  assignment_membership_starts_at timestamptz(6);
+  assignment_membership_ends_at timestamptz(6);
   assignment_area_status account_status;
   assignment_grade_status account_status;
   assignment_assessment_id uuid;
 BEGIN
-  SELECT m.school_id, m.status, la.status, g.status, g.assessment_id
-    INTO assignment_school_id, assignment_membership_status, assignment_area_status,
-         assignment_grade_status, assignment_assessment_id
+  SELECT m.school_id, m.status, m.starts_at, m.ends_at, la.status, g.status, g.assessment_id
+    INTO assignment_school_id, assignment_membership_status, assignment_membership_starts_at,
+         assignment_membership_ends_at, assignment_area_status, assignment_grade_status, assignment_assessment_id
   FROM membership m
   JOIN assessment_learning_area la ON la.id = NEW.assessment_learning_area_id
   JOIN assessment_grade g ON g.id = la.assessment_grade_id
@@ -42,7 +44,13 @@ BEGIN
     AND m.scope = 'SCHOOL'
     AND m.council_id IS NULL;
 
+  IF TG_OP = 'UPDATE' AND NEW.status <> 'ACTIVE' THEN
+    RETURN NEW;
+  END IF;
+
   IF assignment_school_id IS NULL OR assignment_membership_status <> 'ACTIVE'
+     OR (assignment_membership_starts_at IS NOT NULL AND assignment_membership_starts_at > now())
+     OR (assignment_membership_ends_at IS NOT NULL AND assignment_membership_ends_at <= now())
      OR assignment_area_status <> 'ACTIVE' OR assignment_grade_status <> 'ACTIVE' THEN
     RAISE EXCEPTION 'Teacher assignment requires an active school membership and learning area'
       USING ERRCODE = 'check_violation';
@@ -89,7 +97,7 @@ END;
 $$;
 
 CREATE TRIGGER teacher_assignment_scope_trg
-BEFORE INSERT OR UPDATE OF membership_id, assessment_learning_area_id, school_stream_id
+BEFORE INSERT OR UPDATE OF membership_id, assessment_learning_area_id, school_stream_id, status
 ON teacher_assignment
 FOR EACH ROW EXECUTE FUNCTION enforce_teacher_assignment_scope();
 
