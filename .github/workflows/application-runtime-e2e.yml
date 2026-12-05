@@ -44,6 +44,8 @@ jobs:
             exit 1
           fi
       - name: Create an ephemeral diagnostic token
+        env:
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: |
           node --input-type=module <<'NODE'
           import { randomBytes } from "node:crypto";
