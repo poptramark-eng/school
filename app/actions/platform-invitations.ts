@@ -50,6 +50,17 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
       const role = await tx.role.findUnique({ where: { code: roleCode }, select: { id: true } });
       if (!role) return { error: "role_unavailable" as const };
 
+      await tx.identityInvitation.updateMany({
+        where: {
+          normalizedEmail: email,
+          scope,
+          councilId: scope === "COUNCIL" ? organisationId : null,
+          schoolId: scope === "SCHOOL" ? organisationId : null,
+          status: "PENDING",
+          expiresAt: { lte: new Date() }
+        },
+        data: { status: "EXPIRED" }
+      });
       const pending = await tx.identityInvitation.findFirst({
         where: {
           normalizedEmail: email,
