@@ -8,7 +8,8 @@ const messages: Record<string, string> = {
   invalid_input: "Enter a valid email address and password.",
   sign_in_failed: "We could not sign you in with those details. Check them and try again.",
   missing_auth_code: "The sign-in link was incomplete. Please try signing in again.",
-  auth_callback_failed: "We could not complete the sign-in link. Please try again."
+  auth_callback_failed: "We could not complete the sign-in link. Please try again.",
+  invitation_link_invalid: "This invitation link is invalid or has expired. Ask an administrator to send a new invitation."
 };
 
 export default async function LoginPage({
