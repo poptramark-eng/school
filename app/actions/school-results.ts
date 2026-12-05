@@ -63,12 +63,27 @@ export async function saveSchoolAssessmentResult(formData: FormData): Promise<vo
       const candidate = await tx.assessmentCandidate.findFirst({
         where: { id: candidateId, assessmentId, assessmentSchoolId: participationId, assessmentGradeId: gradeId, grade: { is: { status: "ACTIVE" } } },
         select: {
-          id: true, assessmentGradeId: true,
+          id: true, assessmentGradeId: true, schoolStreamId: true,
           grade: { select: { areas: { where: { id: areaId, status: "ACTIVE" }, select: { id: true, maxMark: true, required: true } } } }
         }
       });
       const area = candidate?.grade.areas[0];
       if (!candidate || !area) return "candidate_or_area_unavailable" as const;
+      if (!hasPermission(context, "school.staff.manage")) {
+        const streamScopes = candidate.schoolStreamId
+          ? [{ schoolStreamId: null }, { schoolStreamId: candidate.schoolStreamId }]
+          : [{ schoolStreamId: null }];
+        const assignment = await tx.teacherAssignment.findFirst({
+          where: {
+            membershipId: context.membership.id,
+            assessmentLearningAreaId: areaId,
+            status: "ACTIVE",
+            OR: streamScopes
+          },
+          select: { id: true }
+        });
+        if (!assignment) return "assignment_required" as const;
+      }
       const parsed = parseManualResultInput({ markState: rawMarkState, numericMark: rawNumericMark, maxMark: area.maxMark.toString() });
       if (!parsed) return "invalid_result" as const;
 

@@ -25,7 +25,7 @@ export type SchoolAssessmentWorkspace =
       grades: Array<{ id: string; gradeCode: string; gradeLabel: string; areas: Array<{ id: string; code: string; name: string; maxMark: string; required: boolean }> }>;
       learners: Array<{ id: string; learnerIdentifier: string; displayName: string }>;
       streams: Array<{ id: string; code: string; name: string }>;
-      candidates: Array<{ id: string; learnerId: string; learnerName: string; gradeId: string; gradeLabel: string; streamName: string | null; completenessState: string | null; results: Array<{ id: string; areaId: string; markState: string; numericMark: string | null }> }>;
+      candidates: Array<{ id: string; learnerId: string; learnerName: string; gradeId: string; gradeLabel: string; streamName: string | null; assignedAreaIds: string[]; completenessState: string | null; results: Array<{ id: string; areaId: string; markState: string; numericMark: string | null }> }>;
       submission: { id: string; status: string; revisionId: string | null; revisionNumber: number | null; revisionStatus: string | null; revisionReason: string | null } | null;
       canSelectCandidates: boolean;
       canEnterResults: boolean;
@@ -107,7 +107,7 @@ export async function getSchoolAssessmentWorkspace(schoolId: string, assessmentI
         where: { assessmentSchoolId: participation.id },
         orderBy: [{ grade: { gradeCode: "asc" } }, { learnerNameSnapshot: "asc" }],
         select: {
-          id: true, learnerId: true, learnerNameSnapshot: true, assessmentGradeId: true,
+          id: true, learnerId: true, learnerNameSnapshot: true, assessmentGradeId: true, schoolStreamId: true,
           stream: { select: { name: true } },
           grade: { select: { gradeLabel: true } }
         }
@@ -123,17 +123,31 @@ export async function getSchoolAssessmentWorkspace(schoolId: string, assessmentI
     });
     const resultsByCandidate = new Map((currentRevision?.candidateResults ?? []).map((item) => [item.assessmentCandidateId, item]));
     const selectedLearnerIds = new Set(candidateRows.map((item) => item.learnerId));
-    const candidates = candidateRows.map((item) => {
+    const schoolAdmin = hasPermission(context, "school.staff.manage");
+    const teacherAssignments = schoolAdmin ? [] : await prisma.teacherAssignment.findMany({
+      where: { membershipId: context.membership.id, status: "ACTIVE", learningArea: { is: { grade: { is: { assessmentId } } } } },
+      select: { assessmentLearningAreaId: true, schoolStreamId: true, learningArea: { select: { assessmentGradeId: true } } }
+    });
+    const candidates = candidateRows.flatMap((item) => {
+      const grade = participation.grades.find((entry) => entry.grade.id === item.assessmentGradeId)?.grade;
+      const assignedAreaIds = schoolAdmin
+        ? (grade?.areas.map((area) => area.id) ?? [])
+        : [...new Set(teacherAssignments.filter((assignment) =>
+            assignment.learningArea.assessmentGradeId === item.assessmentGradeId &&
+            (assignment.schoolStreamId === null || assignment.schoolStreamId === item.schoolStreamId)
+          ).map((assignment) => assignment.assessmentLearningAreaId))];
+      if (!assignedAreaIds.length) return [];
       const result = resultsByCandidate.get(item.id);
-      return {
+      return [{
         id: item.id, learnerId: item.learnerId, learnerName: item.learnerNameSnapshot,
         gradeId: item.assessmentGradeId, gradeLabel: item.grade.gradeLabel, streamName: item.stream?.name ?? null,
+        assignedAreaIds,
         completenessState: result?.completenessState ?? null,
-        results: (result?.learningAreaResults ?? []).map((area) => ({
+        results: (result?.learningAreaResults ?? []).filter((area) => assignedAreaIds.includes(area.assessmentLearningAreaId)).map((area) => ({
           id: area.id, areaId: area.assessmentLearningAreaId, markState: area.markState,
           numericMark: area.numericMark?.toString() ?? null
         }))
-      };
+      }];
     });
     const assessmentOpen = participation.assessment.status === "OPEN" && !!participation.assessment.closesAt && participation.assessment.closesAt > now;
     const canSelectCandidates = assessmentOpen && !participation.submission && hasPermission(context, "school.assessments.candidates.manage");

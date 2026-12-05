@@ -152,6 +152,7 @@ model AppUser {
   uploadedFiles SourceFile[] @relation("Uploader")
   auditEvents AuditEvent[]
   sentInvitations IdentityInvitation[] @relation("InvitationIssuer")
+  createdTeacherAssignments TeacherAssignment[] @relation("TeacherAssignmentCreator")
   @@map("app_user")
 }
 model Role {
@@ -226,6 +227,7 @@ model Membership {
   geographyScopes MembershipGeographyScope[]
   overrides CapabilityOverride[]
   identityInvitation IdentityInvitation?
+  teacherAssignments TeacherAssignment[]
   @@index([appUserId,status])
   @@index([councilId,status])
   @@index([schoolId,status])
@@ -238,6 +240,23 @@ model MembershipRole {
   role Role @relation(fields:[roleId], references:[id], onDelete:Restrict)
   @@id([membershipId,roleId])
   @@map("membership_role")
+}
+model TeacherAssignment {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  membershipId String @map("membership_id") @db.Uuid
+  assessmentLearningAreaId String @map("assessment_learning_area_id") @db.Uuid
+  schoolStreamId String? @map("school_stream_id") @db.Uuid
+  assignedBy String @map("assigned_by") @db.Uuid
+  status AccountStatus @default(ACTIVE)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  membership Membership @relation(fields:[membershipId], references:[id], onDelete:Restrict)
+  learningArea AssessmentLearningArea @relation(fields:[assessmentLearningAreaId], references:[id], onDelete:Restrict)
+  schoolStream SchoolStream? @relation(fields:[schoolStreamId], references:[id], onDelete:Restrict)
+  assignedByUser AppUser @relation("TeacherAssignmentCreator", fields:[assignedBy], references:[id], onDelete:Restrict)
+  @@index([membershipId,status])
+  @@index([assessmentLearningAreaId,status])
+  @@index([schoolStreamId,status])
+  @@map("teacher_assignment")
 }
 model IdentityInvitation {
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -330,6 +349,7 @@ model SchoolStream {
   status AccountStatus @default(ACTIVE)
   school School @relation(fields:[schoolId], references:[id], onDelete:Restrict)
   candidates AssessmentCandidate[]
+  teacherAssignments TeacherAssignment[]
   @@unique([schoolId,code])
   @@unique([id,schoolId])
   @@map("school_stream")
@@ -432,6 +452,7 @@ model AssessmentLearningArea {
   grade AssessmentGrade @relation(fields:[assessmentGradeId], references:[id], onDelete:Restrict)
   results LearningAreaResult[]
   stagedResults StagedResult[]
+  teacherAssignments TeacherAssignment[]
   @@unique([assessmentGradeId,code])
   @@unique([id,assessmentGradeId])
   @@map("assessment_learning_area")

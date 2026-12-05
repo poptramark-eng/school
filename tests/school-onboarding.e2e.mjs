@@ -325,11 +325,12 @@ try {
   await schoolPage.goto(`${baseUrl}/workspace/schools/${schoolId}`);
   await schoolPage.getByRole("link", { name: "Manage learners and results" }).click();
   await schoolPage.getByRole("heading", { name: assessmentTitle }).waitFor();
-  const candidateRow = schoolPage.getByRole("row").filter({ hasText: learnerName });
+  const learnerSelectionTable = schoolPage.locator('section[aria-labelledby="candidate-title"] table').first();
+  const candidateRow = learnerSelectionTable.getByRole("row").filter({ hasText: learnerIdentifier });
   await candidateRow.locator('select[name="assessmentGradeId"]').selectOption(gradeId);
   await candidateRow.getByRole("button", { name: "Select learner" }).click();
   await schoolPage.getByText("Learner selected for this assessment.", { exact: false }).waitFor();
-  const secondCandidateRow = schoolPage.getByRole("row").filter({ hasText: secondLearnerName });
+  const secondCandidateRow = learnerSelectionTable.getByRole("row").filter({ hasText: secondLearnerIdentifier });
   await secondCandidateRow.locator('select[name="assessmentGradeId"]').selectOption(gradeId);
   await secondCandidateRow.getByRole("button", { name: "Select learner" }).click();
   await schoolPage.getByText("Learner selected for this assessment.", { exact: false }).waitFor();
@@ -415,21 +416,56 @@ try {
   assert.equal(committedImport.rows[0].commits, 1);
   assert.match(committedImport.rows[0].sha256, /^[0-9a-f]{64}$/);
 
-  await schoolPage.goto(`${baseUrl}/workspace/schools/${schoolId}`);
-  await schoolPage.getByRole("link", { name: "Manage learners and results" }).click();
-  await schoolPage.getByRole("heading", { name: assessmentTitle }).waitFor();
-  const correctionSection = schoolPage.getByRole("region", { name: "Results for " + secondLearnerName });
+  await schoolPage.goto(`${baseUrl}/workspace/schools/${schoolId}/staff`);
+  await schoolPage.getByRole("link", { name: "Manage teaching assignments" }).click();
+  await schoolPage.getByRole("heading", { name: "Assign teachers to learning areas" }).waitFor();
+  await schoolPage.locator("#membershipId").selectOption(teacherMembership.rows[0].id);
+  await schoolPage.locator("#areaId").selectOption(learningAreaResult.rows[0].id);
+  await schoolPage.locator("#schoolStreamId").selectOption("");
+  await schoolPage.getByRole("button", { name: "Save teaching assignment" }).click();
+  await schoolPage.getByText("Teaching assignment saved.", { exact: false }).waitFor();
+
+  const persistedAssignment = await database.query(
+    `SELECT count(*)::int AS count FROM public.teacher_assignment
+     WHERE membership_id = $1 AND assessment_learning_area_id = $2
+       AND school_stream_id IS NULL AND status = 'ACTIVE'`,
+    [teacherMembership.rows[0].id, learningAreaResult.rows[0].id]
+  );
+  assert.equal(persistedAssignment.rows[0].count, 1, "school administrator creates one all-stream Mathematics assignment");
+
+  const teacherContext = await browser.newContext();
+  const teacherPage = await teacherContext.newPage();
+  await teacherPage.goto(`${baseUrl}/login`);
+  await teacherPage.locator("#email").fill(teacherEmail);
+  await teacherPage.locator("#password").fill(teacherPassword);
+  await teacherPage.getByRole("button", { name: "Sign in" }).click();
+  await teacherPage.waitForURL("**/workspace");
+  await teacherPage.goto(`${baseUrl}/workspace/schools/${schoolId}/assessments/${assessmentId}`);
+  await teacherPage.getByRole("heading", { name: assessmentTitle }).waitFor();
+  assert.equal(await teacherPage.getByRole("button", { name: "Select learner" }).count(), 0,
+    "teachers cannot select candidates for the school");
+  const otherArea = await database.query(
+    "SELECT name FROM public.assessment_learning_area WHERE assessment_grade_id = $1 AND name <> 'Mathematics' ORDER BY name LIMIT 1",
+    [gradeId]
+  );
+  const correctionSection = teacherPage.getByRole("region", { name: "Results for " + secondLearnerName });
   await correctionSection.getByLabel("Mark state for Mathematics").selectOption("RECORDED");
   await correctionSection.getByLabel("Numeric mark for Mathematics").fill("95");
   await correctionSection.getByRole("button", { name: "Save draft" }).click();
-  await schoolPage.waitForURL((url) => url.searchParams.has("result") || url.searchParams.has("error"));
-  const resultSaveUrl = new URL(schoolPage.url());
+  await teacherPage.waitForURL((url) => url.searchParams.has("result") || url.searchParams.has("error"));
+  const resultSaveUrl = new URL(teacherPage.url());
   assert.equal(
     resultSaveUrl.searchParams.get("result"),
     "success",
-    `school result correction outcome: ${resultSaveUrl.searchParams.get("error") ?? resultSaveUrl.searchParams.get("result")}`
+    `teacher result correction outcome: ${resultSaveUrl.searchParams.get("error") ?? resultSaveUrl.searchParams.get("result")}`
   );
-  await schoolPage.getByText("Draft result saved and audited.", { exact: false }).waitFor();
+  await teacherPage.getByText("Draft result saved and audited.", { exact: false }).waitFor();
+  if (otherArea.rowCount) {
+    assert.equal(await correctionSection.getByRole("rowheader", { name: otherArea.rows[0].name, exact: true }).count(), 0,
+      "teachers see only their assigned learning area");
+  }
+
+  await schoolPage.goto(`${baseUrl}/workspace/schools/${schoolId}/assessments/${assessmentId}`);
   const finalMarks = await database.query(
     `SELECT l.learner_identifier, r.mark_state, r.numeric_mark::text AS numeric_mark,
             r.source_cell_value_id
