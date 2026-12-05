@@ -133,7 +133,7 @@ export async function importSchoolGeography(
         throw new GeographyImportFailure([{
           rowNumber: null,
           code: "RESERVED_SOURCE_VERSION",
-          message: "The Kenya County Government reference version is reserved. Choose a source version for the council's zones and clusters."
+          message: "The Kenya school geography reference version is reserved. Choose a source version for the council's zones and clusters."
         }]);
       }
 
@@ -155,7 +155,7 @@ export async function importSchoolGeography(
           throw new GeographyImportFailure([{
             rowNumber: row.rowNumber,
             code: "INVALID_NATIONAL_GEOGRAPHY",
-            message: "Region, county and sub-county must match the pinned Kenya County Government reference list and its parent hierarchy. These fixed County Government units cannot be created or renamed by an import."
+            message: "Region, county and sub-county must match the pinned 2024 Kenya School Census reference list and its parent hierarchy. These fixed school geography units cannot be created or renamed by an import."
           }]);
         }
       }
@@ -203,7 +203,7 @@ export async function importSchoolGeography(
               rowNumber: definition.rowNumber,
               code: isNationalReference ? "NATIONAL_REFERENCE_MISMATCH" : "GEOGRAPHY_SOURCE_CONFLICT",
               message: isNationalReference
-                ? "The installed Kenya County Government reference data does not match the pinned catalogue. No records were changed; the platform reference seed must be reconciled."
+                ? "The installed 2024 Kenya School Census reference data does not match the pinned catalogue. No records were changed; the platform reference seed must be reconciled."
                 : "Geography code " + definition.code + " already exists in source version " + sourceVersion + " with a different name or parent. Use a new source_version for a changed zone or cluster."
             }]);
           }
@@ -218,7 +218,7 @@ export async function importSchoolGeography(
             throw new GeographyImportFailure([{
               rowNumber: definition.rowNumber,
               code: "NATIONAL_GEOGRAPHY_NOT_SEEDED",
-              message: "The fixed Kenya County Government geography reference is not installed yet. Contact the platform administrator; no geography was imported."
+              message: "The fixed Kenya school geography reference is not installed yet. Contact the platform administrator; no geography was imported."
             }]);
           }
           if (!existing) {
