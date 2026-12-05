@@ -536,7 +536,7 @@ export async function resolveSchoolWorkbookCandidate(formData: FormData): Promis
       await tx.importBatch.update({ where: { id: batchId }, data: { status: issueCount ? "NEEDS_REVIEW" : "READY_TO_COMMIT" } });
       await tx.auditEvent.create({
         data: { actorUserId: access.actorId, scopeType: "SCHOOL", scopeId: schoolId, action: "ASSESSMENT_IMPORT_IDENTITY_CORRECTED",
-          resourceType: "STAGED_CANDIDATE", resourceId: staged.id, reason: "School administrator resolved a staged learner identity.",
+          resourceType: "STAGED_CANDIDATE", resourceId: staged.id, reason: "An authorized school user resolved a staged learner identity.",
           beforeRef: { identityStatus: staged.identityStatus, matchedLearnerId: staged.matchedLearnerId },
           afterRef: { identityStatus: action === "IGNORE" ? "IGNORED_DUPLICATE" : "MATCHED", candidateId: candidateId || null } }
       });
@@ -610,7 +610,7 @@ export async function correctSchoolWorkbookResult(formData: FormData): Promise<v
       await tx.importBatch.update({ where: { id: batchId }, data: { status: issueCount ? "NEEDS_REVIEW" : "READY_TO_COMMIT" } });
       await tx.auditEvent.create({
         data: { actorUserId: access.actorId, scopeType: "SCHOOL", scopeId: schoolId, action: "ASSESSMENT_IMPORT_RESULT_CORRECTED",
-          resourceType: "STAGED_RESULT", resourceId: staged.id, reason: "School administrator corrected a staged result before importing it into the draft revision.",
+          resourceType: "STAGED_RESULT", resourceId: staged.id, reason: "An authorized school user corrected a staged result before importing it into the draft revision.",
           beforeRef: before, afterRef: { markState: parsed.markState, numericMark: parsed.numericMark, sourceCellValueId: staged.sourceCellValueId } }
       });
       return "success";
@@ -736,8 +736,9 @@ export async function commitSchoolWorkbookImport(formData: FormData): Promise<vo
           } else {
             await tx.learningAreaResult.create({
               data: {
-                candidateResultId: candidateResult.id, assessmentLearningAreaId: item.assessmentLearningAreaId,
-                markState: item.markState, numericMark: item.numericMark, sourceCellValueId: item.sourceCellValueId
+                candidateResultId: candidateResult.id, assessmentGradeId: candidate.assessmentGradeId,
+                assessmentLearningAreaId: item.assessmentLearningAreaId, markState: item.markState,
+                numericMark: item.numericMark, sourceCellValueId: item.sourceCellValueId
               }
             });
           }
