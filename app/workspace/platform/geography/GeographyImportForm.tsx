@@ -129,7 +129,7 @@ export function GeographyImportForm() {
               <input id={"manual-" + level + "-code"} name={level + "_code"} required maxLength={64} list={level === "region" ? "kenya-region-codes" : level === "county" ? "kenya-county-codes" : level === "subcounty" ? "kenya-subcounty-codes" : undefined} />
               <label htmlFor={"manual-" + level + "-name"}>Name</label>
               <input id={"manual-" + level + "-name"} name={level + "_name"} required maxLength={120} list={level === "region" ? "kenya-region-names" : level === "county" ? "kenya-county-names" : level === "subcounty" ? "kenya-subcounty-names" : undefined} />
-              {level === "region" ? <p className="field-hint">Fixed County Government regions. Choose one of the eight listed values.</p> : null}
+              {level === "region" ? <p className="field-hint">Fixed national regions. Choose one of the eight listed values.</p> : null}
               {level === "county" ? <p className="field-hint">Fixed national counties. Choose one of the 47 listed values.</p> : null}
               {level === "subcounty" ? <p className="field-hint">Fixed County Government sub-counties (constituency-equivalent). Choose the entry belonging to the selected county.</p> : null}
             </fieldset>
