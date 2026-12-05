@@ -40,15 +40,34 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
         : await tx.school.findFirst({ where: { id: organisationId, status: "ACTIVE" }, select: { id: true } });
       if (!organisation) return { error: "organisation_unavailable" as const };
 
-      const existingProfile = await tx.appUser.findFirst({
+      const existingProfiles = await tx.appUser.findMany({
         where: { emailSnapshot: { equals: email, mode: "insensitive" } },
-        select: { id: true }
+        take: 2,
+        select: { id: true, status: true }
       });
-      if (existingProfile) return { error: "existing_profile" as const };
+      if (existingProfiles.length > 1) return { error: "ambiguous_profile" as const };
+      const existingProfile = existingProfiles[0] ?? null;
+      if (existingProfile && existingProfile.status !== "ACTIVE") return { error: "profile_inactive" as const };
 
       const roleCode = scope === "COUNCIL" ? "COUNCIL_ADMIN" : "SCHOOL_ADMIN";
       const role = await tx.role.findUnique({ where: { code: roleCode }, select: { id: true } });
       if (!role) return { error: "role_unavailable" as const };
+
+      if (existingProfile) {
+        const memberships = await tx.membership.findMany({
+          where: {
+            appUserId: existingProfile.id,
+            scope,
+            councilId: scope === "COUNCIL" ? organisationId : null,
+            schoolId: scope === "SCHOOL" ? organisationId : null
+          },
+          select: { id: true, status: true, roles: { where: { roleId: role.id }, select: { membershipId: true } } }
+        });
+        if (memberships.length > 1) return { error: "ambiguous_membership" as const };
+        if (memberships[0]?.status !== undefined && memberships[0].status !== "ACTIVE") return { error: "membership_not_active" as const };
+        if (memberships[0]?.roles.length) return { error: "already_provisioned" as const };
+        return { actorId: actor.id, roleId: role.id, roleCode, existingProfileId: existingProfile.id };
+      }
 
       await tx.identityInvitation.updateMany({
         where: {
@@ -73,10 +92,68 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
         select: { id: true }
       });
       if (pending) return { error: "already_invited" as const };
-      return { actorId: actor.id, roleId: role.id, roleCode };
+      return { actorId: actor.id, roleId: role.id, roleCode, existingProfileId: null as string | null };
     }, { isolationLevel: "Serializable" });
 
     if ("error" in preflight) redirect(path + "?error=" + preflight.error);
+
+    if (preflight.existingProfileId) {
+      const outcome = await prisma.$transaction(async (tx) => {
+        const actor = await findAccessProfile(tx, user.id);
+        if (!actor || actor.status !== "ACTIVE") throw new Error("actor_access_changed");
+        const context = resolveAccessContext(toAccessUser(actor), { type: "PLATFORM" });
+        if (!context || !hasPermission(context, "platform.users.provision")) throw new Error("actor_access_changed");
+
+        const profile = await tx.appUser.findFirst({
+          where: { id: preflight.existingProfileId!, status: "ACTIVE" },
+          select: { id: true }
+        });
+        if (!profile) throw new Error("profile_no_longer_active");
+        const memberships = await tx.membership.findMany({
+          where: {
+            appUserId: profile.id,
+            scope,
+            councilId: scope === "COUNCIL" ? organisationId : null,
+            schoolId: scope === "SCHOOL" ? organisationId : null
+          },
+          select: { id: true, status: true, roles: { where: { roleId: preflight.roleId }, select: { membershipId: true } } }
+        });
+        if (memberships.length > 1) throw new Error("ambiguous_membership");
+        let membership = memberships[0];
+        if (membership && membership.status !== "ACTIVE") throw new Error("membership_not_active");
+        if (membership?.roles.length) throw new Error("already_provisioned");
+        if (!membership) {
+          membership = await tx.membership.create({
+            data: {
+              appUserId: profile.id,
+              scope,
+              councilId: scope === "COUNCIL" ? organisationId : null,
+              schoolId: scope === "SCHOOL" ? organisationId : null,
+              status: "ACTIVE"
+            },
+            select: { id: true, status: true, roles: { select: { membershipId: true } } }
+          });
+        }
+        await tx.membershipRole.create({ data: { membershipId: membership.id, roleId: preflight.roleId } });
+        await tx.auditEvent.create({
+          data: {
+            actorUserId: actor.id,
+            scopeType: scope,
+            scopeId: organisationId,
+            action: "ORGANISATION_ADMINISTRATOR_ASSIGNED",
+            resourceType: "MEMBERSHIP",
+            resourceId: membership.id,
+            reason,
+            afterRef: { membershipId: membership.id, roleCode: preflight.roleCode, email, existingAccount: true }
+          }
+        });
+        return "assigned" as const;
+      }, { isolationLevel: "Serializable" });
+
+      revalidatePath("/workspace/platform");
+      revalidatePath("/workspace");
+      redirect(path + "?administratorAssigned=1&invitationScope=" + scope.toLowerCase());
+    }
 
     const admin = createSupabaseAdminClient();
     const invited = await admin.auth.admin.inviteUserByEmail(email, {
@@ -154,7 +231,11 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
     }
     const message = caught instanceof Error ? caught.message : "";
     if (message === "actor_access_changed") redirect(path + "?error=forbidden");
-    if (message === "profile_already_exists") redirect(path + "?error=existing_profile");
+    if (message === "profile_already_exists") redirect(path + "?error=ambiguous_profile");
+    if (message === "profile_no_longer_active") redirect(path + "?error=profile_inactive");
+    if (message === "ambiguous_membership") redirect(path + "?error=ambiguous_membership");
+    if (message === "membership_not_active") redirect(path + "?error=membership_not_active");
+    if (message === "already_provisioned") redirect(path + "?error=already_provisioned");
     const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
     console.error("Organisation administrator invitation failed", { code: typeof code === "string" ? code : "UNKNOWN" });
     redirect(path + "?error=invite_failed");
