@@ -203,7 +203,7 @@ try {
     `SELECT count(*)::int AS count
      FROM public.audit_event
      WHERE resource_id = $1 AND scope_type = 'COUNCIL' AND scope_id = $2
-       AND action = 'COUNCIL_ADMIN_PROVISIONED'`,
+       AND action = 'ORGANISATION_ADMINISTRATOR_ASSIGNED'`,
     [provisioned.rows[0].membership_id, councilId]
   );
   assert.equal(audit.rows[0].count, 1, "Server Action writes the council-scoped audit event");
