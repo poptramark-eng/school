@@ -2,6 +2,7 @@ import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { calculateSnapshotHash } from "@/lib/assessments/snapshot-hash";
 import { buildReportPdf, buildReportWorkbook, buildReportWordDocument, type ReportExportCandidate, type ReportExportAggregate } from "@/lib/assessments/report-export";
 
@@ -159,22 +160,29 @@ export async function GET(
     new Uint8Array(exportBuffer).set(bytes);
     const digest = await crypto.subtle.digest("SHA-256", exportBuffer);
     const artifactHash = sha256Hex(digest);
-    await prisma.auditEvent.create({
-      data: {
-        actorUserId: profile.id,
-        scopeType: "COUNCIL",
-        scopeId: councilId,
-        action: "COUNCIL_REPORT_EXPORTED",
-        resourceType: "REPORT_RUN",
-        resourceId: run.id,
-        reason: "Exported an approved, hash-verified report snapshot.",
-        afterRef: { reportRunId: run.id, format, snapshotHash: verifiedHash, artifactSha256: artifactHash, candidateCount: candidates.length }
-      }
-    });
-
     const safeTitle = run.assessment.title.normalize("NFKD").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").slice(0, 60) || "assessment";
     const extension = format === "pdf" ? "pdf" : format === "xlsx" ? "xlsx" : "docx";
     const contentType = format === "pdf" ? "application/pdf" : format === "xlsx" ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    const storageKey = `${councilId}/${assessmentId}/${run.id}/${crypto.randomUUID()}.${extension}`;
+    const storage = createSupabaseAdminClient();
+    const uploaded = await storage.storage.from("council-report-artifacts").upload(storageKey, exportBuffer, { contentType, cacheControl: "31536000", upsert: false });
+    if (uploaded.error) throw new Error("Report artifact storage upload failed.");
+    try {
+      await prisma.$transaction(async (tx) => {
+        await tx.reportArtifact.create({ data: { reportRunId: run.id, format, storageKey, sha256: artifactHash } });
+        await tx.auditEvent.create({
+          data: {
+            actorUserId: profile.id, scopeType: "COUNCIL", scopeId: councilId,
+            action: "COUNCIL_REPORT_EXPORTED", resourceType: "REPORT_RUN", resourceId: run.id,
+            reason: "Generated and persisted an approved, hash-verified report artifact.",
+            afterRef: { reportRunId: run.id, format, snapshotHash: verifiedHash, artifactSha256: artifactHash, candidateCount: candidates.length, storageKey }
+          }
+        });
+      });
+    } catch (error) {
+      await storage.storage.from("council-report-artifacts").remove([storageKey]);
+      throw error;
+    }
     return new Response(exportBuffer, {
       status: 200,
       headers: {
