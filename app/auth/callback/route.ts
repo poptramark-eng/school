@@ -20,7 +20,13 @@ export async function GET(request: Request) {
   const { data: { user } } = await supabase.auth.getUser();
   if (user?.email && user.email_confirmed_at) {
     try {
-      await acceptPendingIdentityInvitation(user.id, user.email);
+      const invitationResult = await acceptPendingIdentityInvitation(user.id, user.email);
+      if (invitationResult === "expired") {
+        return NextResponse.redirect(new URL("/login?error=invitation_expired", requestUrl.origin));
+      }
+      if (invitationResult === "membership_unavailable" || invitationResult === "organisation_unavailable" || invitationResult === "invalid_invitation") {
+        return NextResponse.redirect(new URL("/workspace?error=invitation_unavailable", requestUrl.origin));
+      }
     } catch {
       return NextResponse.redirect(new URL("/workspace?error=identity_activation_failed", requestUrl.origin));
     }
