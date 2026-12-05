@@ -182,6 +182,24 @@ try {
   await platformPage.locator("#affiliationSchoolId").selectOption(schoolId);
   await platformPage.getByRole("button", { name: "Link school to council" }).click();
   await platformPage.waitForURL("**/workspace/platform?affiliationCreated=1");
+
+  await platformPage.locator("#schoolInviteOrganisationId").selectOption(schoolId);
+  await platformPage.locator("#schoolInviteName").fill(reviewerName);
+  await platformPage.locator("#schoolInviteEmail").fill(reviewerEmail);
+  await platformPage.locator("#schoolInviteReason").fill("Disposable browser E2E school administrator appointment.");
+  await platformPage.getByRole("button", { name: "Assign or invite school administrator" }).click();
+  await platformPage.waitForURL("**/workspace/platform?administratorAssigned=1&invitationScope=school");
+  const schoolAdminMembership = await database.query(
+    `SELECT m.status, r.code AS role_code
+     FROM public.membership m
+     JOIN public.membership_role mr ON mr.membership_id = m.id
+     JOIN public.role r ON r.id = mr.role_id
+     WHERE m.app_user_id = (SELECT id FROM public.app_user WHERE email_snapshot = $1)
+       AND m.scope = 'SCHOOL' AND m.school_id = $2`,
+    [reviewerEmail, schoolId]
+  );
+  assert.deepEqual(schoolAdminMembership.rows, [{ status: "ACTIVE", role_code: "SCHOOL_ADMIN" }]);
+
   const councilSchoolResult = await database.query(
     "SELECT id FROM public.council_school WHERE council_id = $1 AND school_id = $2 AND status = 'ACTIVE'",
     [councilId, schoolId]
