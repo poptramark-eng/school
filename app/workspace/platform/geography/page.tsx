@@ -31,7 +31,7 @@ export default async function PlatformGeographyPage() {
       ) : (
         <>
           <nav className="breadcrumb" aria-label="Breadcrumb"><Link href="/workspace">Your workspaces</Link><span aria-hidden="true">/</span><Link href="/workspace/platform">Platform administration</Link><span aria-hidden="true">/</span><span>Administrative geography</span></nav>
-          <section className="page-heading"><p className="eyebrow">PLATFORM ADMINISTRATION</p><h1>Administrative geography</h1><p className="intro">Kenya’s national Region → County → Subcounty reference is fixed and shared across councils. Platform administrators manage council zones and clusters and assign schools to the five-level path. Changes affect future assessment snapshots only; previously captured snapshots remain unchanged.</p></section>
+          <section className="page-heading"><p className="eyebrow">PLATFORM ADMINISTRATION</p><h1>Administrative geography</h1><p className="intro">Kenya’s national Region → County → Subcounty reference is fixed and shared across councils. Platform administrators maintain operational zones and clusters and assign schools to the five-level path. Reference edition KE-KNBS-SA-2026 contains 8 regions, 47 counties and 412 sub-counties. Changes affect future assessment snapshots only; previously captured snapshots remain unchanged.</p></section>
 
           <section className="workspace-section" aria-labelledby="coverage-title">
             <div className="section-heading"><h2 id="coverage-title">Current school coverage</h2><p>Active schools and assignments effective now</p></div>
@@ -63,7 +63,7 @@ export default async function PlatformGeographyPage() {
               </tbody></table></div>
             ) : <p className="empty-state">No active schools are registered.</p>}
           </section>
-          <section className="workspace-message workspace-message--subtle"><h2>Geography safeguards</h2><p>National regions, counties and sub-counties come from the pinned Kenya reference edition and cannot be created, renamed or deleted by platform, council or school users. Only council zones and clusters are maintained as operational geography. School codes must match active registered schools, and the complete parent path is validated. Effective-date ranges are start-inclusive and end-exclusive. A later school assignment automatically closes the prior overlapping assignment at the new start date. Invalid or conflicting rows roll back the entire import.</p><p className="muted-line">Signed in as {result.actorName}</p></section>
+          <section className="workspace-message workspace-message--subtle"><h2>Geography safeguards</h2><p>National regions, counties and sub-counties come from the pinned Kenya reference edition and cannot be created, renamed or deleted by platform, council or school users. Only operational zones and clusters are maintained as editable geography. School codes must match active registered schools, and the complete parent path is validated. Effective-date ranges are start-inclusive and end-exclusive. A later school assignment automatically closes the prior overlapping assignment at the new start date. Invalid or conflicting rows roll back the entire import.</p><p className="muted-line">Signed in as {result.actorName}</p></section>
         </>
       )}
       <footer className="page-footer"><span>Softflix Assessment Platform</span><Link href="/workspace/platform">Back to platform administration</Link></footer>
