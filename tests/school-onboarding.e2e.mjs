@@ -458,7 +458,7 @@ try {
   assert.equal(await teacherPage.getByRole("region", { name: "Results for " + learnerName }).count(), 0,
     "a stream-specific teacher cannot see candidates assigned to another stream");
   const otherArea = await database.query(
-    "SELECT name FROM public.assessment_learning_area WHERE assessment_grade_id = $1 AND name <> 'Mathematics' ORDER BY name LIMIT 1",
+    "SELECT id, name FROM public.assessment_learning_area WHERE assessment_grade_id = $1 AND name <> 'Mathematics' ORDER BY name LIMIT 1",
     [gradeId]
   );
   let correctionSection = teacherPage.getByRole("region", { name: "Results for " + secondLearnerName });
