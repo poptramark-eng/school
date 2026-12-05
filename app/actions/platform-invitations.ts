@@ -145,7 +145,7 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
     invitedAuthUserId = null;
     revalidatePath("/workspace/platform");
     revalidatePath("/workspace");
-    redirect(path + "?invitationSent=1");
+    redirect(path + "?invitationSent=1&invitationScope=" + scope.toLowerCase());
   } catch (caught) {
     if (caught && typeof caught === "object" && "digest" in caught) throw caught;
     if (invitedAuthUserId) {
