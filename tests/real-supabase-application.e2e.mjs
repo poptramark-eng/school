@@ -18,6 +18,9 @@ const actorEmail = `platform-${suffix}@example.test`;
 const targetEmail = `council-admin-${suffix}@example.test`;
 const outsiderEmail = `outsider-${suffix}@example.test`;
 const inviteeEmail = `invited-${suffix}@example.test`;
+const schoolInviteeEmail = `school-invited-${suffix}@example.test`;
+const schoolInviteePassword = `E2e-${randomUUID()}-Ff8!`;
+const schoolInviteeName = "Disposable Invited School Administrator";
 const actorPassword = `E2e-${randomUUID()}-Aa9!`;
 const targetPassword = `E2e-${randomUUID()}-Bb8!`;
 const outsiderPassword = `E2e-${randomUUID()}-Cc7!`;
@@ -82,6 +85,14 @@ try {
     [councilName, councilSlug]
   );
   const councilId = council.rows[0].id;
+
+  const school = await database.query(
+    `INSERT INTO public.school (name, school_type, status)
+     VALUES ($1, 'PUBLIC', 'ACTIVE')
+     RETURNING id`,
+    ["Disposable Invitation School " + suffix.slice(0, 8)]
+  );
+  const schoolId = school.rows[0].id;
 
   const actor = await database.query(
     `INSERT INTO public.app_user (auth_user_id, display_name, email_snapshot, status, updated_at)
@@ -232,6 +243,69 @@ try {
   assert.equal(invitationAudit.rows[0].count, 1, "invitation acceptance is audited");
   await inviteeContext.close();
 
+  await actorPage.locator("#schoolInviteOrganisationId").selectOption(schoolId);
+  await actorPage.locator("#schoolInviteName").fill(schoolInviteeName);
+  await actorPage.locator("#schoolInviteEmail").fill(schoolInviteeEmail);
+  await actorPage.locator("#schoolInviteReason").fill("Disposable school administrator invitation lifecycle E2E.");
+  await actorPage.getByRole("button", { name: "Send school invitation" }).click();
+  await actorPage.waitForURL("**/workspace/platform?invitationSent=1");
+  await actorPage.getByRole("status").filter({ hasText: "Invitation email sent" }).waitFor();
+
+  const schoolInviteRecord = await database.query(
+    `SELECT i.id AS invitation_id, i.auth_user_id, i.membership_id, m.status
+     FROM public.identity_invitation i
+     JOIN public.membership m ON m.id = i.membership_id
+     WHERE i.normalized_email = $1 AND i.school_id = $2 AND i.scope = 'SCHOOL' AND i.status = 'PENDING'
+     ORDER BY i.created_at DESC LIMIT 1`,
+    [schoolInviteeEmail.toLowerCase(), schoolId]
+  );
+  assert.equal(schoolInviteRecord.rowCount, 1, "the school invitation action creates one pending invitation and membership");
+  assert.equal(schoolInviteRecord.rows[0].status, "INVITED");
+  const schoolInvitationSentAudit = await database.query(
+    "SELECT count(*)::int AS count FROM public.audit_event WHERE resource_id = $1 AND action = 'IDENTITY_INVITATION_SENT'",
+    [schoolInviteRecord.rows[0].invitation_id]
+  );
+  assert.equal(schoolInvitationSentAudit.rows[0].count, 1, "school invitation sending is audited");
+  const schoolInviteeId = schoolInviteRecord.rows[0].auth_user_id;
+  const schoolInviteeMembershipId = schoolInviteRecord.rows[0].membership_id;
+  authUserIds.push(schoolInviteeId);
+  const schoolInviteLink = await waitForInvitationLink(schoolInviteeEmail);
+
+  const schoolInviteeContext = await browser.newContext();
+  const schoolInviteePage = await schoolInviteeContext.newPage();
+  await schoolInviteePage.goto(schoolInviteLink);
+  await schoolInviteePage.waitForURL("**/reset-password**");
+  await schoolInviteePage.getByLabel("New password", { exact: true }).waitFor();
+  await schoolInviteePage.getByLabel("New password", { exact: true }).fill(schoolInviteePassword);
+  await schoolInviteePage.getByLabel("Confirm new password", { exact: true }).fill(schoolInviteePassword);
+  await schoolInviteePage.getByRole("button", { name: "Save password" }).click();
+  await schoolInviteePage.waitForURL("**/workspace");
+  await schoolInviteePage.getByRole("link", { name: "Open school workspace" }).waitFor();
+
+  const acceptedSchoolInvitation = await database.query(
+    `SELECT m.status AS membership_status, i.status AS invitation_status, i.accepted_at,
+            r.code AS role_code, m.scope, m.school_id
+     FROM public.membership m
+     JOIN public.identity_invitation i ON i.membership_id = m.id
+     JOIN public.membership_role mr ON mr.membership_id = m.id
+     JOIN public.role r ON r.id = mr.role_id
+     WHERE m.id = $1`,
+    [schoolInviteeMembershipId]
+  );
+  assert.equal(acceptedSchoolInvitation.rowCount, 1);
+  assert.equal(acceptedSchoolInvitation.rows[0].membership_status, "ACTIVE");
+  assert.equal(acceptedSchoolInvitation.rows[0].invitation_status, "ACCEPTED");
+  assert.equal(acceptedSchoolInvitation.rows[0].role_code, "SCHOOL_ADMIN");
+  assert.equal(acceptedSchoolInvitation.rows[0].scope, "SCHOOL");
+  assert.equal(acceptedSchoolInvitation.rows[0].school_id, schoolId);
+  assert.ok(acceptedSchoolInvitation.rows[0].accepted_at);
+  const schoolInvitationAcceptedAudit = await database.query(
+    "SELECT count(*)::int AS count FROM public.audit_event WHERE resource_id = $1 AND action = 'IDENTITY_INVITATION_ACCEPTED'",
+    [schoolInviteeMembershipId]
+  );
+  assert.equal(schoolInvitationAcceptedAudit.rows[0].count, 1, "school invitation acceptance is audited");
+  await schoolInviteeContext.close();
+
   const outsiderContext = await browser.newContext();
   const outsiderPage = await outsiderContext.newPage();
   await outsiderPage.goto(`${baseUrl}/login`);
@@ -242,7 +316,7 @@ try {
   const forbiddenResponse = await outsiderPage.goto(`${baseUrl}/workspace/platform`);
   assert.equal(forbiddenResponse?.status(), 404, "authenticated user without platform membership cannot access platform workspace");
 
-  process.stdout.write("PASS: GoTrue login, SSR sessions, admin provisioning, invitation acceptance after password setup, membership activation, audit and outsider denial.\n");
+  process.stdout.write("PASS: GoTrue login, SSR sessions, admin provisioning, council and school administrator invitation acceptance after password setup, scoped membership activation, audit and outsider denial.\n");
 } finally {
   if (browser) await browser.close().catch(() => undefined);
   for (const id of authUserIds.reverse()) {
