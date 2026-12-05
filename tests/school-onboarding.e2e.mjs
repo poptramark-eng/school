@@ -226,7 +226,7 @@ try {
   await schoolPage.locator("#streamCode").fill("G7W");
   await schoolPage.locator("#streamName").fill("Grade 7 West");
   await schoolPage.getByRole("button", { name: "Add stream" }).click();
-  await schoolPage.waitForURL("**/streams?result=created");
+  await schoolPage.getByRole("cell", { name: "G7W" }).waitFor();
   const secondStream = await database.query(
     "SELECT id FROM public.school_stream WHERE school_id = $1 AND code = 'G7W'",
     [schoolId]
