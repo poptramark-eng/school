@@ -40,8 +40,7 @@ jobs:
             echo "::error::Missing DATABASE_URL repository Actions secret; production migrations and deployment are blocked."
             exit 1
           fi
-          echo "Checking production migration state before applying changes."
-          npx prisma migrate status
+          echo "Applying pending production migrations with Prisma's production migration runner."
           npm run db:migrate:deploy
           echo "Verifying all committed migrations are applied."
           npx prisma migrate status
