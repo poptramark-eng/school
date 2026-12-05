@@ -28,4 +28,6 @@ test("every school sub-county belongs to exactly one known county", () => {
   ]);
   assert.equal(KENYA_SUBCOUNTIES.filter((item) => item.countyCode === "037").length, 13);
   assert.equal(KENYA_SUBCOUNTIES.filter((item) => item.countyCode === "047").length, 11);
+  assert.equal(new Set(KENYA_SUBCOUNTIES.map((item) => item.countyCode)).size, 47);
+  assert.equal(new Set(KENYA_SUBCOUNTIES.map((item) => item.countyCode + ":" + item.name.toLowerCase())).size, 381);
 });
