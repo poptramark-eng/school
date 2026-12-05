@@ -35,3 +35,18 @@ ALTER TABLE "identity_invitation" ADD CONSTRAINT "identity_invitation_membership
   FOREIGN KEY ("membership_id") REFERENCES "membership"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "identity_invitation" ADD CONSTRAINT "identity_invitation_invited_by_app_user_id_fkey"
   FOREIGN KEY ("invited_by_app_user_id") REFERENCES "app_user"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+ALTER TABLE "identity_invitation" ADD CONSTRAINT "identity_invitation_scope_target_check"
+  CHECK (
+    ("scope" = 'PLATFORM' AND "council_id" IS NULL AND "school_id" IS NULL) OR
+    ("scope" = 'COUNCIL' AND "council_id" IS NOT NULL AND "school_id" IS NULL) OR
+    ("scope" = 'SCHOOL' AND "school_id" IS NOT NULL AND "council_id" IS NULL)
+  );
+CREATE UNIQUE INDEX "identity_invitation_pending_scope_email_key"
+  ON "identity_invitation" (
+    "normalized_email",
+    "scope",
+    COALESCE("council_id", '00000000-0000-0000-0000-000000000000'::uuid),
+    COALESCE("school_id", '00000000-0000-0000-0000-000000000000'::uuid)
+  )
+  WHERE "status" = 'PENDING';
