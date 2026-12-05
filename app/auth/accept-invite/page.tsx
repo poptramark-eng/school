@@ -6,7 +6,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 export const metadata: Metadata = { title: "Accept invitation" };
 
 function safeNextPath(value?: string): string {
-  if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes("\\\\")) return "/reset-password";
+  if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes("\\")) return "/reset-password";
   return value;
 }
 
