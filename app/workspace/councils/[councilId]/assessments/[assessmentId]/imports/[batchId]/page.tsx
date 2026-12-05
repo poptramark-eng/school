@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Council workbook review" };
 
 export default async function CouncilWorkbookImportPage({
   params, searchParams
-}:{params:Promise<{councilId:string;assessmentId:string;batchId:string}>;searchParams:Promise<{error?:string;committed?:string}>}) {
+}:{params:Promise<{councilId:string;assessmentId:string;batchId:string}>;searchParams:Promise<{error?:string;staged?:string;committed?:string}>}) {
   const [{councilId,assessmentId,batchId},query]=await Promise.all([params,searchParams]);
   const result=await getCouncilWorkbookMappingWorkspace(councilId,assessmentId,batchId);
   if(result.kind==="unauthenticated") redirect("/login");
@@ -65,6 +65,7 @@ export default async function CouncilWorkbookImportPage({
         </tbody></table></div>
       </section>
       {query.error&&errorMessages[query.error]?<p className="form-alert" role="alert">{errorMessages[query.error]}</p>:null}
+      {query.staged==="1"?<p className="form-notice" role="status">The workbook was staged. Review each school batch and resolve every blocking issue before committing.</p>:null}
       {query.committed==="1"?<p className="form-notice" role="status">The workbook was committed atomically. Each participating school now has a DRAFT revision. Schools must review and submit their own revisions; council verification and acceptance remain separate.</p>:null}
       {result.batch.status==="RECEIVED"?(
         <section className="workspace-section workspace-section--spaced"><div className="section-heading"><h2>Classify and map worksheets</h2><p>Explicit mapping required</p></div>

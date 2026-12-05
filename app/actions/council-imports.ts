@@ -489,7 +489,7 @@ export async function stageCouncilWorkbookImport(formData: FormData): Promise<vo
       return "success";
     }, { isolationLevel: "Serializable", timeout: 60_000 });
     revalidatePath("/workspace/councils/" + councilId + "/assessments/" + assessmentId + "/imports/" + batchId);
-    if (outcome === "success") redirect("/workspace/councils/" + councilId + "/assessments/" + assessmentId + "/imports/" + batchId);
+    if (outcome === "success") redirect("/workspace/councils/" + councilId + "/assessments/" + assessmentId + "/imports/" + batchId + "?staged=1");
     redirect("/workspace/councils/" + councilId + "/assessments/" + assessmentId + "/imports/" + batchId + "?error=" + outcome);
   } catch (error) {
     if (error && typeof error === "object" && "digest" in error) throw error;
@@ -707,13 +707,17 @@ export async function commitCouncilWorkbookImport(formData: FormData): Promise<v
           const requiredStates=candidate.grade.areas.filter(area=>area.required).map(area=>resultsByArea.get(area.id)?.markState??"MISSING");
           await tx.candidateResult.create({
             data:{
-              submissionRevisionId:revisionId,assessmentCandidateId:candidate.id,assessmentGradeId:candidate.assessmentGradeId,
+              revision:{connect:{id:revisionId}},
+              candidate:{connect:{id_assessmentGradeId:{id:candidate.id,assessmentGradeId:candidate.assessmentGradeId}}},
               completenessState:getCandidateCompleteness(requiredStates as Array<"RECORDED"|"MISSING"|"EXEMPT"|"NOT_ASSESSED"|"INVALID">),
               learningAreaResults:{create:candidate.grade.areas.map(area=>{
                 const stagedResult=resultsByArea.get(area.id);
-                return {assessmentGradeId:candidate.assessmentGradeId,assessmentLearningAreaId:area.id,
-                  markState:stagedResult?.markState??"MISSING",numericMark:stagedResult?.numericMark??null,
-                  sourceCellValueId:stagedResult?.sourceCellValueId??null};
+                return {
+                  learningArea:{connect:{id_assessmentGradeId:{id:area.id,assessmentGradeId:candidate.assessmentGradeId}}},
+                  markState:stagedResult?.markState??"MISSING",
+                  numericMark:stagedResult?.numericMark??null,
+                  ...(stagedResult?.sourceCellValueId?{sourceCell:{connect:{id:stagedResult.sourceCellValueId}}}:{})
+                };
               })}
             }
           });
@@ -739,7 +743,12 @@ export async function commitCouncilWorkbookImport(formData: FormData): Promise<v
     redirect("/workspace/councils/"+councilId+"/assessments/"+assessmentId+"/imports/"+batchId+((outcome==="success"||outcome==="already_committed")?"?committed=1":"?error="+outcome));
   } catch(error) {
     if(error&&typeof error==="object"&&"digest" in error) throw error;
-    console.error("Council workbook commit failed",{code:error&&typeof error==="object"?(error as {code?:string}).code:"UNKNOWN"});
+    const details = error && typeof error === "object" ? error as { code?: unknown; name?: unknown } : {};
+    console.error("Council workbook commit failed", {
+      name: error instanceof Error ? error.name : "UnknownError",
+      code: typeof details.code === "string" ? details.code : "UNKNOWN",
+      ...(process.env.NODE_ENV === "production" || !(error instanceof Error) ? {} : { diagnostic: error.message.slice(0, 2_400) })
+    });
     redirect("/workspace/councils/"+councilId+"/assessments/"+assessmentId+"/imports/"+batchId+"?error=commit_failed");
   } finally {await prisma.$disconnect().catch(()=>undefined);}
 }

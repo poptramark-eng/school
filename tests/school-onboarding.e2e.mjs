@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { createClient } from "@supabase/supabase-js";
 import { chromium } from "playwright";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 
 const baseUrl = process.env.APP_BASE_URL ?? "http://127.0.0.1:3001";
 const supabaseUrl = process.env.SUPABASE_URL;
@@ -25,13 +26,49 @@ const platformEmail = `platform-${suffix}@example.test`;
 const platformPassword = `E2e-${randomUUID()}-Cc7!`;
 const councilAdminEmail = `council-admin-${suffix}@example.test`;
 const councilAdminPassword = `E2e-${randomUUID()}-Dd6!`;
+const reviewerEmail = `council-reviewer-${suffix}@example.test`;
+const reviewerPassword = `E2e-${randomUUID()}-Ee7!`;
+const reviewerName = "Disposable Independent Reviewer";
 const councilAdminName = "Disposable Council Administrator";
 const platformName = "Disposable Platform Administrator";
 const teacherName = "Disposable Existing Teacher";
 const supabaseAdmin = createClient(supabaseUrl, secretKey, { auth: { persistSession: false, autoRefreshToken: false } });
+const storageBucketSetup = await supabaseAdmin.storage.createBucket("school-assessment-imports", {
+  public: false,
+  allowedMimeTypes: ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
+  fileSizeLimit: "8MB"
+});
+if (storageBucketSetup.error && !/already exists/i.test(storageBucketSetup.error.message)) {
+  throw storageBucketSetup.error;
+}
 const database = new pg.Client({ connectionString: databaseUrl, connectionTimeoutMillis: 8000, query_timeout: 12000 });
 const authUserIds = [];
 let browser;
+
+function escapeXml(value) {
+  return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function createTestWorkbook(rows) {
+  const worksheetRows = rows.map((row, rowIndex) => {
+    const cells = row.map((value, columnIndex) => {
+      const reference = String.fromCharCode(65 + columnIndex) + (rowIndex + 1);
+      return typeof value === "number"
+        ? `<c r="${reference}"><v>${value}</v></c>`
+        : `<c r="${reference}" t="inlineStr"><is><t>${escapeXml(value)}</t></is></c>`;
+    }).join("");
+    return `<row r="${rowIndex + 1}">${cells}</row>`;
+  }).join("");
+  const files = {
+    "[Content_Types].xml": strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'),
+    "_rels/.rels": strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'),
+    "xl/workbook.xml": strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="School Results" sheetId="1" r:id="rId1"/></sheets></workbook>'),
+    "xl/_rels/workbook.xml.rels": strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>'),
+    "xl/worksheets/sheet1.xml": strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' + worksheetRows + '</sheetData></worksheet>')
+  };
+  return Buffer.from(zipSync(files, { level: 6 }));
+}
+
 
 try {
   await database.connect();
@@ -47,7 +84,9 @@ try {
   }
 
   const platformAuthId = await createIdentity(platformEmail, platformPassword, platformName);
-  const councilAdminAuthId = await createIdentity(councilAdminEmail, councilAdminPassword, councilAdminName);  const teacherAuthId = await createIdentity(teacherEmail, teacherPassword, teacherName);
+  const councilAdminAuthId = await createIdentity(councilAdminEmail, councilAdminPassword, councilAdminName);
+  const reviewerAuthId = await createIdentity(reviewerEmail, reviewerPassword, reviewerName);
+  const teacherAuthId = await createIdentity(teacherEmail, teacherPassword, teacherName);
   const platformProfile = await database.query(
     `INSERT INTO public.app_user (auth_user_id, display_name, email_snapshot, status, updated_at)
      VALUES ($1, $2, $3, 'ACTIVE', now()) RETURNING id`,
@@ -93,6 +132,14 @@ try {
   await platformPage.locator("#email").fill(councilAdminEmail);
   await platformPage.locator("#councilId").selectOption(councilId);
   await platformPage.locator("#reason").fill("Disposable browser E2E council administrator appointment.");
+  await platformPage.getByRole("button", { name: "Provision council administrator" }).click();
+  await platformPage.waitForURL("**/workspace/platform?provisioned=1");
+
+  await platformPage.locator("#authUserId").fill(reviewerAuthId);
+  await platformPage.locator("#displayName").fill(reviewerName);
+  await platformPage.locator("#email").fill(reviewerEmail);
+  await platformPage.locator("#councilId").selectOption(councilId);
+  await platformPage.locator("#reason").fill("Independent report reviewer appointment for disposable E2E.");
   await platformPage.getByRole("button", { name: "Provision council administrator" }).click();
   await platformPage.waitForURL("**/workspace/platform?provisioned=1");
 
@@ -203,6 +250,12 @@ try {
   await schoolPage.locator("#displayName").fill(learnerName);
   await schoolPage.getByRole("button", { name: "Add to school register" }).click();
   await schoolPage.getByText(learnerIdentifier, { exact: true }).waitFor();
+  const secondLearnerIdentifier = `LEARNER-${suffix.slice(0, 8)}-B`.toUpperCase();
+  const secondLearnerName = "Disposable Manual Correction Candidate";
+  await schoolPage.locator("#learnerIdentifier").fill(secondLearnerIdentifier);
+  await schoolPage.locator("#displayName").fill(secondLearnerName);
+  await schoolPage.getByRole("button", { name: "Add to school register" }).click();
+  await schoolPage.getByText(secondLearnerIdentifier, { exact: true }).waitFor();
 
   const councilContext = await browser.newContext();
   const councilPage = await councilContext.newPage();
@@ -270,17 +323,126 @@ try {
   await candidateRow.locator('select[name="assessmentGradeId"]').selectOption(gradeId);
   await candidateRow.getByRole("button", { name: "Select learner" }).click();
   await schoolPage.getByText("Learner selected for this assessment.", { exact: false }).waitFor();
-  await schoolPage.getByLabel("Mark state for Mathematics").selectOption("RECORDED");
-  await schoolPage.getByLabel("Numeric mark for Mathematics").fill("87");
-  await schoolPage.getByRole("button", { name: "Save draft" }).click();
+  const secondCandidateRow = schoolPage.getByRole("row").filter({ hasText: secondLearnerName });
+  await secondCandidateRow.locator('select[name="assessmentGradeId"]').selectOption(gradeId);
+  await secondCandidateRow.getByRole("button", { name: "Select learner" }).click();
+  await schoolPage.getByText("Learner selected for this assessment.", { exact: false }).waitFor();
+
+  const participationResult = await database.query(
+    "SELECT id FROM public.assessment_school WHERE assessment_id = $1 AND council_school_id = $2",
+    [assessmentId, councilSchoolId]
+  );
+  assert.equal(participationResult.rowCount, 1);
+  const learningAreaResult = await database.query(
+    "SELECT id FROM public.assessment_learning_area WHERE assessment_grade_id = $1 AND name = 'Mathematics'",
+    [gradeId]
+  );
+  assert.equal(learningAreaResult.rowCount, 1);
+
+  const workbookBytes = createTestWorkbook([
+    ["Learner ID", "Learner Name", "Mathematics"],
+    [learnerIdentifier, learnerName, 87],
+    [secondLearnerIdentifier, secondLearnerName, 91]
+  ]);
+  await councilPage.goto(`${baseUrl}/workspace/councils/${councilId}/assessments/${assessmentId}/imports/new`);
+  await councilPage.locator('form.admin-form[data-hydrated="true"]').waitFor({ timeout: 15_000 });
+  const workbookInput = councilPage.locator("#council-workbook");
+  await workbookInput.setInputFiles({
+    name: "disposable-council-results.xlsx",
+    mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    buffer: workbookBytes
+  });
+  assert.equal(await workbookInput.evaluate((input) => input.files?.length ?? 0), 1, "the synthetic workbook is selected");
+  await councilPage.getByRole("button", { name: "Upload workbook" }).click();
+  await councilPage.waitForURL((url) => url.pathname.includes("/imports/") && !url.pathname.endsWith("/imports/new"));
+  const importPathParts = new URL(councilPage.url()).pathname.split("/");
+  const parentBatchId = importPathParts[importPathParts.length - 1];
+  assert.match(parentBatchId, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, "upload redirects to a persisted workbook batch");
+  await councilPage.locator('form[data-hydrated="true"]').waitFor({ timeout: 15_000 });
+  const mappingSection = councilPage.locator('section[aria-label="Mapping for School Results"]');
+  const mappingSelects = mappingSection.locator("select");
+  await mappingSelects.nth(0).selectOption("INCLUDED");
+  await mappingSection.getByText("Worksheet preview").waitFor();
+  await mappingSelects.nth(1).selectOption(participationResult.rows[0].id);
+  await mappingSelects.nth(2).selectOption(gradeId);
+  await mappingSelects.nth(3).selectOption("A");
+  await mappingSelects.nth(4).selectOption("B");
+  await mappingSelects.nth(6).selectOption("C");
+  await councilPage.getByRole("button", { name: "Validate and reconcile workbook" }).click();
+  await councilPage.waitForURL((url) => url.searchParams.get("staged") === "1", { waitUntil: "commit" });
+  const commitButton = councilPage.getByRole("button", { name: "Commit all school drafts atomically" });
+  if (await commitButton.count() === 0) {
+    console.error("Council workbook staging diagnostic", {
+      url: councilPage.url(),
+      body: (await councilPage.locator("body").innerText()).slice(0, 3600)
+    });
+  }
+  await commitButton.waitFor({ timeout: 30_000 });
+  const stagedCandidates = await database.query(
+    `SELECT count(*)::int AS count
+     FROM public.staged_candidate sc
+     JOIN public.import_batch b ON b.id = sc.import_batch_id
+     WHERE b.parent_batch_id = $1`,
+    [parentBatchId]
+  );
+  assert.equal(stagedCandidates.rows[0].count, 2, "both workbook rows are staged against selected candidates");
+  await councilPage.getByRole("button", { name: "Commit all school drafts atomically" }).click();
+  await councilPage.waitForURL((url) => url.searchParams.get("committed") === "1");
+
+  const committedImport = await database.query(
+    `SELECT parent.status AS parent_status, child.status AS child_status,
+            sf.sha256, count(DISTINCT sc.id)::int AS staged_candidates,
+            count(DISTINCT ic.id)::int AS commits
+     FROM public.import_batch parent
+     JOIN public.source_file sf ON sf.id = parent.source_file_id
+     JOIN public.import_batch child ON child.parent_batch_id = parent.id
+     LEFT JOIN public.staged_candidate sc ON sc.import_batch_id = child.id
+     LEFT JOIN public.import_commit ic ON ic.import_batch_id = child.id
+     WHERE parent.id = $1
+     GROUP BY parent.status, child.status, sf.sha256`,
+    [parentBatchId]
+  );
+  assert.equal(committedImport.rowCount, 1);
+  assert.equal(committedImport.rows[0].parent_status, "COMMITTED");
+  assert.equal(committedImport.rows[0].child_status, "COMMITTED");
+  assert.equal(committedImport.rows[0].staged_candidates, 2);
+  assert.equal(committedImport.rows[0].commits, 1);
+  assert.match(committedImport.rows[0].sha256, /^[0-9a-f]{64}$/);
+
+  await schoolPage.goto(`${baseUrl}/workspace/schools/${schoolId}`);
+  await schoolPage.getByRole("link", { name: "Manage learners and results" }).click();
+  await schoolPage.getByRole("heading", { name: assessmentTitle }).waitFor();
+  const correctionSection = schoolPage.getByRole("region", { name: "Results for " + secondLearnerName });
+  await correctionSection.getByLabel("Mark state for Mathematics").selectOption("RECORDED");
+  await correctionSection.getByLabel("Numeric mark for Mathematics").fill("95");
+  await correctionSection.getByRole("button", { name: "Save draft" }).click();
   await schoolPage.waitForURL((url) => url.searchParams.has("result") || url.searchParams.has("error"));
   const resultSaveUrl = new URL(schoolPage.url());
   assert.equal(
     resultSaveUrl.searchParams.get("result"),
     "success",
-    `school result save outcome: ${resultSaveUrl.searchParams.get("error") ?? resultSaveUrl.searchParams.get("result")}`
+    `school result correction outcome: ${resultSaveUrl.searchParams.get("error") ?? resultSaveUrl.searchParams.get("result")}`
   );
   await schoolPage.getByText("Draft result saved and audited.", { exact: false }).waitFor();
+  const finalMarks = await database.query(
+    `SELECT l.learner_identifier, r.mark_state, r.numeric_mark::text AS numeric_mark,
+            r.source_cell_value_id
+     FROM public.assessment_submission s
+     JOIN public.submission_revision revision ON revision.id = s.current_revision_id
+     JOIN public.candidate_result cr ON cr.submission_revision_id = revision.id
+     JOIN public.assessment_candidate ac ON ac.id = cr.assessment_candidate_id
+     JOIN public.learner l ON l.id = ac.learner_id
+     JOIN public.learning_area_result r ON r.candidate_result_id = cr.id
+     WHERE s.assessment_school_id = (SELECT id FROM public.assessment_school WHERE assessment_id = $1 AND council_school_id = $2)
+     ORDER BY l.learner_identifier`,
+    [assessmentId, councilSchoolId]
+  );
+  assert.equal(finalMarks.rowCount, 2);
+  assert.equal(finalMarks.rows.find((row) => row.learner_identifier === learnerIdentifier).numeric_mark, "87.000");
+  assert.equal(finalMarks.rows.find((row) => row.learner_identifier === secondLearnerIdentifier).numeric_mark, "95.000");
+  assert.ok(finalMarks.rows.find((row) => row.learner_identifier === learnerIdentifier).source_cell_value_id,
+    "the original workbook cell remains linked to the imported result");
+
   await schoolPage.getByRole("button", { name: "Submit completed results to council" }).click();
   await schoolPage.getByText("School results submitted.", { exact: false }).waitFor();
 
@@ -312,7 +474,112 @@ try {
   assert.equal(acceptedSubmission.rows[0].revision_status, "SUBMITTED");
   assert.equal(teacherMembership.rows[0].role_code, "SCHOOL_TEACHER");
 
-  process.stdout.write("PASS: school and council onboarding, school setup, learner registration, assessment configuration/opening, invitation acceptance, candidate selection, marks entry, submission, council verification/acceptance, closure, and consolidation preview.\n");
+  const reportRunId = new URL(councilPage.url()).searchParams.get("run");
+  assert.ok(reportRunId, "consolidation preview selects a report run");
+  const initialSnapshot = await database.query(
+    "SELECT snapshot_hash FROM public.published_snapshot WHERE report_run_id = $1",
+    [reportRunId]
+  );
+  assert.equal(initialSnapshot.rowCount, 1);
+  const snapshotHash = initialSnapshot.rows[0].snapshot_hash;
+
+  const reportNarrative = "The council reviewed the submitted candidate results. The figures below are derived from the accepted school revision.";
+  await councilPage.locator("#report-narrative").fill(reportNarrative);
+  await councilPage.getByRole("button", { name: "Save narrative revision" }).click();
+  await councilPage.waitForURL((url) => url.searchParams.get("notice") === "narrative_saved");
+  const narrativeRevision = await database.query(
+    "SELECT version, content FROM public.report_narrative_revision WHERE report_run_id = $1",
+    [reportRunId]
+  );
+  assert.equal(narrativeRevision.rowCount, 1);
+  assert.equal(narrativeRevision.rows[0].version, 1);
+  assert.equal(narrativeRevision.rows[0].content, reportNarrative);
+  const narrativeAudit = await database.query(
+    "SELECT count(*)::int AS count FROM public.audit_event WHERE resource_id = $1 AND action = 'COUNCIL_REPORT_NARRATIVE_UPDATED'",
+    [reportRunId]
+  );
+  assert.equal(narrativeAudit.rows[0].count, 1);
+  const hashAfterNarrative = await database.query(
+    "SELECT snapshot_hash FROM public.published_snapshot WHERE report_run_id = $1",
+    [reportRunId]
+  );
+  assert.equal(hashAfterNarrative.rows[0].snapshot_hash, snapshotHash, "editing commentary does not change the immutable result snapshot");
+
+  await councilPage.getByRole("button", { name: "Submit for council review" }).click();
+  await councilPage.waitForURL((url) => url.searchParams.get("notice") === "submitted");
+  await councilPage.getByText("You generated this report. Another council administrator must make the approval decision.", { exact: true }).waitFor();
+  assert.equal(await councilPage.getByRole("button", { name: "Approve report" }).count(), 0, "the report creator cannot approve their own report");
+
+  const reviewerContext = await browser.newContext();
+  const reviewerPage = await reviewerContext.newPage();
+  await reviewerPage.goto(`${baseUrl}/login`);
+  await reviewerPage.locator("#email").fill(reviewerEmail);
+  await reviewerPage.locator("#password").fill(reviewerPassword);
+  await reviewerPage.getByRole("button", { name: "Sign in" }).click();
+  await reviewerPage.waitForURL("**/workspace");
+  await reviewerPage.goto(`${baseUrl}/workspace/councils/${councilId}/assessments/${assessmentId}/reports?run=${reportRunId}`);
+  await reviewerPage.getByRole("button", { name: "Approve report" }).waitFor();
+  await reviewerPage.getByRole("button", { name: "Approve report" }).click();
+  await reviewerPage.waitForURL((url) => url.searchParams.get("notice") === "approved");
+  await reviewerPage.getByRole("button", { name: "Publish official report" }).waitFor();
+  await reviewerPage.getByRole("button", { name: "Publish official report" }).click();
+  await reviewerPage.waitForURL((url) => url.searchParams.get("notice") === "published_v1");
+  await reviewerPage.getByRole("link", { name: "Download PDF" }).waitFor();
+  await reviewerPage.getByRole("link", { name: "Download Excel" }).waitFor();
+  await reviewerPage.getByRole("link", { name: "Download Word" }).waitFor();
+
+  const reportPath = `/api/councils/${councilId}/assessments/${assessmentId}/reports/${reportRunId}/export`;
+  const pdfResponse = await reviewerContext.request.get(`${baseUrl}${reportPath}?format=pdf`);
+  assert.equal(pdfResponse.status(), 200, "approved report PDF export is available to an authorised reviewer");
+  assert.ok((pdfResponse.headers()["content-type"] ?? "").includes("application/pdf"));
+  assert.equal(pdfResponse.headers()["x-report-snapshot-sha256"], snapshotHash);
+  const pdfBytes = await pdfResponse.body();
+  assert.equal(pdfBytes.subarray(0, 8).toString("ascii"), "%PDF-1.4");
+  assert.ok(pdfBytes.toString("ascii").includes(reportNarrative));
+
+  const xlsxResponse = await reviewerContext.request.get(`${baseUrl}${reportPath}?format=xlsx`);
+  assert.equal(xlsxResponse.status(), 200, "approved report Excel export is available to an authorised reviewer");
+  assert.match(xlsxResponse.headers()["content-type"] ?? "", /spreadsheetml/);
+  assert.equal(xlsxResponse.headers()["x-report-snapshot-sha256"], snapshotHash);
+  const xlsxBytes = await xlsxResponse.body();
+  assert.equal(xlsxBytes.subarray(0, 2).toString("ascii"), "PK");
+
+  const docxResponse = await reviewerContext.request.get(`${baseUrl}${reportPath}?format=docx`);
+  assert.equal(docxResponse.status(), 200, "approved report Word export is available to an authorised reviewer");
+  assert.match(docxResponse.headers()["content-type"] ?? "", /wordprocessingml/);
+  assert.equal(docxResponse.headers()["x-report-snapshot-sha256"], snapshotHash);
+  const docxFiles = unzipSync(await docxResponse.body());
+  assert.ok(docxFiles["word/document.xml"]);
+  const docxDocument = strFromU8(docxFiles["word/document.xml"]);
+  assert.ok(docxDocument.includes(reportNarrative));
+  assert.ok(docxDocument.includes("Disposable Assessment Candidate"));
+
+  const publication = await database.query(
+    `SELECT p.status, p.version, r.status AS report_status
+     FROM public.publication p
+     JOIN public.published_snapshot s ON s.id = p.published_snapshot_id
+     JOIN public.report_run r ON r.id = s.report_run_id
+     WHERE s.report_run_id = $1`,
+    [reportRunId]
+  );
+  assert.equal(publication.rowCount, 1);
+  assert.equal(publication.rows[0].status, "PUBLISHED");
+  assert.equal(publication.rows[0].version, 1);
+  assert.equal(publication.rows[0].report_status, "PUBLISHED");
+  const exportAudit = await database.query(
+    "SELECT count(*)::int AS count FROM public.audit_event WHERE resource_id = $1 AND action = 'COUNCIL_REPORT_EXPORTED'",
+    [reportRunId]
+  );
+  assert.equal(exportAudit.rows[0].count, 3, "PDF, Excel and Word exports are separately audit logged");
+  const finalSnapshot = await database.query(
+    "SELECT snapshot_hash FROM public.published_snapshot WHERE report_run_id = $1",
+    [reportRunId]
+  );
+  assert.equal(finalSnapshot.rows[0].snapshot_hash, snapshotHash, "review, publication and exports preserve the immutable snapshot hash");
+  await reviewerContext.close();
+
+  process.stdout.write("PASS: school and council onboarding, school setup, learner registration, assessment configuration/opening, invitation acceptance, candidate selection, marks entry, submission, council verification/acceptance, closure, consolidation, narrative revision, independent approval, publication, and PDF/Excel/Word exports.\\n");
+
 } finally {
   if (browser) await browser.close().catch(() => undefined);
   for (const id of authUserIds.reverse()) {

@@ -38,6 +38,30 @@ test("accepts a bounded and structurally valid mapping payload", () => {
   }
 });
 
+test("allows omitted or empty optional workbook columns and rejects malformed column names", () => {
+  const omitted = validateCouncilWorkbookMappingPayload(JSON.stringify({
+    sheets: [validMapping()],
+    ignoredSheetIndexes: []
+  }), limits);
+  assert.equal(omitted.ok, true);
+
+  const emptyOptional = validateCouncilWorkbookMappingPayload(JSON.stringify({
+    sheets: [validMapping({ learnerNameColumn: "", gradeCodeColumn: "" })],
+    ignoredSheetIndexes: []
+  }), limits);
+  assert.equal(emptyOptional.ok, true);
+  if (emptyOptional.ok) {
+    assert.equal(emptyOptional.value.sheets[0].learnerNameColumn, undefined);
+    assert.equal(emptyOptional.value.sheets[0].gradeCodeColumn, undefined);
+  }
+
+  const configuredOptional = validateCouncilWorkbookMappingPayload(JSON.stringify({
+    sheets: [validMapping({ learnerNameColumn: "C", gradeCodeColumn: "D" })],
+    ignoredSheetIndexes: []
+  }), limits);
+  assert.equal(configuredOptional.ok, true);
+});
+
 test("rejects malformed JSON, oversized payloads and non-object payloads", () => {
   assert.equal(validateCouncilWorkbookMappingPayload("{", limits).ok, false);
   assert.equal(validateCouncilWorkbookMappingPayload("x".repeat(100_001), limits).ok, false);
@@ -48,6 +72,8 @@ test("rejects invalid identifiers, column names and row ordering", () => {
   for (const mapping of [
     validMapping({ participationId: "not-a-uuid" }),
     validMapping({ identifierColumn: "A1" }),
+    validMapping({ learnerNameColumn: "A1" }),
+    validMapping({ gradeCodeColumn: "B1" }),
     validMapping({ headerRow: 2, dataStartRow: 2 }),
     validMapping({ dataStartRow: 10_001 }),
     validMapping({ areas: [{ areaId, column: "A" }] }),
