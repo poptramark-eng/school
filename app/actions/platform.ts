@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
@@ -22,6 +23,12 @@ export async function provisionCouncilAdministrator(formData: FormData): Promise
   const supabase = await createSupabaseServerClient();
   const { data: { user }, error } = await supabase.auth.getUser();
   if (error || !user) redirect("/login");
+
+  const authLookup = await createSupabaseAdminClient().auth.admin.getUserById(parsed.authUserId);
+  if (authLookup.error || !authLookup.data.user?.email_confirmed_at ||
+      authLookup.data.user.email?.trim().toLowerCase() !== parsed.email) {
+    redirect("/workspace/platform?error=identity_unverified");
+  }
 
   const prisma = createApplicationPrisma();
   try {
@@ -62,6 +69,12 @@ export async function provisionSchoolAdministrator(formData: FormData): Promise<
   const supabase = await createSupabaseServerClient();
   const { data: { user }, error } = await supabase.auth.getUser();
   if (error || !user) redirect("/login");
+
+  const authLookup = await createSupabaseAdminClient().auth.admin.getUserById(parsed.authUserId);
+  if (authLookup.error || !authLookup.data.user?.email_confirmed_at ||
+      authLookup.data.user.email?.trim().toLowerCase() !== parsed.email) {
+    redirect("/workspace/platform?error=identity_unverified");
+  }
 
   const prisma = createApplicationPrisma();
   try {

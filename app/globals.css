@@ -354,3 +354,12 @@ hr { border: 0; border-top: 1px solid var(--line); }
   *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
 
+
+.auth-form-help { margin:2px 0 4px; text-align:right; font-size:12px; }
+.auth-form-help a { color:var(--accent); text-underline-offset:3px; }
+.auth-form button:disabled { cursor:wait; opacity:.65; }
+
+.admin-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px; padding:22px; }
+.admin-form-grid .admin-form { padding:0; }
+.admin-form-grid h3 { margin:0 0 8px; font-size:15px; font-weight:650; }
+@media (max-width:760px) { .admin-form-grid { grid-template-columns:1fr; } }

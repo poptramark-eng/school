@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
 import { provisionCouncilAdministrator, provisionSchoolAdministrator } from "@/app/actions/platform";
+import { inviteCouncilAdministrator, inviteSchoolAdministrator } from "@/app/actions/platform-invitations";
 import { affiliateSchoolToCouncil, approveSchoolRegistration, createCouncil } from "@/app/actions/platform-organisations";
 import { getPlatformWorkspace } from "@/lib/authz/platform";
 
@@ -10,6 +11,13 @@ export const metadata: Metadata = { title: "Platform administration" };
 
 const errorMessages: Record<string, string> = {
   invalid_input: "Check the identity UUID, name, email, council and reason. Some values are missing or invalid.",
+  identity_unverified: "The supplied Auth identity must have a verified email matching the email address entered. No membership was granted.",
+  invalid_invitation: "Check the name, email address, organisation and invitation reason.",
+  organisation_unavailable: "The selected organisation is not active or could not be found.",
+  existing_profile: "An application profile already exists for this email. Use the existing-identity linking workflow instead.",
+  role_unavailable: "The required role has not been seeded. Run the approved access reference-data seed first.",
+  already_invited: "A valid invitation for this email and organisation is already pending.",
+  invite_failed: "The invitation could not be sent or provisioned. No access was granted.",
   invalid_school_input: "Check the identity UUID, name, email, school and reason. Some values are missing or invalid.",
   school_unavailable: "The selected school is not active or could not be found.",
   school_role_missing: "The SCHOOL_ADMIN role has not been seeded. Run the approved access reference-data seed first.",
@@ -40,7 +48,7 @@ const errorMessages: Record<string, string> = {
 
 export default async function PlatformWorkspacePage({
   searchParams
-}: { searchParams: Promise<{ error?: string; provisioned?: string; schoolProvisioned?: string; councilCreated?: string; schoolApproved?: string; affiliationCreated?: string }> }) {
+}: { searchParams: Promise<{ error?: string; provisioned?: string; schoolProvisioned?: string; invitationSent?: string; councilCreated?: string; schoolApproved?: string; affiliationCreated?: string }> }) {
   const query = await searchParams;
   const result = await getPlatformWorkspace();
   if (result.kind === "unauthenticated") redirect("/login");
@@ -64,6 +72,7 @@ export default async function PlatformWorkspacePage({
           <nav className="breadcrumb" aria-label="Breadcrumb"><Link href="/workspace">Your workspaces</Link><span aria-hidden="true">/</span><span>Platform administration</span></nav>
           <section className="page-heading"><p className="eyebrow">PLATFORM ADMINISTRATION</p><h1>Platform administration</h1><p className="intro">Provision application profiles and council administrator memberships. Access to this workspace is restricted to active platform administrators.</p></section>
           {query.provisioned === "1" ? <p className="form-notice" role="status">Council administrator membership provisioned and recorded in the audit log.</p> : null}
+          {query.invitationSent === "1" ? <p className="form-notice" role="status">Invitation sent. The membership will become active after the recipient verifies their email and completes password setup.</p> : null}
           {query.schoolProvisioned === "1" ? <p className="form-notice" role="status">School administrator membership provisioned and recorded in the audit log.</p> : null}
           {query.councilCreated === "1" ? <p className="form-notice" role="status">Council created. You can now provision its administrator.</p> : null}
           {query.schoolApproved === "1" ? <p className="form-notice" role="status">School approved. Its initial administrator can now access the school workspace.</p> : null}
@@ -117,6 +126,39 @@ export default async function PlatformWorkspacePage({
             <div className="section-heading"><h2 id="geography-admin-title">Administrative geography</h2><p>Shared school location hierarchy</p></div>
             <p className="form-help">Import and review the Region, County, Subcounty, Zone and Cluster hierarchy and effective-dated school assignments. Assessment-time snapshots remain immutable.</p>
             <p><Link className="primary-link" href="/workspace/platform/geography">Manage geography</Link></p>
+          </section>
+
+          <section className="workspace-section workspace-section--spaced" aria-labelledby="identity-invitations-title">
+            <div className="section-heading"><h2 id="identity-invitations-title">Invite organisation administrators</h2><p>Secure email-based account setup</p></div>
+            <div className="admin-form-wrap">
+              <p className="form-help">Invitations create a pending application identity and organisation membership. The recipient verifies their email and sets their own password using a one-time link. Access is activated only after invitation acceptance. Invitations expire after one hour.</p>
+              <div className="admin-form-grid">
+                <form className="admin-form" action={inviteCouncilAdministrator}>
+                  <h3>Invite a Council Administrator</h3>
+                  <label htmlFor="inviteCouncilName">Full name</label>
+                  <input id="inviteCouncilName" name="displayName" required minLength={2} maxLength={120} autoComplete="name" />
+                  <label htmlFor="inviteCouncilEmail">Email address</label>
+                  <input id="inviteCouncilEmail" name="email" type="email" required maxLength={254} autoComplete="email" />
+                  <label htmlFor="inviteCouncilId">Council</label>
+                  <select id="inviteCouncilId" name="organisationId" required defaultValue=""><option value="" disabled>Select an active council</option>{result.councils.map((council) => <option key={council.id} value={council.id}>{council.name}</option>)}</select>
+                  <label htmlFor="inviteCouncilReason">Invitation reason</label>
+                  <textarea id="inviteCouncilReason" name="reason" required minLength={8} maxLength={500} rows={3} placeholder="Record the appointment or approval supporting this access." />
+                  <button className="primary-button" type="submit">Send council invitation</button>
+                </form>
+                <form className="admin-form" action={inviteSchoolAdministrator}>
+                  <h3>Invite a School Administrator</h3>
+                  <label htmlFor="inviteSchoolName">Full name</label>
+                  <input id="inviteSchoolName" name="displayName" required minLength={2} maxLength={120} autoComplete="name" />
+                  <label htmlFor="inviteSchoolEmail">Email address</label>
+                  <input id="inviteSchoolEmail" name="email" type="email" required maxLength={254} autoComplete="email" />
+                  <label htmlFor="inviteSchoolId">School</label>
+                  <select id="inviteSchoolId" name="organisationId" required defaultValue=""><option value="" disabled>Select an active school</option>{result.schools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}</select>
+                  <label htmlFor="inviteSchoolReason">Invitation reason</label>
+                  <textarea id="inviteSchoolReason" name="reason" required minLength={8} maxLength={500} rows={3} placeholder="Record the school administrator appointment or approval." />
+                  <button className="primary-button" type="submit">Send school invitation</button>
+                </form>
+              </div>
+            </div>
           </section>
 
           <section className="workspace-section" aria-labelledby="provision-title">
