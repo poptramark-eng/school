@@ -325,6 +325,8 @@ try {
   // Required schools must explicitly accept the invitation before the council can open intake.
   await schoolPage.goto(`${baseUrl}/workspace/schools/${schoolId}`);
   await schoolPage.getByRole("link", { name: "Manage teaching assignments" }).waitFor();
+  await schoolPage.getByText("School administration", { exact: true }).waitFor();
+  await schoolPage.getByRole("rowheader", { name: "Signed-in member" }).waitFor();
   const invitationRow = schoolPage.getByRole("row").filter({ hasText: assessmentTitle });
   await invitationRow.getByRole("button", { name: "Accept" }).click();
   await schoolPage.getByText("The school accepted the assessment invitation.", { exact: false }).waitFor();
@@ -457,6 +459,8 @@ try {
   await teacherPage.waitForURL("**/workspace");
   await teacherPage.goto(`${baseUrl}/workspace/schools/${schoolId}`);
   await teacherPage.getByText("Open accepted assessments to work with your assigned candidates and learning areas.", { exact: true }).waitFor();
+  await teacherPage.getByText("School workspace", { exact: true }).waitFor();
+  await teacherPage.getByRole("rowheader", { name: "Signed-in member" }).waitFor();
   for (const label of ["Manage learner register", "Manage class streams", "Manage staff and teachers", "Manage teaching assignments"]) {
     assert.equal(await teacherPage.getByRole("link", { name: label }).count(), 0, "teachers do not see the " + label + " administration shortcut");
   }
