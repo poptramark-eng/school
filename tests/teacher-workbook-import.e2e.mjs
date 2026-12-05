@@ -67,9 +67,12 @@ export async function runTeacherWorkbookImportE2E({
 
   await teacherPage.reload();
   const candidateRegion = teacherPage.getByRole("region", { name: "Results for " + candidateName });
-  await candidateRegion.getByRole("rowheader", { name: optionalAreaName, exact: true }).waitFor();
-  assert.equal(await candidateRegion.getByRole("rowheader", { name: "Mathematics", exact: true }).count(), 0,
-    "the teacher's workspace exposes only the currently assigned learning area");
+  await candidateRegion.waitFor();
+  const visibleAreaRows = await candidateRegion.locator("th[scope='row']").allTextContents();
+  assert.ok(visibleAreaRows.some((value) => value.includes(optionalAreaName)),
+    "the teacher's workspace shows the currently assigned learning area: " + JSON.stringify(visibleAreaRows));
+  assert.equal(visibleAreaRows.some((value) => value.includes("Mathematics")), false,
+    "the teacher's workspace hides the previously assigned learning area");
   assert.equal(await teacherPage.getByRole("region", { name: "Results for " + outOfScopeCandidateName }).count(), 0,
     "the teacher cannot see a candidate in the other stream");
 
