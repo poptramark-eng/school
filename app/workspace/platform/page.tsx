@@ -46,7 +46,7 @@ const errorMessages: Record<string, string> = {
 
 export default async function PlatformWorkspacePage({
   searchParams
-}: { searchParams: Promise<{ error?: string; provisioned?: string; schoolProvisioned?: string; councilCreated?: string; schoolApproved?: string; affiliationCreated?: string; invitationSent?: string }> }) {
+}: { searchParams: Promise<{ error?: string; provisioned?: string; schoolProvisioned?: string; councilCreated?: string; schoolApproved?: string; affiliationCreated?: string; invitationSent?: string; invitationScope?: string }> }) {
   const query = await searchParams;
   const result = await getPlatformWorkspace();
   if (result.kind === "unauthenticated") redirect("/login");
@@ -74,7 +74,7 @@ export default async function PlatformWorkspacePage({
           {query.councilCreated === "1" ? <p className="form-notice" role="status">Council created. You can now provision its administrator.</p> : null}
           {query.schoolApproved === "1" ? <p className="form-notice" role="status">School approved. Its initial administrator can now access the school workspace.</p> : null}
           {query.affiliationCreated === "1" ? <p className="form-notice" role="status">School affiliated with the council.</p> : null}
-          {query.invitationSent === "1" ? <p className="form-notice" role="status">Invitation email sent. Membership remains pending until the invitee verifies their email and sets a password.</p> : null}
+          {query.invitationSent === "1" ? <p className="form-notice" role="status">{query.invitationScope === "school" ? "School administrator invitation email sent." : "Council administrator invitation email sent."} Membership remains pending until the invitee verifies their email and sets a password.</p> : null}
           {query.error && errorMessages[query.error] ? <p className="form-alert" role="alert">{errorMessages[query.error]}</p> : null}
 
           <section className="workspace-section" aria-labelledby="council-create-title">
