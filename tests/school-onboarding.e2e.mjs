@@ -284,7 +284,7 @@ try {
   await schoolPage.getByRole("button", { name: "Add teacher" }).click();
   await schoolPage.waitForURL("**/staff?result=added");
   await schoolPage.getByRole("cell", { name: teacherEmail }).waitFor();
-  await schoolPage.getByRole("link", { name: "Teaching assignments" }).waitFor();
+  await schoolPage.getByRole("link", { name: "Teaching assignments", exact: true }).waitFor();
   await schoolPage.getByText(/Without an assignment, the teacher cannot enter marks for an assessment/).waitFor();
   await schoolPage.getByRole("link", { name: "Back to school workspace" }).click();
   await schoolPage.getByRole("heading", { name: schoolName }).waitFor();
