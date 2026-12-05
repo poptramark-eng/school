@@ -29,7 +29,7 @@ export default async function LoginPage({
       <section className="auth-panel" aria-labelledby="login-title">
         <p className="eyebrow">SECURE ACCESS</p>
         <h1 id="login-title">Sign in</h1>
-        <p className="auth-intro">Use the account provided by your council administrator to access assessment operations.</p>
+        <p className="auth-intro">Use your authorised account to access assessment operations.</p>
 
         {errorMessage ? <p className="form-alert" role="alert">{errorMessage}</p> : null}
         {params.signed_out ? <p className="form-notice" role="status">You have been signed out.</p> : null}
@@ -39,6 +39,7 @@ export default async function LoginPage({
           <input id="email" name="email" type="email" autoComplete="username" maxLength={254} required />
           <label htmlFor="password">Password</label>
           <input id="password" name="password" type="password" autoComplete="current-password" maxLength={1024} required />
+          <p className="auth-form-help"><Link href="/forgot-password">Forgot your password?</Link></p>
           <button className="primary-button" type="submit">Sign in</button>
         </form>
 
