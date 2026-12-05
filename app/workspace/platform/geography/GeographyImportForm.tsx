@@ -5,6 +5,19 @@ import { importSchoolGeography } from "@/app/actions/geography";
 import { GEOGRAPHY_IMPORT_HEADERS, getGeographyCsvPreview, parseGeographyCsv, type GeographyImportRow } from "@/lib/geography/import";
 import { INITIAL_GEOGRAPHY_IMPORT_STATE } from "@/lib/geography/import-state";
 
+const KENYA_COUNTIES = [
+  ["001", "Mombasa"], ["002", "Kwale"], ["003", "Kilifi"], ["004", "Tana River"], ["005", "Lamu"],
+  ["006", "Taita/Taveta"], ["007", "Garissa"], ["008", "Wajir"], ["009", "Mandera"], ["010", "Marsabit"],
+  ["011", "Isiolo"], ["012", "Meru"], ["013", "Tharaka-Nithi"], ["014", "Embu"], ["015", "Kitui"],
+  ["016", "Machakos"], ["017", "Makueni"], ["018", "Nyandarua"], ["019", "Nyeri"], ["020", "Kirinyaga"],
+  ["021", "Murang'a"], ["022", "Kiambu"], ["023", "Turkana"], ["024", "West Pokot"], ["025", "Samburu"],
+  ["026", "Trans Nzoia"], ["027", "Uasin Gishu"], ["028", "Elgeyo/Marakwet"], ["029", "Nandi"], ["030", "Baringo"],
+  ["031", "Laikipia"], ["032", "Nakuru"], ["033", "Narok"], ["034", "Kajiado"], ["035", "Kericho"],
+  ["036", "Bomet"], ["037", "Kakamega"], ["038", "Vihiga"], ["039", "Bungoma"], ["040", "Busia"],
+  ["041", "Siaya"], ["042", "Kisumu"], ["043", "Homa Bay"], ["044", "Migori"], ["045", "Kisii"],
+  ["046", "Nyamira"], ["047", "Nairobi City"]
+] as const;
+
 type Preview = {
   rowCount: number;
   schoolCount: number;
@@ -125,12 +138,15 @@ export function GeographyImportForm() {
             <fieldset className="school-grade-fieldset" key={level}>
               <legend>{level.charAt(0).toUpperCase() + level.slice(1)}</legend>
               <label htmlFor={"manual-" + level + "-code"}>Code</label>
-              <input id={"manual-" + level + "-code"} name={level + "_code"} required maxLength={64} />
+              <input id={"manual-" + level + "-code"} name={level + "_code"} required maxLength={64} list={level === "county" ? "kenya-county-codes" : undefined} />
               <label htmlFor={"manual-" + level + "-name"}>Name</label>
-              <input id={"manual-" + level + "-name"} name={level + "_name"} required maxLength={120} />
+              <input id={"manual-" + level + "-name"} name={level + "_name"} required maxLength={120} list={level === "county" ? "kenya-county-names" : undefined} />
+              {level === "county" ? <p className="field-hint">Search the official 47 county names or codes. County codes use the standard three-digit format.</p> : null}
             </fieldset>
           ))}
           <button className="secondary-button" type="submit" disabled={pending}>{pending ? "Validating and saving…" : "Save school geography"}</button>
+          <datalist id="kenya-county-codes">{KENYA_COUNTIES.map(([code, name]) => <option key={code} value={code} label={name} />)}</datalist>
+          <datalist id="kenya-county-names">{KENYA_COUNTIES.map(([code, name]) => <option key={code} value={name} label={code} />)}</datalist>
         </form>
       </section>
     </div>
