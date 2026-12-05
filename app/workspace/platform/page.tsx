@@ -126,7 +126,7 @@ export default async function PlatformWorkspacePage({
 
           <section className="workspace-section workspace-section--spaced" aria-labelledby="invitation-title">
             <div className="section-heading"><h2 id="invitation-title">Assign or invite administrators</h2><p>Email-based access · no Supabase UUID required</p></div>
-            <p className="form-help">Enter the person's name and email address. If they already have a Softflix account, the role is assigned to that account immediately. If they are new, an invitation email is sent so they can verify their address and set a password.</p>
+            <p className="form-help">Enter the person&apos;s name and email address. If they already have a Softflix account, the role is assigned to that account immediately. If they are new, an invitation email is sent so they can verify their address and set a password.</p>
             <div className="admin-form-grid">
               <div>
                 <h3>Council administrator</h3>
