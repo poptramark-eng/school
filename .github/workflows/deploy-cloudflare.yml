@@ -1,7 +1,6 @@
 name: Deploy school Worker
 
 on:
-  workflow_dispatch:
   workflow_run:
     workflows: ["CI"]
     types: [completed]
@@ -31,6 +30,21 @@ jobs:
         run: npm install --global npm@12.2.1
       - name: Install locked dependencies
         run: npm ci
+      - name: Apply and verify production database migrations
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          PRISMA_HIDE_UPDATE_MESSAGE: "1"
+        run: |
+          set -euo pipefail
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::Missing DATABASE_URL repository Actions secret; production migrations and deployment are blocked."
+            exit 1
+          fi
+          echo "Checking production migration state before applying changes."
+          npx prisma migrate status
+          npm run db:migrate:deploy
+          echo "Verifying all committed migrations are applied."
+          npx prisma migrate status
       - name: Generate Prisma Client
         run: npm run db:generate
       - name: Confirm Cloudflare deployment credentials
