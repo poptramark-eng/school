@@ -38,8 +38,6 @@ export function WorkspaceFrame({ children }: Readonly<{ children: React.ReactNod
       { href: "/workspace/platform", label: "Platform administration", symbol: "▦" },
       { href: "/workspace/platform/geography", label: "Administrative geography", symbol: "⌖" }
     );
-  } else {
-    items.push({ href: "/workspace/platform", label: "Platform administration", symbol: "▦" });
   }
 
   return (
