@@ -30,7 +30,6 @@ const errorMessages: Record<string, string> = {
   no_data_rows: "No data rows were found below the selected header.",
   staging_failed: "The workbook could not be staged. No draft results were changed.",
   ambiguous_name: "More than one selected learner has this name and gender. Choose the correct learner from the list before continuing.",
-  gender_mismatch: "The workbook gender differs from the learner register. Confirm the correct learner before importing.",
   candidate_unavailable: "Choose a learner already selected for this assessment and grade.",
   candidate_already_matched: "That learner is already matched to another workbook row.",
   result_unavailable: "The staged result is no longer available for correction.",
@@ -103,10 +102,10 @@ export default async function SchoolImportPage({
               <section className="workspace-section workspace-section--spaced">
                 <div className="section-heading"><h2>Staged learner rows</h2><p>{result.stagedCandidates.length} rows</p></div>
                 <p className="field-hint">Learner identity and marks are staged separately from the current draft revision. Only your assigned learning areas and class streams are included. Correct every blocking issue before committing.</p>
-                <div className="table-scroll"><table><thead><tr><th>Source row</th><th>Learner identifier</th><th>Learner name</th><th>Gender</th><th>Grade</th><th>Identity</th><th>Correction</th></tr></thead>
+                <div className="table-scroll"><table><thead><tr><th>Source row</th><th>Learner identifier</th><th>Learner name</th><th>Grade</th><th>Identity</th><th>Correction</th></tr></thead>
                   <tbody>{result.stagedCandidates.map((candidate) => (
                     <tr key={candidate.id}>
-                      <td>{candidate.rowReference}</td><td>{candidate.learnerIdentifier || "—"}</td><td>{candidate.learnerName || "—"}</td><td>{candidate.genderCode || "—"}</td><td>{candidate.gradeCode}</td><td>{candidate.identityStatus === "MATCHED" && candidate.matchMethod ? (candidate.matchMethod === "NAME_AND_GENDER" ? "matched by name + gender" : candidate.matchMethod === "NAME" ? "matched by name" : "matched by identifier") : candidate.identityStatus.toLowerCase().replaceAll("_", " ")}</td>
+                      <td>{candidate.rowReference}</td><td>{candidate.learnerIdentifier || "—"}</td><td>{candidate.learnerName || "—"}</td><td>{candidate.gradeCode}</td><td>{candidate.identityStatus === "MATCHED" && candidate.matchMethod ? (candidate.matchMethod === "NAME" ? "matched by exact name" : "matched by identifier") : candidate.identityStatus.toLowerCase().replaceAll("_", " ")}</td>
                       <td>
                         {candidate.identityStatus !== "MATCHED" && candidate.identityStatus !== "IGNORED_DUPLICATE" && result.batch.status === "NEEDS_REVIEW" ? (
                           <div className="admin-form">
@@ -115,7 +114,7 @@ export default async function SchoolImportPage({
                               <input type="hidden" name="batchId" value={batchId}/><input type="hidden" name="stagedCandidateId" value={candidate.id}/>
                               <select name="candidateId" defaultValue="" required aria-label={"Match " + (candidate.learnerName || candidate.learnerIdentifier || "source row") + " to selected learner"}>
                                 <option value="">Match selected learner…</option>
-                                {result.candidates.filter((item) => item.gradeCode === candidate.gradeCode).map((item) => <option key={item.id} value={item.id}>{item.learnerIdentifier} — {item.displayName}{item.genderCode ? " (" + item.genderCode + ")" : ""}</option>)}
+                                {result.candidates.filter((item) => item.gradeCode === candidate.gradeCode).map((item) => <option key={item.id} value={item.id}>{item.learnerIdentifier} — {item.displayName}</option>)}
                               </select>
                               <button className="secondary-button" type="submit" name="action" value="MATCH">Confirm match</button>
                             </form>
