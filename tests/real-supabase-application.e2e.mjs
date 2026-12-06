@@ -306,10 +306,11 @@ try {
 
   // Email security scanners may open the invitation URL. A page GET must not
   // consume the one-time token; only the recipient's explicit form submission may do so.
-  const scannerPage = await browser.newPage();
+  const scannerContext = await browser.newContext({ javaScriptEnabled: false });
+  const scannerPage = await scannerContext.newPage();
   await scannerPage.goto(inviteLink);
   await scannerPage.getByRole("button", { name: "Accept invitation" }).waitFor();
-  await scannerPage.close();
+  await scannerContext.close();
 
   const inviteeContext = await browser.newContext();
   const inviteePage = await inviteeContext.newPage();
