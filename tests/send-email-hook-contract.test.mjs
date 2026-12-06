@@ -24,3 +24,17 @@ test("successful Supabase Send Email Hook responses include JSON Content-Type", 
     "a bare empty response is rejected by Supabase Auth after delivery",
   );
 });
+
+test("invitation emails lead to explicit server-verified acceptance", () => {
+  assert.match(source, /if \(actionType === "invite"\)/);
+  assert.match(source, /new URL\("\/auth\/accept-invite", target\.origin\)/);
+  assert.match(source, /invitationPage\.searchParams\.set\("token_hash", tokenHash\)/);
+  assert.match(source, /invitationPage\.searchParams\.set\("type", "invite"\)/);
+  assert.match(source, /invitationPage\.searchParams\.set\("next", safeNextPath\(target\.searchParams\.get\("next"\)\)\)/);
+});
+
+test("invitation redirect rejects unsafe next paths", () => {
+  assert.match(source, /value\.startsWith\("\/\/"\)/);
+  assert.match(source, /value\.includes\(/);
+  assert.match(source, /return "\/reset-password";/);
+});

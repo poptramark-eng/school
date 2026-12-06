@@ -85,3 +85,40 @@ export async function completeAccountSetup(): Promise<{ ok: boolean; reason?: st
     return { ok: false, reason: "activation_failed" };
   }
 }
+
+
+function safeInvitationNextPath(value: string): string {
+  if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes(String.fromCharCode(92))) {
+    return "/reset-password";
+  }
+  return value;
+}
+
+export async function acceptInvitationToken(formData: FormData): Promise<void> {
+  const tokenHash = String(formData.get("tokenHash") ?? "").trim();
+  const next = safeInvitationNextPath(String(formData.get("next") ?? ""));
+  if (tokenHash.length < 16 || tokenHash.length > 512 || !/^[A-Za-z0-9_-]+$/.test(tokenHash)) {
+    redirect("/auth/accept-invite?error=invalid_invitation");
+  }
+
+  const retry = new URLSearchParams({
+    error: "verification_unavailable",
+    token_hash: tokenHash,
+    type: "invite",
+    next
+  });
+  const supabase = await createSupabaseServerClient().catch(() => null);
+  if (!supabase) redirect("/auth/accept-invite?" + retry.toString());
+
+  const verification = await supabase.auth.verifyOtp({
+    token_hash: tokenHash,
+    type: "invite"
+  }).catch(() => null);
+  if (!verification) redirect("/auth/accept-invite?" + retry.toString());
+
+  if (verification.error || !verification.data.session || !verification.data.user?.email_confirmed_at) {
+    redirect("/auth/accept-invite?error=invalid_invitation");
+  }
+
+  redirect(next);
+}

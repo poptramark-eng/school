@@ -26,3 +26,7 @@ enable_signup = true
 [auth.email]
 enabled = true
 enable_confirmations = false
+
+[auth.email.template.invite]
+subject = "You are invited to Softflix Assessment Platform"
+content_path = "./supabase/templates/invite.html"

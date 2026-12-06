@@ -67,7 +67,7 @@ try {
             const detail = await detailResponse.json();
             const body = [detail.Text, detail.HTML].filter(Boolean).join("\\n").replace(/&amp;/g, "&");
             const links = body.match(/https?:\/\/[^\s"'<>]+/g) ?? [];
-            const link = links.find((value) => value.includes("/auth/v1/verify"));
+            const link = links.find((value) => value.includes("/auth/accept-invite?token_hash="));
             if (link) return link;
           }
         }
@@ -174,11 +174,11 @@ try {
   // A custom Send Email Hook link must not consume its token merely because
   // an email security scanner opened the URL. Verification happens only
   // after the recipient explicitly presses the accept button.
-  await anonymous.goto(`${baseUrl}/auth/accept-invite?token_hash=invalid-token&type=invite&next=/reset-password`);
+  await anonymous.goto(`${baseUrl}/auth/accept-invite?token_hash=invalid-token-value-1234567890&type=invite&next=/reset-password`);
   await anonymous.getByRole("heading", { name: "Accept your invitation" }).waitFor();
   assert.ok(anonymous.url().includes("/auth/accept-invite"), "the token-hash link remains on the confirmation page before user action");
   await anonymous.getByRole("button", { name: "Accept invitation" }).click();
-  await anonymous.getByRole("alert").filter({ hasText: /couldn't verify this invitation/i }).waitFor();
+  await anonymous.getByRole("alert").filter({ hasText: /invalid, expired or has already been used/i }).waitFor();
 
   const actorContext = await browser.newContext();
   const actorPage = await actorContext.newPage();
@@ -284,6 +284,13 @@ try {
   await targetPage.waitForURL("**/workspace");
   await targetPage.getByText(councilName, { exact: true }).waitFor();
   await targetPage.getByRole("link", { name: "Open council workspace" }).waitFor();
+
+  // Email security scanners may open the invitation URL. A page GET must not
+  // consume the one-time token; only the recipient's explicit form submission may do so.
+  const scannerPage = await browser.newPage();
+  await scannerPage.goto(inviteLink);
+  await scannerPage.getByRole("button", { name: "Accept invitation" }).waitFor();
+  await scannerPage.close();
 
   const inviteeContext = await browser.newContext();
   const inviteePage = await inviteeContext.newPage();
