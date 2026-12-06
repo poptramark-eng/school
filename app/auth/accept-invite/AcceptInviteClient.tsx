@@ -62,7 +62,8 @@ export function AcceptInviteClient() {
   const [canRetry, setCanRetry] = useState(false);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
+    const timer = window.setTimeout(() => {
+      const params = new URLSearchParams(window.location.search);
     const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ""));
     const authError = params.get("error_description") || params.get("error");
 
@@ -96,9 +97,12 @@ export function AcceptInviteClient() {
       return;
     }
 
-    setPayload(invitation);
-    setState("ready");
-    setMessage("You have been invited to join a school workspace. Continue to verify your invitation and set your password.");
+      setPayload(invitation);
+      setState("ready");
+      setMessage("You have been invited to join a school workspace. Continue to verify your invitation and set your password.");
+    }, 0);
+
+    return () => window.clearTimeout(timer);
   }, []);
 
   async function verifyInvitation() {
