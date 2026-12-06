@@ -34,11 +34,12 @@ export function WorkspaceFrame({ children }: Readonly<{ children: React.ReactNod
 
   useEffect(() => {
     setActionStatus("");
+    document.querySelectorAll<HTMLFormElement>(".workspace-content form[aria-busy=true]").forEach((form) => form.removeAttribute("aria-busy"));
   }, [pathname, searchKey]);
 
   function handleWorkspaceSubmit(event: React.FormEvent<HTMLDivElement>) {
     const form = event.target;
-    if (!(form instanceof HTMLFormElement)) return;
+    if (!(form instanceof HTMLFormElement) || !form.hasAttribute("action") || form.hasAttribute("data-local-feedback")) return;
 
     const isUpload = form.enctype === "multipart/form-data" || Boolean(form.querySelector('input[type="file"]'));
     setActionStatus(isUpload ? "Uploading your file. Please wait…" : "Saving your changes. Please wait…");
