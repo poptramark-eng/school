@@ -197,9 +197,10 @@ export async function reissueSchoolTeacherInvitation(formData: FormData): Promis
     authUserId: string;
     email: string;
     displayName: string;
-    invitedByAppUserId: string;
+    actorId: string;
   } | null = null;
   let claimExpiry: Date | null = null;
+  let providerAccepted = false;
 
   try {
     const preflight = await prisma.$transaction(async (tx) => {
@@ -207,6 +208,9 @@ export async function reissueSchoolTeacherInvitation(formData: FormData): Promis
       if (!actor || actor.status !== "ACTIVE") return { error: "forbidden" as const };
       const context = resolveAccessContext(toAccessUser(actor), { type: "SCHOOL", schoolId });
       if (!context || !hasPermission(context, "school.staff.manage")) return { error: "forbidden" as const };
+
+      const school = await tx.school.findFirst({ where: { id: schoolId, status: "ACTIVE" }, select: { id: true } });
+      if (!school) return { error: "school_unavailable" as const };
 
       const membership = await tx.membership.findFirst({
         where: {
@@ -236,7 +240,7 @@ export async function reissueSchoolTeacherInvitation(formData: FormData): Promis
       if (current.status === "PENDING" && current.expiresAt > now) return { error: "invitation_active" as const };
       if (current.status !== "EXPIRED" && current.status !== "PENDING") return { error: "invitation_unavailable" as const };
 
-      const reservedUntil = new Date(now.getTime() + 5 * 60 * 1000);
+      const reservedUntil = new Date(now.getTime() + 60 * 60 * 1000);
       const claimed = await tx.identityInvitation.updateMany({
         where: {
           id: current.id,
@@ -258,7 +262,7 @@ export async function reissueSchoolTeacherInvitation(formData: FormData): Promis
           authUserId: membership.user.authUserId,
           email: current.email,
           displayName: current.displayName,
-          invitedByAppUserId: actor.id
+          actorId: actor.id
         },
         reservedUntil
       } as const;
@@ -288,23 +292,23 @@ export async function reissueSchoolTeacherInvitation(formData: FormData): Promis
       redirect(destination + "?error=invitation_identity_mismatch");
     }
 
-    const finalExpiry = new Date(Date.now() + 60 * 60 * 1000);
+    providerAccepted = true;
     const completed = await prisma.$transaction(async (tx) => {
-      const updated = await tx.identityInvitation.updateMany({
+      const current = await tx.identityInvitation.findFirst({
         where: { id: invitation!.id, status: "PENDING", expiresAt: claimExpiry! },
-        data: { status: "PENDING", expiresAt: finalExpiry }
+        select: { id: true }
       });
-      if (updated.count !== 1) return false;
+      if (!current) return false;
       await tx.auditEvent.create({
         data: {
-          actorUserId: invitation!.invitedByAppUserId,
+          actorUserId: invitation!.actorId,
           scopeType: "SCHOOL",
           scopeId: schoolId,
           action: "SCHOOL_TEACHER_INVITATION_REISSUED",
           resourceType: "MEMBERSHIP",
           resourceId: membershipId,
           reason: "School administrator requested a replacement invitation for an expired teacher invitation.",
-          afterRef: { invitationId: invitation!.id, membershipId, expiresAt: finalExpiry.toISOString() }
+          afterRef: { invitationId: invitation!.id, membershipId, expiresAt: claimExpiry!.toISOString() }
         }
       });
       return true;
@@ -316,7 +320,7 @@ export async function reissueSchoolTeacherInvitation(formData: FormData): Promis
     redirect(destination + "?result=reissued");
   } catch (caught) {
     if (caught && typeof caught === "object" && "digest" in caught) throw caught;
-    if (invitation && claimExpiry) {
+    if (invitation && claimExpiry && !providerAccepted) {
       await prisma.identityInvitation.updateMany({
         where: { id: invitation.id, status: "PENDING", expiresAt: claimExpiry },
         data: { status: "EXPIRED", expiresAt: new Date() }
