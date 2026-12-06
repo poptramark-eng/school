@@ -53,7 +53,7 @@ try {
     return result.data.user.id;
   }
 
-  async function waitForInvitationLink(email) {
+  async function waitForInvitationLink(email, previousLink = null) {
     for (let attempt = 0; attempt < 30; attempt += 1) {
       const listing = await fetch("http://127.0.0.1:54324/api/v1/messages");
       if (listing.ok) {
@@ -67,7 +67,7 @@ try {
             const detail = await detailResponse.json();
             const body = [detail.Text, detail.HTML].filter(Boolean).join("\\n").replace(/&amp;/g, "&");
             const links = body.match(/https?:\/\/[^\s"'<>]+/g) ?? [];
-            const link = links.find((value) => value.includes("/auth/accept-invite?token_hash="));
+            const link = links.find((value) => value.includes("/auth/accept-invite?token_hash=") && value !== previousLink);
             if (link) return link;
           }
         }
