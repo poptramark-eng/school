@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useState } from "react";
 import { importSchoolGeography } from "@/app/actions/geography";
 import { GEOGRAPHY_IMPORT_HEADERS, getGeographyCsvPreview, parseGeographyCsv, type GeographyImportRow } from "@/lib/geography/import";
 import { INITIAL_GEOGRAPHY_IMPORT_STATE } from "@/lib/geography/import-state";
@@ -44,10 +44,6 @@ function SearchableSelect({
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const isDisabled = Boolean(disabled || options.length === 0);
-
-  useEffect(() => {
-    setInputValue(selected?.label ?? "");
-  }, [value, selected?.label]);
 
   const normalizedInput = inputValue.trim().toLocaleLowerCase("en");
   const filterQuery = selected && normalizedInput === selected.label.toLocaleLowerCase("en")
@@ -280,6 +276,7 @@ export function GeographyImportForm() {
           <input type="hidden" name="region_code" value={selectedRegion?.code ?? ""} />
           <input type="hidden" name="region_name" value={selectedRegion?.name ?? ""} />
           <SearchableSelect
+            key={regionCode}
             id="manual-county"
             label="County"
             value={countyCode}
@@ -294,6 +291,7 @@ export function GeographyImportForm() {
           <input type="hidden" name="county_code" value={selectedCounty?.code ?? ""} />
           <input type="hidden" name="county_name" value={selectedCounty?.name ?? ""} />
           <SearchableSelect
+            key={countyCode}
             id="manual-subcounty"
             label="Subcounty (administrative)"
             value={subcountyCode}
