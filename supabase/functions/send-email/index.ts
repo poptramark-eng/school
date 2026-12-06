@@ -41,8 +41,17 @@ function safeNextPath(value: string | null): string {
   return value;
 }
 
-function actionUrl(tokenHash: string, actionType: string, redirectTo?: string, siteUrl?: string) {
-  if (actionType === "invite") {
+function actionUrl(
+  tokenHash: string,
+  actionType: string,
+  redirectTo?: string,
+  siteUrl?: string,
+  userMetadata?: Record<string, unknown>,
+) {
+  const invitationRecovery = actionType === "recovery" &&
+    typeof userMetadata?.organisation_name === "string" &&
+    typeof userMetadata?.role_name === "string";
+  if (actionType === "invite" || invitationRecovery) {
     // A GET must not consume the one-time token: email security scanners can
     // open links automatically. The recipient explicitly accepts on the
     // server-rendered page, then a Server Action verifies the token and writes
@@ -53,7 +62,7 @@ function actionUrl(tokenHash: string, actionType: string, redirectTo?: string, s
     }
     const invitationPage = new URL("/auth/accept-invite", target.origin);
     invitationPage.searchParams.set("token_hash", tokenHash);
-    invitationPage.searchParams.set("type", "invite");
+    invitationPage.searchParams.set("type", actionType);
     invitationPage.searchParams.set("next", safeNextPath(target.searchParams.get("next")));
     return invitationPage.toString();
   }
@@ -140,7 +149,7 @@ Deno.serve(async (req: Request) => {
         };
         const vars: Record<string, unknown> = {
           recipient_name: name,
-          action_url: actionUrl(email.token_hash, actionType, redirectTo, siteUrl),
+          action_url: actionUrl(email.token_hash, actionType, redirectTo, siteUrl, user.user_metadata),
         };
         if (actionType === "invite") {
           vars.organisation_name = "your organisation";
