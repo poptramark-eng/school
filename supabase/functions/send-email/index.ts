@@ -48,14 +48,11 @@ function actionUrl(
   siteUrl?: string,
   userMetadata?: Record<string, unknown>,
 ) {
-  const invitationRecovery = actionType === "recovery" &&
-    typeof userMetadata?.organisation_name === "string" &&
-    typeof userMetadata?.role_name === "string";
-  if (actionType === "invite" || invitationRecovery) {
+  if (actionType === "invite" || actionType === "recovery") {
     // A GET must not consume the one-time token: email security scanners can
-    // open links automatically. The recipient explicitly accepts on the
-    // server-rendered page, then a Server Action verifies the token and writes
-    // the session into Supabase SSR cookies.
+    // open invitation and password-recovery links automatically. The recipient
+    // explicitly continues on the server-rendered page, then a Server Action
+    // verifies the token and writes the session into Supabase SSR cookies.
     const target = new URL(redirectTo || siteUrl || "https://school.poptramark.workers.dev");
     if (target.protocol !== "https:" && target.hostname !== "localhost" && target.hostname !== "127.0.0.1") {
       throw new Error("Invitation redirect must use HTTPS");
