@@ -472,7 +472,7 @@ try {
 
   await schoolInviteePage.getByRole("button", { name: "Send a new invitation" }).click();
   await schoolInviteePage.waitForURL(`**/workspace/schools/${schoolId}/staff?result=reissued`);
-  await schoolInviteePage.getByRole("status").filter({ hasText: /fresh teacher invitation link has been sent/i }).waitFor();
+  await schoolInviteePage.getByRole("status").filter({ hasText: /fresh teacher invitation link sent/i }).waitFor();
   const teacherInvitationCount = await database.query(
     "SELECT count(*)::int AS count FROM public.identity_invitation WHERE normalized_email = $1 AND school_id = $2 AND scope = 'SCHOOL'",
     [teacherEmail.toLowerCase(), schoolId]
