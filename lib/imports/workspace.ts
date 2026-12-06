@@ -36,7 +36,7 @@ function toPreview(sheets: WorkbookSheet[]) {
     index: sheet.index, name: sheet.name, hidden: sheet.hidden,
     rows: (() => {
       const populatedRows = sheet.rows.filter((row) => row.cells.some((cell) => getCellValue(cell).trim().length > 0));
-      return [...populatedRows.slice(0, 40), ...populatedRows.slice(-10)]
+      return [...populatedRows.slice(0, 38), ...populatedRows.slice(-12)]
         .filter((row, index, rows) => rows.findIndex((item) => item.rowNumber === row.rowNumber) === index);
     })().map((row) => ({
       rowNumber: row.rowNumber,
