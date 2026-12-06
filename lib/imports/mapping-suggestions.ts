@@ -17,11 +17,9 @@ function columnLabel(reference: string): string {
   return reference.replace(/[0-9]/g, "").toUpperCase();
 }
 
-const GENDER_VALUES = new Set(["B", "G", "M", "F", "BOY", "GIRL", "MALE", "FEMALE"]);
-
 export function suggestWorkbookSheetMapping(sheet: WorkbookPreviewSheet): WorkbookMappingSuggestion {
   const rows = sheet.rows;
-  const headerPattern = /student\s*name|learner\s*name|candidate\s*name|admission|\bupi\b|student\s*id|candidate\s*(?:id|no|number)|learning\s*area|subject|math|english|kisw|science|total|s\s*\/\s*n/i;
+  const headerPattern = /student\\s*name|learner\\s*name|candidate\\s*name|admission|\\bupi\\b|student\\s*id|candidate\\s*(?:id|no|number)|learning\\s*area|subject|math|english|kisw|science|total|s\\s*\\/\\s*n/i;
   const headerCandidates = rows.filter((row) => row.rowNumber <= 20);
   const scored = headerCandidates.map((row) => ({
     row,
@@ -34,39 +32,20 @@ export function suggestWorkbookSheetMapping(sheet: WorkbookPreviewSheet): Workbo
     const match = headers.find((cell) => pattern.test(cell.value.trim()));
     return match ? columnLabel(match.reference) : "";
   };
-  const learnerNameColumn = findHeaderColumn(/student\s*name|learner\s*name|candidate\s*name|^name$/i);
-  const identifierColumn = findHeaderColumn(/\bupi\b|learner\s*(?:id|no)|student\s*(?:id|no)|admission|candidate\s*(?:id|no|number)|registration\s*(?:no|number)/i);
-  // Some legacy sheets have no labelled learner ID. A repeated B/G-style column is used only as a transient row-boundary marker; it is never returned or persisted.
-  let genderColumn = findHeaderColumn(/gender|sex|b\s*\/\s*g|boys?\s*\/\s*girls?/i);
-  if (!genderColumn) {
-    const columns = [...new Set(rows.flatMap((row) => row.cells.map((cell) => columnLabel(cell.reference))))];
-    const likely = columns.filter((column) => {
-      const values = rows.filter((row) => row.rowNumber > firstRowNumber && row.rowNumber <= firstRowNumber + 40)
-        .map((row) => row.cells.find((cell) => columnLabel(cell.reference) === column)?.value.trim().toUpperCase() ?? "")
-        .filter(Boolean);
-      const matches = values.filter((value) => GENDER_VALUES.has(value)).length;
-      return matches >= 3 && matches / values.length >= 0.8;
-    });
-    if (likely.length === 1) genderColumn = likely[0];
-  }
-  const dataStartRow = rows.find((row) => {
-    if (row.rowNumber <= firstRowNumber) return false;
-    const name = learnerNameColumn ? row.cells.find((cell) => columnLabel(cell.reference) === learnerNameColumn)?.value.trim() ?? "" : "";
-    const gender = genderColumn ? row.cells.find((cell) => columnLabel(cell.reference) === genderColumn)?.value.trim().toUpperCase() ?? "" : "";
-    return !!name && (!genderColumn || GENDER_VALUES.has(gender));
-  })?.rowNumber ?? firstRowNumber + 1;
-  const dataEndRow = genderColumn
-    ? rows.filter((row) => {
-        if (row.rowNumber < dataStartRow) return false;
-        const name = learnerNameColumn ? row.cells.find((cell) => columnLabel(cell.reference) === learnerNameColumn)?.value.trim() ?? "" : "";
-        const gender = row.cells.find((cell) => columnLabel(cell.reference) === genderColumn)?.value.trim().toUpperCase() ?? "";
-        return !!name && GENDER_VALUES.has(gender);
-      }).at(-1)?.rowNumber ?? ""
-    : "";
+  const learnerNameColumn = findHeaderColumn(/student\\s*name|learner\\s*name|candidate\\s*name|^name$/i);
+  const identifierColumn = findHeaderColumn(/\\bupi\\b|learner\\s*(?:id|no)|student\\s*(?:id|no)|admission|candidate\\s*(?:id|no|number)|registration\\s*(?:no|number)/i);
+  const dataStartRow = learnerNameColumn
+    ? rows.find((row) => row.rowNumber > firstRowNumber &&
+        !!row.cells.find((cell) => columnLabel(cell.reference) === learnerNameColumn)?.value.trim())?.rowNumber ?? firstRowNumber + 1
+    : firstRowNumber + 1;
+
+  // The end of a learner list is not inferred from gender, date of birth or
+  // another sensitive attribute. The populated tail preview lets an operator
+  // confirm the final learner row and exclude summaries explicitly.
   return {
     headerRow: firstRowNumber,
     dataStartRow,
-    dataEndRow,
+    dataEndRow: "",
     identifierColumn,
     learnerNameColumn: learnerNameColumn || "B"
   };
