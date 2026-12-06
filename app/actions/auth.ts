@@ -96,15 +96,17 @@ function safeInvitationNextPath(value: string): string {
 
 export async function acceptInvitationToken(formData: FormData): Promise<void> {
   const tokenHash = String(formData.get("tokenHash") ?? "").trim();
+  const rawType = String(formData.get("type") ?? "invite");
+  const tokenType = rawType === "recovery" ? "recovery" : rawType === "invite" ? "invite" : null;
   const next = safeInvitationNextPath(String(formData.get("next") ?? ""));
-  if (tokenHash.length < 16 || tokenHash.length > 512 || !/^[A-Za-z0-9_-]+$/.test(tokenHash)) {
+  if (!tokenType || tokenHash.length < 16 || tokenHash.length > 512 || !/^[A-Za-z0-9_-]+$/.test(tokenHash)) {
     redirect("/auth/accept-invite?error=invalid_invitation");
   }
 
   const retry = new URLSearchParams({
     error: "verification_unavailable",
     token_hash: tokenHash,
-    type: "invite",
+    type: tokenType,
     next
   });
   const supabase = await createSupabaseServerClient().catch(() => null);
@@ -112,7 +114,7 @@ export async function acceptInvitationToken(formData: FormData): Promise<void> {
 
   const verification = await supabase.auth.verifyOtp({
     token_hash: tokenHash,
-    type: "invite"
+    type: tokenType
   }).catch(() => null);
   if (!verification) redirect("/auth/accept-invite?" + retry.toString());
 
