@@ -39,7 +39,7 @@ function metadataLabel(metadata: Record<string, unknown>, keys: string[], fallba
   for (const key of keys) {
     const value = metadata[key];
     if (typeof value !== "string") continue;
-    const cleaned = value.replace(/[\\u0000-\\u001f\\u007f]/g, " ").replace(/\\s+/g, " ").trim().slice(0, 120);
+    const cleaned = value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
     if (cleaned) return cleaned;
   }
   return fallback;
