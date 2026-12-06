@@ -267,7 +267,7 @@ try {
   await actorPage.locator("#schoolInviteReason").fill("Disposable school administrator invitation lifecycle E2E.");
   await actorPage.getByRole("button", { name: "Assign or invite school administrator" }).click();
   await actorPage.waitForURL("**/workspace/platform?invitationSent=1&invitationScope=school");
-  await actorPage.getByRole("status").filter({ hasText: "Invitation email sent" }).waitFor();
+  await actorPage.getByRole("status").filter({ hasText: /school administrator invitation request submitted/i }).waitFor();
 
   const schoolInviteRecord = await database.query(
     `SELECT i.id AS invitation_id, i.auth_user_id, i.membership_id, m.status
