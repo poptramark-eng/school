@@ -13,6 +13,7 @@ export type SchoolStaffWorkspace =
       kind: "ready";
       school: { id: string; name: string };
       staff: Array<{ membershipId: string; userId: string; displayName: string; email: string | null; role: string }>;
+      invitations: Array<{ id: string; displayName: string; email: string; status: "PENDING" | "EXPIRED"; createdAt: string; expiresAt: string }>;
       canManage: boolean;
     };
 
@@ -38,6 +39,7 @@ export async function getSchoolStaffWorkspace(schoolId: string): Promise<SchoolS
     if (!school) return { kind: "not_found" };
     if (school.status !== "ACTIVE") return { kind: "forbidden" };
 
+    const canManage = hasPermission(context, "school.staff.manage");
     const memberships = await prisma.membership.findMany({
       where: {
         scope: "SCHOOL",
@@ -55,6 +57,20 @@ export async function getSchoolStaffWorkspace(schoolId: string): Promise<SchoolS
       }
     });
 
+    const invitationRows = canManage ? await prisma.identityInvitation.findMany({
+      where: {
+        scope: "SCHOOL",
+        schoolId,
+        councilId: null,
+        status: { in: ["PENDING", "EXPIRED"] },
+        role: { is: { code: "SCHOOL_TEACHER" } }
+      },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+      select: { id: true, displayName: true, email: true, status: true, createdAt: true, expiresAt: true }
+    }) : [];
+    const now = Date.now();
+
     return {
       kind: "ready",
       school: { id: school.id, name: school.name },
@@ -65,7 +81,15 @@ export async function getSchoolStaffWorkspace(schoolId: string): Promise<SchoolS
         email: membership.user.emailSnapshot,
         role: membership.roles.map((item) => item.role.name).join(", ")
       })),
-      canManage: hasPermission(context, "school.staff.manage")
+      invitations: invitationRows.map((invitation) => ({
+        id: invitation.id,
+        displayName: invitation.displayName,
+        email: invitation.email,
+        status: invitation.status === "EXPIRED" || invitation.expiresAt.getTime() <= now ? "EXPIRED" as const : "PENDING" as const,
+        createdAt: invitation.createdAt.toISOString(),
+        expiresAt: invitation.expiresAt.toISOString()
+      })),
+      canManage
     };
   } catch (error) {
     const value = error && typeof error === "object" ? error as { name?: unknown; code?: unknown } : {};
