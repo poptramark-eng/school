@@ -141,10 +141,10 @@ try {
   await invitePage.goto(
     `${baseUrl}/auth/accept-invite?next=%2Freset-password&token_hash=${encodeURIComponent(queryInvite.data.properties.hashed_token)}&type=invite`
   );
-  await invitePage.getByRole("button", { name: "Continue to password setup" }).waitFor();
-  await invitePage.getByRole("button", { name: "Continue to password setup" }).click();
-  await invitePage.getByRole("button", { name: "Continue to password setup" }).waitFor();
-  await invitePage.getByRole("button", { name: "Continue to password setup" }).click();
+  await invitePage.getByRole("button", { name: "Accept invitation" }).waitFor();
+  await invitePage.getByRole("button", { name: "Accept invitation" }).click();
+  await invitePage.getByRole("button", { name: "Accept invitation" }).waitFor();
+  await invitePage.getByRole("button", { name: "Accept invitation" }).click();
   await invitePage.waitForURL(url => url.pathname === "/reset-password", { timeout: 20_000 });
   await invitePage.getByRole("heading", { name: "Set your password" }).waitFor();
   await invitePage.getByLabel("New password").waitFor();
