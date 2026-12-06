@@ -145,7 +145,7 @@ try {
   await invitePage.getByRole("button", { name: "Accept invitation" }).click();
   await invitePage.waitForURL(url => url.pathname === "/reset-password", { timeout: 20_000 });
   await invitePage.getByRole("heading", { name: "Set your password" }).waitFor();
-  await invitePage.getByLabel("New password").waitFor();
+  await invitePage.getByLabel("New password", { exact: true }).waitFor();
 
   const fragmentInviteEmail = `fragment-invite-${suffix}@example.test`;
   const fragmentInvite = await supabaseAdmin.auth.admin.generateLink({
@@ -185,7 +185,7 @@ try {
   await invitePage.getByRole("button", { name: "Accept invitation" }).click();
   await invitePage.waitForURL(url => url.pathname === "/reset-password", { timeout: 20_000 });
   await invitePage.getByRole("heading", { name: "Set your password" }).waitFor();
-  await invitePage.getByLabel("New password").waitFor();
+  await invitePage.getByLabel("New password", { exact: true }).waitFor();
 
   await invitePage.goto(
     `${baseUrl}/auth/accept-invite?next=%2Freset-password#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired`
