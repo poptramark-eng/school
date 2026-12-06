@@ -159,6 +159,12 @@ try {
   await recoveryPage.close();
 
   const anonymous = await browser.newPage();
+  const anonymousWorkspaceResponse = await anonymous.goto(`${baseUrl}/workspace`);
+  assert.ok(anonymousWorkspaceResponse);
+  assert.ok([301, 302, 303, 307, 308].includes(anonymousWorkspaceResponse.status()) || anonymous.url().includes("/login"),
+    `unauthenticated workspace request redirects to sign-in (status=${anonymousWorkspaceResponse.status()}, url=${anonymous.url()})`);
+  assert.ok(anonymous.url().includes("/login"), "unauthenticated user is redirected from workspace to login");
+
   const anonymousResponse = await anonymous.goto(`${baseUrl}/workspace/platform`);
   assert.ok(anonymousResponse);
   assert.ok([301, 302, 303, 307, 308].includes(anonymousResponse.status()) || anonymous.url().includes("/login"),
