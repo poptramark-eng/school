@@ -370,6 +370,15 @@ try {
   const schoolInviteeMembershipId = schoolInviteRecord.rows[0].membership_id;
   authUserIds.push(schoolInviteeId);
   const firstSchoolInviteLink = await waitForInvitationLink(schoolInviteeEmail);
+  // Simulate a recipient who verified the original invitation but lost the
+  // browser session before completing password setup.
+  const preacceptContext = await browser.newContext({ javaScriptEnabled: false });
+  const preacceptPage = await preacceptContext.newPage();
+  await preacceptPage.goto(firstSchoolInviteLink);
+  await preacceptPage.getByRole("button", { name: "Accept invitation" }).click();
+  await preacceptPage.waitForURL("**/reset-password");
+  await preacceptContext.close();
+
   await actorPage.locator("#schoolInviteOrganisationId").selectOption(schoolId);
   await actorPage.locator("#schoolInviteName").fill(schoolInviteeName);
   await actorPage.locator("#schoolInviteEmail").fill(schoolInviteeEmail);
@@ -388,7 +397,8 @@ try {
   );
   assert.equal(schoolReissueAudit.rows[0].count, 1, "school invitation resend is audited");
   const schoolInviteLink = await waitForInvitationLink(schoolInviteeEmail);
-  assert.notEqual(schoolInviteLink, firstSchoolInviteLink, "resending generates a fresh school invitation token");
+  assert.notEqual(schoolInviteLink, firstSchoolInviteLink, "resending generates a fresh school account setup token");
+  assert.ok(schoolInviteLink.includes("type=recovery"), "a previously verified pending account receives a password setup link");
 
   const schoolInviteeContext = await browser.newContext();
   const schoolInviteePage = await schoolInviteeContext.newPage();
