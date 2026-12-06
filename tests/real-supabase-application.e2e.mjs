@@ -251,7 +251,26 @@ try {
   const inviteeId = inviteRecord.rows[0].auth_user_id;
   const inviteeMembershipId = inviteRecord.rows[0].membership_id;
   authUserIds.push(inviteeId);
+  const firstInviteLink = await waitForInvitationLink(inviteeEmail);
+  await actorPage.locator("#councilInviteOrganisationId").selectOption(councilId);
+  await actorPage.locator("#councilInviteName").fill("Disposable Invited User");
+  await actorPage.locator("#councilInviteEmail").fill(inviteeEmail);
+  await actorPage.locator("#councilInviteReason").fill("Resend the pending council administrator setup link.");
+  await actorPage.getByRole("button", { name: "Assign or invite council administrator" }).click();
+  await actorPage.waitForURL("**/workspace/platform?invitationSent=1&invitationScope=council&invitationResent=1");
+  await actorPage.getByRole("status").filter({ hasText: /fresh account setup link has been sent/i }).waitFor();
+  const councilInvitationCount = await database.query(
+    "SELECT count(*)::int AS count FROM public.identity_invitation WHERE normalized_email = $1 AND council_id = $2 AND scope = 'COUNCIL'",
+    [inviteeEmail.toLowerCase(), councilId]
+  );
+  assert.equal(councilInvitationCount.rows[0].count, 1, "resending does not create another council invitation or membership");
+  const councilReissueAudit = await database.query(
+    "SELECT count(*)::int AS count FROM public.audit_event WHERE resource_id = $1 AND action = 'COUNCIL_ADMIN_INVITATION_REISSUED'",
+    [inviteRecord.rows[0].membership_id]
+  );
+  assert.equal(councilReissueAudit.rows[0].count, 1, "council invitation resend is audited");
   const inviteLink = await waitForInvitationLink(inviteeEmail);
+  assert.notEqual(inviteLink, firstInviteLink, "resending generates a fresh council invitation token");
 
   const provisioned = await database.query(
     `SELECT u.id AS app_user_id, m.id AS membership_id, m.status, r.code AS role_code
