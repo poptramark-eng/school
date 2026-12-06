@@ -135,6 +135,29 @@ try {
 
 
   browser = await chromium.launch({ headless: true });
+  const recoveryPage = await browser.newPage();
+  let recoveryActionResponse;
+  recoveryPage.on("response", (response) => {
+    if (
+      response.request().method() === "POST" &&
+      new URL(response.url()).origin === new URL(baseUrl).origin
+    ) {
+      recoveryActionResponse = response;
+    }
+  });
+  await recoveryPage.goto(`${baseUrl}/forgot-password`);
+  await recoveryPage.waitForLoadState("networkidle");
+  await recoveryPage.locator("#email").fill("not-an-email");
+  await recoveryPage.locator("form").evaluate((form) => {
+    // Dispatch directly to bypass native email validation and exercise the
+    // hydrated React handler. The server rejects this value before Supabase.
+    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
+  await recoveryPage.getByRole("alert").filter({ hasText: /could not submit your recovery request/i }).waitFor();
+  assert.ok(recoveryActionResponse, "forgot-password submits to its Server Action");
+  assert.equal(recoveryActionResponse.status(), 200, "the Server Action handles invalid input without contacting Supabase");
+  await recoveryPage.close();
+
   const anonymous = await browser.newPage();
   const anonymousResponse = await anonymous.goto(`${baseUrl}/workspace/platform`);
   assert.ok(anonymousResponse);
