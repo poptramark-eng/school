@@ -1,6 +1,6 @@
 "use server";
 
-import { redirect } from "next/navigation";
+import { redirect, revalidatePath } from "next/cache";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { acceptPendingIdentityInvitation } from "@/lib/auth/accept-identity-invitation";
 import { getApplicationUrl } from "@/lib/app-url";
