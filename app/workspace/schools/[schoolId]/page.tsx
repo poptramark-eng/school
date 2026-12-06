@@ -56,7 +56,7 @@ export default async function SchoolWorkspacePage({
             <p className="eyebrow">SCHOOL ADMINISTRATION</p>
             <h1>{result.school.name}</h1>
             <p className="intro">Review configured assessments issued by your affiliated councils, manage the school learner register and prepare accepted assessment results.</p>
-            <p className="workspace-actions"><Link className="text-button" href={"/workspace/schools/" + schoolId + "/learners"}>Manage learner register</Link><Link className="text-button" href={"/workspace/schools/" + schoolId + "/streams"}>Manage class streams</Link><Link className="text-button" href={"/workspace/schools/" + schoolId + "/staff"}>Manage staff and teachers</Link></p>
+            <p className="workspace-actions"><Link className="text-button" href={"/workspace/schools/" + schoolId + "/learners"}>Manage learner register</Link><Link className="text-button" href={"/workspace/schools/" + schoolId + "/streams"}>Manage class streams</Link><Link className="text-button" href={"/workspace/schools/" + schoolId + "/staff"}>Manage staff and teachers</Link><Link className="text-button" href={"/workspace/schools/" + schoolId + "/teaching-assignments"}>Manage teaching assignments</Link></p>
           </section>
           <section className="workspace-section" aria-label="School details">
             <div className="table-scroll"><table className="overview-table"><tbody>
