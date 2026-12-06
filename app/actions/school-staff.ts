@@ -226,7 +226,7 @@ export async function reissueSchoolTeacherInvitation(formData: FormData): Promis
           id: true,
           user: { select: { authUserId: true, displayName: true, emailSnapshot: true } },
           identityInvitation: {
-            select: { id: true, email: true, normalizedEmail: true, displayName: true, authUserId: true, invitedByAppUserId: true, scope: true, schoolId: true, status: true, expiresAt: true }
+            select: { id: true, email: true, normalizedEmail: true, displayName: true, authUserId: true, scope: true, schoolId: true, status: true, expiresAt: true }
           }
         }
       });
@@ -282,7 +282,8 @@ export async function reissueSchoolTeacherInvitation(formData: FormData): Promis
         where: { id: invitation.id, status: "PENDING", expiresAt: claimExpiry },
         data: { status: "EXPIRED", expiresAt: new Date() }
       });
-      redirect(destination + "?error=" + getInvitationFailureCode(resent.error));
+      const failure = getInvitationFailureCode(resent.error);
+      redirect(destination + "?error=" + (failure === "email_rate_limited" ? failure : "reissue_failed"));
     }
     if (resent.data.user.id !== invitation.authUserId) {
       await prisma.identityInvitation.updateMany({
