@@ -5,8 +5,7 @@ import { normalizeGenderCode, resolveWorkbookIdentity, type WorkbookIdentityCand
 const candidates: WorkbookIdentityCandidate[] = [
   { learnerId: "learner-1", normalizedIdentifier: "UPI001", displayName: "Amina Wanjiru", genderCode: "G" },
   { learnerId: "learner-2", normalizedIdentifier: "UPI002", displayName: "Brian Otieno", genderCode: "B" },
-  { learnerId: "learner-3", normalizedIdentifier: "UPI003", displayName: "Amina Wanjiru", genderCode: "B" },
-  { learnerId: "learner-4", normalizedIdentifier: "UPI004", displayName: "Amina Wanjiru", genderCode: "G" }
+  { learnerId: "learner-3", normalizedIdentifier: "UPI003", displayName: "Amina Wanjiru", genderCode: "B" }
 ];
 
 test("prefers an exact learner identifier over name-based matching", () => {
@@ -28,9 +27,12 @@ test("matches a unique exact name when no gender column is supplied", () => {
 });
 
 test("requires manual review when multiple learners share the same name and gender", () => {
+  const ambiguousCandidates = [...candidates, {
+    learnerId: "learner-4", normalizedIdentifier: "UPI004", displayName: "Amina Wanjiru", genderCode: "G"
+  }];
   assert.deepEqual(resolveWorkbookIdentity({
     learnerIdentifier: "", learnerName: "Amina Wanjiru", genderCode: "G"
-  }, candidates), { status: "AMBIGUOUS_NAME", learnerId: null, method: null });
+  }, ambiguousCandidates), { status: "AMBIGUOUS_NAME", learnerId: null, method: null });
 });
 
 test("does not guess when the supplied gender conflicts with the only name match", () => {
