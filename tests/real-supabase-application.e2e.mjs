@@ -162,7 +162,7 @@ try {
   const anonymousResponse = await anonymous.goto(`${baseUrl}/workspace/platform`);
   assert.ok(anonymousResponse);
   assert.ok([301, 302, 303, 307, 308].includes(anonymousResponse.status()) || anonymous.url().includes("/login"),
-    "unauthenticated platform workspace request redirects to sign-in");
+    `unauthenticated platform workspace request redirects to sign-in (status=${anonymousResponse.status()}, url=${anonymous.url()})`);
   assert.ok(anonymous.url().includes("/login"), "unauthenticated user is redirected to login");
 
   // A custom Send Email Hook link must not consume its token merely because
