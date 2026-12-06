@@ -110,7 +110,7 @@ export function WorkbookMappingForm({ schoolId, assessmentId, batchId, sheets, g
         const value = mappings[String(sheet.index)];
         const grade = grades.find((item) => item.id === value?.gradeId);
         const header = sheet.rows.find((row) => row.rowNumber === value?.headerRow);
-        const previewRows = [...sheet.rows.slice(0, 8), ...sheet.rows.slice(-8)]
+        const previewRows = [...sheet.rows.slice(0, 8), ...sheet.rows.slice(-12)]
           .filter((row, index, rows) => rows.findIndex((item) => item.rowNumber === row.rowNumber) === index);
         const columns = [...new Set(sheet.rows.flatMap((row) => row.cells.map((cell) => cell.reference.toUpperCase())))].sort((a,b) => {
           const n=(v:string)=>[...v].reduce((x,c)=>x*26+c.charCodeAt(0)-64,0); return n(a)-n(b);
