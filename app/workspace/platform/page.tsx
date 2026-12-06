@@ -49,6 +49,7 @@ export default async function PlatformWorkspacePage({
 }: { searchParams: Promise<{ error?: string; provisioned?: string; schoolProvisioned?: string; councilCreated?: string; schoolApproved?: string; affiliationCreated?: string; invitationSent?: string; administratorAssigned?: string; invitationScope?: string }> }) {
   const query = await searchParams;
   const result = await getPlatformWorkspace();
+  console.info("Platform workspace route state", { kind: result.kind });
   if (result.kind === "unauthenticated") redirect("/login");
   if (result.kind === "forbidden") notFound();
 
