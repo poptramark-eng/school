@@ -368,7 +368,26 @@ try {
   const schoolInviteeId = schoolInviteRecord.rows[0].auth_user_id;
   const schoolInviteeMembershipId = schoolInviteRecord.rows[0].membership_id;
   authUserIds.push(schoolInviteeId);
+  const firstSchoolInviteLink = await waitForInvitationLink(schoolInviteeEmail);
+  await actorPage.locator("#schoolInviteOrganisationId").selectOption(schoolId);
+  await actorPage.locator("#schoolInviteName").fill(schoolInviteeName);
+  await actorPage.locator("#schoolInviteEmail").fill(schoolInviteeEmail);
+  await actorPage.locator("#schoolInviteReason").fill("Resend the pending school administrator setup link.");
+  await actorPage.getByRole("button", { name: "Assign or invite school administrator" }).click();
+  await actorPage.waitForURL("**/workspace/platform?invitationSent=1&invitationScope=school&invitationResent=1");
+  await actorPage.getByRole("status").filter({ hasText: /fresh account setup link has been sent/i }).waitFor();
+  const schoolInvitationCount = await database.query(
+    "SELECT count(*)::int AS count FROM public.identity_invitation WHERE normalized_email = $1 AND school_id = $2 AND scope = 'SCHOOL'",
+    [schoolInviteeEmail.toLowerCase(), schoolId]
+  );
+  assert.equal(schoolInvitationCount.rows[0].count, 1, "resending does not create another school invitation or membership");
+  const schoolReissueAudit = await database.query(
+    "SELECT count(*)::int AS count FROM public.audit_event WHERE resource_id = $1 AND action = 'SCHOOL_ADMIN_INVITATION_REISSUED'",
+    [schoolInviteRecord.rows[0].membership_id]
+  );
+  assert.equal(schoolReissueAudit.rows[0].count, 1, "school invitation resend is audited");
   const schoolInviteLink = await waitForInvitationLink(schoolInviteeEmail);
+  assert.notEqual(schoolInviteLink, firstSchoolInviteLink, "resending generates a fresh school invitation token");
 
   const schoolInviteeContext = await browser.newContext();
   const schoolInviteePage = await schoolInviteeContext.newPage();
