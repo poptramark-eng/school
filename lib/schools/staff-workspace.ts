@@ -13,7 +13,7 @@ export type SchoolStaffWorkspace =
       kind: "ready";
       school: { id: string; name: string };
       staff: Array<{ membershipId: string; userId: string; displayName: string; email: string | null; role: string }>;
-      invitations: Array<{ id: string; membershipId: string; displayName: string; email: string; status: "PENDING" | "EXPIRED"; createdAt: string; expiresAt: string }>;
+      invitations: Array<{ id: string; membershipId: string | null; displayName: string; email: string; status: "PENDING" | "EXPIRED"; createdAt: string; expiresAt: string }>;
       canManage: boolean;
     };
 
@@ -83,7 +83,7 @@ export async function getSchoolStaffWorkspace(schoolId: string): Promise<SchoolS
       })),
       invitations: invitationRows.map((invitation) => ({
         id: invitation.id,
-        membershipId: invitation.membershipId!,
+        membershipId: invitation.membershipId,
         displayName: invitation.displayName,
         email: invitation.email,
         status: invitation.status === "EXPIRED" || invitation.expiresAt.getTime() <= now ? "EXPIRED" as const : "PENDING" as const,
