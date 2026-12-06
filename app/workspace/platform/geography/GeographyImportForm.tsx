@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { importSchoolGeography } from "@/app/actions/geography";
 import { GEOGRAPHY_IMPORT_HEADERS, getGeographyCsvPreview, parseGeographyCsv, type GeographyImportRow } from "@/lib/geography/import";
 import { INITIAL_GEOGRAPHY_IMPORT_STATE } from "@/lib/geography/import-state";
@@ -39,45 +39,104 @@ function SearchableSelect({
   disabled?: boolean;
   onChange: (value: string) => void;
 }) {
-  const [query, setQuery] = useState("");
-  const matches = options.filter((option) =>
-    (option.label + " " + option.value).toLocaleLowerCase("en").includes(query.trim().toLocaleLowerCase("en"))
-  );
   const selected = options.find((option) => option.value === value);
-  const visible = selected && !matches.some((option) => option.value === selected.value)
-    ? [selected, ...matches]
-    : matches;
+  const [inputValue, setInputValue] = useState(selected?.label ?? "");
+  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const isDisabled = Boolean(disabled || options.length === 0);
+
+  useEffect(() => {
+    setInputValue(selected?.label ?? "");
+  }, [value, selected?.label]);
+
+  const normalizedInput = inputValue.trim().toLocaleLowerCase("en");
+  const filterQuery = selected && normalizedInput === selected.label.toLocaleLowerCase("en")
+    ? ""
+    : normalizedInput;
+  const matches = options.filter((option) =>
+    (option.label + " " + option.value).toLocaleLowerCase("en").includes(filterQuery)
+  );
+
+  function choose(option: SelectOption) {
+    setInputValue(option.label);
+    setOpen(false);
+    setActiveIndex(0);
+    onChange(option.value);
+  }
 
   return (
     <div className="searchable-select-row">
-      <label htmlFor={id + "-search"}>{label}</label>
+      <label htmlFor={id}>{label}</label>
       <div className="searchable-select-control">
         <input
-          id={id + "-search"}
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.currentTarget.value)}
-          placeholder={"Search " + label.toLocaleLowerCase("en") + "…"}
-          autoComplete="off"
-          disabled={disabled || options.length === 0}
-          aria-label={"Filter " + label}
-        />
-        <select
           id={id}
-          value={value}
-          onChange={(event) => {
-            onChange(event.currentTarget.value);
-            setQuery("");
+          type="text"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={open && !isDisabled}
+          aria-controls={id + "-options"}
+          aria-activedescendant={open && matches[activeIndex] ? id + "-option-" + matches[activeIndex].value : undefined}
+          value={inputValue}
+          onFocus={() => {
+            if (!isDisabled) {
+              setOpen(true);
+              setActiveIndex(0);
+            }
           }}
-          disabled={disabled || options.length === 0}
+          onChange={(event) => {
+            setInputValue(event.currentTarget.value);
+            setActiveIndex(0);
+            setOpen(true);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowDown") {
+              event.preventDefault();
+              setOpen(true);
+              setActiveIndex((current) => Math.min(current + 1, Math.max(matches.length - 1, 0)));
+            } else if (event.key === "ArrowUp") {
+              event.preventDefault();
+              setOpen(true);
+              setActiveIndex((current) => Math.max(current - 1, 0));
+            } else if (event.key === "Enter" && open && matches[activeIndex]) {
+              event.preventDefault();
+              choose(matches[activeIndex]);
+            } else if (event.key === "Escape") {
+              setOpen(false);
+              setInputValue(selected?.label ?? "");
+            }
+          }}
+          onBlur={() => {
+            setOpen(false);
+            setInputValue(selected?.label ?? "");
+          }}
+          placeholder={placeholder}
+          autoComplete="off"
+          disabled={isDisabled}
           required
           aria-label={label}
-        >
-          <option value="">{placeholder}</option>
-          {visible.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-        </select>
+        />
+        {open && !isDisabled ? (
+          <div className="searchable-select-options" id={id + "-options"} role="listbox" aria-label={label}>
+            {matches.length ? matches.map((option, index) => (
+              <button
+                id={id + "-option-" + option.value}
+                key={option.value}
+                type="button"
+                role="option"
+                aria-selected={option.value === value}
+                className="searchable-select-option"
+                onMouseDown={(event) => event.preventDefault()}
+                onMouseEnter={() => setActiveIndex(index)}
+                onClick={() => choose(option)}
+              >
+                <span>{option.label}</span>
+                {option.value === value ? <span aria-hidden="true">Selected</span> : null}
+              </button>
+            )) : <p className="searchable-select-empty" role="status">No matching {label.toLocaleLowerCase("en")} found.</p>}
+          </div>
+        ) : null}
         <p className="field-hint">
-          {disabled ? "Choose the parent location first." : options.length ? options.length.toLocaleString("en-KE") + " available. Type above to filter the list." : "No locations are available for this selection."}
+          {disabled ? "Choose the parent location first." : options.length ? options.length.toLocaleString("en-KE") + " available. Type to search, then select a result." : "No locations are available for this selection."}
         </p>
       </div>
     </div>
@@ -97,7 +156,7 @@ export function GeographyImportForm() {
   const regionOptions = KENYA_REGIONS.map((item) => ({ value: item.code, label: item.name }));
   const countyOptions = KENYA_COUNTIES
     .filter((item) => item.regionCode === regionCode)
-    .map((item) => ({ value: item.code, label: item.name + " · " + item.code }));
+    .map((item) => ({ value: item.code, label: item.name + " (" + item.code + ")" }));
   const subcountyOptions = KENYA_SUBCOUNTIES
     .filter((item) => item.countyCode === countyCode)
     .map((item) => ({ value: item.code, label: item.name }));
@@ -221,13 +280,12 @@ export function GeographyImportForm() {
           <input type="hidden" name="region_code" value={selectedRegion?.code ?? ""} />
           <input type="hidden" name="region_name" value={selectedRegion?.name ?? ""} />
           <SearchableSelect
-            key={regionCode}
             id="manual-county"
             label="County"
             value={countyCode}
             options={countyOptions}
             placeholder="Select a county"
-            disabled={!regionCode}
+            disabled={!selectedRegion}
             onChange={(value) => {
               setCountyCode(value);
               setSubcountyCode("");
@@ -236,13 +294,12 @@ export function GeographyImportForm() {
           <input type="hidden" name="county_code" value={selectedCounty?.code ?? ""} />
           <input type="hidden" name="county_name" value={selectedCounty?.name ?? ""} />
           <SearchableSelect
-            key={countyCode}
             id="manual-subcounty"
             label="Subcounty (administrative)"
             value={subcountyCode}
             options={subcountyOptions}
             placeholder="Select a subcounty"
-            disabled={!countyCode}
+            disabled={!selectedCounty}
             onChange={setSubcountyCode}
           />
           <input type="hidden" name="subcounty_code" value={selectedSubcounty?.code ?? ""} />
