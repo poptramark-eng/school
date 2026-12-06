@@ -34,7 +34,11 @@ function getCellValue(cell: { type: string; rawText: string | null; cachedValueT
 function toPreview(sheets: WorkbookSheet[]) {
   return sheets.map((sheet) => ({
     index: sheet.index, name: sheet.name, hidden: sheet.hidden,
-    rows: [...sheet.rows.slice(0, 40), ...sheet.rows.slice(-10)].filter((row, index, rows) => rows.findIndex((item) => item.rowNumber === row.rowNumber) === index).map((row) => ({
+    rows: (() => {
+      const populatedRows = sheet.rows.filter((row) => row.cells.some((cell) => getCellValue(cell).trim().length > 0));
+      return [...populatedRows.slice(0, 40), ...populatedRows.slice(-10)]
+        .filter((row, index, rows) => rows.findIndex((item) => item.rowNumber === row.rowNumber) === index);
+    })().map((row) => ({
       rowNumber: row.rowNumber,
       cells: row.cells.slice(0, 200).map((cell) => ({
         reference: cell.reference.replace(/[0-9]/g, ""),
