@@ -2,6 +2,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
+import { getReportCandidatePageCount, parseReportCandidatePage, REPORT_CANDIDATE_PAGE_SIZE } from "@/lib/assessments/report-pagination";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -35,6 +36,9 @@ export type SelectedCouncilReportRun = {
   candidates: CouncilReportCandidate[];
   aggregates: CouncilReportAggregate[];
   candidateRowsTotal: number;
+  candidatePage: number;
+  candidatePageCount: number;
+  candidatePageSize: number;
 };
 
 export type CouncilConsolidationWorkspace =
@@ -62,7 +66,8 @@ function asRecord(value: unknown): Record<string, unknown> {
 export async function getCouncilConsolidationWorkspace(
   councilId: string,
   assessmentId: string,
-  selectedRunId?: string
+  selectedRunId?: string,
+  requestedCandidatePage = 1
 ): Promise<CouncilConsolidationWorkspace> {
   if (!UUID_PATTERN.test(councilId) || !UUID_PATTERN.test(assessmentId)) return { kind: "not_found" };
   if (selectedRunId && !UUID_PATTERN.test(selectedRunId)) return { kind: "not_found" };
@@ -101,6 +106,7 @@ export async function getCouncilConsolidationWorkspace(
       select: { id: true, status: true, startedAt: true, snapshot: { select: { populationCount: true, snapshotHash: true } } }
     });
     const chosenId = selectedRunId ?? runs[0]?.id;
+    const candidatePage = parseReportCandidatePage(requestedCandidatePage);
     let selectedRun: SelectedCouncilReportRun | null = null;
     if (chosenId) {
       const run = await prisma.reportRun.findFirst({
@@ -113,7 +119,7 @@ export async function getCouncilConsolidationWorkspace(
           snapshot: {
             select: {
               snapshotHash: true, populationCount: true,
-              candidateRows: { orderBy: { assessmentCandidateId: "asc" }, take: 1000, select: { resultSnapshot: true } },
+              candidateRows: { orderBy: { assessmentCandidateId: "asc" }, skip: (candidatePage - 1) * REPORT_CANDIDATE_PAGE_SIZE, take: REPORT_CANDIDATE_PAGE_SIZE, select: { resultSnapshot: true } },
               aggregates: { orderBy: [{ measureCode: "asc" }], take: 1000, select: { groupingKey: true, measureCode: true, denominator: true, value: true } }
             }
           }
@@ -154,6 +160,9 @@ export async function getCouncilConsolidationWorkspace(
         populationCount: run.snapshot.populationCount,
         candidates,
         candidateRowsTotal: run.snapshot.populationCount,
+        candidatePage,
+        candidatePageCount: getReportCandidatePageCount(run.snapshot.populationCount),
+        candidatePageSize: REPORT_CANDIDATE_PAGE_SIZE,
         aggregates: run.snapshot.aggregates.map((aggregate) => ({
           groupingKey: asRecord(aggregate.groupingKey) as CouncilReportAggregate["groupingKey"],
           measureCode: aggregate.measureCode,
