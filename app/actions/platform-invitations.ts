@@ -37,8 +37,8 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
       if (!context || !hasPermission(context, "platform.users.provision")) return { error: "forbidden" as const };
 
       const organisation = scope === "COUNCIL"
-        ? await tx.council.findFirst({ where: { id: organisationId, status: "ACTIVE" }, select: { id: true } })
-        : await tx.school.findFirst({ where: { id: organisationId, status: "ACTIVE" }, select: { id: true } });
+        ? await tx.council.findFirst({ where: { id: organisationId, status: "ACTIVE" }, select: { id: true, name: true } })
+        : await tx.school.findFirst({ where: { id: organisationId, status: "ACTIVE" }, select: { id: true, name: true } });
       if (!organisation) return { error: "organisation_unavailable" as const };
 
       const existingProfiles = await tx.appUser.findMany({
@@ -67,7 +67,7 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
         if (memberships.length > 1) return { error: "ambiguous_membership" as const };
         if (memberships[0]?.status !== undefined && memberships[0].status !== "ACTIVE") return { error: "membership_not_active" as const };
         if (memberships[0]?.roles.length) return { error: "already_provisioned" as const };
-        return { actorId: actor.id, roleId: role.id, roleCode, existingProfileId: existingProfile.id };
+        return { actorId: actor.id, roleId: role.id, roleCode, organisationName: organisation.name, existingProfileId: existingProfile.id };
       }
 
       await tx.identityInvitation.updateMany({
@@ -93,7 +93,7 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
         select: { id: true }
       });
       if (pending) return { error: "already_invited" as const };
-      return { actorId: actor.id, roleId: role.id, roleCode, existingProfileId: null as string | null };
+      return { actorId: actor.id, roleId: role.id, roleCode, organisationName: organisation.name, existingProfileId: null as string | null };
     }, { isolationLevel: "Serializable" });
 
     if ("error" in preflight) redirect(path + "?error=" + preflight.error);
@@ -158,7 +158,11 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
 
     const admin = createSupabaseAdminClient();
     const invited = await admin.auth.admin.inviteUserByEmail(email, {
-      data: { display_name: displayName },
+      data: {
+        display_name: displayName,
+        organisation_name: preflight.organisationName,
+        role_name: scope === "SCHOOL" ? "School administrator" : "Council administrator"
+      },
       redirectTo: new URL("/auth/accept-invite?next=/reset-password", getApplicationUrl()).toString()
     });
     if (invited.error || !invited.data.user) {
