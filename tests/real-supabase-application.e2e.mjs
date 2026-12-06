@@ -463,6 +463,13 @@ try {
   await schoolInviteePage.getByRole("row").filter({ hasText: teacherEmail }).waitFor();
   await schoolInviteePage.getByRole("button", { name: "Send a new invitation" }).waitFor();
   const firstTeacherInviteLink = await waitForInvitationLink(teacherEmail);
+  const teacherPreacceptContext = await browser.newContext({ javaScriptEnabled: false });
+  const teacherPreacceptPage = await teacherPreacceptContext.newPage();
+  await teacherPreacceptPage.goto(firstTeacherInviteLink);
+  await teacherPreacceptPage.getByRole("button", { name: "Accept invitation" }).click();
+  await teacherPreacceptPage.waitForURL("**/reset-password");
+  await teacherPreacceptContext.close();
+
   await schoolInviteePage.getByRole("button", { name: "Send a new invitation" }).click();
   await schoolInviteePage.waitForURL(`**/workspace/schools/${schoolId}/staff?result=reissued`);
   await schoolInviteePage.getByRole("status").filter({ hasText: /fresh teacher invitation link has been sent/i }).waitFor();
@@ -477,12 +484,13 @@ try {
   );
   assert.equal(teacherReissueAudit.rows[0].count, 1, "teacher invitation resend is audited");
   const teacherInviteLink = await waitForInvitationLink(teacherEmail);
-  assert.notEqual(teacherInviteLink, firstTeacherInviteLink, "resending generates a fresh teacher invitation token");
+  assert.notEqual(teacherInviteLink, firstTeacherInviteLink, "resending generates a fresh teacher account setup token");
+  assert.ok(teacherInviteLink.includes("type=recovery"), "a previously verified pending teacher receives a password setup link");
   const teacherContext = await browser.newContext();
   const teacherPage = await teacherContext.newPage();
   await teacherPage.goto(teacherInviteLink);
-  await teacherPage.getByRole("heading", { name: "Accept your invitation" }).waitFor();
-  await teacherPage.getByRole("button", { name: "Accept invitation" }).click();
+  await teacherPage.getByRole("heading", { name: "Continue account setup" }).waitFor();
+  await teacherPage.getByRole("button", { name: "Continue account setup" }).click();
   await teacherPage.waitForURL("**/reset-password**");
   await teacherPage.getByLabel("New password", { exact: true }).fill(teacherPassword);
   await teacherPage.getByLabel("Confirm new password", { exact: true }).fill(teacherPassword);
