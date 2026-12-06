@@ -114,7 +114,7 @@ export default async function SchoolStaffPage({
                 </p>
               </div>
               <p className="field-hint">
-                This list tracks invitation acceptance, not email delivery. A pending invitation does not confirm that the email reached the teacher&apos;s inbox. Expired invitations cannot be accepted; contact Softflix support for a replacement.
+                This list tracks invitation acceptance, not email delivery. A pending invitation does not confirm that the email reached the teacher&apos;s inbox. If the invitation email did not arrive or the link cannot be used, send a fresh invitation. Access stays inactive until the teacher completes account setup.
               </p>
               {result.invitations.length ? (
                 <div className="table-scroll">
@@ -124,16 +124,16 @@ export default async function SchoolStaffPage({
                       <tr key={invitation.id}>
                         <th scope="row">{invitation.displayName}</th>
                         <td>{invitation.email}</td>
-                        <td>{invitation.status === "EXPIRED" ? "Expired" : "Awaiting acceptance"}</td>
+                        <td>{invitation.status === "EXPIRED" || invitation.expiresAt <= new Date() ? "Expired" : "Awaiting acceptance"}</td>
                         <td>{formatInvitationDate(invitation.createdAt)}</td>
                         <td>{formatInvitationDate(invitation.expiresAt)}</td>
-                        <td>{invitation.status === "EXPIRED" && invitation.membershipId ? (
+                        <td>{(invitation.status === "EXPIRED" || invitation.status === "PENDING") && invitation.membershipId ? (
                           <form action={reissueSchoolTeacherInvitation}>
                             <input type="hidden" name="schoolId" value={schoolId} />
                             <input type="hidden" name="membershipId" value={invitation.membershipId} />
                             <button className="secondary-button" type="submit">Send a new invitation</button>
                           </form>
-                        ) : invitation.status === "PENDING" ? <span className="status-text">Waiting for teacher</span> : <span className="status-text">Contact support</span>}</td>
+                        ) : <span className="status-text">Contact support</span></td>
                       </tr>
                     ))}</tbody>
                   </table>
