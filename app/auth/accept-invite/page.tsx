@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { acceptInvitationToken } from "@/app/actions/auth";
 
-export const metadata: Metadata = { title: "Accept invitation" };
+export const metadata: Metadata = { title: "Secure account setup" };
 
 type InvitationSearchParams = {
   token_hash?: string;
@@ -31,13 +31,13 @@ export default async function AcceptInvitationPage({
     /^[A-Za-z0-9_-]+$/.test(tokenHash);
   const next = safeNextPath(query.next);
   const isRecovery = query.type === "recovery";
-  const heading = isRecovery ? "Continue account setup" : "Accept your invitation";
+  const heading = isRecovery ? "Continue password setup" : "Accept your invitation";
   const message = query.error === "verification_unavailable"
     ? "We couldn't reach the secure verification service. Your account setup link is still available. Try again."
     : query.error === "invalid_invitation"
       ? "This account setup link is invalid, expired or has already been used. Ask the administrator who invited you to send a fresh link."
       : isRecovery
-        ? "Your invitation was already verified, but account setup was not completed. Continue securely to set your password and activate your access."
+        ? "Your secure password setup link is ready. Continue to verify it, then choose a new password."
         : "You have been invited to join an organisation on Softflix. Accept the invitation to verify your email and continue setting up your account.";
 
   return (
@@ -53,7 +53,7 @@ export default async function AcceptInvitationPage({
             <input type="hidden" name="tokenHash" value={tokenHash} />
             <input type="hidden" name="next" value={next} />
             <input type="hidden" name="type" value={query.type} />
-            <button className="primary-button" type="submit">{isRecovery ? "Continue account setup" : "Accept invitation"}</button>
+            <button className="primary-button" type="submit">{isRecovery ? "Continue to password setup" : "Accept invitation"}</button>
           </form>
         ) : null}
         <p className="auth-footnote"><Link href="/login">Return to sign in</Link></p>
