@@ -258,7 +258,7 @@ try {
   await actorPage.locator("#councilInviteReason").fill("Resend the pending council administrator setup link.");
   await actorPage.getByRole("button", { name: "Assign or invite council administrator" }).click();
   await actorPage.waitForURL("**/workspace/platform?invitationSent=1&invitationScope=council&invitationResent=1");
-  await actorPage.getByRole("status").filter({ hasText: /fresh account setup link has been sent/i }).waitFor();
+  await actorPage.getByRole("status").filter({ hasText: /fresh account setup email has been sent/i }).waitFor();
   const councilInvitationCount = await database.query(
     "SELECT count(*)::int AS count FROM public.identity_invitation WHERE normalized_email = $1 AND council_id = $2 AND scope = 'COUNCIL'",
     [inviteeEmail.toLowerCase(), councilId]
@@ -385,7 +385,7 @@ try {
   await actorPage.locator("#schoolInviteReason").fill("Resend the pending school administrator setup link.");
   await actorPage.getByRole("button", { name: "Assign or invite school administrator" }).click();
   await actorPage.waitForURL("**/workspace/platform?invitationSent=1&invitationScope=school&invitationResent=1");
-  await actorPage.getByRole("status").filter({ hasText: /fresh account setup link has been sent/i }).waitFor();
+  await actorPage.getByRole("status").filter({ hasText: /fresh account setup email has been sent/i }).waitFor();
   const schoolInvitationCount = await database.query(
     "SELECT count(*)::int AS count FROM public.identity_invitation WHERE normalized_email = $1 AND school_id = $2 AND scope = 'SCHOOL'",
     [schoolInviteeEmail.toLowerCase(), schoolId]
