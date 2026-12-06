@@ -34,6 +34,25 @@ function displayName(user: AuthUser): string {
   return (user.email ?? "there").split("@")[0];
 }
 
+
+function metadataLabel(metadata: Record<string, unknown>, keys: string[], fallback: string): string {
+  for (const key of keys) {
+    const value = metadata[key];
+    if (typeof value !== "string") continue;
+    const cleaned = value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+    if (cleaned) return cleaned;
+  }
+  return fallback;
+}
+
+function invitationDetails(user: AuthUser): { organisationName: string; roleName: string } {
+  const metadata = user.user_metadata ?? {};
+  return {
+    organisationName: metadataLabel(metadata, ["organisation_name", "organization_name", "organisationName", "organizationName"], "your organisation"),
+    roleName: metadataLabel(metadata, ["role_name", "roleName"], "invited member"),
+  };
+}
+
 function safeNextPath(value: string | null): string {
   if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes(String.fromCharCode(92))) {
     return "/reset-password";
@@ -148,8 +167,9 @@ Deno.serve(async (req: Request) => {
           action_url: actionUrl(email.token_hash, actionType, redirectTo, siteUrl),
         };
         if (actionType === "invite") {
-          vars.organisation_name = "your organisation";
-          vars.role_name = "invited member";
+          const invitation = invitationDetails(user);
+          vars.organisation_name = invitation.organisationName;
+          vars.role_name = invitation.roleName;
           vars.expiry_note = "This invitation link expires for security. If it has expired, ask your administrator to send a new invitation.";
         }
         await sendTemplate(apiKey, templateByType[actionType], user.email, vars, `supabase-auth:${webhookId}`);
