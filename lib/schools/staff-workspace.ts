@@ -13,6 +13,13 @@ export type SchoolStaffWorkspace =
       kind: "ready";
       school: { id: string; name: string };
       staff: Array<{ membershipId: string; userId: string; displayName: string; email: string | null; role: string }>;
+      pendingInvitations: Array<{
+        membershipId: string;
+        displayName: string;
+        email: string | null;
+        status: "PENDING" | "EXPIRED" | "UNAVAILABLE";
+        expiresAt: Date | null;
+      }>;
       canManage: boolean;
     };
 
@@ -43,28 +50,50 @@ export async function getSchoolStaffWorkspace(schoolId: string): Promise<SchoolS
         scope: "SCHOOL",
         schoolId,
         councilId: null,
-        status: "ACTIVE",
+        status: { in: ["ACTIVE", "INVITED"] },
         roles: { some: { role: { code: { in: ["SCHOOL_ADMIN", "SCHOOL_TEACHER"] } } } },
         user: { status: "ACTIVE" }
       },
       orderBy: { user: { displayName: "asc" } },
       select: {
         id: true,
+        status: true,
         user: { select: { id: true, displayName: true, emailSnapshot: true } },
-        roles: { select: { role: { select: { code: true, name: true } } } }
+        roles: { select: { role: { select: { code: true, name: true } } } },
+        identityInvitation: { select: { status: true, expiresAt: true } }
       }
     });
 
-    return {
-      kind: "ready",
-      school: { id: school.id, name: school.name },
-      staff: memberships.map((membership) => ({
+    const now = new Date();
+    const staff = memberships
+      .filter((membership) => membership.status === "ACTIVE")
+      .map((membership) => ({
         membershipId: membership.id,
         userId: membership.user.id,
         displayName: membership.user.displayName,
         email: membership.user.emailSnapshot,
         role: membership.roles.map((item) => item.role.name).join(", ")
-      })),
+      }));
+    const pendingInvitations = memberships
+      .filter((membership) => membership.status === "INVITED" && membership.roles.some((item) => item.role.code === "SCHOOL_TEACHER"))
+      .map((membership) => {
+        const invitation = membership.identityInvitation;
+        const expired = !invitation || invitation.status === "EXPIRED" ||
+          invitation.status === "PENDING" && invitation.expiresAt <= now;
+        return {
+          membershipId: membership.id,
+          displayName: membership.user.displayName,
+          email: membership.user.emailSnapshot,
+          status: !invitation ? "UNAVAILABLE" as const : expired ? "EXPIRED" as const : "PENDING" as const,
+          expiresAt: invitation?.expiresAt ?? null
+        };
+      });
+
+    return {
+      kind: "ready",
+      school: { id: school.id, name: school.name },
+      staff,
+      pendingInvitations,
       canManage: hasPermission(context, "school.staff.manage")
     };
   } catch (error) {
