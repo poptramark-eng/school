@@ -338,7 +338,7 @@ export async function stageSchoolWorkbookImport(formData: FormData): Promise<voi
           if (gradeValue && gradeValue.toUpperCase() !== grade.gradeCode.toUpperCase()) identityStatus = "GRADE_MISMATCH";
           if (duplicateKey && seenIdentifiers.has(duplicateKey)) identityStatus = "DUPLICATE";
           if (duplicateKey) seenIdentifiers.add(duplicateKey);
-          if (matched && ["MATCHED", "NAME_MISMATCH"].includes(identityStatus) && key) stagedLearnerKeys.add(key);
+          if (matched && identityStatus === "MATCHED" && key) stagedLearnerKeys.add(key);
           const ref = rowReference(sheet.index, sourceRow.rowNumber);
           const cells: PreparedRow["cells"] = [], results: PreparedRow["results"] = [];
           // Unmatched rows retain only the teacher's assigned-area union so a later
@@ -383,7 +383,7 @@ export async function stageSchoolWorkbookImport(formData: FormData): Promise<voi
             importSheetId, rowNumber: sourceRow.rowNumber, rowKind: "DATA",
             identityFields: { learnerIdentifier: identifier, learnerName, genderCode: genderValue, gradeCode: gradeValue } as Prisma.InputJsonValue,
             parsedContext: { gradeId: grade.id, rowReference: ref, matchMethod: identityMatch.method } as Prisma.InputJsonValue,
-            matchedLearnerId: ["MATCHED", "NAME_MISMATCH", "GENDER_MISMATCH"].includes(identityStatus) ? matched?.learnerId ?? null : null,
+            matchedLearnerId: identityStatus === "MATCHED" ? matched?.learnerId ?? null : null,
             gradeCode: grade.gradeCode, identityStatus, cells, results
           });
         }
