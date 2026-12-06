@@ -135,6 +135,27 @@ try {
 
 
   browser = await chromium.launch({ headless: true });
+  const recoveryPage = await browser.newPage();
+  let recoveryActionResponse;
+  recoveryPage.on("response", (response) => {
+    if (
+      response.request().method() === "POST" &&
+      new URL(response.url()).origin === new URL(baseUrl).origin
+    ) {
+      recoveryActionResponse = response;
+    }
+  });
+  await recoveryPage.goto(`${baseUrl}/forgot-password`);
+  await recoveryPage.locator("form").evaluate((form) => {
+    // Dispatch directly to exercise the action boundary with an empty value.
+    // The server action rejects it before creating a Supabase client or sending email.
+    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
+  await recoveryPage.getByRole("alert").filter({ hasText: /could not submit your recovery request/i }).waitFor();
+  assert.ok(recoveryActionResponse, "forgot-password submits to its Server Action");
+  assert.equal(recoveryActionResponse.status(), 200, "the Server Action handles invalid input without contacting Supabase");
+  await recoveryPage.close();
+
   const anonymous = await browser.newPage();
   const anonymousResponse = await anonymous.goto(`${baseUrl}/workspace/platform`);
   assert.ok(anonymousResponse);
