@@ -11,7 +11,6 @@ export type WorkbookMappingSuggestion = {
   dataEndRow: number | "";
   identifierColumn: string;
   learnerNameColumn: string;
-  genderColumn: string;
 };
 
 function columnLabel(reference: string): string {
@@ -70,7 +69,6 @@ export function suggestWorkbookSheetMapping(sheet: WorkbookPreviewSheet): Workbo
     dataStartRow,
     dataEndRow,
     identifierColumn,
-    learnerNameColumn: learnerNameColumn || "B",
-    genderColumn
+    learnerNameColumn: learnerNameColumn || "B"
   };
 }
