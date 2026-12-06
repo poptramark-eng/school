@@ -174,6 +174,18 @@ try {
   const schoolId = schoolResult.rows[0].id;
   assert.equal(schoolResult.rows[0].status, "PENDING");
 
+  // The registering school administrator must see the real approval state,
+  // not a generic instruction to contact a platform administrator.
+  await schoolPage.goto(`${baseUrl}/login`);
+  await schoolPage.locator("#email").fill(adminEmail);
+  await schoolPage.locator("#password").fill(adminPassword);
+  await schoolPage.getByRole("button", { name: "Sign in" }).click();
+  await schoolPage.waitForURL("**/workspace");
+  await schoolPage.getByRole("heading", { name: "School registration awaiting approval" }).waitFor();
+  await schoolPage.getByText(schoolName, { exact: false }).waitFor();
+  await schoolPage.getByRole("button", { name: "Sign out" }).click();
+  await schoolPage.waitForURL("**/login");
+
   await platformPage.goto(`${baseUrl}/workspace/platform`);
   const pendingRow = platformPage.getByRole("row").filter({ hasText: schoolName });
   await pendingRow.getByRole("button", { name: "Approve school" }).click();
