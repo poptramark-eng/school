@@ -13,3 +13,14 @@
 .auth-form-help{margin:2px 0 4px;text-align:right;font-size:12px}.auth-form-help a{color:var(--blue);text-underline-offset:3px}.auth-form button:disabled{cursor:wait;opacity:.65}.admin-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;padding:22px}.admin-form-grid .admin-form{padding:0}.admin-form-grid h3{margin:0 0 8px;font-size:15px;font-weight:700}@media(max-width:760px){.admin-form-grid{grid-template-columns:1fr}}
 
 .report-narrative-content{max-width:960px;margin:0;color:var(--ink);font-size:14px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
+
+
+/* Improve touch targets and keyboard visibility for assessment configuration. */
+.grade-option{min-height:44px;padding:8px 10px;border-radius:6px}
+.grade-option:focus-within{outline:3px solid rgba(1,86,141,.22);outline-offset:1px;border-color:var(--blue);background:#f1f7fa}
+.grade-option input{flex:0 0 18px;width:18px;height:18px;min-height:18px}
+@media(max-width:640px){
+  .primary-button,.primary-link,.secondary-button{min-height:44px}
+  .grade-option{min-height:46px;padding:9px 10px}
+  table input[type=number],table select{min-height:44px}
+}
