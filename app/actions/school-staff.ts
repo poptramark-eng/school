@@ -278,31 +278,53 @@ export async function reissueSchoolTeacherInvitation(formData: FormData): Promis
     claimExpiry = preflight.reservedUntil;
 
     const admin = createSupabaseAdminClient();
-    const resent = await admin.auth.admin.inviteUserByEmail(invitation.email, {
-      data: {
-        display_name: invitation.displayName,
-        organisation_name: invitation.schoolName,
-        role_name: "Teacher"
-      },
-      redirectTo: new URL("/auth/accept-invite?next=/reset-password", getApplicationUrl()).toString()
-    });
-    if (resent.error || !resent.data.user) {
+    const existingAuthUser = await admin.auth.admin.getUserById(invitation.authUserId);
+    if (existingAuthUser.error || !existingAuthUser.data.user) {
       await prisma.identityInvitation.updateMany({
         where: { id: invitation.id, status: "PENDING", expiresAt: claimExpiry },
         data: { status: "EXPIRED", expiresAt: new Date() }
       });
-      const failure = getInvitationFailureCode(resent.error);
-      redirect(destination + "?error=" + (failure === "email_rate_limited" ? failure : "reissue_failed"));
-    }
-    if (resent.data.user.id !== invitation.authUserId) {
-      await prisma.identityInvitation.updateMany({
-        where: { id: invitation.id, status: "PENDING", expiresAt: claimExpiry },
-        data: { status: "EXPIRED", expiresAt: new Date() }
-      });
-      redirect(destination + "?error=invitation_identity_mismatch");
+      redirect(destination + "?error=reissue_failed");
     }
 
-    providerAccepted = true;
+    let deliveryError: unknown = null;
+    if (existingAuthUser.data.user.email_confirmed_at) {
+      const recovery = await admin.auth.resetPasswordForEmail(invitation.email, {
+        redirectTo: new URL("/auth/accept-invite?next=/reset-password", getApplicationUrl()).toString()
+      });
+      deliveryError = recovery.error;
+      if (!deliveryError) providerAccepted = true;
+    } else {
+      const resent = await admin.auth.admin.inviteUserByEmail(invitation.email, {
+        data: {
+          display_name: invitation.displayName,
+          organisation_name: invitation.schoolName,
+          role_name: "School teacher"
+        },
+        redirectTo: new URL("/auth/accept-invite?next=/reset-password", getApplicationUrl()).toString()
+      });
+      deliveryError = resent.error;
+      if (!deliveryError && resent.data.user?.id === invitation.authUserId) {
+        providerAccepted = true;
+      } else if (resent.data.user && resent.data.user.id !== invitation.authUserId) {
+        await admin.auth.admin.deleteUser(resent.data.user.id).catch(() => undefined);
+        await prisma.identityInvitation.updateMany({
+          where: { id: invitation.id, status: "PENDING", expiresAt: claimExpiry },
+          data: { status: "EXPIRED", expiresAt: new Date() }
+        });
+        redirect(destination + "?error=invitation_identity_mismatch");
+      }
+    }
+
+    if (deliveryError || !providerAccepted) {
+      await prisma.identityInvitation.updateMany({
+        where: { id: invitation.id, status: "PENDING", expiresAt: claimExpiry },
+        data: { status: "EXPIRED", expiresAt: new Date() }
+      });
+      const failure = getInvitationFailureCode(deliveryError);
+      redirect(destination + "?error=" + (failure === "email_rate_limited" ? failure : "reissue_failed"));
+    }
+
     const completed = await prisma.$transaction(async (tx) => {
       const current = await tx.identityInvitation.findFirst({
         where: { id: invitation!.id, status: "PENDING", expiresAt: claimExpiry! },
