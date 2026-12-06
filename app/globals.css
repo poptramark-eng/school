@@ -31,3 +31,11 @@
 .searchable-select-control{display:grid;gap:7px;min-width:0}
 .searchable-select-control .field-hint{margin:0}
 @media(max-width:640px){.searchable-select-row{grid-template-columns:1fr;gap:6px}}
+
+/* Accessible searchable geography combobox results. */
+.searchable-select-control{position:relative}
+.searchable-select-options{position:absolute;top:48px;left:0;right:0;z-index:40;max-height:260px;overflow-y:auto;border:1px solid #c5d2dc;border-radius:6px;background:#fff;box-shadow:0 10px 28px rgba(1,38,80,.14)}
+.searchable-select-option{display:flex;width:100%;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;border:0;border-bottom:1px solid #edf1f4;background:#fff;color:var(--ink);text-align:left;cursor:pointer}
+.searchable-select-option:hover,.searchable-select-option:focus-visible{background:#eef5f9;outline:2px solid var(--blue);outline-offset:-2px}
+.searchable-select-option span+span{color:var(--muted);font-size:11px}
+.searchable-select-empty{margin:0;padding:12px;color:var(--muted);font-size:12px}
