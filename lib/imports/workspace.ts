@@ -20,7 +20,7 @@ export type ImportWorkspace =
       grades: Array<{ id: string; code: string; label: string; areas: Array<{ id: string; code: string; name: string; maxMark: string; required: boolean }> }>;
       sheets: Array<{ index: number; name: string; hidden: boolean; rows: Array<{ rowNumber: number; cells: Array<{ reference: string; value: string; type: string }> }> }>;
       candidates: Array<{ id: string; learnerId: string; learnerIdentifier: string; displayName: string; gradeId: string; gradeCode: string; gradeLabel: string }>;
-      stagedCandidates: Array<{ id: string; identityStatus: string; learnerIdentifier: string; learnerName: string; gradeCode: string; rowReference: string; results: Array<{ id: string; areaId: string; areaName: string; maxMark: string; required: boolean; markState: string; numericMark: string | null }> }>;
+      stagedCandidates: Array<{ id: string; identityStatus: string; learnerIdentifier: string; learnerName: string; matchMethod: string | null; gradeCode: string; rowReference: string; results: Array<{ id: string; areaId: string; areaName: string; maxMark: string; required: boolean; markState: string; numericMark: string | null }> }>;
       issues: Array<{ id: string; code: string; severity: string; message: string; rowReference: string | null; status: string }>;
       canCommit: boolean;
     };
@@ -34,7 +34,11 @@ function getCellValue(cell: { type: string; rawText: string | null; cachedValueT
 function toPreview(sheets: WorkbookSheet[]) {
   return sheets.map((sheet) => ({
     index: sheet.index, name: sheet.name, hidden: sheet.hidden,
-    rows: sheet.rows.slice(0, 50).map((row) => ({
+    rows: (() => {
+      const populatedRows = sheet.rows.filter((row) => row.cells.some((cell) => getCellValue(cell).trim().length > 0));
+      return [...populatedRows.slice(0, 38), ...populatedRows.slice(-12)]
+        .filter((row, index, rows) => rows.findIndex((item) => item.rowNumber === row.rowNumber) === index);
+    })().map((row) => ({
       rowNumber: row.rowNumber,
       cells: row.cells.slice(0, 200).map((cell) => ({
         reference: cell.reference.replace(/[0-9]/g, ""),
@@ -128,11 +132,13 @@ export async function getSchoolImportWorkspace(schoolId: string, assessmentId: s
     const candidatesByLearner = new Map(candidatesInScope.map((candidate) => [candidate.learnerId, candidate]));
     const stagedCandidates = batch.stagedCandidates.map((staged) => {
       const identity = staged.row.identityFields as { learnerIdentifier?: string; learnerName?: string } | null;
+      const parsedContext = staged.row.parsedContext as { matchMethod?: string | null } | null;
       const ref = staged.row.sheet.sheetIndex + ":" + staged.row.rowNumber;
       const matched = staged.matchedLearnerId ? candidatesByLearner.get(staged.matchedLearnerId) : undefined;
       return {
         id: staged.id, identityStatus: staged.identityStatus,
         learnerIdentifier: identity?.learnerIdentifier ?? "", learnerName: identity?.learnerName ?? "",
+        matchMethod: parsedContext?.matchMethod ?? null,
         gradeCode: staged.gradeCode, rowReference: ref,
         results: staged.results.filter((result) => isSchoolAdmin || !!matched && teacherAssignments.some((assignment) =>
           assignment.assessmentLearningAreaId === result.learningArea.id &&
@@ -160,7 +166,8 @@ export async function getSchoolImportWorkspace(schoolId: string, assessmentId: s
       sheets,
       candidates: candidatesInScope.map((candidate) => ({
         id: candidate.id, learnerId: candidate.learnerId, learnerIdentifier: candidate.learner.learnerIdentifier,
-        displayName: candidate.learnerNameSnapshot, gradeId: candidate.grade.id, gradeCode: candidate.grade.gradeCode, gradeLabel: candidate.grade.gradeLabel
+        displayName: candidate.learnerNameSnapshot,
+        gradeId: candidate.grade.id, gradeCode: candidate.grade.gradeCode, gradeLabel: candidate.grade.gradeLabel
       })),
       stagedCandidates, issues: batch.issues.map((issue) => ({
         id: issue.id, code: issue.code, severity: issue.severity, message: issue.message,

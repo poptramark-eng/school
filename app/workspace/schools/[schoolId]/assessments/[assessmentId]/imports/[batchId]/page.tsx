@@ -29,6 +29,7 @@ const errorMessages: Record<string, string> = {
   duplicate_sheet_or_grade: "Map each worksheet and grade only once per import batch.",
   no_data_rows: "No data rows were found below the selected header.",
   staging_failed: "The workbook could not be staged. No draft results were changed.",
+  ambiguous_name: "More than one selected learner has this name. Choose the correct learner from the list before continuing.",
   candidate_unavailable: "Choose a learner already selected for this assessment and grade.",
   candidate_already_matched: "That learner is already matched to another workbook row.",
   result_unavailable: "The staged result is no longer available for correction.",
@@ -104,14 +105,14 @@ export default async function SchoolImportPage({
                 <div className="table-scroll"><table><thead><tr><th>Source row</th><th>Learner identifier</th><th>Learner name</th><th>Grade</th><th>Identity</th><th>Correction</th></tr></thead>
                   <tbody>{result.stagedCandidates.map((candidate) => (
                     <tr key={candidate.id}>
-                      <td>{candidate.rowReference}</td><td>{candidate.learnerIdentifier || "—"}</td><td>{candidate.learnerName || "—"}</td><td>{candidate.gradeCode}</td><td>{candidate.identityStatus.toLowerCase().replaceAll("_", " ")}</td>
+                      <td>{candidate.rowReference}</td><td>{candidate.learnerIdentifier || "—"}</td><td>{candidate.learnerName || "—"}</td><td>{candidate.gradeCode}</td><td>{candidate.identityStatus === "MATCHED" && candidate.matchMethod ? (candidate.matchMethod === "NAME" ? "matched by exact name" : "matched by identifier") : candidate.identityStatus.toLowerCase().replaceAll("_", " ")}</td>
                       <td>
                         {candidate.identityStatus !== "MATCHED" && candidate.identityStatus !== "IGNORED_DUPLICATE" && result.batch.status === "NEEDS_REVIEW" ? (
                           <div className="admin-form">
                             <form action={resolveSchoolWorkbookCandidate}>
                               <input type="hidden" name="schoolId" value={schoolId}/><input type="hidden" name="assessmentId" value={assessmentId}/>
                               <input type="hidden" name="batchId" value={batchId}/><input type="hidden" name="stagedCandidateId" value={candidate.id}/>
-                              <select name="candidateId" defaultValue="" required aria-label={"Match " + candidate.learnerIdentifier + " to selected learner"}>
+                              <select name="candidateId" defaultValue="" required aria-label={"Match " + (candidate.learnerName || candidate.learnerIdentifier || "source row") + " to selected learner"}>
                                 <option value="">Match selected learner…</option>
                                 {result.candidates.filter((item) => item.gradeCode === candidate.gradeCode).map((item) => <option key={item.id} value={item.id}>{item.learnerIdentifier} — {item.displayName}</option>)}
                               </select>

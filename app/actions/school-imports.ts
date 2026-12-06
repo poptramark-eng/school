@@ -9,6 +9,7 @@ import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 import { parseManualResultInput, normalizeLearnerIdentifier, getCandidateCompleteness } from "@/lib/schools/validation";
 import { parseXlsxWorkbook, XLSX_LIMITS, type WorkbookCell } from "@/lib/imports/xlsx";
 import { parseWorkbookMark } from "@/lib/imports/validation";
+import { resolveWorkbookIdentity } from "@/lib/imports/identity-match";
 import { isLearningAreaAssigned } from "@/lib/imports/teacher-scope";
 import type { Prisma } from "@/generated/prisma/client";
 
@@ -78,7 +79,8 @@ function importPathIsOwned(path: string, authUserId: string, schoolId: string, a
     parts[2] === assessmentId && /^[0-9a-f-]{36}\.xlsx$/i.test(parts[3]);
 }
 
-function cellByColumn(row: { cells: WorkbookCell[] }, column: string): WorkbookCell | undefined {
+function cellByColumn(row: { cells: WorkbookCell[] }, column: string | undefined): WorkbookCell | undefined {
+  if (!column) return undefined;
   return row.cells.find((cell) => cell.reference.replace(/[0-9]/g, "").toUpperCase() === column.toUpperCase());
 }
 
@@ -205,7 +207,7 @@ export async function completeSchoolWorkbookUpload(input: {
 export async function stageSchoolWorkbookImport(formData: FormData): Promise<void> {
   const schoolId = String(formData.get("schoolId") ?? ""), assessmentId = String(formData.get("assessmentId") ?? "");
   const batchId = String(formData.get("batchId") ?? ""), mappingText = String(formData.get("mappingJson") ?? "");
-  let mappings: Array<{ sheetIndex: number; gradeId: string; headerRow: number; dataStartRow: number; identifierColumn: string; learnerNameColumn?: string; gradeCodeColumn?: string; areas: Array<{ areaId: string; column: string }> }> = [];
+  let mappings: Array<{ sheetIndex: number; gradeId: string; headerRow: number; dataStartRow: number; dataEndRow?: number; identifierColumn?: string; learnerNameColumn?: string; gradeCodeColumn?: string; areas: Array<{ areaId: string; column: string }> }> = [];
   try {
     const parsed = JSON.parse(mappingText) as { sheets?: typeof mappings };
     mappings = Array.isArray(parsed.sheets) ? parsed.sheets : [];
@@ -213,9 +215,12 @@ export async function stageSchoolWorkbookImport(formData: FormData): Promise<voi
   if (![schoolId, assessmentId, batchId].every((value) => UUID.test(value)) || !mappings.length ||
       mappings.length > 50 || mappings.some((item) =>
         !UUID.test(item.gradeId) || !Number.isInteger(item.sheetIndex) || item.sheetIndex < 0 ||
-        !Number.isInteger(item.headerRow) || item.headerRow < 1 || !Number.isInteger(item.dataStartRow) || item.dataStartRow <= item.headerRow ||
-        !COLUMN.test(item.identifierColumn) || !!item.learnerNameColumn && !COLUMN.test(item.learnerNameColumn) ||
-        !!item.gradeCodeColumn && !COLUMN.test(item.gradeCodeColumn) ||
+        !Number.isInteger(item.headerRow) || item.headerRow < 1 || !Number.isInteger(item.dataStartRow) || item.dataStartRow <= item.headerRow || item.dataStartRow > XLSX_LIMITS.rowsPerSheet ||
+        (item.dataEndRow !== undefined && (!Number.isInteger(item.dataEndRow) || item.dataEndRow < item.dataStartRow || item.dataEndRow > XLSX_LIMITS.rowsPerSheet)) ||
+        (!item.identifierColumn && !item.learnerNameColumn) ||
+        (!!item.identifierColumn && !COLUMN.test(item.identifierColumn)) ||
+        (!!item.learnerNameColumn && !COLUMN.test(item.learnerNameColumn)) ||
+        (!!item.gradeCodeColumn && !COLUMN.test(item.gradeCodeColumn)) ||
         !Array.isArray(item.areas) || item.areas.some((area) => !UUID.test(area.areaId) || !COLUMN.test(area.column)))) {
     redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "/imports/" + batchId + "?error=invalid_mapping");
   }
@@ -240,7 +245,7 @@ export async function stageSchoolWorkbookImport(formData: FormData): Promise<voi
       const selectedCandidates = await tx.assessmentCandidate.findMany({
         where: { assessmentSchoolId: access.participationId },
         select: {
-          id: true, learnerId: true, assessmentGradeId: true, schoolStreamId: true,
+          id: true, learnerId: true, assessmentGradeId: true, schoolStreamId: true, learnerNameSnapshot: true,
           grade: { select: { gradeCode: true, gradeLabel: true, areas: { where: { status: "ACTIVE" }, orderBy: { displayOrder: "asc" }, select: { id: true, name: true, maxMark: true, required: true } } } },
           learner: { select: { learnerIdentifier: true, normalizedIdentifier: true, displayName: true } }
         }
@@ -259,7 +264,8 @@ export async function stageSchoolWorkbookImport(formData: FormData): Promise<voi
         const sheet = workbook.sheets.find((item) => item.index === mapping.sheetIndex);
         if (!sheet || sheet.hidden) return "sheet_unavailable";
         if (!selectedByGrade.has(mapping.gradeId)) return "no_selected_candidates_for_grade";
-        if (sheet.rows.length > mapping.headerRow + MAX_STAGED_ROWS) return "row_limit";
+        const lastMappedRow = mapping.dataEndRow ?? sheet.rows.at(-1)?.rowNumber ?? mapping.dataStartRow;
+        if (lastMappedRow < mapping.dataStartRow || lastMappedRow - mapping.dataStartRow + 1 > MAX_STAGED_ROWS) return "row_limit";
         const grade = await tx.assessmentGrade.findFirst({
           where: { id: mapping.gradeId, assessmentId, status: "ACTIVE", schoolGrades: { some: { assessmentSchoolId: access.participationId } } },
           select: { id: true, gradeCode: true, areas: { where: { status: "ACTIVE" }, orderBy: { displayOrder: "asc" }, select: { id: true, name: true, maxMark: true, required: true } } }
@@ -273,13 +279,15 @@ export async function stageSchoolWorkbookImport(formData: FormData): Promise<voi
         if (importAreas.some((area) => area.required && !areaMap.has(area.id))) return "required_area_unmapped";
         if (mapping.areas.some((area) => !importAreas.some((item) => item.id === area.areaId))) return "area_unavailable";
         if (new Set(mapping.areas.map((area) => area.column.toUpperCase())).size !== mapping.areas.length) return "duplicate_column_mapping";
-        const allColumns = [mapping.identifierColumn.toUpperCase(), mapping.learnerNameColumn?.toUpperCase(), mapping.gradeCodeColumn?.toUpperCase(), ...mapping.areas.map((area) => area.column.toUpperCase())]
+        const allColumns = [mapping.identifierColumn?.toUpperCase(), mapping.learnerNameColumn?.toUpperCase(), mapping.gradeCodeColumn?.toUpperCase(), ...mapping.areas.map((area) => area.column.toUpperCase())]
           .filter((column): column is string => typeof column === "string" && column.length > 0);
         if (new Set(allColumns).size !== allColumns.length) return "duplicate_column_mapping";
         const header = sheet.rows.find((row) => row.rowNumber === mapping.headerRow);
         if (!header) return "header_row_unavailable";
         const headerValues = new Map(header.cells.map((cell) => [cell.reference.replace(/[0-9]/g, "").toUpperCase(), cellValue(cell) ?? ""]));
-        if (allColumns.some((column) => !headerValues.has(column) || !headerValues.get(column)?.trim())) return "mapped_header_missing";
+        const labelledColumns = [mapping.identifierColumn, mapping.learnerNameColumn, mapping.gradeCodeColumn, ...mapping.areas.map((area) => area.column)]
+          .filter((column): column is string => typeof column === "string" && column.length > 0).map((column) => column.toUpperCase());
+        if (labelledColumns.some((column) => !headerValues.has(column) || !headerValues.get(column)?.trim())) return "mapped_header_missing";
         const importSheet = batch.sheets.find((item) => item.sheetIndex === sheet.index);
         if (!importSheet) return "sheet_unavailable";
         normalizedMappings.push({ mapping, sheet, grade, importAreas, areaMap, importSheetId: importSheet.id });
@@ -301,8 +309,7 @@ export async function stageSchoolWorkbookImport(formData: FormData): Promise<voi
       for (const item of normalizedMappings) {
         const { mapping, sheet, grade, importAreas, areaMap, importSheetId } = item;
         const candidates = selectedByGrade.get(grade.id) ?? [];
-        const byIdentifier = new Map(candidates.map((candidate) => [candidate.learner.normalizedIdentifier, candidate]));
-        const sourceRows = sheet.rows.filter((row) => row.rowNumber >= mapping.dataStartRow);
+        const sourceRows = sheet.rows.filter((row) => row.rowNumber >= mapping.dataStartRow && (mapping.dataEndRow === undefined || row.rowNumber <= mapping.dataEndRow));
         for (const sourceRow of sourceRows) {
           const identifier = (cellValue(cellByColumn(sourceRow, mapping.identifierColumn)) ?? "").trim();
           const learnerName = mapping.learnerNameColumn ? (cellValue(cellByColumn(sourceRow, mapping.learnerNameColumn)) ?? "").trim() : "";
@@ -311,17 +318,22 @@ export async function stageSchoolWorkbookImport(formData: FormData): Promise<voi
           if (!hasData) continue;
           actualRows++;
           if (actualRows > MAX_STAGED_ROWS) return "row_limit";
-          const normalized = normalizeLearnerIdentifier(identifier);
-          const matched = normalized ? byIdentifier.get(normalized) : undefined;
+          const identityMatch = resolveWorkbookIdentity({ learnerIdentifier: identifier, learnerName }, candidates.map((candidate) => ({
+            learnerId: candidate.learnerId,
+            normalizedIdentifier: candidate.learner.normalizedIdentifier,
+            displayName: candidate.learnerNameSnapshot
+          })));
+          const matched = identityMatch.learnerId ? candidates.find((candidate) => candidate.learnerId === identityMatch.learnerId) : undefined;
           const key = matched ? matched.learnerId + ":" + grade.id : "";
-          const duplicateKey = normalized ? grade.id + ":" + normalized : "";
-          let identityStatus = !normalized ? "MISSING_IDENTIFIER" : !matched ? "NOT_SELECTED" : "MATCHED";
+          const normalized = normalizeLearnerIdentifier(identifier);
+          const duplicateKey = normalized ? grade.id + ":" + normalized : matched ? grade.id + ":" + matched.learnerId : "";
+          let identityStatus: string = identityMatch.status;
           if (matched && !access.isSchoolAdmin && !importAreas.some((area) => isAssignedArea(access, area.id, grade.id, matched.schoolStreamId))) identityStatus = "NOT_ASSIGNED";
-          if (matched && learnerName && nameKey(learnerName) !== nameKey(matched.learner.displayName)) identityStatus = "NAME_MISMATCH";
+          if (matched && identityMatch.method === "IDENTIFIER" && learnerName && nameKey(learnerName) !== nameKey(matched.learnerNameSnapshot)) identityStatus = "NAME_MISMATCH";
           if (gradeValue && gradeValue.toUpperCase() !== grade.gradeCode.toUpperCase()) identityStatus = "GRADE_MISMATCH";
           if (duplicateKey && seenIdentifiers.has(duplicateKey)) identityStatus = "DUPLICATE";
           if (duplicateKey) seenIdentifiers.add(duplicateKey);
-          if (matched && ["MATCHED", "NAME_MISMATCH"].includes(identityStatus) && key) stagedLearnerKeys.add(key);
+          if (matched && identityStatus === "MATCHED" && key) stagedLearnerKeys.add(key);
           const ref = rowReference(sheet.index, sourceRow.rowNumber);
           const cells: PreparedRow["cells"] = [], results: PreparedRow["results"] = [];
           // Unmatched rows retain only the teacher's assigned-area union so a later
@@ -351,9 +363,12 @@ export async function stageSchoolWorkbookImport(formData: FormData): Promise<voi
           }
           if (identityStatus !== "MATCHED") {
             const messages: Record<string, string> = {
-              MISSING_IDENTIFIER: "Learner identifier is missing.", NOT_SELECTED: "The identifier does not match a selected candidate for this grade.",
+              MISSING_IDENTIFIER: "Both a unique learner identifier and learner name are missing.",
+              NOT_SELECTED: "No selected learner matches the supplied identifier or exact name for this grade.",
+              AMBIGUOUS_NAME: "More than one selected learner matches this name. Choose the correct learner manually.",
               NOT_ASSIGNED: "The learner is outside your assigned class streams or learning areas.",
-              NAME_MISMATCH: "The workbook name differs from the learner register.", GRADE_MISMATCH: "The row grade code differs from the selected worksheet grade.",
+              NAME_MISMATCH: "The workbook name differs from the learner register.",
+              GRADE_MISMATCH: "The row grade code differs from the selected worksheet grade.",
               DUPLICATE: "This learner appears more than once in the workbook for this grade."
             };
             issueData.push({ importBatchId: batch.id, importRowReference: ref, code: identityStatus, severity: "ERROR", message: messages[identityStatus] ?? "Learner identity requires review." });
@@ -361,8 +376,8 @@ export async function stageSchoolWorkbookImport(formData: FormData): Promise<voi
           preparedRows.push({
             importSheetId, rowNumber: sourceRow.rowNumber, rowKind: "DATA",
             identityFields: { learnerIdentifier: identifier, learnerName, gradeCode: gradeValue } as Prisma.InputJsonValue,
-            parsedContext: { gradeId: grade.id, rowReference: ref } as Prisma.InputJsonValue,
-            matchedLearnerId: ["MATCHED", "NAME_MISMATCH"].includes(identityStatus) ? matched?.learnerId ?? null : null,
+            parsedContext: { gradeId: grade.id, rowReference: ref, matchMethod: identityMatch.method } as Prisma.InputJsonValue,
+            matchedLearnerId: identityStatus === "MATCHED" ? matched?.learnerId ?? null : null,
             gradeCode: grade.gradeCode, identityStatus, cells, results
           });
         }
@@ -500,7 +515,7 @@ export async function resolveSchoolWorkbookCandidate(formData: FormData): Promis
       });
       if (!staged) return "row_unavailable";
       if (action === "IGNORE") {
-        if (!["DUPLICATE", "NOT_SELECTED", "MISSING_IDENTIFIER", "GRADE_MISMATCH"].includes(staged.identityStatus)) return "ignore_not_allowed";
+        if (!["DUPLICATE", "NOT_SELECTED", "MISSING_IDENTIFIER", "AMBIGUOUS_NAME", "GRADE_MISMATCH"].includes(staged.identityStatus)) return "ignore_not_allowed";
         await tx.stagedCandidate.update({ where: { id: staged.id }, data: { identityStatus: "IGNORED_DUPLICATE", matchedLearnerId: null } });
       } else {
         const candidate = await tx.assessmentCandidate.findFirst({
@@ -532,7 +547,7 @@ export async function resolveSchoolWorkbookCandidate(formData: FormData): Promis
       }
       const ref = rowReference(staged.row.sheet.sheetIndex, staged.row.rowNumber);
       await tx.validationIssue.updateMany({
-        where: { importBatchId: batchId, importRowReference: ref, code: { in: ["MISSING_IDENTIFIER", "NOT_SELECTED", "NAME_MISMATCH", "GRADE_MISMATCH", "DUPLICATE"] }, status: "OPEN" },
+        where: { importBatchId: batchId, importRowReference: ref, code: { in: ["MISSING_IDENTIFIER", "NOT_SELECTED", "AMBIGUOUS_NAME", "NAME_MISMATCH", "GRADE_MISMATCH", "DUPLICATE"] }, status: "OPEN" },
         data: { status: "RESOLVED", resolution: action === "IGNORE" ? "Duplicate row ignored by school administrator." : "Mapped to a selected learner by school administrator.", resolvedBy: access.actorId, resolvedAt: new Date() }
       });
       const issueCount = await tx.validationIssue.count({ where: { importBatchId: batchId, status: "OPEN", severity: "ERROR" } });
