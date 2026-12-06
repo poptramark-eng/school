@@ -74,7 +74,7 @@ try {
       }
       await new Promise((resolve) => setTimeout(resolve, 1_000));
     }
-    throw new Error("The council invitation email did not arrive in the disposable Mailpit inbox.");
+    throw new Error("The authentication email did not arrive in the disposable Mailpit inbox.");
   }
 
   const actorId = await createIdentity(actorEmail, actorPassword, actorName);
@@ -548,7 +548,7 @@ try {
     `authenticated user without platform membership sees only the not-found page (status=${forbiddenResponse.status()}, url=${outsiderPage.url()})`
   );
 
-  process.stdout.write("PASS: GoTrue login, SSR sessions, admin provisioning, council and school administrator invitation acceptance after password setup, scoped membership activation, audit and outsider denial.\n");
+  process.stdout.write("PASS: GoTrue login, SSR sessions, administrator and teacher invitation resends, scanner-safe invitation and recovery acceptance, password setup, scoped membership activation, audit and outsider denial.\n");
 } finally {
   if (browser) await browser.close().catch(() => undefined);
   for (const id of authUserIds.reverse()) {
