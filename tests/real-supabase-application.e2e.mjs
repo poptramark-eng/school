@@ -367,6 +367,10 @@ try {
   );
   assert.equal(teacherRecord.rowCount, 1, "teacher invitation creates a pending school membership");
   assert.equal(teacherRecord.rows[0].status, "INVITED");
+  await schoolInviteePage.getByRole("heading", { name: "Pending teacher invitations" }).waitFor();
+  await schoolInviteePage.getByRole("row").filter({ hasText: teacherEmail }).waitFor();
+  assert.equal(await schoolInviteePage.getByRole("button", { name: "Send a new invitation" }).count(), 0,
+    "a still-valid teacher invitation is visible but cannot be resent");
   const teacherAuthUserId = teacherRecord.rows[0].auth_user_id;
   const teacherMembershipId = teacherRecord.rows[0].membership_id;
   authUserIds.push(teacherAuthUserId);
