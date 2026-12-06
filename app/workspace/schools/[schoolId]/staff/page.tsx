@@ -21,9 +21,9 @@ const errors: Record<string, string> = {
   already_staff: "This person already has the Teacher role at this school.",
   profile_unavailable: "The application profile could not be prepared.",
   invitation_unavailable: "This invitation is no longer available. Refresh the page and check the teacher status.",
-  invitation_active: "This invitation is still valid. Ask the teacher to use the latest invitation email before requesting another one.",
+  invitation_active: "A replacement invitation is already being processed. Refresh the page and check the latest email.",
   invitation_identity_mismatch: "The invitation identity could not be verified safely. No new school access was granted; contact Softflix support.",
-  reissue_failed: "We could not confirm the replacement invitation request. The teacher’s school access remains pending. Check their inbox before trying again; contact Softflix support if no message arrives."
+  reissue_failed: "We could not send a fresh account setup email. The teacher’s school access remains pending. Try again or contact Softflix support."
 };
 
 function formatInvitationDate(value: string): string {
@@ -73,14 +73,14 @@ export default async function SchoolStaffPage({
           {query.result === "invited" ? (
             <section className="workspace-message" role="status">
               <h2>Teacher invitation request submitted</h2>
-              <p>The email service accepted the invitation request. This does not confirm that the message has reached the teacher’s inbox. Ask the teacher to check their inbox and spam folder. If it does not arrive, avoid repeatedly submitting the form and contact Softflix support to check delivery.</p>
+              <p>The email service accepted the invitation request. This does not confirm that the message has reached the teacher’s inbox. Ask the teacher to check their inbox and spam folder. If it does not arrive or the link cannot be used, send a fresh invitation from the Teacher invitations table.</p>
               <p>After acceptance, assign the teacher&apos;s grades, learning areas and (where applicable) class streams in <Link href={"/workspace/schools/" + schoolId + "/teaching-assignments"}>Teaching assignments</Link>. Adding a teacher does not automatically assign classes or subjects.</p>
             </section>
           ) : null}
           {query.result === "reissued" ? (
             <section className="workspace-message" role="status">
-              <h2>Replacement invitation request submitted</h2>
-              <p>The email service accepted a new invitation request. This does not confirm delivery. Ask the teacher to check their inbox and spam folder, then open the latest invitation link and finish setting a password.</p>
+              <h2>Fresh teacher invitation link sent</h2>
+              <p>A new account setup email was sent. Ask the teacher to open the latest link, accept the invitation and set a password. School access remains inactive until setup is complete.</p>
             </section>
           ) : null}
           {query.result === "added" ? (
