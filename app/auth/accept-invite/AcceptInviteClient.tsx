@@ -109,18 +109,18 @@ export function AcceptInviteClient() {
 
     try {
       const supabase = createSupabaseBrowserClient();
-      let session = null;
+      let sessionEstablished = false;
 
       if (payload.code) {
         const result = await withTimeout(supabase.auth.exchangeCodeForSession(payload.code));
         if (result.error) throw result.error;
-        session = result.data.session;
+        sessionEstablished = Boolean(result.data.session?.user);
       } else if (payload.tokenHash && payload.tokenType === "invite") {
         const result = await withTimeout(
           supabase.auth.verifyOtp({ token_hash: payload.tokenHash, type: "invite" })
         );
         if (result.error) throw result.error;
-        session = result.data.session;
+        sessionEstablished = Boolean(result.data.session?.user);
       } else if (payload.accessToken && payload.refreshToken) {
         const result = await withTimeout(
           supabase.auth.setSession({
@@ -129,10 +129,10 @@ export function AcceptInviteClient() {
           })
         );
         if (result.error) throw result.error;
-        session = result.data.session;
+        sessionEstablished = Boolean(result.data.session?.user);
       }
 
-      if (!session?.user) {
+      if (!sessionEstablished) {
         throw new Error("SESSION_NOT_ESTABLISHED");
       }
 
