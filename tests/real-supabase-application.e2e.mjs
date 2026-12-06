@@ -403,8 +403,8 @@ try {
   const schoolInviteeContext = await browser.newContext();
   const schoolInviteePage = await schoolInviteeContext.newPage();
   await schoolInviteePage.goto(schoolInviteLink);
-  await schoolInviteePage.getByRole("heading", { name: "Accept your invitation" }).waitFor();
-  await schoolInviteePage.getByRole("button", { name: "Accept invitation" }).click();
+  await schoolInviteePage.getByRole("heading", { name: "Continue account setup" }).waitFor();
+  await schoolInviteePage.getByRole("button", { name: "Continue account setup" }).click();
   await schoolInviteePage.waitForURL("**/reset-password**");
   await schoolInviteePage.getByLabel("New password", { exact: true }).waitFor();
   await schoolInviteePage.getByLabel("New password", { exact: true }).fill(schoolInviteePassword);
