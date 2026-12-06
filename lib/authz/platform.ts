@@ -36,7 +36,13 @@ export async function getPlatformWorkspace(): Promise<PlatformWorkspace> {
     const result = await supabase.auth.getUser();
     if (result.error || !result.data.user) return { kind: "unauthenticated" };
     authUser = result.data.user;
-  } catch {
+  } catch (error) {
+    const value = error && typeof error === "object" ? error as { name?: unknown; code?: unknown; status?: unknown } : {};
+    console.error("Platform workspace identity lookup failed", {
+      name: typeof value.name === "string" ? value.name : "UnknownError",
+      code: typeof value.code === "string" ? value.code : undefined,
+      status: typeof value.status === "number" ? value.status : undefined
+    });
     return { kind: "unavailable" };
   }
 
