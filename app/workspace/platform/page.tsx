@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
 import { inviteCouncilAdministrator, inviteSchoolAdministrator } from "@/app/actions/platform-invitations";
 import { affiliateSchoolToCouncil, approveSchoolRegistration, createCouncil } from "@/app/actions/platform-organisations";
@@ -50,7 +50,7 @@ export default async function PlatformWorkspacePage({
   const query = await searchParams;
   const result = await getPlatformWorkspace();
   if (result.kind === "unauthenticated") redirect("/login");
-  if (result.kind === "forbidden") notFound();
+  if (result.kind === "forbidden") redirect("/workspace");
 
   return (
     <main className="page-shell">
