@@ -428,7 +428,17 @@ try {
   await outsiderPage.getByRole("button", { name: "Sign in" }).click();
   await outsiderPage.waitForURL("**/workspace");
   const forbiddenResponse = await outsiderPage.goto(`${baseUrl}/workspace/platform`);
-  assert.equal(forbiddenResponse?.status(), 404, "authenticated user without platform membership cannot access platform workspace");
+  assert.ok(forbiddenResponse, "platform workspace request returns a response");
+  // Vinext may stream a not-found boundary with HTTP 200. The security invariant
+  // is that the protected workspace is never rendered to an unauthorised user.
+  await outsiderPage.getByRole("heading", { name: "This workspace page isn’t available" }).waitFor();
+  const forbiddenPageText = await outsiderPage.locator("body").innerText();
+  assert.ok(
+    !forbiddenPageText.includes("Create a council") &&
+    !forbiddenPageText.includes("School registrations awaiting approval") &&
+    !forbiddenPageText.includes("Assign or invite administrators"),
+    `authenticated user without platform membership sees only the not-found page (status=${forbiddenResponse.status()}, url=${outsiderPage.url()})`
+  );
 
   process.stdout.write("PASS: GoTrue login, SSR sessions, admin provisioning, council and school administrator invitation acceptance after password setup, scoped membership activation, audit and outsider denial.\n");
 } finally {
