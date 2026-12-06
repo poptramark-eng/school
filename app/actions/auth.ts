@@ -88,6 +88,11 @@ export async function saveAccountPassword(formData: FormData): Promise<void> {
   if (updateError) redirect("/reset-password?error=password_update_failed");
 
   const activation = await acceptPendingIdentityInvitation(user.id, user.email);
+  if (activation === "expired") redirect("/reset-password?error=invitation_expired");
+  if (activation === "organisation_unavailable") redirect("/reset-password?error=organisation_unavailable");
+  if (activation === "membership_unavailable" || activation === "invalid_invitation") {
+    redirect("/reset-password?error=membership_unavailable");
+  }
   if (activation !== "accepted" && activation !== "not_invited") {
     redirect("/reset-password?error=activation_failed");
   }
