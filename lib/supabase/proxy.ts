@@ -31,8 +31,8 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  const { data: claims, error } = await supabase.auth.getClaims();
-  if (error || !claims?.sub) {
+  const { data, error } = await supabase.auth.getClaims();
+  if (error || !data?.claims?.sub) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
     loginUrl.search = "";
