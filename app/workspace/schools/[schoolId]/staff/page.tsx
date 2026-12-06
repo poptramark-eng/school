@@ -80,7 +80,7 @@ export default async function SchoolStaffPage({
           {query.result === "reissued" ? (
             <section className="workspace-message" role="status">
               <h2>Fresh teacher invitation link sent</h2>
-              <p>A new account setup email was sent. Ask the teacher to open the latest link, accept the invitation and set a password. School access remains inactive until setup is complete.</p>
+              <p>A new account setup email was sent. It will contain an invitation link, or a password setup link if the previous invitation was already verified. Ask the teacher to follow the latest email and set a password. School access remains inactive until setup is complete.</p>
             </section>
           ) : null}
           {query.result === "added" ? (
