@@ -1,4 +1,4 @@
-import { normalizeLearnerIdentifier } from "../schools/validation";
+import { normalizeLearnerIdentifier } from "../schools/validation.ts";
 
 export type WorkbookIdentityCandidate = {
   learnerId: string;
