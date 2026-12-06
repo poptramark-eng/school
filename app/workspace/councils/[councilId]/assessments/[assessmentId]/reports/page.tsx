@@ -6,6 +6,7 @@ import { createCouncilConsolidationPreview } from "@/app/actions/council-consoli
 import { decideCouncilReportReview, publishCouncilReport, submitCouncilReportForReview } from "@/app/actions/council-report-publication";
 import { saveCouncilReportNarrative } from "@/app/actions/council-report-narrative";
 import { getCouncilConsolidationWorkspace, type CouncilReportAggregate } from "@/lib/assessments/reports";
+import { parseReportCandidatePage } from "@/lib/assessments/report-pagination";
 
 export const metadata: Metadata = { title: "Council consolidation and reports" };
 
@@ -60,10 +61,10 @@ export default async function CouncilConsolidationPage({
   params, searchParams
 }: {
   params: Promise<{ councilId: string; assessmentId: string }>;
-  searchParams: Promise<{ run?: string; error?: string; notice?: string }>;
+  searchParams: Promise<{ run?: string; page?: string; error?: string; notice?: string }>;
 }) {
   const [{ councilId, assessmentId }, query] = await Promise.all([params, searchParams]);
-  const result = await getCouncilConsolidationWorkspace(councilId, assessmentId, query.run);
+  const result = await getCouncilConsolidationWorkspace(councilId, assessmentId, query.run, parseReportCandidatePage(query.page));
   if (result.kind === "unauthenticated") redirect("/login");
   if (result.kind === "profile_missing") redirect("/workspace");
   if (result.kind === "forbidden" || result.kind === "not_found") notFound();
@@ -402,7 +403,11 @@ export default async function CouncilConsolidationPage({
             <div className="table-scroll"><table><thead><tr><th scope="col">Candidate no.</th><th scope="col">Learner</th><th scope="col">School</th><th scope="col">Grade</th><th scope="col">Required-area total</th><th scope="col">Learning-area marks</th><th scope="col">Rank</th><th scope="col">Completeness</th></tr></thead><tbody>
               {run.candidates.map((candidate, index) => <tr key={index}><td>{candidate.candidateNumber ?? "—"}</td><th scope="row">{candidate.learnerName}</th><td>{candidate.schoolName}</td><td>{candidate.gradeLabel}</td><td>{candidate.total ?? `Partial: ${candidate.partialRecordedTotal ?? "—"}`}</td><td>{candidate.learningAreas.map((area) => `${area.name}: ${area.numericMark ?? area.markState.toLowerCase()}`).join(" · ")}</td><td>{candidate.rank ?? "—"}</td><td>{candidate.completenessState.toLowerCase()}{!candidate.rankEligible && candidate.completenessState === "COMPLETE" ? " · not rank eligible" : ""}</td></tr>)}
             </tbody></table></div>
-            {run.candidateRowsTotal > run.candidates.length ? <p className="form-help">The table is limited to the first 1,000 candidate rows. Summary measures cover the full snapshot.</p> : null}
+            <div className="workspace-actions" aria-label="Candidate result pagination">
+              <p className="field-hint">Page {run.candidatePage.toLocaleString("en-KE")} of {run.candidatePageCount.toLocaleString("en-KE")} · {run.candidatePageSize.toLocaleString("en-KE")} candidates per page</p>
+              {run.candidatePage > 1 ? <Link className="secondary-button" href={`?run=${run.id}&page=${run.candidatePage - 1}`} rel="prev">Previous page</Link> : null}
+              {run.candidatePage < run.candidatePageCount ? <Link className="secondary-button" href={`?run=${run.id}&page=${run.candidatePage + 1}`} rel="next">Next page</Link> : null}
+            </div>
           </section>
         </>
       ) : null}
