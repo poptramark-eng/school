@@ -364,8 +364,8 @@ export async function stageSchoolWorkbookImport(formData: FormData): Promise<voi
           if (identityStatus !== "MATCHED") {
             const messages: Record<string, string> = {
               MISSING_IDENTIFIER: "Both a unique learner identifier and learner name are missing.",
-              NOT_SELECTED: "No selected learner matches the supplied identifier or exact name and gender for this grade.",
-              AMBIGUOUS_NAME: "More than one selected learner matches this name and gender. Choose the correct learner manually.",
+              NOT_SELECTED: "No selected learner matches the supplied identifier or exact name for this grade.",
+              AMBIGUOUS_NAME: "More than one selected learner matches this name. Choose the correct learner manually.",
               NOT_ASSIGNED: "The learner is outside your assigned class streams or learning areas.",
               NAME_MISMATCH: "The workbook name differs from the learner register.",
               GRADE_MISMATCH: "The row grade code differs from the selected worksheet grade.",
