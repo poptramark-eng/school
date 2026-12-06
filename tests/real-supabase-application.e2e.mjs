@@ -403,8 +403,8 @@ try {
   const schoolInviteeContext = await browser.newContext();
   const schoolInviteePage = await schoolInviteeContext.newPage();
   await schoolInviteePage.goto(schoolInviteLink);
-  await schoolInviteePage.getByRole("heading", { name: "Continue account setup" }).waitFor();
-  await schoolInviteePage.getByRole("button", { name: "Continue account setup" }).click();
+  await schoolInviteePage.getByRole("heading", { name: "Continue password setup" }).waitFor();
+  await schoolInviteePage.getByRole("button", { name: "Continue to password setup" }).click();
   await schoolInviteePage.waitForURL("**/reset-password**");
   await schoolInviteePage.getByLabel("New password", { exact: true }).waitFor();
   await schoolInviteePage.getByLabel("New password", { exact: true }).fill(schoolInviteePassword);
@@ -489,8 +489,8 @@ try {
   const teacherContext = await browser.newContext();
   const teacherPage = await teacherContext.newPage();
   await teacherPage.goto(teacherInviteLink);
-  await teacherPage.getByRole("heading", { name: "Continue account setup" }).waitFor();
-  await teacherPage.getByRole("button", { name: "Continue account setup" }).click();
+  await teacherPage.getByRole("heading", { name: "Continue password setup" }).waitFor();
+  await teacherPage.getByRole("button", { name: "Continue to password setup" }).click();
   await teacherPage.waitForURL("**/reset-password**");
   await teacherPage.getByLabel("New password", { exact: true }).fill(teacherPassword);
   await teacherPage.getByLabel("Confirm new password", { exact: true }).fill(teacherPassword);
