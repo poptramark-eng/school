@@ -146,9 +146,11 @@ try {
     }
   });
   await recoveryPage.goto(`${baseUrl}/forgot-password`);
+  await recoveryPage.waitForLoadState("networkidle");
+  await recoveryPage.locator("#email").fill("not-an-email");
   await recoveryPage.locator("form").evaluate((form) => {
-    // Dispatch directly to exercise the action boundary with an empty value.
-    // The server action rejects it before creating a Supabase client or sending email.
+    // Dispatch directly to bypass native email validation and exercise the
+    // hydrated React handler. The server rejects this value before Supabase.
     form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
   });
   await recoveryPage.getByRole("alert").filter({ hasText: /could not submit your recovery request/i }).waitFor();
