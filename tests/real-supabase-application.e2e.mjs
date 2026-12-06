@@ -269,7 +269,7 @@ try {
     [inviteRecord.rows[0].membership_id]
   );
   assert.equal(councilReissueAudit.rows[0].count, 1, "council invitation resend is audited");
-  const inviteLink = await waitForInvitationLink(inviteeEmail);
+  const inviteLink = await waitForInvitationLink(inviteeEmail, firstInviteLink);
   assert.notEqual(inviteLink, firstInviteLink, "resending generates a fresh council invitation token");
 
   const provisioned = await database.query(
@@ -396,7 +396,7 @@ try {
     [schoolInviteRecord.rows[0].membership_id]
   );
   assert.equal(schoolReissueAudit.rows[0].count, 1, "school invitation resend is audited");
-  const schoolInviteLink = await waitForInvitationLink(schoolInviteeEmail);
+  const schoolInviteLink = await waitForInvitationLink(schoolInviteeEmail, firstSchoolInviteLink);
   assert.notEqual(schoolInviteLink, firstSchoolInviteLink, "resending generates a fresh school account setup token");
   assert.ok(schoolInviteLink.includes("type=recovery"), "a previously verified pending account receives a password setup link");
 
@@ -483,7 +483,7 @@ try {
     [teacherMembershipId]
   );
   assert.equal(teacherReissueAudit.rows[0].count, 1, "teacher invitation resend is audited");
-  const teacherInviteLink = await waitForInvitationLink(teacherEmail);
+  const teacherInviteLink = await waitForInvitationLink(teacherEmail, firstTeacherInviteLink);
   assert.notEqual(teacherInviteLink, firstTeacherInviteLink, "resending generates a fresh teacher account setup token");
   assert.ok(teacherInviteLink.includes("type=recovery"), "a previously verified pending teacher receives a password setup link");
   const teacherContext = await browser.newContext();
