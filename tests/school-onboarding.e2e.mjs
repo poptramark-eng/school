@@ -121,6 +121,76 @@ try {
   );
 
   browser = await chromium.launch({ headless: true });
+
+  // Invitation acceptance must consume both Supabase link formats in the browser:
+  // PKCE token_hash query parameters and the access/refresh-token URL fragment.
+  const invitePageErrors = [];
+  const invitePage = await browser.newPage();
+  invitePage.on("pageerror", error => invitePageErrors.push(error.message));
+
+  const queryInviteEmail = `query-invite-${suffix}@example.test`;
+  const queryInvite = await supabaseAdmin.auth.admin.generateLink({
+    type: "invite",
+    email: queryInviteEmail,
+    options: { data: { display_name: "Disposable Query Invite" } }
+  });
+  assert.ifError(queryInvite.error);
+  assert.ok(queryInvite.data.user?.id);
+  assert.ok(queryInvite.data.properties?.hashed_token);
+  authUserIds.push(queryInvite.data.user.id);
+  await invitePage.goto(
+    `${baseUrl}/auth/accept-invite?next=%2Freset-password&token_hash=${encodeURIComponent(queryInvite.data.properties.hashed_token)}&type=invite`
+  );
+  await invitePage.waitForURL(url => url.pathname === "/reset-password", { timeout: 20_000 });
+  await invitePage.getByRole("heading", { name: "Set your password" }).waitFor();
+  await invitePage.getByLabel("New password").waitFor();
+
+  const fragmentInviteEmail = `fragment-invite-${suffix}@example.test`;
+  const fragmentInvite = await supabaseAdmin.auth.admin.generateLink({
+    type: "invite",
+    email: fragmentInviteEmail,
+    options: { data: { display_name: "Disposable Fragment Invite" } }
+  });
+  assert.ifError(fragmentInvite.error);
+  assert.ok(fragmentInvite.data.user?.id);
+  assert.ok(fragmentInvite.data.properties?.hashed_token);
+  authUserIds.push(fragmentInvite.data.user.id);
+
+  const fragmentVerifier = createClient(supabaseUrl, publishableKey, {
+    auth: { persistSession: false, autoRefreshToken: false }
+  });
+  const fragmentVerification = await fragmentVerifier.auth.verifyOtp({
+    token_hash: fragmentInvite.data.properties.hashed_token,
+    type: "invite"
+  });
+  assert.ifError(fragmentVerification.error);
+  assert.ok(fragmentVerification.data.session?.access_token);
+  assert.ok(fragmentVerification.data.session?.refresh_token);
+
+  const fragmentSession = fragmentVerification.data.session;
+  const fragment = new URLSearchParams({
+    access_token: fragmentSession.access_token,
+    expires_at: String(fragmentSession.expires_at ?? Math.floor(Date.now() / 1000) + 3600),
+    expires_in: String(fragmentSession.expires_in ?? 3600),
+    refresh_token: fragmentSession.refresh_token,
+    token_type: fragmentSession.token_type ?? "bearer",
+    type: "invite"
+  });
+  await invitePage.goto(
+    `${baseUrl}/auth/accept-invite?next=%2Freset-password#${fragment.toString()}`
+  );
+  await invitePage.waitForURL(url => url.pathname === "/reset-password", { timeout: 20_000 });
+  await invitePage.getByRole("heading", { name: "Set your password" }).waitFor();
+  await invitePage.getByLabel("New password").waitFor();
+
+  await invitePage.goto(
+    `${baseUrl}/auth/accept-invite?next=%2Freset-password#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired`
+  );
+  await invitePage.getByRole("alert").filter({ hasText: "could not be verified" }).waitFor();
+  assert.equal(await invitePage.getByText("Preparing your invitation…").count(), 0);
+  assert.deepEqual(invitePageErrors, [], "invitation acceptance must hydrate without browser exceptions");
+  await invitePage.close();
+
   const platformContext = await browser.newContext();
   const platformPage = await platformContext.newPage();
   await platformPage.goto(`${baseUrl}/login`);
