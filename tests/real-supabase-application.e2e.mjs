@@ -58,9 +58,9 @@ try {
       const listing = await fetch("http://127.0.0.1:54324/api/v1/messages");
       if (listing.ok) {
         const payload = await listing.json();
-        const message = (payload.messages ?? []).find((item) =>
-          (item.To ?? []).some((recipient) => recipient.Address?.toLowerCase() === email.toLowerCase())
-        );
+        const message = (payload.messages ?? [])
+          .filter((item) => (item.To ?? []).some((recipient) => recipient.Address?.toLowerCase() === email.toLowerCase()))
+          .sort((a, b) => new Date(b.Created ?? 0).getTime() - new Date(a.Created ?? 0).getTime())[0];
         if (message?.ID) {
           const detailResponse = await fetch("http://127.0.0.1:54324/api/v1/message/" + encodeURIComponent(message.ID));
           if (detailResponse.ok) {
