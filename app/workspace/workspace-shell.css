@@ -47,3 +47,5 @@
 @keyframes workspace-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.workspace-action-spinner{animation:none;border-top-color:#c7d9e6;border-right-color:var(--blue)}}
 @media(max-width:640px){.app-topbar-actions{gap:8px}.workspace-action-feedback{max-width:180px;font-size:10px;line-height:1.35}.workspace-action-spinner{flex:0 0 13px}}
+
+.workspace-content form[aria-busy=true] button[type=submit]{pointer-events:none;cursor:wait;opacity:.72}
