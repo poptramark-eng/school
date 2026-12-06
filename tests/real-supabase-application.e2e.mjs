@@ -191,6 +191,32 @@ try {
 
   await actorPage.getByRole("link", { name: "Open platform workspace" }).click();
   await actorPage.getByRole("heading", { name: "Platform administration" }).waitFor();
+
+  // The searchable geography combobox must show the chosen value in its input
+  // and enable each dependent level only after its parent is selected.
+  await actorPage.goto(`${baseUrl}/workspace/platform/geography`);
+  await actorPage.getByRole("heading", { name: "Administrative geography" }).waitFor();
+  const regionInput = actorPage.locator("#manual-region");
+  await regionInput.fill("Nyanza");
+  await actorPage.getByRole("option", { name: "Nyanza" }).click();
+  assert.equal(await regionInput.inputValue(), "Nyanza", "selecting a region fills its input");
+  const countyInput = actorPage.locator("#manual-county");
+  assert.equal(await countyInput.isEnabled(), true, "county becomes enabled after a region is selected");
+  await countyInput.fill("Kisii");
+  await actorPage.getByRole("option", { name: "Kisii (045)" }).click();
+  assert.equal(await countyInput.inputValue(), "Kisii (045)", "selecting a county fills its input");
+  const subcountyInput = actorPage.locator("#manual-subcounty");
+  assert.equal(await subcountyInput.isEnabled(), true, "subcounty becomes enabled after a county is selected");
+  await regionInput.fill("Western");
+  await actorPage.getByRole("option", { name: "Western" }).click();
+  assert.equal(await countyInput.inputValue(), "", "changing region clears the previous county selection");
+  await countyInput.fill("Kakamega");
+  await actorPage.getByRole("option", { name: "Kakamega (037)" }).click();
+  await subcountyInput.fill("Navakholo");
+  await actorPage.getByRole("option", { name: "Navakholo" }).click();
+  assert.equal(await subcountyInput.inputValue(), "Navakholo", "selecting a subcounty fills its input");
+  await actorPage.goto(`${baseUrl}/workspace/platform`);
+  await actorPage.getByRole("heading", { name: "Platform administration" }).waitFor();
   await actorPage.locator("#councilInviteOrganisationId").selectOption(councilId);
   await actorPage.locator("#councilInviteName").fill(targetName);
   await actorPage.locator("#councilInviteEmail").fill(targetEmail);
