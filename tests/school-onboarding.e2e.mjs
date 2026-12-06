@@ -122,10 +122,10 @@ try {
 
   browser = await chromium.launch({ headless: true });
 
-  // Invitation acceptance must consume both Supabase link formats in the browser:
-  // PKCE token_hash query parameters and the access/refresh-token URL fragment.
+  // Invitation verification and password setup must work with JavaScript disabled.
   const invitePageErrors = [];
-  const invitePage = await browser.newPage();
+  const inviteContext = await browser.newContext({ javaScriptEnabled: false });
+  const invitePage = await inviteContext.newPage();
   invitePage.on("pageerror", error => invitePageErrors.push(error.message));
 
   const queryInviteEmail = `query-invite-${suffix}@example.test`;
@@ -172,8 +172,8 @@ try {
   );
   await invitePage.getByRole("alert").filter({ hasText: "invalid, expired or has already been used" }).waitFor();
   assert.equal(await invitePage.getByText("Preparing your invitation…").count(), 0);
-  assert.deepEqual(invitePageErrors, [], "invitation acceptance must hydrate without browser exceptions");
-  await invitePage.close();
+  assert.deepEqual(invitePageErrors, [], "server-rendered invitation and password setup must not produce browser errors");
+  await inviteContext.close();
 
   const platformContext = await browser.newContext();
   const platformPage = await platformContext.newPage();
