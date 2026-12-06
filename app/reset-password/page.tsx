@@ -12,10 +12,12 @@ type Props = {
 export default async function ResetPasswordPage({ searchParams }: Props) {
   const [query, supabase] = await Promise.all([
     searchParams,
-    createSupabaseServerClient()
+    createSupabaseServerClient().catch(() => null)
   ]);
-  const { data: { user }, error } = await supabase.auth.getUser();
-  const isAuthenticated = !error && Boolean(user?.email && user.email_confirmed_at);
+  const user = supabase
+    ? await supabase.auth.getUser().then(({ data, error }) => error ? null : data.user).catch(() => null)
+    : null;
+  const isAuthenticated = Boolean(user?.email && user.email_confirmed_at);
 
   return (
     <main className="auth-shell">
