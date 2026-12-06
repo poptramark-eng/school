@@ -179,3 +179,153 @@ export async function inviteSchoolTeacher(formData: FormData): Promise<void> {
     await prisma.$disconnect().catch(() => undefined);
   }
 }
+
+
+export async function reissueSchoolTeacherInvitation(formData: FormData): Promise<void> {
+  const schoolId = String(formData.get("schoolId") ?? "");
+  const membershipId = String(formData.get("membershipId") ?? "");
+  const destination = "/workspace/schools/" + schoolId + "/staff";
+  if (![schoolId, membershipId].every((value) => UUID_PATTERN.test(value))) redirect("/workspace");
+
+  const supabase = await createSupabaseServerClient();
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (error || !user) redirect("/login");
+
+  const prisma = createApplicationPrisma();
+  let invitation: {
+    id: string;
+    authUserId: string;
+    email: string;
+    displayName: string;
+    invitedByAppUserId: string;
+  } | null = null;
+  let claimExpiry: Date | null = null;
+
+  try {
+    const preflight = await prisma.$transaction(async (tx) => {
+      const actor = await findAccessProfile(tx, user.id);
+      if (!actor || actor.status !== "ACTIVE") return { error: "forbidden" as const };
+      const context = resolveAccessContext(toAccessUser(actor), { type: "SCHOOL", schoolId });
+      if (!context || !hasPermission(context, "school.staff.manage")) return { error: "forbidden" as const };
+
+      const membership = await tx.membership.findFirst({
+        where: {
+          id: membershipId,
+          scope: "SCHOOL",
+          schoolId,
+          councilId: null,
+          status: "INVITED",
+          user: { status: "ACTIVE" },
+          roles: { some: { role: { code: "SCHOOL_TEACHER" } } }
+        },
+        select: {
+          id: true,
+          user: { select: { authUserId: true, displayName: true, emailSnapshot: true } },
+          identityInvitation: {
+            select: { id: true, email: true, normalizedEmail: true, displayName: true, authUserId: true, invitedByAppUserId: true, scope: true, schoolId: true, status: true, expiresAt: true }
+          }
+        }
+      });
+      const current = membership?.identityInvitation;
+      if (!membership || !current || current.scope !== "SCHOOL" || current.schoolId !== schoolId ||
+          !membership.user.authUserId || current.authUserId !== membership.user.authUserId ||
+          !membership.user.emailSnapshot || current.normalizedEmail !== membership.user.emailSnapshot.toLowerCase()) {
+        return { error: "invitation_unavailable" as const };
+      }
+      const now = new Date();
+      if (current.status === "PENDING" && current.expiresAt > now) return { error: "invitation_active" as const };
+      if (current.status !== "EXPIRED" && current.status !== "PENDING") return { error: "invitation_unavailable" as const };
+
+      const reservedUntil = new Date(now.getTime() + 5 * 60 * 1000);
+      const claimed = await tx.identityInvitation.updateMany({
+        where: {
+          id: current.id,
+          membershipId,
+          scope: "SCHOOL",
+          schoolId,
+          OR: [
+            { status: "EXPIRED" },
+            { status: "PENDING", expiresAt: { lte: now } }
+          ]
+        },
+        data: { status: "PENDING", expiresAt: reservedUntil }
+      });
+      if (claimed.count !== 1) return { error: "invitation_active" as const };
+
+      return {
+        invitation: {
+          id: current.id,
+          authUserId: membership.user.authUserId,
+          email: current.email,
+          displayName: current.displayName,
+          invitedByAppUserId: actor.id
+        },
+        reservedUntil
+      } as const;
+    }, { isolationLevel: "Serializable" });
+
+    if ("error" in preflight) redirect(destination + "?error=" + preflight.error);
+    invitation = preflight.invitation;
+    claimExpiry = preflight.reservedUntil;
+
+    const admin = createSupabaseAdminClient();
+    const resent = await admin.auth.admin.inviteUserByEmail(invitation.email, {
+      data: { display_name: invitation.displayName },
+      redirectTo: new URL("/auth/accept-invite?next=/reset-password", getApplicationUrl()).toString()
+    });
+    if (resent.error || !resent.data.user) {
+      await prisma.identityInvitation.updateMany({
+        where: { id: invitation.id, status: "PENDING", expiresAt: claimExpiry },
+        data: { status: "EXPIRED", expiresAt: new Date() }
+      });
+      redirect(destination + "?error=" + getInvitationFailureCode(resent.error));
+    }
+    if (resent.data.user.id !== invitation.authUserId) {
+      await prisma.identityInvitation.updateMany({
+        where: { id: invitation.id, status: "PENDING", expiresAt: claimExpiry },
+        data: { status: "EXPIRED", expiresAt: new Date() }
+      });
+      redirect(destination + "?error=invitation_identity_mismatch");
+    }
+
+    const finalExpiry = new Date(Date.now() + 60 * 60 * 1000);
+    const completed = await prisma.$transaction(async (tx) => {
+      const updated = await tx.identityInvitation.updateMany({
+        where: { id: invitation!.id, status: "PENDING", expiresAt: claimExpiry! },
+        data: { status: "PENDING", expiresAt: finalExpiry }
+      });
+      if (updated.count !== 1) return false;
+      await tx.auditEvent.create({
+        data: {
+          actorUserId: invitation!.invitedByAppUserId,
+          scopeType: "SCHOOL",
+          scopeId: schoolId,
+          action: "SCHOOL_TEACHER_INVITATION_REISSUED",
+          resourceType: "MEMBERSHIP",
+          resourceId: membershipId,
+          reason: "School administrator requested a replacement invitation for an expired teacher invitation.",
+          afterRef: { invitationId: invitation!.id, membershipId, expiresAt: finalExpiry.toISOString() }
+        }
+      });
+      return true;
+    }, { isolationLevel: "Serializable" });
+
+    if (!completed) redirect(destination + "?error=reissue_failed");
+    revalidatePath(destination);
+    revalidatePath("/workspace/schools/" + schoolId);
+    redirect(destination + "?result=reissued");
+  } catch (caught) {
+    if (caught && typeof caught === "object" && "digest" in caught) throw caught;
+    if (invitation && claimExpiry) {
+      await prisma.identityInvitation.updateMany({
+        where: { id: invitation.id, status: "PENDING", expiresAt: claimExpiry },
+        data: { status: "EXPIRED", expiresAt: new Date() }
+      }).catch(() => undefined);
+    }
+    const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
+    console.error("School teacher invitation reissue failed", { code: typeof code === "string" ? code : "UNKNOWN" });
+    redirect(destination + "?error=reissue_failed");
+  } finally {
+    await prisma.$disconnect().catch(() => undefined);
+  }
+}
