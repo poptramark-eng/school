@@ -184,7 +184,7 @@ try {
   await schoolPage.getByRole("heading", { name: "School registration awaiting approval" }).waitFor();
   await schoolPage.getByText(schoolName, { exact: false }).waitFor();
   await schoolPage.getByRole("button", { name: "Sign out" }).click();
-  await schoolPage.waitForURL("**/login");
+  await schoolPage.waitForURL("**/login**");
 
   await platformPage.goto(`${baseUrl}/workspace/platform`);
   const pendingRow = platformPage.getByRole("row").filter({ hasText: schoolName });
