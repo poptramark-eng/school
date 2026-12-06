@@ -4,19 +4,12 @@ import { useActionState, useState } from "react";
 import { importSchoolGeography } from "@/app/actions/geography";
 import { GEOGRAPHY_IMPORT_HEADERS, getGeographyCsvPreview, parseGeographyCsv, type GeographyImportRow } from "@/lib/geography/import";
 import { INITIAL_GEOGRAPHY_IMPORT_STATE } from "@/lib/geography/import-state";
-
-const KENYA_COUNTIES = [
-  ["001", "Mombasa"], ["002", "Kwale"], ["003", "Kilifi"], ["004", "Tana River"], ["005", "Lamu"],
-  ["006", "Taita/Taveta"], ["007", "Garissa"], ["008", "Wajir"], ["009", "Mandera"], ["010", "Marsabit"],
-  ["011", "Isiolo"], ["012", "Meru"], ["013", "Tharaka-Nithi"], ["014", "Embu"], ["015", "Kitui"],
-  ["016", "Machakos"], ["017", "Makueni"], ["018", "Nyandarua"], ["019", "Nyeri"], ["020", "Kirinyaga"],
-  ["021", "Murang'a"], ["022", "Kiambu"], ["023", "Turkana"], ["024", "West Pokot"], ["025", "Samburu"],
-  ["026", "Trans Nzoia"], ["027", "Uasin Gishu"], ["028", "Elgeyo/Marakwet"], ["029", "Nandi"], ["030", "Baringo"],
-  ["031", "Laikipia"], ["032", "Nakuru"], ["033", "Narok"], ["034", "Kajiado"], ["035", "Kericho"],
-  ["036", "Bomet"], ["037", "Kakamega"], ["038", "Vihiga"], ["039", "Bungoma"], ["040", "Busia"],
-  ["041", "Siaya"], ["042", "Kisumu"], ["043", "Homa Bay"], ["044", "Migori"], ["045", "Kisii"],
-  ["046", "Nyamira"], ["047", "Nairobi City"]
-] as const;
+import {
+  KENYA_COUNTIES,
+  KENYA_GEOGRAPHY_SOURCE_VERSION,
+  KENYA_REGIONS,
+  KENYA_SUBCOUNTIES
+} from "@/lib/geography/kenya-reference";
 
 type Preview = {
   rowCount: number;
@@ -27,9 +20,87 @@ type Preview = {
   error: string | null;
 };
 
+type SelectOption = { value: string; label: string };
+
+function SearchableSelect({
+  id,
+  label,
+  value,
+  options,
+  placeholder,
+  disabled,
+  onChange
+}: {
+  id: string;
+  label: string;
+  value: string;
+  options: SelectOption[];
+  placeholder: string;
+  disabled?: boolean;
+  onChange: (value: string) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const matches = options.filter((option) =>
+    (option.label + " " + option.value).toLocaleLowerCase("en").includes(query.trim().toLocaleLowerCase("en"))
+  );
+  const selected = options.find((option) => option.value === value);
+  const visible = selected && !matches.some((option) => option.value === selected.value)
+    ? [selected, ...matches]
+    : matches;
+
+  return (
+    <div className="searchable-select-row">
+      <label htmlFor={id + "-search"}>{label}</label>
+      <div className="searchable-select-control">
+        <input
+          id={id + "-search"}
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.currentTarget.value)}
+          placeholder={"Search " + label.toLocaleLowerCase("en") + "…"}
+          autoComplete="off"
+          disabled={disabled || options.length === 0}
+          aria-label={"Filter " + label}
+        />
+        <select
+          id={id}
+          value={value}
+          onChange={(event) => {
+            onChange(event.currentTarget.value);
+            setQuery("");
+          }}
+          disabled={disabled || options.length === 0}
+          required
+          aria-label={label}
+        >
+          <option value="">{placeholder}</option>
+          {visible.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select>
+        <p className="field-hint">
+          {disabled ? "Choose the parent location first." : options.length ? options.length.toLocaleString("en-KE") + " available. Type above to filter the list." : "No locations are available for this selection."}
+        </p>
+      </div>
+    </div>
+  );
+}
+
 export function GeographyImportForm() {
   const [state, formAction, pending] = useActionState(importSchoolGeography, INITIAL_GEOGRAPHY_IMPORT_STATE);
   const [preview, setPreview] = useState<Preview | null>(null);
+  const [regionCode, setRegionCode] = useState("");
+  const [countyCode, setCountyCode] = useState("");
+  const [subcountyCode, setSubcountyCode] = useState("");
+
+  const selectedRegion = KENYA_REGIONS.find((item) => item.code === regionCode);
+  const selectedCounty = KENYA_COUNTIES.find((item) => item.code === countyCode);
+  const selectedSubcounty = KENYA_SUBCOUNTIES.find((item) => item.code === subcountyCode);
+  const regionOptions = KENYA_REGIONS.map((item) => ({ value: item.code, label: item.name }));
+  const countyOptions = KENYA_COUNTIES
+    .filter((item) => item.regionCode === regionCode)
+    .map((item) => ({ value: item.code, label: item.name + " · " + item.code }));
+  const subcountyOptions = KENYA_SUBCOUNTIES
+    .filter((item) => item.countyCode === countyCode)
+    .map((item) => ({ value: item.code, label: item.name }));
 
   async function inspectFile(file: File | undefined) {
     setPreview(null);
@@ -109,7 +180,7 @@ export function GeographyImportForm() {
 
       <section className="workspace-section workspace-section--spaced" aria-labelledby="manual-geography-title">
         <div className="section-heading"><h3 id="manual-geography-title">Enter one school manually</h3><p>One school and its five-level path</p></div>
-        <p className="form-help">Use this when a school needs an initial assignment or a correction without preparing a CSV. The same server-side checks, effective-date rules and audit logging apply.</p>
+        <p className="form-help">Use this when a school needs an initial assignment or a correction without preparing a CSV. The same server-side checks, effective-date rules and audit logging apply. The location lists contain 47 counties and 301 national-government administrative sub-counties. Region choices are the eight former provinces, retained only as legacy groupings; zones and clusters remain council-defined.</p>
         <form className="admin-form" onSubmit={(event) => {
           event.preventDefault();
           const values = new FormData(event.currentTarget);
@@ -118,7 +189,7 @@ export function GeographyImportForm() {
             GEOGRAPHY_IMPORT_HEADERS.map((header) => {
               const value = String(values.get(header) ?? "");
               return '"' + value.replace(/"/g, '""') + '"';
-            }).join("\n")
+            }).join(",")
           ].join("\n");
           const payload = new FormData();
           payload.set("file", new File([csv], "manual-school-geography.csv", { type: "text/csv" }));
@@ -129,24 +200,72 @@ export function GeographyImportForm() {
           <label htmlFor="manual-school-name">Registered school name (optional check)</label>
           <input id="manual-school-name" name="school_name" maxLength={160} />
           <label htmlFor="manual-source-version">Geography source version</label>
-          <input id="manual-source-version" name="source_version" required maxLength={64} placeholder="e.g. KE-GEO-2026" />
+          <input id="manual-source-version" value={KENYA_GEOGRAPHY_SOURCE_VERSION} readOnly aria-label="Geography source version" />
+          <input type="hidden" name="source_version" value={KENYA_GEOGRAPHY_SOURCE_VERSION} />
           <label htmlFor="manual-valid-from">Effective from</label>
           <input id="manual-valid-from" name="valid_from" type="date" required />
           <label htmlFor="manual-valid-to">Effective until (optional, exclusive)</label>
           <input id="manual-valid-to" name="valid_to" type="date" />
-          {(["region", "county", "subcounty", "zone", "cluster"] as const).map((level) => (
-            <fieldset className="school-grade-fieldset" key={level}>
-              <legend>{level.charAt(0).toUpperCase() + level.slice(1)}</legend>
-              <label htmlFor={"manual-" + level + "-code"}>Code</label>
-              <input id={"manual-" + level + "-code"} name={level + "_code"} required maxLength={64} list={level === "county" ? "kenya-county-codes" : undefined} />
-              <label htmlFor={"manual-" + level + "-name"}>Name</label>
-              <input id={"manual-" + level + "-name"} name={level + "_name"} required maxLength={120} list={level === "county" ? "kenya-county-names" : undefined} />
-              {level === "county" ? <p className="field-hint">Search the official 47 county names or codes. County codes use the standard three-digit format.</p> : null}
-            </fieldset>
-          ))}
-          <button className="secondary-button" type="submit" disabled={pending}>{pending ? "Validating and saving…" : "Save school geography"}</button>
-          <datalist id="kenya-county-codes">{KENYA_COUNTIES.map(([code, name]) => <option key={code} value={code} label={name} />)}</datalist>
-          <datalist id="kenya-county-names">{KENYA_COUNTIES.map(([code, name]) => <option key={code} value={name} label={code} />)}</datalist>
+          <SearchableSelect
+            id="manual-region"
+            label="Region (former province grouping)"
+            value={regionCode}
+            options={regionOptions}
+            placeholder="Select a region"
+            onChange={(value) => {
+              setRegionCode(value);
+              setCountyCode("");
+              setSubcountyCode("");
+            }}
+          />
+          <input type="hidden" name="region_code" value={selectedRegion?.code ?? ""} />
+          <input type="hidden" name="region_name" value={selectedRegion?.name ?? ""} />
+          <SearchableSelect
+            key={regionCode}
+            id="manual-county"
+            label="County"
+            value={countyCode}
+            options={countyOptions}
+            placeholder="Select a county"
+            disabled={!regionCode}
+            onChange={(value) => {
+              setCountyCode(value);
+              setSubcountyCode("");
+            }}
+          />
+          <input type="hidden" name="county_code" value={selectedCounty?.code ?? ""} />
+          <input type="hidden" name="county_name" value={selectedCounty?.name ?? ""} />
+          <SearchableSelect
+            key={countyCode}
+            id="manual-subcounty"
+            label="Subcounty (administrative)"
+            value={subcountyCode}
+            options={subcountyOptions}
+            placeholder="Select a subcounty"
+            disabled={!countyCode}
+            onChange={setSubcountyCode}
+          />
+          <input type="hidden" name="subcounty_code" value={selectedSubcounty?.code ?? ""} />
+          <input type="hidden" name="subcounty_name" value={selectedSubcounty?.name ?? ""} />
+          <fieldset className="school-grade-fieldset">
+            <legend>Zone</legend>
+            <label htmlFor="manual-zone-code">Code</label>
+            <input id="manual-zone-code" name="zone_code" required maxLength={64} />
+            <label htmlFor="manual-zone-name">Name</label>
+            <input id="manual-zone-name" name="zone_name" required maxLength={120} />
+            <p className="field-hint">Zones are council-defined groups within a subcounty.</p>
+          </fieldset>
+          <fieldset className="school-grade-fieldset">
+            <legend>Cluster</legend>
+            <label htmlFor="manual-cluster-code">Code</label>
+            <input id="manual-cluster-code" name="cluster_code" required maxLength={64} />
+            <label htmlFor="manual-cluster-name">Name</label>
+            <input id="manual-cluster-name" name="cluster_name" required maxLength={120} />
+            <p className="field-hint">Clusters are council-defined groups within a zone.</p>
+          </fieldset>
+          <button className="secondary-button" type="submit" disabled={pending || !regionCode || !countyCode || !subcountyCode}>
+            {pending ? "Validating and saving…" : "Save school geography"}
+          </button>
         </form>
       </section>
     </div>
