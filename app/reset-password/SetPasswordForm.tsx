@@ -14,8 +14,14 @@ function errorMessage(error?: string): string | null {
       return "We couldn't save your password. Check your connection and try again.";
     case "invalid_session":
       return "This secure link is invalid, expired or has already been used. Request a fresh account setup or password reset email.";
+    case "invitation_expired":
+      return "Your account setup invitation has expired. Ask the administrator who invited you to send a fresh link.";
+    case "membership_unavailable":
+      return "Your password was saved, but your organisation membership could not be activated. Contact your platform administrator so the access can be reviewed.";
+    case "organisation_unavailable":
+      return "Your password was saved, but this organisation is currently unavailable. Contact your platform administrator for help.";
     case "activation_failed":
-      return "Your password was saved, but your organisation access could not be activated. Contact your platform administrator so the membership can be reviewed.";
+      return "Your password was saved, but your access could not be activated. Contact your platform administrator for help.";
     default:
       return null;
   }
