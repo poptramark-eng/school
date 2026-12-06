@@ -41,7 +41,7 @@ export default async function SchoolWorkspacePage({
     <main className="page-shell">
       <header className="topbar">
         <Link className="wordmark" href="/" aria-label="Softflix Assessment Platform home">SOFTFLIX</Link>
-        <span className="product-label">School administration</span>
+        <span className="product-label">{result.kind === "ready" && (result.canManageStaff || result.canManageLearners || result.canManageStreams) ? "School administration" : "School workspace"}</span>
         <form className="topbar-action" action={signOut}><button className="text-button" type="submit">Sign out</button></form>
       </header>
       {result.kind === "unavailable" ? (
@@ -53,16 +53,27 @@ export default async function SchoolWorkspacePage({
         <>
           <nav className="breadcrumb" aria-label="Breadcrumb"><Link href="/workspace">Your workspaces</Link><span>/</span><span>{result.school.name}</span></nav>
           <section className="page-heading">
-            <p className="eyebrow">SCHOOL ADMINISTRATION</p>
+            <p className="eyebrow">{result.canManageStaff || result.canManageLearners || result.canManageStreams ? "SCHOOL ADMINISTRATION" : "ASSESSMENT WORKSPACE"}</p>
             <h1>{result.school.name}</h1>
-            <p className="intro">Review configured assessments issued by your affiliated councils, manage the school learner register and prepare accepted assessment results.</p>
-            <p className="workspace-actions"><Link className="text-button" href={"/workspace/schools/" + schoolId + "/learners"}>Manage learner register</Link><Link className="text-button" href={"/workspace/schools/" + schoolId + "/streams"}>Manage class streams</Link><Link className="text-button" href={"/workspace/schools/" + schoolId + "/staff"}>Manage staff and teachers</Link><Link className="text-button" href={"/workspace/schools/" + schoolId + "/teaching-assignments"}>Manage teaching assignments</Link></p>
+            <p className="intro">
+              {result.canManageStaff || result.canManageLearners || result.canManageStreams
+                ? "Review configured assessments issued by your affiliated councils, manage permitted school records and prepare accepted assessment results."
+                : "Open accepted assessments to work with your assigned candidates and learning areas."}
+            </p>
+            {result.canManageStaff || result.canManageLearners || result.canManageStreams ? (
+              <p className="workspace-actions">
+                {result.canManageLearners ? <Link className="text-button" href={"/workspace/schools/" + schoolId + "/learners"}>Manage learner register</Link> : null}
+                {result.canManageStreams ? <Link className="text-button" href={"/workspace/schools/" + schoolId + "/streams"}>Manage class streams</Link> : null}
+                {result.canManageStaff ? <Link className="text-button" href={"/workspace/schools/" + schoolId + "/staff"}>Manage staff and teachers</Link> : null}
+                {result.canManageStaff ? <Link className="text-button" href={"/workspace/schools/" + schoolId + "/teaching-assignments"}>Manage teaching assignments</Link> : null}
+              </p>
+            ) : null}
           </section>
           <section className="workspace-section" aria-label="School details">
             <div className="table-scroll"><table className="overview-table"><tbody>
               <tr><th scope="row">School</th><td>{result.school.name}</td></tr>
               <tr><th scope="row">Official code</th><td>{result.school.officialCode ?? "Not recorded"}</td></tr>
-              <tr><th scope="row">Signed-in administrator</th><td>{result.actorName}</td></tr>
+              <tr><th scope="row">Signed-in member</th><td>{result.actorName}</td></tr>
             </tbody></table></div>
           </section>
           {query.responded === "accepted" ? <p className="form-notice" role="status">The school accepted the assessment invitation. The decision has been recorded in the audit log.</p> : null}
@@ -108,10 +119,12 @@ export default async function SchoolWorkspacePage({
               </div>
             ) : <p className="empty-state">There are no configured or open council assessment invitations for this school.</p>}
           </section>
-          <section className="workspace-message workspace-message--subtle">
-            <h2>Participation controls</h2>
-            <p>Only a school administrator with the appropriate school membership can respond. Responses are accepted only while the assessment remains CONFIGURED and before its scheduled closing time. This allows schools to respond after the scheduled start if the council has not yet opened the assessment. Once a response is recorded, it cannot be changed through this workflow. After the council opens an accepted assessment, use its learner and result workspace to select enrolled learners and save draft marks. School submission, workbook upload and council review remain separate steps.</p>
-          </section>
+          {result.canManageStaff || result.canManageLearners || result.canManageStreams ? (
+            <section className="workspace-message workspace-message--subtle">
+              <h2>Participation controls</h2>
+              <p>Only a school administrator with the appropriate school membership can respond. Responses are accepted only while the assessment remains CONFIGURED and before its scheduled closing time. This allows schools to respond after the scheduled start if the council has not yet opened the assessment. Once a response is recorded, it cannot be changed through this workflow. After the council opens an accepted assessment, use its learner and result workspace to select enrolled learners and save draft marks. School submission, workbook upload and council review remain separate steps.</p>
+            </section>
+          ) : null}
         </>
       )}
       <footer className="page-footer"><span>Softflix Assessment Platform</span><Link href="/workspace">Back to your workspaces</Link></footer>
