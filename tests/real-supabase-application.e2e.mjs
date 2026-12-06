@@ -176,7 +176,7 @@ try {
   await actorPage.locator("#councilInviteReason").fill("Disposable invitation lifecycle E2E verification");
   await actorPage.getByRole("button", { name: "Assign or invite council administrator" }).click();
   await actorPage.waitForURL("**/workspace/platform?invitationSent=1&invitationScope=council");
-  await actorPage.getByRole("status").filter({ hasText: /council administrator invitation email sent/i }).waitFor();
+  await actorPage.getByRole("status").filter({ hasText: /council administrator invitation request submitted/i }).waitFor();
 
   const inviteRecord = await database.query(
     `SELECT i.id AS invitation_id, i.auth_user_id, i.membership_id, m.status
@@ -332,7 +332,7 @@ try {
   await schoolInviteePage.locator("#teacherEmail").fill(teacherEmail);
   await schoolInviteePage.getByRole("button", { name: "Add teacher" }).click();
   await schoolInviteePage.waitForURL(`**/workspace/schools/${schoolId}/staff?result=invited`);
-  await schoolInviteePage.getByRole("status").filter({ hasText: /teacher invitation email sent/i }).waitFor();
+  await schoolInviteePage.getByRole("status").filter({ hasText: /teacher invitation request submitted/i }).waitFor();
 
   const teacherRecord = await database.query(
     `SELECT i.auth_user_id, i.membership_id, m.status
