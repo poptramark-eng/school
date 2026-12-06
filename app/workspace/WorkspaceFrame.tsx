@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
 import { signOut } from "@/app/actions/auth";
 
 type IconName = "home" | "building" | "users" | "user" | "columns" | "clipboard" | "landmark" | "chart" | "upload" | "map";
@@ -29,11 +29,11 @@ function NavigationIcon({ name }: { name: IconName }) {
 export function WorkspaceFrame({ children }: Readonly<{ children: React.ReactNode }>) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [actionStatus, setActionStatus] = useState("");
+  const actionStatus = useRef<HTMLSpanElement>(null);
   const searchKey = searchParams.toString();
 
   useEffect(() => {
-    setActionStatus("");
+    if (actionStatus.current) actionStatus.current.textContent = "";
     document.querySelectorAll<HTMLFormElement>(".workspace-content form[aria-busy=true]").forEach((form) => form.removeAttribute("aria-busy"));
   }, [pathname, searchKey]);
 
@@ -46,7 +46,7 @@ export function WorkspaceFrame({ children }: Readonly<{ children: React.ReactNod
     }
 
     const isUpload = form.enctype === "multipart/form-data" || Boolean(form.querySelector('input[type="file"]'));
-    setActionStatus(isUpload ? "Uploading your file. Please wait…" : "Saving your changes. Please wait…");
+    if (actionStatus.current) actionStatus.current.textContent = isUpload ? "Uploading your file. Please wait…" : "Saving your changes. Please wait…";
     form.setAttribute("aria-busy", "true");
   }
 
@@ -104,9 +104,7 @@ export function WorkspaceFrame({ children }: Readonly<{ children: React.ReactNod
         <header className="app-topbar">
           <div><span className="topbar-kicker">SOFTFLIX / WORKSPACE</span><strong>Assessment operations</strong></div>
           <div className="app-topbar-actions">
-            <span className="workspace-action-feedback" role="status" aria-live="polite" aria-atomic="true">
-              {actionStatus ? <><span className="workspace-action-spinner" aria-hidden="true" />{actionStatus}</> : null}
-            </span>
+            <span className="workspace-action-feedback" role="status" aria-live="polite" aria-atomic="true" ref={actionStatus} />
             <form action={signOut}><button className="signout-button" type="submit">Sign out <span aria-hidden="true">↗</span></button></form>
           </div>
         </header>
