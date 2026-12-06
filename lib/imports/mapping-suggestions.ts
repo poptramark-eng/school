@@ -36,6 +36,7 @@ export function suggestWorkbookSheetMapping(sheet: WorkbookPreviewSheet): Workbo
   };
   const learnerNameColumn = findHeaderColumn(/student\s*name|learner\s*name|candidate\s*name|^name$/i);
   const identifierColumn = findHeaderColumn(/\bupi\b|learner\s*(?:id|no)|student\s*(?:id|no)|admission|candidate\s*(?:id|no|number)|registration\s*(?:no|number)/i);
+  // Some legacy sheets have no labelled learner ID. A repeated B/G-style column is used only as a transient row-boundary marker; it is never returned or persisted.
   let genderColumn = findHeaderColumn(/gender|sex|b\s*\/\s*g|boys?\s*\/\s*girls?/i);
   if (!genderColumn) {
     const columns = [...new Set(rows.flatMap((row) => row.cells.map((cell) => columnLabel(cell.reference))))];
