@@ -424,11 +424,9 @@ try {
   await outsiderPage.waitForURL("**/workspace");
   const forbiddenResponse = await outsiderPage.goto(`${baseUrl}/workspace/platform`);
   assert.ok(forbiddenResponse, "unauthorised platform request receives a response");
-  const notFoundHeading = outsiderPage.getByRole("heading", { name: "This workspace page isn’t available" });
-  assert.ok(
-    forbiddenResponse.status() === 404 || await notFoundHeading.isVisible(),
-    "authenticated user without platform membership receives the workspace not-found state"
-  );
+  assert.ok(outsiderPage.url().endsWith("/workspace"),
+    "authenticated user without platform membership is returned to their workspace list");
+  await outsiderPage.getByRole("heading", { name: "Your workspaces" }).waitFor();
   assert.equal(await outsiderPage.getByRole("heading", { name: "Platform administration" }).count(), 0,
     "unauthorised user is never shown platform administration content");
   assert.equal(await outsiderPage.locator("#newCouncilName").count(), 0,
