@@ -465,7 +465,7 @@ try {
 
   const participationResult = await database.query(
     "SELECT id FROM public.assessment_school WHERE assessment_id = $1 AND council_school_id = $2",
-    [assessmentId, councilSchoolId, learningAreaResult.rows[0].id]
+    [assessmentId, councilSchoolId]
   );
   assert.equal(participationResult.rowCount, 1);
   const learningAreaResult = await database.query(
@@ -636,7 +636,7 @@ try {
      WHERE s.assessment_school_id = (SELECT id FROM public.assessment_school WHERE assessment_id = $1 AND council_school_id = $2)
        AND r.assessment_learning_area_id = $3
      ORDER BY l.learner_identifier`,
-    [assessmentId, councilSchoolId]
+    [assessmentId, councilSchoolId, learningAreaResult.rows[0].id]
   );
   assert.equal(finalMarks.rowCount, 2);
   assert.equal(finalMarks.rows.find((row) => row.learner_identifier === learnerIdentifier).numeric_mark, "87.000");
