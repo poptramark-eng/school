@@ -78,13 +78,16 @@ export async function getSchoolStaffWorkspace(schoolId: string): Promise<SchoolS
       .filter((membership) => membership.status === "INVITED" && membership.roles.some((item) => item.role.code === "SCHOOL_TEACHER"))
       .map((membership) => {
         const invitation = membership.identityInvitation;
-        const expired = !invitation || invitation.status === "EXPIRED" ||
-          invitation.status === "PENDING" && invitation.expiresAt <= now;
+        const status = !invitation || invitation.status !== "PENDING" && invitation.status !== "EXPIRED"
+          ? "UNAVAILABLE" as const
+          : invitation.status === "EXPIRED" || invitation.expiresAt <= now
+            ? "EXPIRED" as const
+            : "PENDING" as const;
         return {
           membershipId: membership.id,
           displayName: membership.user.displayName,
           email: membership.user.emailSnapshot,
-          status: !invitation ? "UNAVAILABLE" as const : expired ? "EXPIRED" as const : "PENDING" as const,
+          status,
           expiresAt: invitation?.expiresAt ?? null
         };
       });
