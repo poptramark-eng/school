@@ -87,8 +87,10 @@ export async function saveAccountPassword(formData: FormData): Promise<void> {
   const { error: updateError } = await supabase.auth.updateUser({ password });
   if (updateError) redirect("/reset-password?error=password_update_failed");
 
-  const completion = await completeAccountSetup();
-  if (!completion.ok) redirect("/reset-password?error=activation_failed");
+  const activation = await acceptPendingIdentityInvitation(user.id, user.email);
+  if (activation !== "accepted" && activation !== "not_invited") {
+    redirect("/reset-password?error=activation_failed");
+  }
   revalidatePath("/workspace");
   redirect("/workspace");
 }
