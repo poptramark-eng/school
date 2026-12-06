@@ -241,20 +241,20 @@ export async function reissueSchoolTeacherInvitation(formData: FormData): Promis
         return { error: "invitation_unavailable" as const };
       }
       const now = new Date();
-      if (current.status === "PENDING" && current.expiresAt > now) return { error: "invitation_active" as const };
       if (current.status !== "EXPIRED" && current.status !== "PENDING") return { error: "invitation_unavailable" as const };
 
-      const reservedUntil = new Date(now.getTime() + 60 * 60 * 1000);
+      const reservedUntil = new Date(Math.max(
+        now.getTime() + 24 * 60 * 60 * 1000,
+        current.expiresAt.getTime() + 60 * 1000
+      ));
       const claimed = await tx.identityInvitation.updateMany({
         where: {
           id: current.id,
           membershipId,
           scope: "SCHOOL",
           schoolId,
-          OR: [
-            { status: "EXPIRED" },
-            { status: "PENDING", expiresAt: { lte: now } }
-          ]
+          status: current.status,
+          expiresAt: current.expiresAt
         },
         data: { status: "PENDING", expiresAt: reservedUntil }
       });
@@ -317,7 +317,7 @@ export async function reissueSchoolTeacherInvitation(formData: FormData): Promis
           action: "SCHOOL_TEACHER_INVITATION_REISSUED",
           resourceType: "MEMBERSHIP",
           resourceId: membershipId,
-          reason: "School administrator requested a replacement invitation for an expired teacher invitation.",
+          reason: "School administrator requested a replacement invitation for a pending or expired teacher invitation.",
           afterRef: { invitationId: invitation!.id, membershipId, expiresAt: claimExpiry!.toISOString() }
         }
       });
