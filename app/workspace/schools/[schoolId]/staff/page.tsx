@@ -22,6 +22,14 @@ const errors: Record<string, string> = {
   profile_unavailable: "The application profile could not be prepared."
 };
 
+function formatInvitationDate(value: string): string {
+  return new Intl.DateTimeFormat("en-KE", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Africa/Nairobi"
+  }).format(new Date(value));
+}
+
 export default async function SchoolStaffPage({
   params,
   searchParams
@@ -84,6 +92,36 @@ export default async function SchoolStaffPage({
                 <p className="field-hint">If the email already belongs to an application account, the existing account is linked to this school. Otherwise, the system requests an invitation email. The teacher must accept it and set a password before school access becomes active.</p>
                 <button className="primary-button" type="submit">Add teacher</button>
               </form>
+            </section>
+          ) : null}
+          {result.canManage ? (
+            <section className="workspace-section workspace-section--spaced" aria-labelledby="teacher-invitations-title">
+              <div className="section-heading">
+                <h2 id="teacher-invitations-title">Teacher invitations</h2>
+                <p>
+                  {result.invitations.filter((invitation) => invitation.status === "PENDING").length} awaiting acceptance ·{" "}
+                  {result.invitations.filter((invitation) => invitation.status === "EXPIRED").length} expired
+                </p>
+              </div>
+              <p className="field-hint">
+                This list tracks invitation acceptance, not email delivery. A pending invitation does not confirm that the email reached the teacher&apos;s inbox. Expired invitations cannot be accepted; contact Softflix support for a replacement.
+              </p>
+              {result.invitations.length ? (
+                <div className="table-scroll">
+                  <table>
+                    <thead><tr><th scope="col">Teacher</th><th scope="col">Email</th><th scope="col">Status</th><th scope="col">Created</th><th scope="col">Expires</th></tr></thead>
+                    <tbody>{result.invitations.map((invitation) => (
+                      <tr key={invitation.id}>
+                        <th scope="row">{invitation.displayName}</th>
+                        <td>{invitation.email}</td>
+                        <td>{invitation.status === "EXPIRED" ? "Expired" : "Awaiting acceptance"}</td>
+                        <td>{formatInvitationDate(invitation.createdAt)}</td>
+                        <td>{formatInvitationDate(invitation.expiresAt)}</td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                </div>
+              ) : <p className="empty-state">No pending or expired teacher invitations.</p>}
             </section>
           ) : null}
           <section className="workspace-section workspace-section--spaced" aria-labelledby="staff-list-title">
