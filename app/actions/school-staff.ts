@@ -33,7 +33,7 @@ export async function inviteSchoolTeacher(formData: FormData): Promise<void> {
       redirect("/workspace/schools/" + schoolId + "/staff?error=forbidden");
     }
 
-    const school = await prisma.school.findFirst({ where: { id: schoolId, status: "ACTIVE" }, select: { id: true } });
+    const school = await prisma.school.findFirst({ where: { id: schoolId, status: "ACTIVE" }, select: { id: true, name: true } });
     if (!school) redirect("/workspace/schools/" + schoolId + "/staff?error=school_unavailable");
     const role = await prisma.role.findUnique({ where: { code: "SCHOOL_TEACHER" }, select: { id: true } });
     if (!role) redirect("/workspace/schools/" + schoolId + "/staff?error=setup_unavailable");
@@ -50,7 +50,11 @@ export async function inviteSchoolTeacher(formData: FormData): Promise<void> {
     if (!profile) {
       const admin = createSupabaseAdminClient();
       const invited = await admin.auth.admin.inviteUserByEmail(parsed.email, {
-        data: { display_name: parsed.displayName },
+        data: {
+          display_name: parsed.displayName,
+          organisation_name: school.name,
+          role_name: "Teacher"
+        },
         redirectTo: new URL("/auth/accept-invite?next=/reset-password", getApplicationUrl()).toString()
       });
       if (invited.error || !invited.data.user) {
