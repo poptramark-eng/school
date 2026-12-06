@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
-import { inviteSchoolTeacher } from "@/app/actions/school-staff";
+import { inviteSchoolTeacher, reissueSchoolTeacherInvitation } from "@/app/actions/school-staff";
 import { getSchoolStaffWorkspace } from "@/lib/schools/staff-workspace";
 
 export const metadata: Metadata = { title: "School staff" };
@@ -19,7 +19,11 @@ const errors: Record<string, string> = {
   membership_inactive: "This person already has a non-active membership at this school. Ask the platform team to review it.",
   ambiguous_membership: "Multiple school memberships exist for this person. Ask the platform team to resolve the duplicate records.",
   already_staff: "This person already has the Teacher role at this school.",
-  profile_unavailable: "The application profile could not be prepared."
+  profile_unavailable: "The application profile could not be prepared.",
+  invitation_unavailable: "This invitation is no longer available. Refresh the page and check the teacher status.",
+  invitation_active: "This invitation is still valid. Ask the teacher to use the latest invitation email before requesting another one.",
+  invitation_identity_mismatch: "The invitation identity could not be verified safely. No new school access was granted; contact Softflix support.",
+  reissue_failed: "We could not send a replacement invitation. No change was made to the teacher’s school access. Try again later or contact Softflix support."
 };
 
 export default async function SchoolStaffPage({
@@ -65,6 +69,12 @@ export default async function SchoolStaffPage({
               <p>After acceptance, assign the teacher&apos;s grades, learning areas and (where applicable) class streams in <Link href={"/workspace/schools/" + schoolId + "/teaching-assignments"}>Teaching assignments</Link>. Adding a teacher does not automatically assign classes or subjects.</p>
             </section>
           ) : null}
+          {query.result === "reissued" ? (
+            <section className="workspace-message" role="status">
+              <h2>Replacement invitation request submitted</h2>
+              <p>The email service accepted a new invitation request. This does not confirm delivery. Ask the teacher to check their inbox and spam folder, then open the latest invitation link and finish setting a password.</p>
+            </section>
+          ) : null}
           {query.result === "added" ? (
             <section className="workspace-message" role="status">
               <h2>Existing teacher account added</h2>
@@ -86,6 +96,33 @@ export default async function SchoolStaffPage({
               </form>
             </section>
           ) : null}
+          <section className="workspace-section workspace-section--spaced" aria-labelledby="pending-invitations-title">
+            <div className="section-heading"><h2 id="pending-invitations-title">Pending teacher invitations</h2><p>{result.pendingInvitations.length} pending or expired</p></div>
+            {result.pendingInvitations.length ? (
+              <div className="table-scroll">
+                <table>
+                  <thead><tr><th scope="col">Teacher</th><th scope="col">Email</th><th scope="col">Invitation status</th><th scope="col">Expires</th>{result.canManage ? <th scope="col">Action</th> : null}</tr></thead>
+                  <tbody>{result.pendingInvitations.map((invitation) => (
+                    <tr key={invitation.membershipId}>
+                      <th scope="row">{invitation.displayName}</th>
+                      <td>{invitation.email ?? "Not recorded"}</td>
+                      <td>{invitation.status === "UNAVAILABLE" ? "Needs support review" : invitation.status.toLowerCase()}</td>
+                      <td>{invitation.expiresAt ? new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeStyle: "short" }).format(invitation.expiresAt) : "Not available"}</td>
+                      {result.canManage ? <td>
+                        {invitation.status === "EXPIRED" ? (
+                          <form action={reissueSchoolTeacherInvitation}>
+                            <input type="hidden" name="schoolId" value={schoolId} />
+                            <input type="hidden" name="membershipId" value={invitation.membershipId} />
+                            <button className="secondary-button" type="submit">Send a new invitation</button>
+                          </form>
+                        ) : invitation.status === "PENDING" ? <span className="status-text">Waiting for teacher</span> : <span className="status-text">Contact support</span>}
+                      </td> : null}
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            ) : <p className="empty-state">There are no pending teacher invitations.</p>}
+          </section>
           <section className="workspace-section workspace-section--spaced" aria-labelledby="staff-list-title">
             <div className="section-heading"><h2 id="staff-list-title">School staff</h2><p>{result.staff.length} active member{result.staff.length === 1 ? "" : "s"}</p></div>
             {result.staff.length ? (
