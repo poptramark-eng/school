@@ -15,7 +15,7 @@ test("detects multi-row school marklists and excludes summary rows", () => {
     ] },
     { rowNumber: 4, cells: [cell("O4", "%")] },
     { rowNumber: 5, cells: [cell("E5", "%"), cell("F5", "PL")] },
-    { rowNumber: 6, cells: [cell("B6", "Learner One"), cell("C6", "G"), cell("E6", "77", "number")] },
+    { rowNumber: 6, cells: [cell("B6", "Learner One"), cell("C6", "G")] },
     { rowNumber: 7, cells: [cell("B7", "Learner Two"), cell("C7", "B"), cell("E7", "81", "number")] },
     { rowNumber: 8, cells: [cell("B8", "Learner Three"), cell("C8", "G"), cell("E8", "63", "number")] },
     { rowNumber: 9, cells: [cell("B9", "AVERAGE"), cell("E9", "73.6", "number")] },
