@@ -180,7 +180,7 @@ export function GeographyImportForm() {
 
       <section className="workspace-section workspace-section--spaced" aria-labelledby="manual-geography-title">
         <div className="section-heading"><h3 id="manual-geography-title">Enter one school manually</h3><p>One school and its five-level path</p></div>
-        <p className="form-help">Use this when a school needs an initial assignment or a correction without preparing a CSV. The same server-side checks, effective-date rules and audit logging apply.</p>
+        <p className="form-help">Use this when a school needs an initial assignment or a correction without preparing a CSV. The same server-side checks, effective-date rules and audit logging apply. The location lists contain 47 counties and 301 national-government administrative sub-counties. Region choices are the eight former provinces, retained only as legacy groupings; zones and clusters remain council-defined.</p>
         <form className="admin-form" onSubmit={(event) => {
           event.preventDefault();
           const values = new FormData(event.currentTarget);
@@ -221,6 +221,7 @@ export function GeographyImportForm() {
           <input type="hidden" name="region_code" value={selectedRegion?.code ?? ""} />
           <input type="hidden" name="region_name" value={selectedRegion?.name ?? ""} />
           <SearchableSelect
+            key={regionCode}
             id="manual-county"
             label="County"
             value={countyCode}
@@ -235,6 +236,7 @@ export function GeographyImportForm() {
           <input type="hidden" name="county_code" value={selectedCounty?.code ?? ""} />
           <input type="hidden" name="county_name" value={selectedCounty?.name ?? ""} />
           <SearchableSelect
+            key={countyCode}
             id="manual-subcounty"
             label="Subcounty (administrative)"
             value={subcountyCode}
