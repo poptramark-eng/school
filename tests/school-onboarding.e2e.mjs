@@ -143,8 +143,6 @@ try {
   );
   await invitePage.getByRole("button", { name: "Accept invitation" }).waitFor();
   await invitePage.getByRole("button", { name: "Accept invitation" }).click();
-  await invitePage.getByRole("button", { name: "Accept invitation" }).waitFor();
-  await invitePage.getByRole("button", { name: "Accept invitation" }).click();
   await invitePage.waitForURL(url => url.pathname === "/reset-password", { timeout: 20_000 });
   await invitePage.getByRole("heading", { name: "Set your password" }).waitFor();
   await invitePage.getByLabel("New password").waitFor();
@@ -183,6 +181,8 @@ try {
   await invitePage.goto(
     `${baseUrl}/auth/accept-invite?next=%2Freset-password#${fragment.toString()}`
   );
+  await invitePage.getByRole("button", { name: "Accept invitation" }).waitFor();
+  await invitePage.getByRole("button", { name: "Accept invitation" }).click();
   await invitePage.waitForURL(url => url.pathname === "/reset-password", { timeout: 20_000 });
   await invitePage.getByRole("heading", { name: "Set your password" }).waitFor();
   await invitePage.getByLabel("New password").waitFor();
