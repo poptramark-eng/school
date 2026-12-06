@@ -23,7 +23,7 @@ const errors: Record<string, string> = {
   invitation_unavailable: "This invitation is no longer available. Refresh the page and check the teacher status.",
   invitation_active: "This invitation is still valid. Ask the teacher to use the latest invitation email before requesting another one.",
   invitation_identity_mismatch: "The invitation identity could not be verified safely. No new school access was granted; contact Softflix support.",
-  reissue_failed: "We could not send a replacement invitation. No change was made to the teacher’s school access. Try again later or contact Softflix support."
+  reissue_failed: "We could not confirm the replacement invitation request. The teacher’s school access remains pending. Check their inbox before trying again; contact Softflix support if no message arrives."
 };
 
 export default async function SchoolStaffPage({
