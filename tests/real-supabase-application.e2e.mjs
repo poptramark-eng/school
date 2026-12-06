@@ -159,11 +159,12 @@ try {
   await recoveryPage.close();
 
   const anonymous = await browser.newPage();
-  const anonymousResponse = await anonymous.goto(`${baseUrl}/workspace/platform`);
-  assert.ok(anonymousResponse);
-  assert.ok([301, 302, 303, 307, 308].includes(anonymousResponse.status()) || anonymous.url().includes("/login"),
-    "unauthenticated platform workspace request redirects to sign-in");
-  assert.ok(anonymous.url().includes("/login"), "unauthenticated user is redirected to login");
+  for (const path of ["/workspace", "/workspace/platform"]) {
+    const anonymousResponse = await anonymous.goto(`${baseUrl}${path}`);
+    assert.ok(anonymousResponse, `anonymous request to ${path} receives a response`);
+    assert.ok(anonymous.url().includes("/login"),
+      `unauthenticated request to ${path} is redirected to sign-in`);
+  }
 
   // A custom Send Email Hook link must not consume its token merely because
   // an email security scanner opened the URL. Verification happens only
