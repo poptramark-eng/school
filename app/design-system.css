@@ -271,7 +271,7 @@ tbody tr:hover { background: #f8fafb; }
   .section-heading { padding: 14px 16px; }
   .workspace-section { margin-top: 14px; }
   .workspace-section--spaced { margin-top: 18px; }
-  :where(.admin-form, .workspace-form) { padding: 18px 16px; }
+  .admin-form, .workspace-form { padding: 18px 16px; }
   .workspace-section > .admin-form-wrap { padding: 18px 16px; }
   .workspace-section > form:not(.admin-form):not(.workspace-form) { padding: 18px 16px; }
   .workspace-section > p:not(.empty-state) { margin: 14px 16px; }
