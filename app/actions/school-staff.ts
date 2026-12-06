@@ -230,12 +230,12 @@ export async function reissueSchoolTeacherInvitation(formData: FormData): Promis
           id: true,
           user: { select: { authUserId: true, displayName: true, emailSnapshot: true } },
           identityInvitation: {
-            select: { id: true, email: true, normalizedEmail: true, displayName: true, authUserId: true, scope: true, schoolId: true, status: true, expiresAt: true }
+            select: { id: true, email: true, normalizedEmail: true, displayName: true, authUserId: true, scope: true, schoolId: true, status: true, expiresAt: true, role: { select: { code: true } } }
           }
         }
       });
       const current = membership?.identityInvitation;
-      if (!membership || !current || current.scope !== "SCHOOL" || current.schoolId !== schoolId ||
+      if (!membership || !current || current.scope !== "SCHOOL" || current.schoolId !== schoolId || current.role.code !== "SCHOOL_TEACHER" ||
           !membership.user.authUserId || current.authUserId !== membership.user.authUserId ||
           !membership.user.emailSnapshot || current.normalizedEmail !== membership.user.emailSnapshot.toLowerCase()) {
         return { error: "invitation_unavailable" as const };
