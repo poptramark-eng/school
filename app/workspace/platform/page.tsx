@@ -22,6 +22,8 @@ const errorMessages: Record<string, string> = {
   configuration_missing: "The COUNCIL_ADMIN role has not been seeded. Run the approved access reference-data seed first.",
   profile_inactive: "This application profile is inactive and cannot receive a new administrator role.",
   membership_not_active: "This person already has a non-active membership in this organisation. Ask the platform team to review it.",
+  reissue_failed: "A replacement account setup email could not be sent. The pending invitation remains inactive; try again or contact platform support.",
+  invitation_identity_mismatch: "The identity provider returned a different account for this email. No membership was changed; contact platform support.",
   ambiguous_membership: "Multiple memberships exist for this person in this organisation. Ask the platform team to resolve the duplicate records.",
   already_provisioned: "This person already has the selected administrator role in this organisation.",
   provisioning_failed: "Provisioning failed. No success was recorded; check the application logs and try again.",
@@ -46,7 +48,7 @@ const errorMessages: Record<string, string> = {
 
 export default async function PlatformWorkspacePage({
   searchParams
-}: { searchParams: Promise<{ error?: string; provisioned?: string; schoolProvisioned?: string; councilCreated?: string; schoolApproved?: string; affiliationCreated?: string; invitationSent?: string; administratorAssigned?: string; invitationScope?: string }> }) {
+}: { searchParams: Promise<{ error?: string; provisioned?: string; schoolProvisioned?: string; councilCreated?: string; schoolApproved?: string; affiliationCreated?: string; invitationSent?: string; invitationResent?: string; administratorAssigned?: string; invitationScope?: string }> }) {
   const query = await searchParams;
   const result = await getPlatformWorkspace();
   if (result.kind === "unauthenticated") redirect("/login");
@@ -75,7 +77,7 @@ export default async function PlatformWorkspacePage({
           {query.schoolApproved === "1" ? <p className="form-notice" role="status">School approved. Its initial administrator can now access the school workspace.</p> : null}
           {query.affiliationCreated === "1" ? <p className="form-notice" role="status">School affiliated with the council.</p> : null}
           {query.administratorAssigned === "1" ? <p className="form-notice" role="status">The existing account was assigned the {query.invitationScope === "school" ? "School Administrator" : "Council Administrator"} role. Access is available on the next sign-in. The assignment was recorded in the audit log.</p> : null}
-          {query.invitationSent === "1" ? <p className="form-notice" role="status">{query.invitationScope === "school" ? "School administrator invitation request submitted." : "Council administrator invitation request submitted."} The email service accepted the request, but this does not confirm delivery to the invitee’s inbox. The invitee must verify the address and set a password before access becomes active.</p> : null}
+          {query.invitationSent === "1" ? <p className="form-notice" role="status">{query.invitationResent === "1" ? "A fresh account setup email has been sent for the existing pending " + (query.invitationScope === "school" ? "school" : "council") + " administrator account. If the previous invitation was already verified, this will be a password setup link." : query.invitationScope === "school" ? "School administrator invitation request submitted." : "Council administrator invitation request submitted."} The email service accepted the request, but this does not confirm delivery to the invitee’s inbox. The invitee must verify the address and set a password before access becomes active.</p> : null}
           {query.error && errorMessages[query.error] ? <p className="form-alert" role="alert">{errorMessages[query.error]}</p> : null}
 
           <section className="workspace-section" aria-labelledby="council-create-title">
@@ -123,7 +125,7 @@ export default async function PlatformWorkspacePage({
 
           <section className="workspace-section workspace-section--spaced" aria-labelledby="invitation-title">
             <div className="section-heading"><h2 id="invitation-title">Assign or invite administrators</h2><p>Email-based access · no Supabase UUID required</p></div>
-            <p className="form-help">Enter the person&apos;s name and email address. If they already have a Softflix account, the role is assigned to that account immediately. If they are new, an invitation email is sent so they can verify their address and set a password.</p>
+            <p className="form-help">Enter the person&apos;s name and email address. Existing active accounts are assigned immediately. New people receive an invitation email. If the same email already has a pending invitation, submit again to send a fresh account setup link without creating another membership.</p>
             <div className="admin-form-grid">
               <div>
                 <h3>Council administrator</h3>

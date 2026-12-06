@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { acceptPendingIdentityInvitation } from "@/lib/auth/accept-identity-invitation";
@@ -70,6 +71,41 @@ export async function signOut() {
   redirect("/login?signed_out=1");
 }
 
+export async function saveAccountPassword(formData: FormData): Promise<void> {
+  const password = String(formData.get("password") ?? "");
+  const confirmation = String(formData.get("confirmation") ?? "");
+  if (password.length < 12 || password.length > 1024 || password !== confirmation) {
+    redirect("/reset-password?error=password_mismatch");
+  }
+
+  const supabase = await createSupabaseServerClient().catch(() => null);
+  if (!supabase) redirect("/reset-password?error=invalid_session");
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (error || !user?.email || !user.email_confirmed_at) {
+    redirect("/reset-password?error=invalid_session");
+  }
+
+  const { error: updateError } = await supabase.auth.updateUser({ password });
+  if (updateError) redirect("/reset-password?error=password_update_failed");
+
+  let activation: Awaited<ReturnType<typeof acceptPendingIdentityInvitation>>;
+  try {
+    activation = await acceptPendingIdentityInvitation(user.id, user.email);
+  } catch {
+    redirect("/reset-password?error=activation_failed");
+  }
+  if (activation === "expired") redirect("/reset-password?error=invitation_expired");
+  if (activation === "organisation_unavailable") redirect("/reset-password?error=organisation_unavailable");
+  if (activation === "membership_unavailable" || activation === "invalid_invitation") {
+    redirect("/reset-password?error=membership_unavailable");
+  }
+  if (activation !== "accepted" && activation !== "not_invited") {
+    redirect("/reset-password?error=activation_failed");
+  }
+  revalidatePath("/workspace");
+  redirect("/workspace");
+}
+
 export async function completeAccountSetup(): Promise<{ ok: boolean; reason?: string }> {
   const supabase = await createSupabaseServerClient();
   const { data: { user }, error } = await supabase.auth.getUser();
@@ -84,4 +120,43 @@ export async function completeAccountSetup(): Promise<{ ok: boolean; reason?: st
   } catch {
     return { ok: false, reason: "activation_failed" };
   }
+}
+
+
+function safeInvitationNextPath(value: string): string {
+  if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes(String.fromCharCode(92))) {
+    return "/reset-password";
+  }
+  return value;
+}
+
+export async function acceptInvitationToken(formData: FormData): Promise<void> {
+  const tokenHash = String(formData.get("tokenHash") ?? "").trim();
+  const rawType = String(formData.get("type") ?? "invite");
+  const tokenType = rawType === "recovery" ? "recovery" : rawType === "invite" ? "invite" : null;
+  const next = safeInvitationNextPath(String(formData.get("next") ?? ""));
+  if (!tokenType || tokenHash.length < 16 || tokenHash.length > 512 || !/^[A-Za-z0-9_-]+$/.test(tokenHash)) {
+    redirect("/auth/accept-invite?error=invalid_invitation");
+  }
+
+  const retry = new URLSearchParams({
+    error: "verification_unavailable",
+    token_hash: tokenHash,
+    type: tokenType,
+    next
+  });
+  const supabase = await createSupabaseServerClient().catch(() => null);
+  if (!supabase) redirect("/auth/accept-invite?" + retry.toString());
+
+  const verification = await supabase.auth.verifyOtp({
+    token_hash: tokenHash,
+    type: tokenType
+  }).catch(() => null);
+  if (!verification) redirect("/auth/accept-invite?" + retry.toString());
+
+  if (verification.error || !verification.data.session || !verification.data.user?.email_confirmed_at) {
+    redirect("/auth/accept-invite?error=invalid_invitation");
+  }
+
+  redirect(next);
 }

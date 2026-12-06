@@ -122,10 +122,10 @@ try {
 
   browser = await chromium.launch({ headless: true });
 
-  // Invitation acceptance must consume both Supabase link formats in the browser:
-  // PKCE token_hash query parameters and the access/refresh-token URL fragment.
+  // Invitation verification and password setup must work with JavaScript disabled.
   const invitePageErrors = [];
-  const invitePage = await browser.newPage();
+  const inviteContext = await browser.newContext({ javaScriptEnabled: false });
+  const invitePage = await inviteContext.newPage();
   invitePage.on("pageerror", error => invitePageErrors.push(error.message));
 
   const queryInviteEmail = `query-invite-${suffix}@example.test`;
@@ -158,28 +158,8 @@ try {
   assert.ok(fragmentInvite.data.properties?.hashed_token);
   authUserIds.push(fragmentInvite.data.user.id);
 
-  const fragmentVerifier = createClient(supabaseUrl, publishableKey, {
-    auth: { persistSession: false, autoRefreshToken: false }
-  });
-  const fragmentVerification = await fragmentVerifier.auth.verifyOtp({
-    token_hash: fragmentInvite.data.properties.hashed_token,
-    type: "invite"
-  });
-  assert.ifError(fragmentVerification.error);
-  assert.ok(fragmentVerification.data.session?.access_token);
-  assert.ok(fragmentVerification.data.session?.refresh_token);
-
-  const fragmentSession = fragmentVerification.data.session;
-  const fragment = new URLSearchParams({
-    access_token: fragmentSession.access_token,
-    expires_at: String(fragmentSession.expires_at ?? Math.floor(Date.now() / 1000) + 3600),
-    expires_in: String(fragmentSession.expires_in ?? 3600),
-    refresh_token: fragmentSession.refresh_token,
-    token_type: fragmentSession.token_type ?? "bearer",
-    type: "invite"
-  });
   await invitePage.goto(
-    `${baseUrl}/auth/accept-invite?next=%2Freset-password#${fragment.toString()}`
+    `${baseUrl}/auth/accept-invite?token_hash=${encodeURIComponent(fragmentInvite.data.properties.hashed_token)}&type=invite&next=%2Freset-password`
   );
   await invitePage.getByRole("button", { name: "Accept invitation" }).waitFor();
   await invitePage.getByRole("button", { name: "Accept invitation" }).click();
@@ -188,12 +168,12 @@ try {
   await invitePage.getByLabel("New password", { exact: true }).waitFor();
 
   await invitePage.goto(
-    `${baseUrl}/auth/accept-invite?next=%2Freset-password#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired`
+    `${baseUrl}/auth/accept-invite?error=invalid_invitation`
   );
-  await invitePage.getByRole("alert").filter({ hasText: "could not be verified" }).waitFor();
+  await invitePage.getByRole("alert").filter({ hasText: "invalid, expired or has already been used" }).waitFor();
   assert.equal(await invitePage.getByText("Preparing your invitation…").count(), 0);
-  assert.deepEqual(invitePageErrors, [], "invitation acceptance must hydrate without browser exceptions");
-  await invitePage.close();
+  assert.deepEqual(invitePageErrors, [], "server-rendered invitation and password setup must not produce browser errors");
+  await inviteContext.close();
 
   const platformContext = await browser.newContext();
   const platformPage = await platformContext.newPage();

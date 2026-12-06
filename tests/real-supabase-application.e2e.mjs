@@ -53,7 +53,7 @@ try {
     return result.data.user.id;
   }
 
-  async function waitForInvitationLink(email) {
+  async function waitForInvitationLink(email, previousLink = null) {
     for (let attempt = 0; attempt < 30; attempt += 1) {
       const listing = await fetch("http://127.0.0.1:54324/api/v1/messages");
       if (listing.ok) {
@@ -67,14 +67,14 @@ try {
             const detail = await detailResponse.json();
             const body = [detail.Text, detail.HTML].filter(Boolean).join("\\n").replace(/&amp;/g, "&");
             const links = body.match(/https?:\/\/[^\s"'<>]+/g) ?? [];
-            const link = links.find((value) => value.includes("/auth/v1/verify"));
+            const link = links.find((value) => value.includes("/auth/accept-invite?token_hash=") && value !== previousLink);
             if (link) return link;
           }
         }
       }
       await new Promise((resolve) => setTimeout(resolve, 1_000));
     }
-    throw new Error("The council invitation email did not arrive in the disposable Mailpit inbox.");
+    throw new Error("The authentication email did not arrive in the disposable Mailpit inbox.");
   }
 
   const actorId = await createIdentity(actorEmail, actorPassword, actorName);
@@ -174,11 +174,11 @@ try {
   // A custom Send Email Hook link must not consume its token merely because
   // an email security scanner opened the URL. Verification happens only
   // after the recipient explicitly presses the accept button.
-  await anonymous.goto(`${baseUrl}/auth/accept-invite?token_hash=invalid-token&type=invite&next=/reset-password`);
+  await anonymous.goto(`${baseUrl}/auth/accept-invite?token_hash=invalid-token-value-1234567890&type=invite&next=/reset-password`);
   await anonymous.getByRole("heading", { name: "Accept your invitation" }).waitFor();
   assert.ok(anonymous.url().includes("/auth/accept-invite"), "the token-hash link remains on the confirmation page before user action");
   await anonymous.getByRole("button", { name: "Accept invitation" }).click();
-  await anonymous.getByRole("alert").filter({ hasText: /couldn't verify this invitation/i }).waitFor();
+  await anonymous.getByRole("alert").filter({ hasText: /invalid, expired or has already been used/i }).waitFor();
 
   const actorContext = await browser.newContext();
   const actorPage = await actorContext.newPage();
@@ -251,7 +251,26 @@ try {
   const inviteeId = inviteRecord.rows[0].auth_user_id;
   const inviteeMembershipId = inviteRecord.rows[0].membership_id;
   authUserIds.push(inviteeId);
-  const inviteLink = await waitForInvitationLink(inviteeEmail);
+  const firstInviteLink = await waitForInvitationLink(inviteeEmail);
+  await actorPage.locator("#councilInviteOrganisationId").selectOption(councilId);
+  await actorPage.locator("#councilInviteName").fill("Disposable Invited User");
+  await actorPage.locator("#councilInviteEmail").fill(inviteeEmail);
+  await actorPage.locator("#councilInviteReason").fill("Resend the pending council administrator setup link.");
+  await actorPage.getByRole("button", { name: "Assign or invite council administrator" }).click();
+  await actorPage.waitForURL("**/workspace/platform?invitationSent=1&invitationScope=council&invitationResent=1");
+  await actorPage.getByRole("status").filter({ hasText: /fresh account setup email has been sent/i }).waitFor();
+  const councilInvitationCount = await database.query(
+    "SELECT count(*)::int AS count FROM public.identity_invitation WHERE normalized_email = $1 AND council_id = $2 AND scope = 'COUNCIL'",
+    [inviteeEmail.toLowerCase(), councilId]
+  );
+  assert.equal(councilInvitationCount.rows[0].count, 1, "resending does not create another council invitation or membership");
+  const councilReissueAudit = await database.query(
+    "SELECT count(*)::int AS count FROM public.audit_event WHERE resource_id = $1 AND action = 'COUNCIL_ADMIN_INVITATION_REISSUED'",
+    [inviteRecord.rows[0].membership_id]
+  );
+  assert.equal(councilReissueAudit.rows[0].count, 1, "council invitation resend is audited");
+  const inviteLink = await waitForInvitationLink(inviteeEmail, firstInviteLink);
+  assert.notEqual(inviteLink, firstInviteLink, "resending generates a fresh council invitation token");
 
   const provisioned = await database.query(
     `SELECT u.id AS app_user_id, m.id AS membership_id, m.status, r.code AS role_code
@@ -284,6 +303,14 @@ try {
   await targetPage.waitForURL("**/workspace");
   await targetPage.getByText(councilName, { exact: true }).waitFor();
   await targetPage.getByRole("link", { name: "Open council workspace" }).waitFor();
+
+  // Email security scanners may open the invitation URL. A page GET must not
+  // consume the one-time token; only the recipient's explicit form submission may do so.
+  const scannerContext = await browser.newContext({ javaScriptEnabled: false });
+  const scannerPage = await scannerContext.newPage();
+  await scannerPage.goto(inviteLink);
+  await scannerPage.getByRole("button", { name: "Accept invitation" }).waitFor();
+  await scannerContext.close();
 
   const inviteeContext = await browser.newContext();
   const inviteePage = await inviteeContext.newPage();
@@ -342,13 +369,42 @@ try {
   const schoolInviteeId = schoolInviteRecord.rows[0].auth_user_id;
   const schoolInviteeMembershipId = schoolInviteRecord.rows[0].membership_id;
   authUserIds.push(schoolInviteeId);
-  const schoolInviteLink = await waitForInvitationLink(schoolInviteeEmail);
+  const firstSchoolInviteLink = await waitForInvitationLink(schoolInviteeEmail);
+  // Simulate a recipient who verified the original invitation but lost the
+  // browser session before completing password setup.
+  const preacceptContext = await browser.newContext({ javaScriptEnabled: false });
+  const preacceptPage = await preacceptContext.newPage();
+  await preacceptPage.goto(firstSchoolInviteLink);
+  await preacceptPage.getByRole("button", { name: "Accept invitation" }).click();
+  await preacceptPage.waitForURL("**/reset-password");
+  await preacceptContext.close();
+
+  await actorPage.locator("#schoolInviteOrganisationId").selectOption(schoolId);
+  await actorPage.locator("#schoolInviteName").fill(schoolInviteeName);
+  await actorPage.locator("#schoolInviteEmail").fill(schoolInviteeEmail);
+  await actorPage.locator("#schoolInviteReason").fill("Resend the pending school administrator setup link.");
+  await actorPage.getByRole("button", { name: "Assign or invite school administrator" }).click();
+  await actorPage.waitForURL("**/workspace/platform?invitationSent=1&invitationScope=school&invitationResent=1");
+  await actorPage.getByRole("status").filter({ hasText: /fresh account setup email has been sent/i }).waitFor();
+  const schoolInvitationCount = await database.query(
+    "SELECT count(*)::int AS count FROM public.identity_invitation WHERE normalized_email = $1 AND school_id = $2 AND scope = 'SCHOOL'",
+    [schoolInviteeEmail.toLowerCase(), schoolId]
+  );
+  assert.equal(schoolInvitationCount.rows[0].count, 1, "resending does not create another school invitation or membership");
+  const schoolReissueAudit = await database.query(
+    "SELECT count(*)::int AS count FROM public.audit_event WHERE resource_id = $1 AND action = 'SCHOOL_ADMIN_INVITATION_REISSUED'",
+    [schoolInviteRecord.rows[0].membership_id]
+  );
+  assert.equal(schoolReissueAudit.rows[0].count, 1, "school invitation resend is audited");
+  const schoolInviteLink = await waitForInvitationLink(schoolInviteeEmail, firstSchoolInviteLink);
+  assert.notEqual(schoolInviteLink, firstSchoolInviteLink, "resending generates a fresh school account setup token");
+  assert.ok(schoolInviteLink.includes("type=recovery"), "a previously verified pending account receives a password setup link");
 
   const schoolInviteeContext = await browser.newContext();
   const schoolInviteePage = await schoolInviteeContext.newPage();
   await schoolInviteePage.goto(schoolInviteLink);
-  await schoolInviteePage.getByRole("heading", { name: "Accept your invitation" }).waitFor();
-  await schoolInviteePage.getByRole("button", { name: "Accept invitation" }).click();
+  await schoolInviteePage.getByRole("heading", { name: "Continue password setup" }).waitFor();
+  await schoolInviteePage.getByRole("button", { name: "Continue to password setup" }).click();
   await schoolInviteePage.waitForURL("**/reset-password**");
   await schoolInviteePage.getByLabel("New password", { exact: true }).waitFor();
   await schoolInviteePage.getByLabel("New password", { exact: true }).fill(schoolInviteePassword);
@@ -405,25 +461,36 @@ try {
 
   await schoolInviteePage.getByRole("heading", { name: "Teacher invitations" }).waitFor();
   await schoolInviteePage.getByRole("row").filter({ hasText: teacherEmail }).waitFor();
-  assert.equal(await schoolInviteePage.getByRole("button", { name: "Send a new invitation" }).count(), 0,
-    "a still-valid teacher invitation is visible but cannot be resent");
+  await schoolInviteePage.getByRole("button", { name: "Send a new invitation" }).waitFor();
+  const firstTeacherInviteLink = await waitForInvitationLink(teacherEmail);
+  const teacherPreacceptContext = await browser.newContext({ javaScriptEnabled: false });
+  const teacherPreacceptPage = await teacherPreacceptContext.newPage();
+  await teacherPreacceptPage.goto(firstTeacherInviteLink);
+  await teacherPreacceptPage.getByRole("button", { name: "Accept invitation" }).click();
+  await teacherPreacceptPage.waitForURL("**/reset-password");
+  await teacherPreacceptContext.close();
 
-  await database.query(
-    "UPDATE public.identity_invitation SET expires_at = now() - interval '1 minute' WHERE membership_id = $1",
-    [teacherMembershipId]
-  );
-  await schoolInviteePage.reload();
-  await schoolInviteePage.getByRole("heading", { name: "Teacher invitations" }).waitFor();
   await schoolInviteePage.getByRole("button", { name: "Send a new invitation" }).click();
   await schoolInviteePage.waitForURL(`**/workspace/schools/${schoolId}/staff?result=reissued`);
-  await schoolInviteePage.getByRole("status").filter({ hasText: /replacement invitation request submitted/i }).waitFor();
-
-  const teacherInviteLink = await waitForInvitationLink(teacherEmail);
+  await schoolInviteePage.getByRole("status").filter({ hasText: /fresh teacher invitation link sent/i }).waitFor();
+  const teacherInvitationCount = await database.query(
+    "SELECT count(*)::int AS count FROM public.identity_invitation WHERE normalized_email = $1 AND school_id = $2 AND scope = 'SCHOOL'",
+    [teacherEmail.toLowerCase(), schoolId]
+  );
+  assert.equal(teacherInvitationCount.rows[0].count, 1, "resending does not create another teacher invitation or membership");
+  const teacherReissueAudit = await database.query(
+    "SELECT count(*)::int AS count FROM public.audit_event WHERE resource_id = $1 AND action = 'SCHOOL_TEACHER_INVITATION_REISSUED'",
+    [teacherMembershipId]
+  );
+  assert.equal(teacherReissueAudit.rows[0].count, 1, "teacher invitation resend is audited");
+  const teacherInviteLink = await waitForInvitationLink(teacherEmail, firstTeacherInviteLink);
+  assert.notEqual(teacherInviteLink, firstTeacherInviteLink, "resending generates a fresh teacher account setup token");
+  assert.ok(teacherInviteLink.includes("type=recovery"), "a previously verified pending teacher receives a password setup link");
   const teacherContext = await browser.newContext();
   const teacherPage = await teacherContext.newPage();
   await teacherPage.goto(teacherInviteLink);
-  await teacherPage.getByRole("heading", { name: "Accept your invitation" }).waitFor();
-  await teacherPage.getByRole("button", { name: "Accept invitation" }).click();
+  await teacherPage.getByRole("heading", { name: "Continue password setup" }).waitFor();
+  await teacherPage.getByRole("button", { name: "Continue to password setup" }).click();
   await teacherPage.waitForURL("**/reset-password**");
   await teacherPage.getByLabel("New password", { exact: true }).fill(teacherPassword);
   await teacherPage.getByLabel("Confirm new password", { exact: true }).fill(teacherPassword);
@@ -481,7 +548,7 @@ try {
     `authenticated user without platform membership sees only the not-found page (status=${forbiddenResponse.status()}, url=${outsiderPage.url()})`
   );
 
-  process.stdout.write("PASS: GoTrue login, SSR sessions, admin provisioning, council and school administrator invitation acceptance after password setup, scoped membership activation, audit and outsider denial.\n");
+  process.stdout.write("PASS: GoTrue login, SSR sessions, administrator and teacher invitation resends, scanner-safe invitation and recovery acceptance, password setup, scoped membership activation, audit and outsider denial.\n");
 } finally {
   if (browser) await browser.close().catch(() => undefined);
   for (const id of authUserIds.reverse()) {

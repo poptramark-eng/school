@@ -21,9 +21,9 @@ const errors: Record<string, string> = {
   already_staff: "This person already has the Teacher role at this school.",
   profile_unavailable: "The application profile could not be prepared.",
   invitation_unavailable: "This invitation is no longer available. Refresh the page and check the teacher status.",
-  invitation_active: "This invitation is still valid. Ask the teacher to use the latest invitation email before requesting another one.",
+  invitation_active: "A replacement invitation is already being processed. Refresh the page and check the latest email.",
   invitation_identity_mismatch: "The invitation identity could not be verified safely. No new school access was granted; contact Softflix support.",
-  reissue_failed: "We could not confirm the replacement invitation request. The teacher’s school access remains pending. Check their inbox before trying again; contact Softflix support if no message arrives."
+  reissue_failed: "We could not send a fresh account setup email. The teacher’s school access remains pending. Try again or contact Softflix support."
 };
 
 function formatInvitationDate(value: string): string {
@@ -73,14 +73,14 @@ export default async function SchoolStaffPage({
           {query.result === "invited" ? (
             <section className="workspace-message" role="status">
               <h2>Teacher invitation request submitted</h2>
-              <p>The email service accepted the invitation request. This does not confirm that the message has reached the teacher’s inbox. Ask the teacher to check their inbox and spam folder. If it does not arrive, avoid repeatedly submitting the form and contact Softflix support to check delivery.</p>
+              <p>The email service accepted the invitation request. This does not confirm that the message has reached the teacher’s inbox. Ask the teacher to check their inbox and spam folder. If it does not arrive or the link cannot be used, send a fresh invitation from the Teacher invitations table.</p>
               <p>After acceptance, assign the teacher&apos;s grades, learning areas and (where applicable) class streams in <Link href={"/workspace/schools/" + schoolId + "/teaching-assignments"}>Teaching assignments</Link>. Adding a teacher does not automatically assign classes or subjects.</p>
             </section>
           ) : null}
           {query.result === "reissued" ? (
             <section className="workspace-message" role="status">
-              <h2>Replacement invitation request submitted</h2>
-              <p>The email service accepted a new invitation request. This does not confirm delivery. Ask the teacher to check their inbox and spam folder, then open the latest invitation link and finish setting a password.</p>
+              <h2>Fresh teacher invitation link sent</h2>
+              <p>A new account setup email was sent. It will contain an invitation link, or a password setup link if the previous invitation was already verified. Ask the teacher to follow the latest email and set a password. School access remains inactive until setup is complete.</p>
             </section>
           ) : null}
           {query.result === "added" ? (
@@ -114,7 +114,7 @@ export default async function SchoolStaffPage({
                 </p>
               </div>
               <p className="field-hint">
-                This list tracks invitation acceptance, not email delivery. A pending invitation does not confirm that the email reached the teacher&apos;s inbox. Expired invitations cannot be accepted; contact Softflix support for a replacement.
+                This list tracks invitation acceptance, not email delivery. A pending invitation does not confirm that the email reached the teacher&apos;s inbox. If the invitation email did not arrive or the link cannot be used, send a fresh invitation. Access stays inactive until the teacher completes account setup.
               </p>
               {result.invitations.length ? (
                 <div className="table-scroll">
@@ -127,13 +127,13 @@ export default async function SchoolStaffPage({
                         <td>{invitation.status === "EXPIRED" ? "Expired" : "Awaiting acceptance"}</td>
                         <td>{formatInvitationDate(invitation.createdAt)}</td>
                         <td>{formatInvitationDate(invitation.expiresAt)}</td>
-                        <td>{invitation.status === "EXPIRED" && invitation.membershipId ? (
+                        <td>{(invitation.status === "EXPIRED" || invitation.status === "PENDING") && invitation.membershipId ? (
                           <form action={reissueSchoolTeacherInvitation}>
                             <input type="hidden" name="schoolId" value={schoolId} />
                             <input type="hidden" name="membershipId" value={invitation.membershipId} />
                             <button className="secondary-button" type="submit">Send a new invitation</button>
                           </form>
-                        ) : invitation.status === "PENDING" ? <span className="status-text">Waiting for teacher</span> : <span className="status-text">Contact support</span>}</td>
+                        ) : <span className="status-text">Contact support</span>}</td>
                       </tr>
                     ))}</tbody>
                   </table>
