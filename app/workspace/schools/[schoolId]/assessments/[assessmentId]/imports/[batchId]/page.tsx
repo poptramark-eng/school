@@ -29,7 +29,7 @@ const errorMessages: Record<string, string> = {
   duplicate_sheet_or_grade: "Map each worksheet and grade only once per import batch.",
   no_data_rows: "No data rows were found below the selected header.",
   staging_failed: "The workbook could not be staged. No draft results were changed.",
-  ambiguous_name: "More than one selected learner has this name and gender. Choose the correct learner from the list before continuing.",
+  ambiguous_name: "More than one selected learner has this name. Choose the correct learner from the list before continuing.",
   candidate_unavailable: "Choose a learner already selected for this assessment and grade.",
   candidate_already_matched: "That learner is already matched to another workbook row.",
   result_unavailable: "The staged result is no longer available for correction.",
