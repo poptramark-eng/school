@@ -625,6 +625,9 @@ try {
     createTestWorkbook, suffix
   });
 
+  // The teacher-import helper uses the school-admin page to change assignments;
+  // return it to the assessment workspace before checking submission readiness.
+  await schoolPage.goto(`${baseUrl}/workspace/schools/${schoolId}/assessments/${assessmentId}`);
   const finalMarks = await database.query(
     `SELECT l.learner_identifier, r.mark_state, r.numeric_mark::text AS numeric_mark,
             r.source_cell_value_id
