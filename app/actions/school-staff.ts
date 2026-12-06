@@ -200,6 +200,7 @@ export async function reissueSchoolTeacherInvitation(formData: FormData): Promis
     authUserId: string;
     email: string;
     displayName: string;
+    schoolName: string;
     actorId: string;
   } | null = null;
   let claimExpiry: Date | null = null;
@@ -212,7 +213,7 @@ export async function reissueSchoolTeacherInvitation(formData: FormData): Promis
       const context = resolveAccessContext(toAccessUser(actor), { type: "SCHOOL", schoolId });
       if (!context || !hasPermission(context, "school.staff.manage")) return { error: "forbidden" as const };
 
-      const school = await tx.school.findFirst({ where: { id: schoolId, status: "ACTIVE" }, select: { id: true } });
+      const school = await tx.school.findFirst({ where: { id: schoolId, status: "ACTIVE" }, select: { id: true, name: true } });
       if (!school) return { error: "school_unavailable" as const };
 
       const membership = await tx.membership.findFirst({
@@ -262,6 +263,7 @@ export async function reissueSchoolTeacherInvitation(formData: FormData): Promis
       return {
         invitation: {
           id: current.id,
+          schoolName: school.name,
           authUserId: membership.user.authUserId,
           email: current.email,
           displayName: current.displayName,
@@ -279,7 +281,7 @@ export async function reissueSchoolTeacherInvitation(formData: FormData): Promis
     const resent = await admin.auth.admin.inviteUserByEmail(invitation.email, {
       data: {
         display_name: invitation.displayName,
-        organisation_name: "School",
+        organisation_name: invitation.schoolName,
         role_name: "Teacher"
       },
       redirectTo: new URL("/auth/accept-invite?next=/reset-password", getApplicationUrl()).toString()
