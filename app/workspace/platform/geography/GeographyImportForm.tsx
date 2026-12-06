@@ -26,6 +26,8 @@ function SearchableSelect({
   id,
   label,
   value,
+  inputValue,
+  onInputChange,
   options,
   placeholder,
   disabled,
@@ -34,17 +36,17 @@ function SearchableSelect({
   id: string;
   label: string;
   value: string;
+  inputValue: string;
+  onInputChange: (value: string) => void;
   options: SelectOption[];
   placeholder: string;
   disabled?: boolean;
   onChange: (value: string) => void;
 }) {
   const selected = options.find((option) => option.value === value);
-  const [inputValue, setInputValue] = useState(selected?.label ?? "");
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const isDisabled = Boolean(disabled || options.length === 0);
-
   const normalizedInput = inputValue.trim().toLocaleLowerCase("en");
   const filterQuery = selected && normalizedInput === selected.label.toLocaleLowerCase("en")
     ? ""
@@ -54,7 +56,7 @@ function SearchableSelect({
   );
 
   function choose(option: SelectOption) {
-    setInputValue(option.label);
+    onInputChange(option.label);
     setOpen(false);
     setActiveIndex(0);
     onChange(option.value);
@@ -80,7 +82,7 @@ function SearchableSelect({
             }
           }}
           onChange={(event) => {
-            setInputValue(event.currentTarget.value);
+            onInputChange(event.currentTarget.value);
             setActiveIndex(0);
             setOpen(true);
           }}
@@ -98,13 +100,9 @@ function SearchableSelect({
               choose(matches[activeIndex]);
             } else if (event.key === "Escape") {
               setOpen(false);
-              setInputValue(selected?.label ?? "");
             }
           }}
-          onBlur={() => {
-            setOpen(false);
-            setInputValue(selected?.label ?? "");
-          }}
+          onBlur={() => setOpen(false)}
           placeholder={placeholder}
           autoComplete="off"
           disabled={isDisabled}
@@ -145,6 +143,9 @@ export function GeographyImportForm() {
   const [regionCode, setRegionCode] = useState("");
   const [countyCode, setCountyCode] = useState("");
   const [subcountyCode, setSubcountyCode] = useState("");
+  const [regionInput, setRegionInput] = useState("");
+  const [countyInput, setCountyInput] = useState("");
+  const [subcountyInput, setSubcountyInput] = useState("");
 
   const selectedRegion = KENYA_REGIONS.find((item) => item.code === regionCode);
   const selectedCounty = KENYA_COUNTIES.find((item) => item.code === countyCode);
@@ -265,36 +266,65 @@ export function GeographyImportForm() {
             id="manual-region"
             label="Region (former province grouping)"
             value={regionCode}
+            inputValue={regionInput}
+            onInputChange={(value) => {
+              setRegionInput(value);
+              const isSelected = regionOptions.some((option) => option.label.toLocaleLowerCase("en") === value.trim().toLocaleLowerCase("en"));
+              if (!isSelected) {
+                setRegionCode("");
+                setCountyCode("");
+                setCountyInput("");
+                setSubcountyCode("");
+                setSubcountyInput("");
+              }
+            }}
             options={regionOptions}
             placeholder="Select a region"
             onChange={(value) => {
               setRegionCode(value);
               setCountyCode("");
+              setCountyInput("");
               setSubcountyCode("");
+              setSubcountyInput("");
             }}
           />
           <input type="hidden" name="region_code" value={selectedRegion?.code ?? ""} />
           <input type="hidden" name="region_name" value={selectedRegion?.name ?? ""} />
           <SearchableSelect
-            key={regionCode}
             id="manual-county"
             label="County"
             value={countyCode}
+            inputValue={countyInput}
+            onInputChange={(value) => {
+              setCountyInput(value);
+              const isSelected = countyOptions.some((option) => option.label.toLocaleLowerCase("en") === value.trim().toLocaleLowerCase("en"));
+              if (!isSelected) {
+                setCountyCode("");
+                setSubcountyCode("");
+                setSubcountyInput("");
+              }
+            }}
             options={countyOptions}
             placeholder="Select a county"
             disabled={!selectedRegion}
             onChange={(value) => {
               setCountyCode(value);
               setSubcountyCode("");
+              setSubcountyInput("");
             }}
           />
           <input type="hidden" name="county_code" value={selectedCounty?.code ?? ""} />
           <input type="hidden" name="county_name" value={selectedCounty?.name ?? ""} />
           <SearchableSelect
-            key={countyCode}
             id="manual-subcounty"
             label="Subcounty (administrative)"
             value={subcountyCode}
+            inputValue={subcountyInput}
+            onInputChange={(value) => {
+              setSubcountyInput(value);
+              const isSelected = subcountyOptions.some((option) => option.label.toLocaleLowerCase("en") === value.trim().toLocaleLowerCase("en"));
+              if (!isSelected) setSubcountyCode("");
+            }}
             options={subcountyOptions}
             placeholder="Select a subcounty"
             disabled={!selectedCounty}
