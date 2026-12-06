@@ -87,7 +87,12 @@ export async function saveAccountPassword(formData: FormData): Promise<void> {
   const { error: updateError } = await supabase.auth.updateUser({ password });
   if (updateError) redirect("/reset-password?error=password_update_failed");
 
-  const activation = await acceptPendingIdentityInvitation(user.id, user.email);
+  let activation: Awaited<ReturnType<typeof acceptPendingIdentityInvitation>>;
+  try {
+    activation = await acceptPendingIdentityInvitation(user.id, user.email);
+  } catch {
+    redirect("/reset-password?error=activation_failed");
+  }
   if (activation === "expired") redirect("/reset-password?error=invitation_expired");
   if (activation === "organisation_unavailable") redirect("/reset-password?error=organisation_unavailable");
   if (activation === "membership_unavailable" || activation === "invalid_invitation") {
