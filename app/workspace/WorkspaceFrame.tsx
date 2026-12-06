@@ -40,6 +40,10 @@ export function WorkspaceFrame({ children }: Readonly<{ children: React.ReactNod
   function handleWorkspaceSubmit(event: React.FormEvent<HTMLDivElement>) {
     const form = event.target;
     if (!(form instanceof HTMLFormElement) || !form.hasAttribute("action") || form.hasAttribute("data-local-feedback")) return;
+    if (form.hasAttribute("aria-busy")) {
+      event.preventDefault();
+      return;
+    }
 
     const isUpload = form.enctype === "multipart/form-data" || Boolean(form.querySelector('input[type="file"]'));
     setActionStatus(isUpload ? "Uploading your file. Please wait…" : "Saving your changes. Please wait…");
