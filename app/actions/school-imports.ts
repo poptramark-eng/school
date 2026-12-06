@@ -247,7 +247,7 @@ export async function stageSchoolWorkbookImport(formData: FormData): Promise<voi
         select: {
           id: true, learnerId: true, assessmentGradeId: true, schoolStreamId: true, learnerNameSnapshot: true,
           grade: { select: { gradeCode: true, gradeLabel: true, areas: { where: { status: "ACTIVE" }, orderBy: { displayOrder: "asc" }, select: { id: true, name: true, maxMark: true, required: true } } } },
-          learner: { select: { learnerIdentifier: true, normalizedIdentifier: true, displayName: true, genderCode: true } }
+          learner: { select: { learnerIdentifier: true, normalizedIdentifier: true, displayName: true } }
         }
       });
       const eligibleCandidates = selectedCandidates.filter((candidate) =>
