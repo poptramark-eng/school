@@ -124,7 +124,7 @@ export default async function SchoolStaffPage({
                       <tr key={invitation.id}>
                         <th scope="row">{invitation.displayName}</th>
                         <td>{invitation.email}</td>
-                        <td>{invitation.status === "EXPIRED" || invitation.expiresAt <= new Date() ? "Expired" : "Awaiting acceptance"}</td>
+                        <td>{invitation.status === "EXPIRED" ? "Expired" : "Awaiting acceptance"}</td>
                         <td>{formatInvitationDate(invitation.createdAt)}</td>
                         <td>{formatInvitationDate(invitation.expiresAt)}</td>
                         <td>{(invitation.status === "EXPIRED" || invitation.status === "PENDING") && invitation.membershipId ? (
