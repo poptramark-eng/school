@@ -4,6 +4,7 @@ import pg from "pg";
 import { createClient } from "@supabase/supabase-js";
 import { chromium } from "playwright";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { runTeacherWorkbookImportE2E } from "./teacher-workbook-import.e2e.mjs";
 
 const baseUrl = process.env.APP_BASE_URL ?? "http://127.0.0.1:3001";
 const supabaseUrl = process.env.SUPABASE_URL;
@@ -453,7 +454,10 @@ try {
   await candidateRow.locator('select[name="streamId"]').selectOption(secondStream.rows[0].id);
   await candidateRow.getByRole("button", { name: "Select learner" }).click();
   await schoolPage.getByText("Learner selected for this assessment.", { exact: false }).waitFor();
-  const secondCandidateRow = learnerSelectionTable.getByRole("row").filter({ hasText: secondLearnerIdentifier });
+  // Re-read the server-rendered candidate list after the first selection action.
+  await schoolPage.reload();
+  const refreshedLearnerSelectionTable = schoolPage.locator('section[aria-labelledby="candidate-title"] table').first();
+  const secondCandidateRow = refreshedLearnerSelectionTable.getByRole("row").filter({ hasText: secondLearnerIdentifier });
   await secondCandidateRow.locator('select[name="assessmentGradeId"]').selectOption(gradeId);
   await secondCandidateRow.locator('select[name="streamId"]').selectOption(stream.rows[0].id);
   await secondCandidateRow.getByRole("button", { name: "Select learner" }).click();
@@ -461,7 +465,7 @@ try {
 
   const participationResult = await database.query(
     "SELECT id FROM public.assessment_school WHERE assessment_id = $1 AND council_school_id = $2",
-    [assessmentId, councilSchoolId]
+    [assessmentId, councilSchoolId, learningAreaResult.rows[0].id]
   );
   assert.equal(participationResult.rowCount, 1);
   const learningAreaResult = await database.query(
@@ -609,6 +613,17 @@ try {
   }
 
   await schoolPage.goto(`${baseUrl}/workspace/schools/${schoolId}/assessments/${assessmentId}`);
+  const teacherImportedAreaId = await runTeacherWorkbookImportE2E({
+    database, schoolPage, teacherPage, schoolId, assessmentId,
+    teacherMembershipId: teacherMembership.rows[0].id,
+    teacherProfileId: teacherProfile.rows[0].id,
+    teacherName, streamId: stream.rows[0].id, gradeId,
+    mathematicsAreaId: learningAreaResult.rows[0].id,
+    candidateIdentifier: secondLearnerIdentifier, candidateName: secondLearnerName,
+    outOfScopeCandidateIdentifier: learnerIdentifier, outOfScopeCandidateName: learnerName,
+    createTestWorkbook, suffix
+  });
+
   const finalMarks = await database.query(
     `SELECT l.learner_identifier, r.mark_state, r.numeric_mark::text AS numeric_mark,
             r.source_cell_value_id
@@ -619,6 +634,7 @@ try {
      JOIN public.learner l ON l.id = ac.learner_id
      JOIN public.learning_area_result r ON r.candidate_result_id = cr.id
      WHERE s.assessment_school_id = (SELECT id FROM public.assessment_school WHERE assessment_id = $1 AND council_school_id = $2)
+       AND r.assessment_learning_area_id = $3
      ORDER BY l.learner_identifier`,
     [assessmentId, councilSchoolId]
   );
@@ -627,6 +643,26 @@ try {
   assert.equal(finalMarks.rows.find((row) => row.learner_identifier === secondLearnerIdentifier).numeric_mark, "95.000");
   assert.ok(finalMarks.rows.find((row) => row.learner_identifier === learnerIdentifier).source_cell_value_id,
     "the original workbook cell remains linked to the imported result");
+
+  const teacherResultInSubmission = await database.query(
+    `SELECT r.mark_state, r.numeric_mark::text AS numeric_mark, r.source_cell_value_id
+     FROM public.assessment_submission s
+     JOIN public.submission_revision revision ON revision.id = s.current_revision_id
+     JOIN public.candidate_result cr ON cr.submission_revision_id = revision.id
+     JOIN public.assessment_candidate ac ON ac.id = cr.assessment_candidate_id
+     JOIN public.learner l ON l.id = ac.learner_id
+     JOIN public.learning_area_result r ON r.candidate_result_id = cr.id
+     WHERE s.assessment_school_id = (
+       SELECT id FROM public.assessment_school WHERE assessment_id = $1 AND council_school_id = $2
+     ) AND l.learner_identifier = $3 AND r.assessment_learning_area_id = $4`,
+    [assessmentId, councilSchoolId, secondLearnerIdentifier, teacherImportedAreaId]
+  );
+  assert.equal(teacherResultInSubmission.rowCount, 1,
+    "the teacher-imported result remains in the current draft revision before school submission");
+  assert.equal(teacherResultInSubmission.rows[0].mark_state, "RECORDED");
+  assert.equal(teacherResultInSubmission.rows[0].numeric_mark, "96.000");
+  assert.ok(teacherResultInSubmission.rows[0].source_cell_value_id,
+    "the teacher-imported result retains source workbook lineage through submission readiness");
 
   await schoolPage.getByRole("button", { name: "Submit completed results to council" }).click();
   await schoolPage.getByText("School results submitted.", { exact: false }).waitFor();
@@ -780,7 +816,7 @@ try {
   assert.equal(finalSnapshot.rows[0].snapshot_hash, snapshotHash, "review, publication and exports preserve the immutable snapshot hash");
   await reviewerContext.close();
 
-  process.stdout.write("PASS: school and council onboarding, school setup, learner registration, assessment configuration/opening, invitation acceptance, candidate selection, marks entry, submission, council verification/acceptance, closure, consolidation, narrative revision, independent approval, publication, and PDF/Excel/Word exports.\\n");
+  process.stdout.write("PASS: school and council onboarding, school setup, learner registration, assessment configuration/opening, invitation acceptance, candidate selection, manual and teacher workbook marks entry, school submission, council verification/acceptance, closure, consolidation, narrative revision, independent approval, publication, and PDF/Excel/Word exports.\\n");
 
 } finally {
   if (browser) await browser.close().catch(() => undefined);

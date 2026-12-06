@@ -44,3 +44,13 @@ test("password recovery links use token-hash verification without a GET side eff
   assert.match(source, /invitationPage\.searchParams\.set\("type", actionType\)/);
   assert.match(source, /const url = new URL\(`https:\/\/\$\{PROJECT_REF\}\.supabase\.co\/auth\/v1\/verify`\)/);
 });
+
+test("invitation emails use the organisation and role supplied by the provisioning workflow", () => {
+  assert.match(source, /function invitationDetails\\(user: AuthUser\\)/);
+  assert.match(source, /metadataLabel\\(metadata, \\[\\"organisation_name\\", \\"organization_name\\", \\"organisationName\\", \\"organizationName\\"\\]/);
+  assert.match(source, /metadataLabel\\(metadata, \\[\\"role_name\\", \\"roleName\\"\\]/);
+  assert.match(source, /vars\\.organisation_name = invitation\\.organisationName/);
+  assert.match(source, /vars\\.role_name = invitation\\.roleName/);
+  assert.doesNotMatch(source, /vars\\.organisation_name = \\"your organisation\\"/);
+  assert.doesNotMatch(source, /vars\\.role_name = \\"invited member\\"/);
+});
