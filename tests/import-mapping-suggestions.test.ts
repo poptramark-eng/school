@@ -26,8 +26,7 @@ test("detects multi-row school marklists and excludes summary rows", () => {
     dataStartRow: 6,
     dataEndRow: 8,
     identifierColumn: "",
-    learnerNameColumn: "B",
-    genderColumn: "C"
+    learnerNameColumn: "B"
   });
 });
 
