@@ -46,7 +46,6 @@ function actionUrl(
   actionType: string,
   redirectTo?: string,
   siteUrl?: string,
-  userMetadata?: Record<string, unknown>,
 ) {
   if (actionType === "invite" || actionType === "recovery") {
     // A GET must not consume the one-time token: email security scanners can
@@ -146,7 +145,7 @@ Deno.serve(async (req: Request) => {
         };
         const vars: Record<string, unknown> = {
           recipient_name: name,
-          action_url: actionUrl(email.token_hash, actionType, redirectTo, siteUrl, user.user_metadata),
+          action_url: actionUrl(email.token_hash, actionType, redirectTo, siteUrl),
         };
         if (actionType === "invite") {
           vars.organisation_name = "your organisation";
