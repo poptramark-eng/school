@@ -29,6 +29,8 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
 
   const prisma = createApplicationPrisma();
   let invitedAuthUserId: string | null = null;
+  let reissueClaim: { invitationId: string; expiresAt: Date } | null = null;
+  let reissueProviderAccepted = false;
   try {
     const preflight = await prisma.$transaction(async (tx) => {
       const actor = await findAccessProfile(tx, user.id);
@@ -44,7 +46,7 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
       const existingProfiles = await tx.appUser.findMany({
         where: { emailSnapshot: { equals: email, mode: "insensitive" } },
         take: 2,
-        select: { id: true, status: true }
+        select: { id: true, status: true, authUserId: true }
       });
       if (existingProfiles.length > 1) return { error: "ambiguous_profile" as const };
       const existingProfile = existingProfiles[0] ?? null;
@@ -62,11 +64,87 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
             councilId: scope === "COUNCIL" ? organisationId : null,
             schoolId: scope === "SCHOOL" ? organisationId : null
           },
-          select: { id: true, status: true, roles: { where: { roleId: role.id }, select: { membershipId: true } } }
+          select: {
+            id: true,
+            status: true,
+            roles: { where: { roleId: role.id }, select: { membershipId: true } },
+            user: { select: { authUserId: true, displayName: true, emailSnapshot: true } },
+            identityInvitation: {
+              select: {
+                id: true,
+                email: true,
+                normalizedEmail: true,
+                displayName: true,
+                authUserId: true,
+                scope: true,
+                schoolId: true,
+                councilId: true,
+                status: true,
+                expiresAt: true,
+                role: { select: { code: true } }
+              }
+            }
+          }
         });
         if (memberships.length > 1) return { error: "ambiguous_membership" as const };
-        if (memberships[0]?.status !== undefined && memberships[0].status !== "ACTIVE") return { error: "membership_not_active" as const };
-        if (memberships[0]?.roles.length) return { error: "already_provisioned" as const };
+        const membership = memberships[0] ?? null;
+
+        if (membership?.status === "INVITED") {
+          const current = membership.identityInvitation;
+          if (!current || !membership.user.authUserId ||
+              current.authUserId !== membership.user.authUserId ||
+              current.authUserId !== existingProfile.authUserId ||
+              !membership.user.emailSnapshot ||
+              current.normalizedEmail !== membership.user.emailSnapshot.toLowerCase() ||
+              current.normalizedEmail !== email ||
+              current.scope !== scope ||
+              current.schoolId !== (scope === "SCHOOL" ? organisationId : null) ||
+              current.councilId !== (scope === "COUNCIL" ? organisationId : null) ||
+              current.role.code !== roleCode ||
+              !membership.roles.length ||
+              (current.status !== "PENDING" && current.status !== "EXPIRED")) {
+            return { error: "membership_not_active" as const };
+          }
+
+          const now = new Date();
+          const reservedUntil = new Date(Math.max(
+            now.getTime() + 24 * 60 * 60 * 1000,
+            current.expiresAt.getTime() + 60 * 1000
+          ));
+          const claimed = await tx.identityInvitation.updateMany({
+            where: {
+              id: current.id,
+              membershipId: membership.id,
+              scope,
+              councilId: scope === "COUNCIL" ? organisationId : null,
+              schoolId: scope === "SCHOOL" ? organisationId : null,
+              status: current.status,
+              expiresAt: current.expiresAt
+            },
+            data: { status: "PENDING", expiresAt: reservedUntil }
+          });
+          if (claimed.count !== 1) return { error: "membership_not_active" as const };
+
+          return {
+            actorId: actor.id,
+            roleId: role.id,
+            roleCode,
+            organisationName: organisation.name,
+            existingProfileId: existingProfile.id,
+            reissue: {
+              invitationId: current.id,
+              membershipId: membership.id,
+              authUserId: existingProfile.authUserId,
+              email: current.email,
+              displayName: current.displayName,
+              expiresAt: reservedUntil,
+              previousExpiresAt: current.expiresAt
+            }
+          } as const;
+        }
+
+        if (membership && membership.status !== "ACTIVE") return { error: "membership_not_active" as const };
+        if (membership?.roles.length) return { error: "already_provisioned" as const };
         return { actorId: actor.id, roleId: role.id, roleCode, organisationName: organisation.name, existingProfileId: existingProfile.id };
       }
 
@@ -97,6 +175,75 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
     }, { isolationLevel: "Serializable" });
 
     if ("error" in preflight) redirect(path + "?error=" + preflight.error);
+
+    if ("reissue" in preflight) {
+      const reissue = preflight.reissue;
+      reissueClaim = { invitationId: reissue.invitationId, expiresAt: reissue.expiresAt };
+      const admin = createSupabaseAdminClient();
+      const resent = await admin.auth.admin.inviteUserByEmail(reissue.email, {
+        data: {
+          display_name: reissue.displayName,
+          organisation_name: preflight.organisationName,
+          role_name: scope === "SCHOOL" ? "School administrator" : "Council administrator"
+        },
+        redirectTo: new URL("/auth/accept-invite?next=/reset-password", getApplicationUrl()).toString()
+      });
+
+      if (resent.error || !resent.data.user) {
+        await prisma.identityInvitation.updateMany({
+          where: { id: reissue.invitationId, status: "PENDING", expiresAt: reissue.expiresAt },
+          data: { status: "EXPIRED", expiresAt: new Date() }
+        });
+        const failure = getInvitationFailureCode(resent.error);
+        redirect(path + "?error=" + (failure === "email_rate_limited" ? failure : "reissue_failed"));
+      }
+      if (resent.data.user.id !== reissue.authUserId) {
+        await admin.auth.admin.deleteUser(resent.data.user.id).catch(() => undefined);
+        await prisma.identityInvitation.updateMany({
+          where: { id: reissue.invitationId, status: "PENDING", expiresAt: reissue.expiresAt },
+          data: { status: "EXPIRED", expiresAt: new Date() }
+        });
+        redirect(path + "?error=invitation_identity_mismatch");
+      }
+
+      reissueProviderAccepted = true;
+      const completed = await prisma.$transaction(async (tx) => {
+        const actor = await findAccessProfile(tx, user.id);
+        if (!actor || actor.status !== "ACTIVE") return false;
+        const context = resolveAccessContext(toAccessUser(actor), { type: "PLATFORM" });
+        if (!context || !hasPermission(context, "platform.users.provision")) return false;
+        const current = await tx.identityInvitation.findFirst({
+          where: { id: reissue.invitationId, membershipId: reissue.membershipId, status: "PENDING", expiresAt: reissue.expiresAt },
+          select: { id: true }
+        });
+        if (!current) return false;
+        await tx.auditEvent.create({
+          data: {
+            actorUserId: actor.id,
+            scopeType: scope,
+            scopeId: organisationId,
+            action: preflight.roleCode + "_INVITATION_REISSUED",
+            resourceType: "MEMBERSHIP",
+            resourceId: reissue.membershipId,
+            reason,
+            afterRef: {
+              invitationId: reissue.invitationId,
+              membershipId: reissue.membershipId,
+              roleCode: preflight.roleCode,
+              email: reissue.email,
+              previousExpiresAt: reissue.previousExpiresAt.toISOString(),
+              expiresAt: reissue.expiresAt.toISOString()
+            }
+          }
+        });
+        return true;
+      }, { isolationLevel: "Serializable" });
+
+      if (!completed) redirect(path + "?error=reissue_failed");
+      revalidatePath("/workspace/platform");
+      revalidatePath("/workspace");
+      redirect(path + "?invitationSent=1&invitationScope=" + scope.toLowerCase() + "&invitationResent=1");
+    }
 
     if (preflight.existingProfileId) {
       await prisma.$transaction(async (tx) => {
@@ -241,6 +388,12 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
     redirect(path + "?invitationSent=1&invitationScope=" + scope.toLowerCase());
   } catch (caught) {
     if (caught && typeof caught === "object" && "digest" in caught) throw caught;
+    if (reissueClaim && !reissueProviderAccepted) {
+      await prisma.identityInvitation.updateMany({
+        where: { id: reissueClaim.invitationId, status: "PENDING", expiresAt: reissueClaim.expiresAt },
+        data: { status: "EXPIRED", expiresAt: new Date() }
+      }).catch(() => undefined);
+    }
     if (invitedAuthUserId) {
       try { await createSupabaseAdminClient().auth.admin.deleteUser(invitedAuthUserId); }
       catch { console.error("Auth invitation rollback failed"); }
