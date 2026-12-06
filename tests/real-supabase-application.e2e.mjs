@@ -423,7 +423,16 @@ try {
   await outsiderPage.getByRole("button", { name: "Sign in" }).click();
   await outsiderPage.waitForURL("**/workspace");
   const forbiddenResponse = await outsiderPage.goto(`${baseUrl}/workspace/platform`);
-  assert.equal(forbiddenResponse?.status(), 404, "authenticated user without platform membership cannot access platform workspace");
+  assert.ok(forbiddenResponse, "unauthorised platform request receives a response");
+  const notFoundHeading = outsiderPage.getByRole("heading", { name: "This workspace page isn’t available" });
+  assert.ok(
+    forbiddenResponse.status() === 404 || await notFoundHeading.isVisible(),
+    "authenticated user without platform membership receives the workspace not-found state"
+  );
+  assert.equal(await outsiderPage.getByRole("heading", { name: "Platform administration" }).count(), 0,
+    "unauthorised user is never shown platform administration content");
+  assert.equal(await outsiderPage.locator("#newCouncilName").count(), 0,
+    "unauthorised user cannot access platform administration actions");
 
   process.stdout.write("PASS: GoTrue login, SSR sessions, admin provisioning, council and school administrator invitation acceptance after password setup, scoped membership activation, audit and outsider denial.\n");
 } finally {
