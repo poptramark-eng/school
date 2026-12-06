@@ -49,3 +49,24 @@
 @media(max-width:640px){.app-topbar-actions{gap:8px}.workspace-action-feedback{max-width:180px;font-size:10px;line-height:1.35}.workspace-action-spinner{flex:0 0 13px}}
 
 .workspace-content form[aria-busy=true] button[type=submit]{pointer-events:none;cursor:wait;opacity:.72}
+
+
+/* Route-level loading and recoverable error states. */
+.workspace-loading,.workspace-error{width:min(920px,100%);margin:34px auto;padding:0 0 32px}
+.workspace-loading-heading{display:grid;gap:12px;margin:28px 0 24px;padding:32px;border-radius:var(--radius-md);background:#fff;border:1px solid var(--line)}
+.workspace-loading-section{display:grid;gap:14px;padding:22px;border:1px solid var(--line);border-radius:var(--radius-md);background:#fff}
+.workspace-skeleton{display:block;border-radius:6px;background:linear-gradient(90deg,#edf2f6 20%,#f7f9fb 38%,#edf2f6 58%);background-size:220% 100%;animation:workspace-shimmer 1.4s ease-in-out infinite}
+.workspace-skeleton--eyebrow{width:112px;height:10px}
+.workspace-skeleton--title{width:min(360px,80%);height:36px}
+.workspace-skeleton--intro{width:min(620px,95%);height:14px}
+.workspace-skeleton--section-title{width:190px;height:18px;margin-bottom:6px}
+.workspace-skeleton--row{width:100%;height:42px}
+.workspace-loading-label{margin:14px 2px;color:var(--muted);font-size:12px}
+.workspace-error{padding:34px;border:1px solid #efd2d0;border-left:4px solid #b84c4c;border-radius:var(--radius-md);background:#fff}
+.workspace-error h1{margin-bottom:12px}
+.workspace-error>p:not(.eyebrow){max-width:680px;color:var(--muted);font-size:14px;line-height:1.75}
+.workspace-error-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:22px}
+.workspace-error-actions .secondary-button{min-height:42px;text-decoration:none}
+@keyframes workspace-shimmer{to{background-position:-220% 0}}
+@media(prefers-reduced-motion:reduce){.workspace-skeleton{animation:none;background:#edf2f6}}
+@media(max-width:640px){.workspace-loading,.workspace-error{margin:20px auto}.workspace-loading-heading,.workspace-error{padding:22px}.workspace-skeleton--title{height:28px}.workspace-error-actions{align-items:stretch;flex-direction:column}.workspace-error-actions>*{width:100%;justify-content:center}}
