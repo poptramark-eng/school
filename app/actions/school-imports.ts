@@ -246,7 +246,7 @@ export async function stageSchoolWorkbookImport(formData: FormData): Promise<voi
       const selectedCandidates = await tx.assessmentCandidate.findMany({
         where: { assessmentSchoolId: access.participationId },
         select: {
-          id: true, learnerId: true, assessmentGradeId: true, schoolStreamId: true,
+          id: true, learnerId: true, assessmentGradeId: true, schoolStreamId: true, learnerNameSnapshot: true,
           grade: { select: { gradeCode: true, gradeLabel: true, areas: { where: { status: "ACTIVE" }, orderBy: { displayOrder: "asc" }, select: { id: true, name: true, maxMark: true, required: true } } } },
           learner: { select: { learnerIdentifier: true, normalizedIdentifier: true, displayName: true, genderCode: true } }
         }
