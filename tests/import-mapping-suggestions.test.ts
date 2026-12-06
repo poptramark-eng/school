@@ -4,27 +4,27 @@ import { suggestWorkbookSheetMapping, type WorkbookPreviewSheet } from "../lib/i
 
 const cell = (reference: string, value: string, type = "text") => ({ reference, value, type });
 
-test("detects multi-row school marklists and excludes summary rows", () => {
+test("detects a multi-row marklist header and first learner row, leaving the end row for confirmation", () => {
   const sheet: WorkbookPreviewSheet = { rows: [
     { rowNumber: 1, cells: [cell("B1", "CHEBUYUSI SCHOOL")] },
     { rowNumber: 2, cells: [cell("A2", "ASSESSMENT TERM 2 GRADE 6 MARKLIST")] },
     { rowNumber: 3, cells: [
-      cell("A3", "S/N"), cell("B3", "STUDENT NAME"), cell("D3", "SCH"),
+      cell("A3", "S/N"), cell("B3", "NAME"), cell("D3", "SCH"),
       cell("E3", "MATH"), cell("G3", "ENG"), cell("I3", "KISW"),
       cell("K3", "CA/ST/C.R.E"), cell("M3", "SCI & TECH"), cell("O3", "TOTAL")
     ] },
     { rowNumber: 4, cells: [cell("O4", "%")] },
     { rowNumber: 5, cells: [cell("E5", "%"), cell("F5", "PL")] },
-    { rowNumber: 6, cells: [cell("B6", "Learner One"), cell("C6", "G")] },
-    { rowNumber: 7, cells: [cell("B7", "Learner Two"), cell("C7", "B"), cell("E7", "81", "number")] },
-    { rowNumber: 8, cells: [cell("B8", "Learner Three"), cell("C8", "G"), cell("E8", "63", "number")] },
+    { rowNumber: 6, cells: [cell("B6", "Learner One")] },
+    { rowNumber: 7, cells: [cell("B7", "Learner Two")] },
+    { rowNumber: 8, cells: [cell("B8", "Learner Three")] },
     { rowNumber: 9, cells: [cell("B9", "AVERAGE"), cell("E9", "73.6", "number")] },
     { rowNumber: 10, cells: [cell("B10", "SUMMARY"), cell("E10", "221", "number")] }
   ] };
   assert.deepEqual(suggestWorkbookSheetMapping(sheet), {
     headerRow: 3,
     dataStartRow: 6,
-    dataEndRow: 8,
+    dataEndRow: "",
     identifierColumn: "",
     learnerNameColumn: "B"
   });
@@ -40,9 +40,10 @@ test("recognizes a permanent learner identifier when the header explicitly names
   assert.equal(suggestion.identifierColumn, "A");
   assert.equal(suggestion.learnerNameColumn, "B");
   assert.equal(suggestion.dataStartRow, 2);
+  assert.equal(suggestion.dataEndRow, "");
 });
 
-test("does not infer a data end row when the sheet has no reliable gender column", () => {
+test("leaves the end row unset when a worksheet has no reliable non-sensitive boundary", () => {
   const sheet: WorkbookPreviewSheet = { rows: [
     { rowNumber: 1, cells: [cell("A1", "STUDENT NAME"), cell("B1", "MATH")] },
     { rowNumber: 2, cells: [cell("A2", "Learner One"), cell("B2", "80", "number")] },
