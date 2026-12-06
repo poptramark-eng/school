@@ -60,8 +60,8 @@ export default async function SchoolStaffPage({
           {result.canManage ? <p className="field-hint"><Link href={"/workspace/schools/" + schoolId + "/teaching-assignments"}>Manage teaching assignments</Link> · Assign teachers to assessment learning areas and class streams.</p> : null}
           {query.result === "invited" ? (
             <section className="workspace-message" role="status">
-              <h2>Teacher invitation email sent</h2>
-              <p>The invitation has been sent to the email address entered. Ask the teacher to check their inbox and spam folder, open the invitation link and set a password. Their school access becomes active after they accept.</p>
+              <h2>Teacher invitation request submitted</h2>
+              <p>The email service accepted the invitation request. This does not confirm that the message has reached the teacher’s inbox. Ask the teacher to check their inbox and spam folder. If it does not arrive, avoid repeatedly submitting the form and contact Softflix support to check delivery.</p>
               <p>After acceptance, assign the teacher&apos;s grades, learning areas and (where applicable) class streams in <Link href={"/workspace/schools/" + schoolId + "/teaching-assignments"}>Teaching assignments</Link>. Adding a teacher does not automatically assign classes or subjects.</p>
             </section>
           ) : null}
