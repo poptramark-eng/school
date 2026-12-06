@@ -133,7 +133,7 @@ export default async function SchoolStaffPage({
                             <input type="hidden" name="membershipId" value={invitation.membershipId} />
                             <button className="secondary-button" type="submit">Send a new invitation</button>
                           </form>
-                        ) : <span className="status-text">Contact support</span></td>
+                        ) : <span className="status-text">Contact support</span>}</td>
                       </tr>
                     ))}</tbody>
                   </table>
