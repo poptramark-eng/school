@@ -371,6 +371,16 @@ try {
   const teacherMembershipId = teacherRecord.rows[0].membership_id;
   authUserIds.push(teacherAuthUserId);
 
+  await database.query(
+    "UPDATE public.identity_invitation SET expires_at = now() - interval '1 minute' WHERE membership_id = $1",
+    [teacherMembershipId]
+  );
+  await schoolInviteePage.reload();
+  await schoolInviteePage.getByRole("heading", { name: "Pending teacher invitations" }).waitFor();
+  await schoolInviteePage.getByRole("button", { name: "Send a new invitation" }).click();
+  await schoolInviteePage.waitForURL(`**/workspace/schools/${schoolId}/staff?result=reissued`);
+  await schoolInviteePage.getByRole("status").filter({ hasText: /replacement invitation request submitted/i }).waitFor();
+
   const teacherInviteLink = await waitForInvitationLink(teacherEmail);
   const teacherContext = await browser.newContext();
   const teacherPage = await teacherContext.newPage();
