@@ -9,10 +9,11 @@ export const metadata: Metadata = { title: "School staff" };
 
 const errors: Record<string, string> = {
   invalid_input: "Enter a valid teacher name and email address.",
-  forbidden: "Your school membership does not permit staff management.",
+  forbidden: "Your account is recognised, but it does not currently have permission to manage staff at this school. If you are the school administrator, contact Softflix support so your school access can be reviewed.",
   school_unavailable: "This school is no longer active.",
-  setup_unavailable: "Teacher role setup is incomplete. Contact the platform team.",
-  invite_failed: "The teacher invitation could not be completed. Check the email address or contact the platform team.",
+  setup_unavailable: "Teacher access is not fully configured on the platform. Your school administrator account does not need to be changed; contact Softflix support to complete the setup.",
+  invite_failed: "We could not create the teacher invitation. No school access was granted. Check the email address and try again. If the problem continues, contact Softflix support.",
+  email_rate_limited: "The email service has reached its sending limit, so the invitation was not sent. Please wait before trying again. If this keeps happening, contact Softflix support.",
   profile_inactive: "This application profile is inactive and cannot be added to the school.",
   ambiguous_profile: "More than one application profile uses that email address. Ask the platform team to resolve the duplicate identities.",
   membership_inactive: "This person already has a non-active membership at this school. Ask the platform team to review it.",
@@ -59,8 +60,8 @@ export default async function SchoolStaffPage({
           {result.canManage ? <p className="field-hint"><Link href={"/workspace/schools/" + schoolId + "/teaching-assignments"}>Manage teaching assignments</Link> · Assign teachers to assessment learning areas and class streams.</p> : null}
           {query.result === "invited" ? (
             <section className="workspace-message" role="status">
-              <h2>Teacher invitation email sent</h2>
-              <p>The invitation has been sent to the email address entered. Ask the teacher to check their inbox and spam folder, open the invitation link and set a password. Their school access becomes active after they accept.</p>
+              <h2>Teacher invitation request submitted</h2>
+              <p>The email service accepted the invitation request. This does not confirm that the message has reached the teacher’s inbox. Ask the teacher to check their inbox and spam folder. If it does not arrive, avoid repeatedly submitting the form and contact Softflix support to check delivery.</p>
               <p>After acceptance, assign the teacher&apos;s grades, learning areas and (where applicable) class streams in <Link href={"/workspace/schools/" + schoolId + "/teaching-assignments"}>Teaching assignments</Link>. Adding a teacher does not automatically assign classes or subjects.</p>
             </section>
           ) : null}
@@ -80,7 +81,7 @@ export default async function SchoolStaffPage({
                 <input id="teacherName" name="displayName" required minLength={2} maxLength={120} autoComplete="name" />
                 <label htmlFor="teacherEmail">Teacher email address</label>
                 <input id="teacherEmail" name="email" type="email" required maxLength={254} autoComplete="email" />
-                <p className="field-hint">If the email already belongs to an application account, the existing account is linked to this school. Otherwise, an invitation email is sent.</p>
+                <p className="field-hint">If the email already belongs to an application account, the existing account is linked to this school. Otherwise, the system requests an invitation email. The teacher must accept it and set a password before school access becomes active.</p>
                 <button className="primary-button" type="submit">Add teacher</button>
               </form>
             </section>

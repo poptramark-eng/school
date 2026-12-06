@@ -38,7 +38,8 @@ const errorMessages: Record<string, string> = {
   role_unavailable: "The administrator role has not been seeded.",
   ambiguous_profile: "More than one application profile uses this email address. Ask the platform team to resolve the duplicate identities.",
   already_invited: "A pending invitation already exists for this email and organisation.",
-  invite_failed: "The invitation could not be sent or saved. No success was recorded; check the application logs.",
+  invite_failed: "We could not create the administrator invitation. No organisation access was granted. Check the email address and try again. If the problem continues, contact platform support.",
+  email_rate_limited: "The email service has reached its sending limit, so the invitation was not sent. Please wait before trying again. If this keeps happening, contact platform support.",
   affiliation_exists: "This school is already affiliated with that council.",
   affiliation_failed: "The school could not be affiliated with the council."
 };
@@ -74,7 +75,7 @@ export default async function PlatformWorkspacePage({
           {query.schoolApproved === "1" ? <p className="form-notice" role="status">School approved. Its initial administrator can now access the school workspace.</p> : null}
           {query.affiliationCreated === "1" ? <p className="form-notice" role="status">School affiliated with the council.</p> : null}
           {query.administratorAssigned === "1" ? <p className="form-notice" role="status">The existing account was assigned the {query.invitationScope === "school" ? "School Administrator" : "Council Administrator"} role. Access is available on the next sign-in. The assignment was recorded in the audit log.</p> : null}
-          {query.invitationSent === "1" ? <p className="form-notice" role="status">{query.invitationScope === "school" ? "School administrator invitation email sent." : "Council administrator invitation email sent."} The invitee must open the email, verify the address and set a password before access becomes active.</p> : null}
+          {query.invitationSent === "1" ? <p className="form-notice" role="status">{query.invitationScope === "school" ? "School administrator invitation request submitted." : "Council administrator invitation request submitted."} The email service accepted the request, but this does not confirm delivery to the invitee’s inbox. The invitee must verify the address and set a password before access becomes active.</p> : null}
           {query.error && errorMessages[query.error] ? <p className="form-alert" role="alert">{errorMessages[query.error]}</p> : null}
 
           <section className="workspace-section" aria-labelledby="council-create-title">

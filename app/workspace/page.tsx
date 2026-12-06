@@ -42,6 +42,18 @@ export default async function WorkspacePage() {
         </section>
       ) : null}
 
+      {result.kind === "pending_school_approval" ? (
+        <section className="workspace-message" role="status">
+          <h2>School registration awaiting approval</h2>
+          <p>Your school registration has been received. A platform administrator must review and approve the school before its workspace can be opened. You do not need to register again or contact the platform team to complete this step.</p>
+          <ul>
+            {result.schools.map((school) => <li key={school.id}>{school.name} — awaiting approval</li>)}
+          </ul>
+          <p>We will make your school workspace available here once the review is complete.</p>
+          {result.email ? <p className="muted-line">Signed in as {result.email}</p> : null}
+        </section>
+      ) : null}
+
       {result.kind === "no_active_memberships" ? (
         <section className="workspace-message" role="status">
           <h2>No active organisation memberships</h2>

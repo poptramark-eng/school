@@ -142,6 +142,15 @@ try {
     "unauthenticated platform workspace request redirects to sign-in");
   assert.ok(anonymous.url().includes("/login"), "unauthenticated user is redirected to login");
 
+  // A custom Send Email Hook link must not consume its token merely because
+  // an email security scanner opened the URL. Verification happens only
+  // after the recipient explicitly presses the accept button.
+  await anonymous.goto(`${baseUrl}/auth/accept-invite?token_hash=invalid-token&type=invite&next=/reset-password`);
+  await anonymous.getByRole("heading", { name: "Accept your invitation" }).waitFor();
+  assert.ok(anonymous.url().includes("/auth/accept-invite"), "the token-hash link remains on the confirmation page before user action");
+  await anonymous.getByRole("button", { name: "Accept invitation" }).click();
+  await anonymous.getByRole("alert").filter({ hasText: /couldn't verify this invitation/i }).waitFor();
+
   const actorContext = await browser.newContext();
   const actorPage = await actorContext.newPage();
   await actorPage.goto(`${baseUrl}/login`);
@@ -167,7 +176,7 @@ try {
   await actorPage.locator("#councilInviteReason").fill("Disposable invitation lifecycle E2E verification");
   await actorPage.getByRole("button", { name: "Assign or invite council administrator" }).click();
   await actorPage.waitForURL("**/workspace/platform?invitationSent=1&invitationScope=council");
-  await actorPage.getByRole("status").filter({ hasText: /council administrator invitation email sent/i }).waitFor();
+  await actorPage.getByRole("status").filter({ hasText: /council administrator invitation request submitted/i }).waitFor();
 
   const inviteRecord = await database.query(
     `SELECT i.id AS invitation_id, i.auth_user_id, i.membership_id, m.status
@@ -224,6 +233,8 @@ try {
   const inviteeContext = await browser.newContext();
   const inviteePage = await inviteeContext.newPage();
   await inviteePage.goto(inviteLink);
+  await inviteePage.getByRole("heading", { name: "Accept your invitation" }).waitFor();
+  await inviteePage.getByRole("button", { name: "Accept invitation" }).click();
   await inviteePage.waitForURL("**/reset-password**");
   await inviteePage.getByLabel("New password", { exact: true }).waitFor();
   await inviteePage.getByLabel("New password", { exact: true }).fill(inviteeNewPassword);
@@ -256,7 +267,7 @@ try {
   await actorPage.locator("#schoolInviteReason").fill("Disposable school administrator invitation lifecycle E2E.");
   await actorPage.getByRole("button", { name: "Assign or invite school administrator" }).click();
   await actorPage.waitForURL("**/workspace/platform?invitationSent=1&invitationScope=school");
-  await actorPage.getByRole("status").filter({ hasText: "Invitation email sent" }).waitFor();
+  await actorPage.getByRole("status").filter({ hasText: /school administrator invitation request submitted/i }).waitFor();
 
   const schoolInviteRecord = await database.query(
     `SELECT i.id AS invitation_id, i.auth_user_id, i.membership_id, m.status
@@ -281,6 +292,8 @@ try {
   const schoolInviteeContext = await browser.newContext();
   const schoolInviteePage = await schoolInviteeContext.newPage();
   await schoolInviteePage.goto(schoolInviteLink);
+  await schoolInviteePage.getByRole("heading", { name: "Accept your invitation" }).waitFor();
+  await schoolInviteePage.getByRole("button", { name: "Accept invitation" }).click();
   await schoolInviteePage.waitForURL("**/reset-password**");
   await schoolInviteePage.getByLabel("New password", { exact: true }).waitFor();
   await schoolInviteePage.getByLabel("New password", { exact: true }).fill(schoolInviteePassword);
@@ -319,7 +332,7 @@ try {
   await schoolInviteePage.locator("#teacherEmail").fill(teacherEmail);
   await schoolInviteePage.getByRole("button", { name: "Add teacher" }).click();
   await schoolInviteePage.waitForURL(`**/workspace/schools/${schoolId}/staff?result=invited`);
-  await schoolInviteePage.getByRole("status").filter({ hasText: /teacher invitation email sent/i }).waitFor();
+  await schoolInviteePage.getByRole("status").filter({ hasText: /teacher invitation request submitted/i }).waitFor();
 
   const teacherRecord = await database.query(
     `SELECT i.auth_user_id, i.membership_id, m.status
@@ -339,6 +352,8 @@ try {
   const teacherContext = await browser.newContext();
   const teacherPage = await teacherContext.newPage();
   await teacherPage.goto(teacherInviteLink);
+  await teacherPage.getByRole("heading", { name: "Accept your invitation" }).waitFor();
+  await teacherPage.getByRole("button", { name: "Accept invitation" }).click();
   await teacherPage.waitForURL("**/reset-password**");
   await teacherPage.getByLabel("New password", { exact: true }).fill(teacherPassword);
   await teacherPage.getByLabel("Confirm new password", { exact: true }).fill(teacherPassword);

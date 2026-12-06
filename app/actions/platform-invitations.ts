@@ -8,6 +8,7 @@ import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 import { getApplicationUrl } from "@/lib/app-url";
+import { getInvitationFailureCode } from "@/lib/auth/invitation-errors";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -160,7 +161,18 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
       data: { display_name: displayName },
       redirectTo: new URL("/auth/accept-invite?next=/reset-password", getApplicationUrl()).toString()
     });
-    if (invited.error || !invited.data.user) redirect(path + "?error=invite_failed");
+    if (invited.error || !invited.data.user) {
+      if (invited.data.user?.id) {
+        try {
+          await admin.auth.admin.deleteUser(invited.data.user.id);
+        } catch (cleanupError) {
+          console.error("Rejected administrator invitation identity cleanup failed", {
+            name: cleanupError && typeof cleanupError === "object" && "name" in cleanupError ? String(cleanupError.name) : "UnknownError"
+          });
+        }
+      }
+      redirect(path + "?error=" + getInvitationFailureCode(invited.error));
+    }
     invitedAuthUserId = invited.data.user.id;
 
     await prisma.$transaction(async (tx) => {

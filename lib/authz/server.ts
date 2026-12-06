@@ -26,6 +26,7 @@ export type WorkspaceOverview =
   | { kind: "profile_missing"; email: string | null }
   | { kind: "account_inactive"; displayName: string; email: string | null }
   | { kind: "no_active_memberships"; displayName: string; email: string | null }
+  | { kind: "pending_school_approval"; displayName: string; email: string | null; schools: Array<{ id: string; name: string }> }
   | { kind: "unavailable" }
   | {
       kind: "ready";
@@ -144,6 +145,28 @@ export async function getWorkspaceOverview(): Promise<WorkspaceOverview> {
     }
 
     if (memberships.length === 0) {
+      const pendingSchools = accessUser.memberships
+        .filter((membership) =>
+          membership.scope === "SCHOOL" &&
+          membership.status === "INVITED" &&
+          membership.schoolId !== null &&
+          membership.councilId === null &&
+          membership.school?.status === "PENDING"
+        )
+        .map((membership) => ({
+          id: membership.schoolId!,
+          name: membership.school?.name ?? "Registered school"
+        }));
+
+      if (pendingSchools.length > 0) {
+        return {
+          kind: "pending_school_approval",
+          displayName: profile.displayName,
+          email: identity.email,
+          schools: pendingSchools
+        };
+      }
+
       return { kind: "no_active_memberships", displayName: profile.displayName, email: identity.email };
     }
 
