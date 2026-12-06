@@ -53,16 +53,14 @@ export function suggestWorkbookSheetMapping(sheet: WorkbookPreviewSheet): Workbo
     if (row.rowNumber <= firstRowNumber) return false;
     const name = learnerNameColumn ? row.cells.find((cell) => columnLabel(cell.reference) === learnerNameColumn)?.value.trim() ?? "" : "";
     const gender = genderColumn ? row.cells.find((cell) => columnLabel(cell.reference) === genderColumn)?.value.trim().toUpperCase() ?? "" : "";
-    const hasMark = row.cells.some((cell) => cell.type === "number" && columnLabel(cell.reference) !== learnerNameColumn);
-    return !!name && hasMark && (!genderColumn || GENDER_VALUES.has(gender));
+    return !!name && (!genderColumn || GENDER_VALUES.has(gender));
   })?.rowNumber ?? firstRowNumber + 1;
   const dataEndRow = genderColumn
     ? rows.filter((row) => {
         if (row.rowNumber < dataStartRow) return false;
         const name = learnerNameColumn ? row.cells.find((cell) => columnLabel(cell.reference) === learnerNameColumn)?.value.trim() ?? "" : "";
         const gender = row.cells.find((cell) => columnLabel(cell.reference) === genderColumn)?.value.trim().toUpperCase() ?? "";
-        const hasMark = row.cells.some((cell) => cell.type === "number" && columnLabel(cell.reference) !== learnerNameColumn);
-        return !!name && hasMark && GENDER_VALUES.has(gender);
+        return !!name && GENDER_VALUES.has(gender);
       }).at(-1)?.rowNumber ?? ""
     : "";
   return {
