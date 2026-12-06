@@ -70,6 +70,29 @@ export async function signOut() {
   redirect("/login?signed_out=1");
 }
 
+export async function saveAccountPassword(formData: FormData): Promise<void> {
+  const password = String(formData.get("password") ?? "");
+  const confirmation = String(formData.get("confirmation") ?? "");
+  if (password.length < 12 || password.length > 1024 || password !== confirmation) {
+    redirect("/reset-password?error=password_mismatch");
+  }
+
+  const supabase = await createSupabaseServerClient().catch(() => null);
+  if (!supabase) redirect("/reset-password?error=invalid_session");
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (error || !user?.email || !user.email_confirmed_at) {
+    redirect("/reset-password?error=invalid_session");
+  }
+
+  const { error: updateError } = await supabase.auth.updateUser({ password });
+  if (updateError) redirect("/reset-password?error=password_update_failed");
+
+  const completion = await completeAccountSetup();
+  if (!completion.ok) redirect("/reset-password?error=activation_failed");
+  revalidatePath("/workspace");
+  redirect("/workspace");
+}
+
 export async function completeAccountSetup(): Promise<{ ok: boolean; reason?: string }> {
   const supabase = await createSupabaseServerClient();
   const { data: { user }, error } = await supabase.auth.getUser();
