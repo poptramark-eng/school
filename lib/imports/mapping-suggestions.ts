@@ -22,7 +22,7 @@ const GENDER_VALUES = new Set(["B", "G", "M", "F", "BOY", "GIRL", "MALE", "FEMAL
 
 export function suggestWorkbookSheetMapping(sheet: WorkbookPreviewSheet): WorkbookMappingSuggestion {
   const rows = sheet.rows;
-  const headerPattern = /student\\s*name|learner\\s*name|candidate\\s*name|admission|\\bupi\\b|student\\s*id|candidate\\s*(?:id|no|number)|learning\\s*area|subject|math|english|kisw|science|total|s\\s*\\/\\s*n/i;
+  const headerPattern = /student\s*name|learner\s*name|candidate\s*name|admission|\bupi\b|student\s*id|candidate\s*(?:id|no|number)|learning\s*area|subject|math|english|kisw|science|total|s\s*\/\s*n/i;
   const headerCandidates = rows.filter((row) => row.rowNumber <= 20);
   const scored = headerCandidates.map((row) => ({
     row,
@@ -35,9 +35,9 @@ export function suggestWorkbookSheetMapping(sheet: WorkbookPreviewSheet): Workbo
     const match = headers.find((cell) => pattern.test(cell.value.trim()));
     return match ? columnLabel(match.reference) : "";
   };
-  const learnerNameColumn = findHeaderColumn(/student\\s*name|learner\\s*name|candidate\\s*name|^name$/i);
-  const identifierColumn = findHeaderColumn(/\\bupi\\b|learner\\s*(?:id|no)|student\\s*(?:id|no)|admission|candidate\\s*(?:id|no|number)|registration\\s*(?:no|number)/i);
-  let genderColumn = findHeaderColumn(/gender|sex|b\\s*\\/\\s*g|boys?\\s*\\/\\s*girls?/i);
+  const learnerNameColumn = findHeaderColumn(/student\s*name|learner\s*name|candidate\s*name|^name$/i);
+  const identifierColumn = findHeaderColumn(/\bupi\b|learner\s*(?:id|no)|student\s*(?:id|no)|admission|candidate\s*(?:id|no|number)|registration\s*(?:no|number)/i);
+  let genderColumn = findHeaderColumn(/gender|sex|b\s*\/\s*g|boys?\s*\/\s*girls?/i);
   if (!genderColumn) {
     const columns = [...new Set(rows.flatMap((row) => row.cells.map((cell) => columnLabel(cell.reference))))];
     const likely = columns.filter((column) => {
