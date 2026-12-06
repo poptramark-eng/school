@@ -13,6 +13,7 @@ export function CouncilWorkbookUploadForm({ councilId, assessmentId }:{ councilI
   const [hydrated,setHydrated]=useState(false);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
+  const [status,setStatus]=useState("");
   const router=useRouter();
 
   useEffect(()=>{const frame=window.requestAnimationFrame(()=>setHydrated(true));return()=>window.cancelAnimationFrame(frame);},[]);
@@ -25,15 +26,18 @@ export function CouncilWorkbookUploadForm({ councilId, assessmentId }:{ councilI
       setError("Choose a valid .xlsx workbook no larger than 8 MiB.");return;
     }
     setBusy(true);
+    setStatus("Preparing a secure upload…");
     try {
       const prepared=await createCouncilWorkbookUpload({
         councilId,assessmentId,originalName:file.name,byteSize:file.size,mimeType:file.type
       });
       if(!prepared.ok){setError(prepared.error.replaceAll("_"," "));return;}
+      setStatus("Uploading workbook…");
       const supabase=createSupabaseBrowserClient();
       const uploaded=await supabase.storage.from("school-assessment-imports")
         .uploadToSignedUrl(prepared.path,prepared.token,file,{contentType:MIME,upsert:false});
       if(uploaded.error){setError("The workbook could not be uploaded. Try again.");return;}
+      setStatus("Checking workbook structure and registering the import…");
       const completed=await completeCouncilWorkbookUpload({
         councilId,assessmentId,storageKey:prepared.path,originalName:file.name,byteSize:file.size
       });
@@ -42,7 +46,7 @@ export function CouncilWorkbookUploadForm({ councilId, assessmentId }:{ councilI
       router.refresh();
     } catch {
       setError("The upload could not be completed. No import was confirmed.");
-    } finally {setBusy(false);}
+    } finally {setBusy(false);setStatus("");}
   }
 
   return (
@@ -51,6 +55,7 @@ export function CouncilWorkbookUploadForm({ councilId, assessmentId }:{ councilI
       <input id="council-workbook" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         onChange={(event)=>setFile(event.target.files?.[0]??null)} disabled={busy}/>
       <p className="field-hint">Limits: 8 MiB, 50 worksheets, 10,000 rows per worksheet, and 5,000 mapped candidate rows / 50,000 mapped cells per import. The original workbook is stored privately and its SHA-256 checksum is recorded. Upload does not import or publish results.</p>
+      {status?<p className="form-notice" role="status" aria-live="polite">{status}</p>:null}
       {error?<p className="form-alert" role="alert">{error}</p>:null}
       <button className="primary-button" type="submit" disabled={busy||!file}>{busy?"Uploading workbook…":"Upload workbook"}</button>
     </form>

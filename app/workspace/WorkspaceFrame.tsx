@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useEffect, useRef } from "react";
 import { signOut } from "@/app/actions/auth";
 
 type IconName = "home" | "building" | "users" | "user" | "columns" | "clipboard" | "landmark" | "chart" | "upload" | "map";
@@ -27,6 +28,28 @@ function NavigationIcon({ name }: { name: IconName }) {
 
 export function WorkspaceFrame({ children }: Readonly<{ children: React.ReactNode }>) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const actionStatus = useRef<HTMLSpanElement>(null);
+  const searchKey = searchParams.toString();
+
+  useEffect(() => {
+    if (actionStatus.current) actionStatus.current.textContent = "";
+    document.querySelectorAll<HTMLFormElement>(".workspace-content form[aria-busy=true]").forEach((form) => form.removeAttribute("aria-busy"));
+  }, [pathname, searchKey]);
+
+  function handleWorkspaceSubmit(event: React.FormEvent<HTMLDivElement>) {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement) || !form.hasAttribute("action") || form.hasAttribute("data-local-feedback")) return;
+    if (form.hasAttribute("aria-busy")) {
+      event.preventDefault();
+      return;
+    }
+
+    const isUpload = form.enctype === "multipart/form-data" || Boolean(form.querySelector('input[type="file"]'));
+    if (actionStatus.current) actionStatus.current.textContent = isUpload ? "Uploading your file. Please wait…" : "Saving your changes. Please wait…";
+    form.setAttribute("aria-busy", "true");
+  }
+
   const parts = pathname.split("/").filter(Boolean);
   const items: NavItem[] = [{ href: "/workspace", label: "My workspaces", icon: "home" }];
 
@@ -36,7 +59,8 @@ export function WorkspaceFrame({ children }: Readonly<{ children: React.ReactNod
       { href: base, label: "School overview", icon: "building" },
       { href: base + "/learners", label: "Learner register", icon: "users" },
       { href: base + "/staff", label: "Staff and teachers", icon: "user" },
-      { href: base + "/streams", label: "Class streams", icon: "columns" }
+      { href: base + "/streams", label: "Class streams", icon: "columns" },
+      { href: base + "/teaching-assignments", label: "Teaching assignments", icon: "clipboard" }
     );
     if (parts[3] === "assessments" && parts[4]) {
       items.push({ href: base + "/assessments/" + parts[4], label: "Assessment results", icon: "clipboard" });
@@ -79,9 +103,12 @@ export function WorkspaceFrame({ children }: Readonly<{ children: React.ReactNod
       <div className="workspace-main">
         <header className="app-topbar">
           <div><span className="topbar-kicker">SOFTFLIX / WORKSPACE</span><strong>Assessment operations</strong></div>
-          <form action={signOut}><button className="signout-button" type="submit">Sign out <span aria-hidden="true">↗</span></button></form>
+          <div className="app-topbar-actions">
+            <span className="workspace-action-feedback" role="status" aria-live="polite" aria-atomic="true" ref={actionStatus} />
+            <form action={signOut}><button className="signout-button" type="submit">Sign out <span aria-hidden="true">↗</span></button></form>
+          </div>
         </header>
-        <div className="workspace-content">{children}</div>
+        <div className="workspace-content" onSubmitCapture={handleWorkspaceSubmit}>{children}</div>
       </div>
     </div>
   );
