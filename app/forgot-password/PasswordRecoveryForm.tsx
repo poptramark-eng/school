@@ -3,10 +3,19 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { requestPasswordRecovery } from "@/app/actions/auth";
+import { recoverFromStaleServerActionChunk } from "@/lib/client/stale-server-action-recovery.mjs";
+
+type RecoveryStatus =
+  | "idle"
+  | "sending"
+  | "sent"
+  | "error"
+  | "refresh-required"
+  | "refreshing";
 
 export function PasswordRecoveryForm() {
   const [email, setEmail] = useState("");
-  const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [status, setStatus] = useState<RecoveryStatus>("idle");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -14,7 +23,16 @@ export function PasswordRecoveryForm() {
     try {
       const result = await requestPasswordRecovery(email);
       setStatus(result.ok ? "sent" : "error");
-    } catch {
+    } catch (error) {
+      const recovery = await recoverFromStaleServerActionChunk(error, window);
+      if (recovery === "reloading") {
+        setStatus("refreshing");
+        return;
+      }
+      if (recovery === "refresh-required") {
+        setStatus("refresh-required");
+        return;
+      }
       setStatus("error");
     }
   }
@@ -30,6 +48,23 @@ export function PasswordRecoveryForm() {
         <p className="form-notice" role="status">
           If an account exists for that address, a password recovery email has been requested. Check your inbox and spam folder.
         </p>
+      ) : status === "refreshing" ? (
+        <p className="form-notice" role="status">
+          This page is out of date. Refreshing it now. After it reloads, submit your recovery request again.
+        </p>
+      ) : status === "refresh-required" ? (
+        <div className="form-alert" role="alert">
+          <p>
+            The recovery form could not load correctly. Your request was not submitted. Refresh this page before trying again.
+          </p>
+          <button
+            className="primary-button"
+            type="button"
+            onClick={() => window.location.reload()}
+          >
+            Refresh page
+          </button>
+        </div>
       ) : (
         <form className="auth-form" onSubmit={submit}>
           <label htmlFor="email">Email address</label>
