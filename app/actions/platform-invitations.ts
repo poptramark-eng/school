@@ -176,7 +176,7 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
 
     if ("error" in preflight) redirect(path + "?error=" + preflight.error);
 
-    if ("reissue" in preflight) {
+    if ("reissue" in preflight && preflight.reissue) {
       const reissue = preflight.reissue;
       reissueClaim = { invitationId: reissue.invitationId, expiresAt: reissue.expiresAt };
       const admin = createSupabaseAdminClient();
