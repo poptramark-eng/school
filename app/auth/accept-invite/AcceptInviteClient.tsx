@@ -173,7 +173,7 @@ export function AcceptInviteClient() {
         <>
           <p className="auth-intro">{message}</p>
           <button className="primary-button" type="button" onClick={verifyInvitation}>
-            Continue to password setup
+            Accept invitation
           </button>
         </>
       ) : null}
