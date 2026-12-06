@@ -26,10 +26,10 @@ test("successful Supabase Send Email Hook responses include JSON Content-Type", 
 });
 
 test("invitation emails lead to explicit server-verified acceptance", () => {
-  assert.match(source, /if \(actionType === "invite"\)/);
+  assert.match(source, /if \(actionType === "invite" \|\| invitationRecovery\)/);
   assert.match(source, /new URL\("\/auth\/accept-invite", target\.origin\)/);
   assert.match(source, /invitationPage\.searchParams\.set\("token_hash", tokenHash\)/);
-  assert.match(source, /invitationPage\.searchParams\.set\("type", "invite"\)/);
+  assert.match(source, /invitationPage\.searchParams\.set\("type", actionType\)/);
   assert.match(source, /invitationPage\.searchParams\.set\("next", safeNextPath\(target\.searchParams\.get\("next"\)\)\)/);
 });
 
@@ -37,4 +37,12 @@ test("invitation redirect rejects unsafe next paths", () => {
   assert.match(source, /value\.startsWith\("\/\/"\)/);
   assert.match(source, /value\.includes\(/);
   assert.match(source, /return "\/reset-password";/);
+});
+
+test("verified invited accounts receive scanner-safe recovery links", () => {
+  assert.match(source, /const invitationRecovery = actionType === "recovery"/);
+  assert.match(source, /typeof userMetadata\?\.organisation_name === "string"/);
+  assert.match(source, /typeof userMetadata\?\.role_name === "string"/);
+  assert.match(source, /actionUrl\(email\.token_hash, actionType, redirectTo, siteUrl, user\.user_metadata\)/);
+  assert.match(source, /const url = new URL\(`https:\/\/\$\{PROJECT_REF\}\.supabase\.co\/auth\/v1\/verify`\)/);
 });
