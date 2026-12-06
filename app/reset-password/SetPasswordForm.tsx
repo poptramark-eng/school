@@ -138,7 +138,7 @@ export function SetPasswordForm() {
               <p className="form-alert" role="alert">Your passwords must match and contain at least 12 characters.</p>
             ) : null}
             {status === "save_failed" ? (
-              <p className="form-alert" role="alert">We couldn't update your password. Check your connection and try again. If the problem continues, request a new invitation.</p>
+              <p className="form-alert" role="alert">We couldn&apos;t update your password. Check your connection and try again. If the problem continues, request a new invitation.</p>
             ) : null}
             <button className="primary-button" type="submit" disabled={status === "saving"}>
               {status === "saving" ? "Saving…" : "Save password"}
