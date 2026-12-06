@@ -19,7 +19,7 @@ function columnLabel(reference: string): string {
 
 export function suggestWorkbookSheetMapping(sheet: WorkbookPreviewSheet): WorkbookMappingSuggestion {
   const rows = sheet.rows;
-  const headerPattern = /student\\s*name|learner\\s*name|candidate\\s*name|admission|\\bupi\\b|student\\s*id|candidate\\s*(?:id|no|number)|learning\\s*area|subject|math|english|kisw|science|total|s\\s*\\/\\s*n/i;
+  const headerPattern = /student\s*name|learner\s*name|candidate\s*name|admission|\bupi\b|student\s*id|candidate\s*(?:id|no|number)|learning\s*area|subject|math|english|kisw|science|total|s\s*\/\s*n/i;
   const headerCandidates = rows.filter((row) => row.rowNumber <= 20);
   const scored = headerCandidates.map((row) => ({
     row,
@@ -32,8 +32,8 @@ export function suggestWorkbookSheetMapping(sheet: WorkbookPreviewSheet): Workbo
     const match = headers.find((cell) => pattern.test(cell.value.trim()));
     return match ? columnLabel(match.reference) : "";
   };
-  const learnerNameColumn = findHeaderColumn(/student\\s*name|learner\\s*name|candidate\\s*name|^name$/i);
-  const identifierColumn = findHeaderColumn(/\\bupi\\b|learner\\s*(?:id|no)|student\\s*(?:id|no)|admission|candidate\\s*(?:id|no|number)|registration\\s*(?:no|number)/i);
+  const learnerNameColumn = findHeaderColumn(/student\s*name|learner\s*name|candidate\s*name|^name$/i);
+  const identifierColumn = findHeaderColumn(/\bupi\b|learner\s*(?:id|no)|student\s*(?:id|no)|admission|candidate\s*(?:id|no|number)|registration\s*(?:no|number)/i);
   const dataStartRow = learnerNameColumn
     ? rows.find((row) => row.rowNumber > firstRowNumber &&
         !!row.cells.find((cell) => columnLabel(cell.reference) === learnerNameColumn)?.value.trim())?.rowNumber ?? firstRowNumber + 1
