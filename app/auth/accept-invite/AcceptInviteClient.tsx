@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 const VERIFICATION_TIMEOUT_MS = 12_000;
@@ -17,7 +16,7 @@ type InvitationPayload = {
   next: string;
 };
 
-type VerificationState = "loading" | "ready" | "verifying" | "error";
+type VerificationState = "verifying" | "error";
 
 function safeNextPath(value: string | null): string {
   if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes(String.fromCharCode(92))) {
@@ -54,128 +53,126 @@ function isRetryableVerificationError(error: unknown): boolean {
     /failed to fetch|network|connection|timeout/i.test(message);
 }
 
+function removeInvitationCredentials(next: string) {
+  const cleanUrl = new URL(window.location.href);
+  cleanUrl.search = "";
+  cleanUrl.searchParams.set("next", next);
+  cleanUrl.hash = "";
+  window.history.replaceState(null, "", cleanUrl.pathname + cleanUrl.search);
+}
+
 export function AcceptInviteClient() {
-  const router = useRouter();
-  const [payload, setPayload] = useState<InvitationPayload | null>(null);
-  const [state, setState] = useState<VerificationState>("loading");
-  const [message, setMessage] = useState("Preparing your invitation…");
+  const [state, setState] = useState<VerificationState>("verifying");
+  const [message, setMessage] = useState("Connecting to secure invitation verification…");
   const [canRetry, setCanRetry] = useState(false);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
+    let active = true;
+
+    async function acceptInvitation() {
       const params = new URLSearchParams(window.location.search);
-    const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-    const authError = params.get("error_description") || params.get("error");
+      const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+      const next = safeNextPath(params.get("next"));
+      const authError = params.get("error_description") ||
+        params.get("error") ||
+        fragment.get("error_description") ||
+        fragment.get("error");
 
-    if (authError) {
-      setState("error");
-      setMessage("This invitation link could not be verified. It may have expired or already been used. Ask the school administrator who invited you to send a new invitation.");
-      return;
+      if (authError) {
+        removeInvitationCredentials(next);
+        setState("error");
+        setMessage("This invitation link could not be verified. It may have expired or already been used. Ask the school administrator who invited you to send a new invitation.");
+        return;
+      }
+
+      const invitation: InvitationPayload = {
+        code: params.get("code"),
+        tokenHash: params.get("token_hash"),
+        tokenType: params.get("type"),
+        accessToken: fragment.get("access_token"),
+        refreshToken: fragment.get("refresh_token"),
+        fragmentType: fragment.get("type"),
+        next
+      };
+
+      const hasCode = Boolean(invitation.code);
+      const hasInviteToken = Boolean(invitation.tokenHash && invitation.tokenType === "invite");
+      const hasSessionTokens = Boolean(
+        invitation.accessToken &&
+        invitation.refreshToken &&
+        (!invitation.fragmentType || invitation.fragmentType === "invite")
+      );
+
+      if (!hasCode && !hasInviteToken && !hasSessionTokens) {
+        removeInvitationCredentials(next);
+        setState("error");
+        setMessage("This invitation link is missing its verification details or has expired. Ask the school administrator who invited you to send a new invitation.");
+        return;
+      }
+
+      setMessage("Verifying your invitation securely…");
+
+      try {
+        const supabase = createSupabaseBrowserClient();
+        let sessionEstablished = false;
+
+        if (invitation.code) {
+          const result = await withTimeout(supabase.auth.exchangeCodeForSession(invitation.code));
+          if (result.error) throw result.error;
+          sessionEstablished = Boolean(result.data.session?.user);
+        } else if (invitation.tokenHash && invitation.tokenType === "invite") {
+          const result = await withTimeout(
+            supabase.auth.verifyOtp({ token_hash: invitation.tokenHash, type: "invite" })
+          );
+          if (result.error) throw result.error;
+          sessionEstablished = Boolean(result.data.session?.user);
+        } else if (invitation.accessToken && invitation.refreshToken) {
+          const result = await withTimeout(
+            supabase.auth.setSession({
+              access_token: invitation.accessToken,
+              refresh_token: invitation.refreshToken
+            })
+          );
+          if (result.error) throw result.error;
+          sessionEstablished = Boolean(result.data.session?.user);
+        }
+
+        if (!sessionEstablished) {
+          throw new Error("SESSION_NOT_ESTABLISHED");
+        }
+
+        if (!active) return;
+        removeInvitationCredentials(invitation.next);
+        // A full navigation ensures the newly persisted Supabase session is
+        // available to the server-rendered password setup page and middleware.
+        window.location.replace(invitation.next);
+      } catch (error) {
+        if (!active) return;
+        const retryable = isRetryableVerificationError(error);
+        if (!retryable) removeInvitationCredentials(invitation.next);
+        setState("error");
+        setCanRetry(retryable);
+        setMessage(retryable
+          ? "We couldn't reach the secure verification service. Check your connection and try again. Your invitation link is still available for another attempt."
+          : "We couldn't verify this invitation. It may have expired or already been used. Ask the school administrator who invited you to send a new invitation.");
+      }
     }
 
-    const invitation: InvitationPayload = {
-      code: params.get("code"),
-      tokenHash: params.get("token_hash"),
-      tokenType: params.get("type"),
-      accessToken: fragment.get("access_token"),
-      refreshToken: fragment.get("refresh_token"),
-      fragmentType: fragment.get("type"),
-      next: safeNextPath(params.get("next"))
+    void acceptInvitation();
+
+    return () => {
+      active = false;
     };
-
-    const hasCode = Boolean(invitation.code);
-    const hasInviteToken = Boolean(invitation.tokenHash && invitation.tokenType === "invite");
-    const hasSessionTokens = Boolean(
-      invitation.accessToken &&
-      invitation.refreshToken &&
-      (!invitation.fragmentType || invitation.fragmentType === "invite")
-    );
-
-    if (!hasCode && !hasInviteToken && !hasSessionTokens) {
-      setState("error");
-      setMessage("This invitation link is missing its verification details or has expired. Ask the school administrator who invited you to send a new invitation.");
-      return;
-    }
-
-      setPayload(invitation);
-      setState("ready");
-      setMessage("You have been invited to join a school workspace. Continue to verify your invitation and set your password.");
-    }, 0);
-
-    return () => window.clearTimeout(timer);
   }, []);
-
-  async function verifyInvitation() {
-    if (!payload) return;
-    setState("verifying");
-    setCanRetry(false);
-    setMessage("Verifying your invitation securely…");
-
-    try {
-      const supabase = createSupabaseBrowserClient();
-      let sessionEstablished = false;
-
-      if (payload.code) {
-        const result = await withTimeout(supabase.auth.exchangeCodeForSession(payload.code));
-        if (result.error) throw result.error;
-        sessionEstablished = Boolean(result.data.session?.user);
-      } else if (payload.tokenHash && payload.tokenType === "invite") {
-        const result = await withTimeout(
-          supabase.auth.verifyOtp({ token_hash: payload.tokenHash, type: "invite" })
-        );
-        if (result.error) throw result.error;
-        sessionEstablished = Boolean(result.data.session?.user);
-      } else if (payload.accessToken && payload.refreshToken) {
-        const result = await withTimeout(
-          supabase.auth.setSession({
-            access_token: payload.accessToken,
-            refresh_token: payload.refreshToken
-          })
-        );
-        if (result.error) throw result.error;
-        sessionEstablished = Boolean(result.data.session?.user);
-      }
-
-      if (!sessionEstablished) {
-        throw new Error("SESSION_NOT_ESTABLISHED");
-      }
-
-      // Remove one-time credentials only after Supabase confirms the session.
-      const cleanUrl = new URL(window.location.href);
-      cleanUrl.search = "";
-      cleanUrl.searchParams.set("next", payload.next);
-      cleanUrl.hash = "";
-      window.history.replaceState(null, "", cleanUrl.pathname + cleanUrl.search);
-
-      router.replace(payload.next);
-      router.refresh();
-    } catch (error) {
-      const retryable = isRetryableVerificationError(error);
-      setState("error");
-      setCanRetry(retryable);
-      setMessage(retryable
-        ? "We couldn't reach the secure verification service. Check your connection and try again. Your invitation link has been kept for another attempt."
-        : "We couldn't verify this invitation. It may have expired or already been used. Ask the school administrator who invited you to send a new invitation.");
-    }
-  }
 
   return (
     <div>
-      {state === "loading" ? <p className="auth-intro" role="status">{message}</p> : null}
-      {state === "ready" ? (
-        <>
-          <p className="auth-intro">{message}</p>
-          <button className="primary-button" type="button" onClick={verifyInvitation}>
-            Accept invitation
-          </button>
-        </>
-      ) : null}
       {state === "verifying" ? <p className="auth-intro" role="status">{message}</p> : null}
       {state === "error" ? (
         <>
           <p className="form-alert" role="alert">{message}</p>
           {canRetry ? (
-            <button className="primary-button" type="button" onClick={verifyInvitation}>
+            <button className="primary-button" type="button" onClick={() => window.location.reload()}>
               Try again
             </button>
           ) : (
@@ -183,6 +180,11 @@ export function AcceptInviteClient() {
           )}
         </>
       ) : null}
+      <noscript>
+        <p className="form-alert" role="alert">
+          JavaScript is required to securely verify this invitation. Enable JavaScript and reopen the invitation link.
+        </p>
+      </noscript>
     </div>
   );
 }
