@@ -58,9 +58,9 @@ try {
       const listing = await fetch("http://127.0.0.1:54324/api/v1/messages");
       if (listing.ok) {
         const payload = await listing.json();
-        const message = (payload.messages ?? []).find((item) =>
-          (item.To ?? []).some((recipient) => recipient.Address?.toLowerCase() === email.toLowerCase())
-        );
+        const message = (payload.messages ?? [])
+          .filter((item) => (item.To ?? []).some((recipient) => recipient.Address?.toLowerCase() === email.toLowerCase()))
+          .sort((a, b) => new Date(b.Created ?? 0).getTime() - new Date(a.Created ?? 0).getTime())[0];
         if (message?.ID) {
           const detailResponse = await fetch("http://127.0.0.1:54324/api/v1/message/" + encodeURIComponent(message.ID));
           if (detailResponse.ok) {
@@ -402,6 +402,21 @@ try {
   const teacherAuthUserId = teacherRecord.rows[0].auth_user_id;
   const teacherMembershipId = teacherRecord.rows[0].membership_id;
   authUserIds.push(teacherAuthUserId);
+
+  await schoolInviteePage.getByRole("heading", { name: "Teacher invitations" }).waitFor();
+  await schoolInviteePage.getByRole("row").filter({ hasText: teacherEmail }).waitFor();
+  assert.equal(await schoolInviteePage.getByRole("button", { name: "Send a new invitation" }).count(), 0,
+    "a still-valid teacher invitation is visible but cannot be resent");
+
+  await database.query(
+    "UPDATE public.identity_invitation SET expires_at = now() - interval '1 minute' WHERE membership_id = $1",
+    [teacherMembershipId]
+  );
+  await schoolInviteePage.reload();
+  await schoolInviteePage.getByRole("heading", { name: "Teacher invitations" }).waitFor();
+  await schoolInviteePage.getByRole("button", { name: "Send a new invitation" }).click();
+  await schoolInviteePage.waitForURL(`**/workspace/schools/${schoolId}/staff?result=reissued`);
+  await schoolInviteePage.getByRole("status").filter({ hasText: /replacement invitation request submitted/i }).waitFor();
 
   const teacherInviteLink = await waitForInvitationLink(teacherEmail);
   const teacherContext = await browser.newContext();

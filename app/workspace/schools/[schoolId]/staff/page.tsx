@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
-import { inviteSchoolTeacher } from "@/app/actions/school-staff";
+import { inviteSchoolTeacher, reissueSchoolTeacherInvitation } from "@/app/actions/school-staff";
 import { getSchoolStaffWorkspace } from "@/lib/schools/staff-workspace";
 
 export const metadata: Metadata = { title: "School staff" };
@@ -19,7 +19,11 @@ const errors: Record<string, string> = {
   membership_inactive: "This person already has a non-active membership at this school. Ask the platform team to review it.",
   ambiguous_membership: "Multiple school memberships exist for this person. Ask the platform team to resolve the duplicate records.",
   already_staff: "This person already has the Teacher role at this school.",
-  profile_unavailable: "The application profile could not be prepared."
+  profile_unavailable: "The application profile could not be prepared.",
+  invitation_unavailable: "This invitation is no longer available. Refresh the page and check the teacher status.",
+  invitation_active: "This invitation is still valid. Ask the teacher to use the latest invitation email before requesting another one.",
+  invitation_identity_mismatch: "The invitation identity could not be verified safely. No new school access was granted; contact Softflix support.",
+  reissue_failed: "We could not confirm the replacement invitation request. The teacher’s school access remains pending. Check their inbox before trying again; contact Softflix support if no message arrives."
 };
 
 function formatInvitationDate(value: string): string {
@@ -73,6 +77,12 @@ export default async function SchoolStaffPage({
               <p>After acceptance, assign the teacher&apos;s grades, learning areas and (where applicable) class streams in <Link href={"/workspace/schools/" + schoolId + "/teaching-assignments"}>Teaching assignments</Link>. Adding a teacher does not automatically assign classes or subjects.</p>
             </section>
           ) : null}
+          {query.result === "reissued" ? (
+            <section className="workspace-message" role="status">
+              <h2>Replacement invitation request submitted</h2>
+              <p>The email service accepted a new invitation request. This does not confirm delivery. Ask the teacher to check their inbox and spam folder, then open the latest invitation link and finish setting a password.</p>
+            </section>
+          ) : null}
           {query.result === "added" ? (
             <section className="workspace-message" role="status">
               <h2>Existing teacher account added</h2>
@@ -109,7 +119,7 @@ export default async function SchoolStaffPage({
               {result.invitations.length ? (
                 <div className="table-scroll">
                   <table>
-                    <thead><tr><th scope="col">Teacher</th><th scope="col">Email</th><th scope="col">Status</th><th scope="col">Created</th><th scope="col">Expires</th></tr></thead>
+                    <thead><tr><th scope="col">Teacher</th><th scope="col">Email</th><th scope="col">Status</th><th scope="col">Created</th><th scope="col">Expires</th><th scope="col">Action</th></tr></thead>
                     <tbody>{result.invitations.map((invitation) => (
                       <tr key={invitation.id}>
                         <th scope="row">{invitation.displayName}</th>
@@ -117,6 +127,13 @@ export default async function SchoolStaffPage({
                         <td>{invitation.status === "EXPIRED" ? "Expired" : "Awaiting acceptance"}</td>
                         <td>{formatInvitationDate(invitation.createdAt)}</td>
                         <td>{formatInvitationDate(invitation.expiresAt)}</td>
+                        <td>{invitation.status === "EXPIRED" && invitation.membershipId ? (
+                          <form action={reissueSchoolTeacherInvitation}>
+                            <input type="hidden" name="schoolId" value={schoolId} />
+                            <input type="hidden" name="membershipId" value={invitation.membershipId} />
+                            <button className="secondary-button" type="submit">Send a new invitation</button>
+                          </form>
+                        ) : invitation.status === "PENDING" ? <span className="status-text">Waiting for teacher</span> : <span className="status-text">Contact support</span>}</td>
                       </tr>
                     ))}</tbody>
                   </table>
