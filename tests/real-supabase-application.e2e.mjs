@@ -450,20 +450,23 @@ try {
 
   await schoolInviteePage.getByRole("heading", { name: "Teacher invitations" }).waitFor();
   await schoolInviteePage.getByRole("row").filter({ hasText: teacherEmail }).waitFor();
-  assert.equal(await schoolInviteePage.getByRole("button", { name: "Send a new invitation" }).count(), 0,
-    "a still-valid teacher invitation is visible but cannot be resent");
-
-  await database.query(
-    "UPDATE public.identity_invitation SET expires_at = now() - interval '1 minute' WHERE membership_id = $1",
-    [teacherMembershipId]
-  );
-  await schoolInviteePage.reload();
-  await schoolInviteePage.getByRole("heading", { name: "Teacher invitations" }).waitFor();
+  await schoolInviteePage.getByRole("button", { name: "Send a new invitation" }).waitFor();
+  const firstTeacherInviteLink = await waitForInvitationLink(teacherEmail);
   await schoolInviteePage.getByRole("button", { name: "Send a new invitation" }).click();
   await schoolInviteePage.waitForURL(`**/workspace/schools/${schoolId}/staff?result=reissued`);
-  await schoolInviteePage.getByRole("status").filter({ hasText: /replacement invitation request submitted/i }).waitFor();
-
+  await schoolInviteePage.getByRole("status").filter({ hasText: /fresh teacher invitation link has been sent/i }).waitFor();
+  const teacherInvitationCount = await database.query(
+    "SELECT count(*)::int AS count FROM public.identity_invitation WHERE normalized_email = $1 AND school_id = $2 AND scope = 'SCHOOL'",
+    [teacherEmail.toLowerCase(), schoolId]
+  );
+  assert.equal(teacherInvitationCount.rows[0].count, 1, "resending does not create another teacher invitation or membership");
+  const teacherReissueAudit = await database.query(
+    "SELECT count(*)::int AS count FROM public.audit_event WHERE resource_id = $1 AND action = 'SCHOOL_TEACHER_INVITATION_REISSUED'",
+    [teacherMembershipId]
+  );
+  assert.equal(teacherReissueAudit.rows[0].count, 1, "teacher invitation resend is audited");
   const teacherInviteLink = await waitForInvitationLink(teacherEmail);
+  assert.notEqual(teacherInviteLink, firstTeacherInviteLink, "resending generates a fresh teacher invitation token");
   const teacherContext = await browser.newContext();
   const teacherPage = await teacherContext.newPage();
   await teacherPage.goto(teacherInviteLink);
