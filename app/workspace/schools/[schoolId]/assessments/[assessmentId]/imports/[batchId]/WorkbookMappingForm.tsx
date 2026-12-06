@@ -6,7 +6,7 @@ import { stageSchoolWorkbookImport } from "@/app/actions/school-imports";
 type Area = { id: string; code: string; name: string; maxMark: string; required: boolean };
 type Grade = { id: string; code: string; label: string; areas: Area[] };
 type PreviewSheet = { index: number; name: string; hidden: boolean; rows: Array<{ rowNumber: number; cells: Array<{ reference: string; value: string; type: string }> }> };
-type SheetMapping = { enabled: boolean; gradeId: string; headerRow: number; dataStartRow: number; identifierColumn: string; learnerNameColumn: string; gradeCodeColumn: string; areaColumns: Record<string, string> };
+type SheetMapping = { enabled: boolean; gradeId: string; headerRow: number; dataStartRow: number; dataEndRow: number | ""; identifierColumn: string; learnerNameColumn: string; genderColumn: string; gradeCodeColumn: string; areaColumns: Record<string, string> };
 
 export function WorkbookMappingForm({ schoolId, assessmentId, batchId, sheets, grades }:{
   schoolId: string; assessmentId: string; batchId: string; sheets: PreviewSheet[]; grades: Grade[];
@@ -14,8 +14,8 @@ export function WorkbookMappingForm({ schoolId, assessmentId, batchId, sheets, g
   const initial = useMemo(() => Object.fromEntries(sheets.filter((sheet) => !sheet.hidden).map((sheet) => {
     const first = sheet.rows[0]?.rowNumber ?? 1;
     return [String(sheet.index), {
-      enabled: false, gradeId: grades[0]?.id ?? "", headerRow: first, dataStartRow: first + 1,
-      identifierColumn: "A", learnerNameColumn: "B", gradeCodeColumn: "", areaColumns: {}
+      enabled: false, gradeId: grades[0]?.id ?? "", headerRow: first, dataStartRow: first + 1, dataEndRow: "",
+      identifierColumn: "A", learnerNameColumn: "B", genderColumn: "", gradeCodeColumn: "", areaColumns: {}
     } satisfies SheetMapping];
   })), [sheets, grades]);
   const [mappings, setMappings] = useState<Record<string, SheetMapping>>(initial);
@@ -23,7 +23,9 @@ export function WorkbookMappingForm({ schoolId, assessmentId, batchId, sheets, g
   const mappingJson = JSON.stringify({ sheets: enabled.map(([index, value]) => ({
     sheetIndex: Number(index), gradeId: value.gradeId, headerRow: value.headerRow, dataStartRow: value.dataStartRow,
     identifierColumn: value.identifierColumn, learnerNameColumn: value.learnerNameColumn,
-    gradeCodeColumn: value.gradeCodeColumn, areas: Object.entries(value.areaColumns).map(([areaId, column]) => ({ areaId, column }))
+    genderColumn: value.genderColumn, gradeCodeColumn: value.gradeCodeColumn,
+    dataEndRow: value.dataEndRow || undefined,
+    areas: Object.entries(value.areaColumns).map(([areaId, column]) => ({ areaId, column }))
   })) });
   function change(index: number, patch: Partial<SheetMapping>) {
     setMappings((current) => ({ ...current, [String(index)]: { ...current[String(index)], ...patch } }));
@@ -39,12 +41,13 @@ export function WorkbookMappingForm({ schoolId, assessmentId, batchId, sheets, g
         const value = mappings[String(sheet.index)];
         const grade = grades.find((item) => item.id === value?.gradeId);
         const header = sheet.rows.find((row) => row.rowNumber === value?.headerRow);
-        const previewRows = sheet.rows.filter((row) => row.rowNumber === value?.headerRow || row.rowNumber >= (value?.dataStartRow ?? 1)).slice(0, 8);
-        const columns = [...new Set((header?.cells ?? []).map((cell) => cell.reference.toUpperCase()))].sort((a,b) => {
+        const previewRows = [...sheet.rows.slice(0, 8), ...sheet.rows.slice(-8)]
+          .filter((row, index, rows) => rows.findIndex((item) => item.rowNumber === row.rowNumber) === index);
+        const columns = [...new Set(sheet.rows.flatMap((row) => row.cells.map((cell) => cell.reference.toUpperCase())))].sort((a,b) => {
           const n=(v:string)=>[...v].reduce((x,c)=>x*26+c.charCodeAt(0)-64,0); return n(a)-n(b);
         });
         const previewColumns = [...new Set([
-          value?.identifierColumn, value?.learnerNameColumn, value?.gradeCodeColumn,
+          value?.identifierColumn, value?.learnerNameColumn, value?.genderColumn, value?.gradeCodeColumn,
           ...Object.values(value?.areaColumns ?? {})
         ].filter((column): column is string => !!column))].sort((a,b) => {
           const n=(v:string)=>[...v].reduce((x,c)=>x*26+c.charCodeAt(0)-64,0); return n(a)-n(b);
@@ -62,9 +65,11 @@ export function WorkbookMappingForm({ schoolId, assessmentId, batchId, sheets, g
                     <option value="">Choose grade</option>{grades.map((item)=><option key={item.id} value={item.id}>{item.label} ({item.code})</option>)}
                   </select></td></tr>
                   <tr><th scope="row">Header row</th><td><input type="number" min="1" max="50" value={value.headerRow} onChange={(e)=>change(sheet.index,{headerRow:Number(e.target.value)})}/></td></tr>
-                  <tr><th scope="row">First data row</th><td><input type="number" min="2" max="10000" value={value.dataStartRow} onChange={(e)=>change(sheet.index,{dataStartRow:Number(e.target.value)})}/></td></tr>
-                  <tr><th scope="row">Learner identifier column</th><td><select value={value.identifierColumn} onChange={(e)=>change(sheet.index,{identifierColumn:e.target.value})}>{columns.map((col)=><option key={col} value={col}>{col}{header?.cells.find((cell)=>cell.reference.toUpperCase()===col)?.value ? " — " + header.cells.find((cell)=>cell.reference.toUpperCase()===col)?.value : ""}</option>)}</select></td></tr>
-                  <tr><th scope="row">Learner name column</th><td><select value={value.learnerNameColumn} onChange={(e)=>change(sheet.index,{learnerNameColumn:e.target.value})}><option value="">Not provided</option>{columns.map((col)=><option key={col} value={col}>{col}{header?.cells.find((cell)=>cell.reference.toUpperCase()===col)?.value ? " — " + header.cells.find((cell)=>cell.reference.toUpperCase()===col)?.value : ""}</option>)}</select></td></tr>
+                  <tr><th scope="row">First learner data row</th><td><input type="number" min="2" max="10000" value={value.dataStartRow} onChange={(e)=>change(sheet.index,{dataStartRow:Number(e.target.value)})}/></td></tr>
+                  <tr><th scope="row">Last learner data row</th><td><input type="number" min={value.dataStartRow} max="10000" value={value.dataEndRow} placeholder="Use remaining rows" onChange={(e)=>change(sheet.index,{dataEndRow:e.target.value ? Number(e.target.value) : ""})}/><span className="field-hint">Set this to exclude totals, averages and summary rows below the learner list.</span></td></tr>
+                  <tr><th scope="row">Unique learner identifier column</th><td><select value={value.identifierColumn} onChange={(e)=>change(sheet.index,{identifierColumn:e.target.value})}><option value="">No unique identifier — match by name</option>{columns.map((col)=><option key={col} value={col}>{col}{header?.cells.find((cell)=>cell.reference.toUpperCase()===col)?.value ? " — " + header.cells.find((cell)=>cell.reference.toUpperCase()===col)?.value : ""}</option>)}</select></td></tr>
+                  <tr><th scope="row">Learner name column</th><td><select value={value.learnerNameColumn} required={!value.identifierColumn} onChange={(e)=>change(sheet.index,{learnerNameColumn:e.target.value})}><option value="">Not provided</option>{columns.map((col)=><option key={col} value={col}>{col}{header?.cells.find((cell)=>cell.reference.toUpperCase()===col)?.value ? " — " + header.cells.find((cell)=>cell.reference.toUpperCase()===col)?.value : ""}</option>)}</select></td></tr>
+                  <tr><th scope="row">Gender / sex column</th><td><select value={value.genderColumn} onChange={(e)=>change(sheet.index,{genderColumn:e.target.value})}><option value="">Not provided</option>{columns.map((col)=><option key={col} value={col}>{col}{header?.cells.find((cell)=>cell.reference.toUpperCase()===col)?.value ? " — " + header.cells.find((cell)=>cell.reference.toUpperCase()===col)?.value : ""}</option>)}</select></td></tr>
                   <tr><th scope="row">Grade code column</th><td><select value={value.gradeCodeColumn} onChange={(e)=>change(sheet.index,{gradeCodeColumn:e.target.value})}><option value="">Use selected grade</option>{columns.map((col)=><option key={col} value={col}>{col}</option>)}</select></td></tr>
                 </tbody></table></div>
                 {grade ? (
@@ -84,7 +89,7 @@ export function WorkbookMappingForm({ schoolId, assessmentId, batchId, sheets, g
           </section>
         );
       })}
-      <p className="field-hint">Formula cells use their cached workbook values. Required learning areas must be mapped. The preview covers the first 50 worksheet rows and up to 200 columns. The import checks learner identifiers against candidates already selected for this assessment.</p>
+      <p className="field-hint">Formula cells use their cached workbook values. Required learning areas must be mapped. A unique learner identifier is preferred; if the workbook has none, the system matches exact learner name and gender only when the match is unique. Ambiguous identities require manual confirmation. Use the last-row field to exclude worksheet summaries.</p>
       <button className="primary-button" type="submit" disabled={enabled.length === 0}>Validate and stage workbook</button>
     </form>
   );
