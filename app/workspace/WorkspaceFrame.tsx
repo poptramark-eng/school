@@ -54,7 +54,8 @@ export function WorkspaceFrame({ children }: Readonly<{ children: React.ReactNod
       { href: base, label: "School overview", icon: "building" },
       { href: base + "/learners", label: "Learner register", icon: "users" },
       { href: base + "/staff", label: "Staff and teachers", icon: "user" },
-      { href: base + "/streams", label: "Class streams", icon: "columns" }
+      { href: base + "/streams", label: "Class streams", icon: "columns" },
+      { href: base + "/teaching-assignments", label: "Teaching assignments", icon: "clipboard" }
     );
     if (parts[3] === "assessments" && parts[4]) {
       items.push({ href: base + "/assessments/" + parts[4], label: "Assessment results", icon: "clipboard" });
