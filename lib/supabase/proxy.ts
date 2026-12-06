@@ -31,6 +31,14 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  await supabase.auth.getClaims();
+  const { data, error } = await supabase.auth.getClaims();
+  if (error || typeof data?.claims?.sub !== "string") {
+    const redirectResponse = NextResponse.redirect(new URL("/login", request.url));
+    for (const { name, value, ...options } of supabaseResponse.cookies.getAll()) {
+      redirectResponse.cookies.set(name, value, options);
+    }
+    return redirectResponse;
+  }
+
   return supabaseResponse;
 }

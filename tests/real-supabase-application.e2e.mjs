@@ -159,11 +159,12 @@ try {
   await recoveryPage.close();
 
   const anonymous = await browser.newPage();
-  const anonymousResponse = await anonymous.goto(`${baseUrl}/workspace/platform`);
-  assert.ok(anonymousResponse);
-  assert.ok([301, 302, 303, 307, 308].includes(anonymousResponse.status()) || anonymous.url().includes("/login"),
-    "unauthenticated platform workspace request redirects to sign-in");
-  assert.ok(anonymous.url().includes("/login"), "unauthenticated user is redirected to login");
+  for (const path of ["/workspace", "/workspace/platform"]) {
+    const anonymousResponse = await anonymous.goto(`${baseUrl}${path}`);
+    assert.ok(anonymousResponse, `anonymous request to ${path} receives a response`);
+    assert.ok(anonymous.url().includes("/login"),
+      `unauthenticated request to ${path} is redirected to sign-in`);
+  }
 
   // A custom Send Email Hook link must not consume its token merely because
   // an email security scanner opened the URL. Verification happens only
@@ -422,7 +423,14 @@ try {
   await outsiderPage.getByRole("button", { name: "Sign in" }).click();
   await outsiderPage.waitForURL("**/workspace");
   const forbiddenResponse = await outsiderPage.goto(`${baseUrl}/workspace/platform`);
-  assert.equal(forbiddenResponse?.status(), 404, "authenticated user without platform membership cannot access platform workspace");
+  assert.ok(forbiddenResponse, "unauthorised platform request receives a response");
+  assert.equal(new URL(outsiderPage.url()).pathname.replace(/\/+$/, ""), "/workspace",
+    `authenticated user without platform membership is returned to their workspace list (landed at ${outsiderPage.url()})`);
+  await outsiderPage.getByRole("heading", { name: "Your workspaces" }).waitFor();
+  assert.equal(await outsiderPage.getByRole("heading", { name: "Platform administration" }).count(), 0,
+    "unauthorised user is never shown platform administration content");
+  assert.equal(await outsiderPage.locator("#newCouncilName").count(), 0,
+    "unauthorised user cannot access platform administration actions");
 
   process.stdout.write("PASS: GoTrue login, SSR sessions, admin provisioning, council and school administrator invitation acceptance after password setup, scoped membership activation, audit and outsider denial.\n");
 } finally {
