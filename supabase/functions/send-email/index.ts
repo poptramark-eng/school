@@ -34,6 +34,13 @@ function displayName(user: AuthUser): string {
   return (user.email ?? "there").split("@")[0];
 }
 
+function safeNextPath(value: string | null): string {
+  if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes(String.fromCharCode(92))) {
+    return "/reset-password";
+  }
+  return value;
+}
+
 function actionUrl(tokenHash: string, actionType: string, redirectTo?: string, siteUrl?: string) {
   if (actionType === "invite") {
     // A GET must not consume the one-time token: email security scanners can
