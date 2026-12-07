@@ -3,6 +3,7 @@ import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 import { calculateCandidateAverage, getReportCandidatePageCount, parseReportCandidatePage, REPORT_CANDIDATE_PAGE_SIZE } from "@/lib/assessments/report-pagination";
+import { buildLearningAreaRankings, type LearningAreaRankingCandidate } from "@/lib/assessments/learning-area-rankings";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -22,7 +23,7 @@ export type CouncilReportCandidate = {
 };
 
 export type CouncilReportAggregate = {
-  groupingKey: { scope?: string; gradeId?: string; gradeCode?: string; gradeLabel?: string; schoolId?: string; schoolName?: string; areaId?: string; areaCode?: string; areaName?: string; geographyNodeId?: string; geographyCode?: string; geographyName?: string; geographyStatus?: string; regionId?: string; regionName?: string; countyId?: string; countyName?: string; subcountyId?: string; subcountyName?: string; zoneId?: string; zoneCode?: string; zoneName?: string; clusterId?: string; clusterCode?: string; clusterName?: string };
+  groupingKey: { scope?: string; gradeId?: string; gradeCode?: string; gradeLabel?: string; schoolId?: string; schoolName?: string; areaId?: string; areaCode?: string; areaName?: string; genderCode?: string; genderLabel?: string; streamId?: string | null; streamCode?: string | null; streamName?: string; geographyNodeId?: string; geographyCode?: string; geographyName?: string; geographyStatus?: string; regionId?: string; regionName?: string; countyId?: string; countyName?: string; subcountyId?: string; subcountyName?: string; zoneId?: string; zoneCode?: string; zoneName?: string; clusterId?: string; clusterCode?: string; clusterName?: string };
   measureCode: string;
   denominator: number | null;
   value: string | null;
@@ -36,6 +37,7 @@ export type SelectedCouncilReportRun = {
   canReviewSelectedRun: boolean;
   snapshotHash: string; populationCount: number;
   candidates: CouncilReportCandidate[];
+  learningAreaRankings: ReturnType<typeof buildLearningAreaRankings>;
   aggregates: CouncilReportAggregate[];
   gradeOptions: Array<{ id: string; code: string; label: string; candidateCount: number }>;
   selectedGradeId: string | null;
@@ -112,7 +114,6 @@ export async function getCouncilConsolidationWorkspace(
       select: { id: true, status: true, startedAt: true, snapshot: { select: { populationCount: true, snapshotHash: true } } }
     });
     const chosenId = selectedRunId ?? runs[0]?.id;
-    const candidatePage = parseReportCandidatePage(requestedCandidatePage);
     let selectedRun: SelectedCouncilReportRun | null = null;
     if (chosenId) {
       const run = await prisma.reportRun.findFirst({
@@ -151,44 +152,56 @@ export async function getCouncilConsolidationWorkspace(
       const candidateRowsTotal = selectedGrade?.candidateCount ?? 0;
       const candidatePageCount = getReportCandidatePageCount(candidateRowsTotal);
       const candidatePage = Math.min(parseReportCandidatePage(requestedCandidatePage), candidatePageCount);
-      const candidateRows = selectedGrade ? await prisma.snapshotCandidateResult.findMany({
+      const rankingRows = selectedGrade ? await prisma.snapshotCandidateResult.findMany({
         where: {
           publishedSnapshotId: run.snapshot.id,
           resultSnapshot: { path: ["gradeId"], equals: selectedGrade.id }
         },
-        orderBy: { assessmentCandidateId: "asc" },
-        skip: (candidatePage - 1) * REPORT_CANDIDATE_PAGE_SIZE,
-        take: REPORT_CANDIDATE_PAGE_SIZE,
         select: { resultSnapshot: true }
       }) : [];
-      const candidates = candidateRows.map((row) => {
+      const parsedRows = rankingRows.map((row) => {
         const result = asRecord(row.resultSnapshot);
         const areas = Array.isArray(result.learningAreas) ? result.learningAreas.map((value) => {
           const area = asRecord(value);
           return {
-            id: String(area.id ?? ""),
-            code: String(area.code ?? ""),
-            name: String(area.name ?? ""),
-            required: area.required === true,
-            markState: String(area.markState ?? "MISSING"),
+            id: String(area.id ?? ""), code: String(area.code ?? ""), name: String(area.name ?? ""),
+            required: area.required === true, markState: String(area.markState ?? "MISSING"),
             numericMark: typeof area.numericMark === "string" ? area.numericMark : null
           };
         }) : [];
-        return {
-          candidateNumber: typeof result.candidateNumber === "string" ? result.candidateNumber : null,
-          learnerName: String(result.learnerName ?? "Unknown candidate"),
-          schoolName: String(result.schoolName ?? "Unknown school"),
-          gradeId: String(result.gradeId ?? selectedGrade?.id ?? ""),
-          gradeLabel: String(result.gradeLabel ?? selectedGrade?.label ?? "Unknown grade"),
-          total: typeof result.total === "string" ? result.total : null,
-          partialRecordedTotal: typeof result.partialRecordedTotal === "string" ? result.partialRecordedTotal : null,
-          average: calculateCandidateAverage(areas),
-          completenessState: String(result.completenessState ?? "INCOMPLETE"),
-          rank: typeof result.rank === "number" ? result.rank : null,
-          rankEligible: result.rankEligible === true,
-          learningAreas: areas
-        };
+        return { result, areas };
       });
+      const rankingCandidates: LearningAreaRankingCandidate[] = parsedRows.map(({ result, areas }) => ({
+        candidateId: String(result.candidateId ?? ""),
+        candidateNumber: typeof result.candidateNumber === "string" ? result.candidateNumber : null,
+        learnerName: String(result.learnerName ?? "Unknown candidate"),
+        schoolName: String(result.schoolName ?? "Unknown school"),
+        areas: areas.map((area) => ({
+          id: area.id, code: area.code, name: area.name, markState: area.markState,
+          numericMark: area.numericMark === null ? null : Number(area.numericMark)
+        }))
+      })).filter((candidate) => candidate.candidateId.length > 0);
+      const allCandidates = parsedRows.map(({ result, areas }) => ({
+        candidateNumber: typeof result.candidateNumber === "string" ? result.candidateNumber : null,
+        learnerName: String(result.learnerName ?? "Unknown candidate"),
+        schoolName: String(result.schoolName ?? "Unknown school"),
+        gradeId: String(result.gradeId ?? selectedGrade?.id ?? ""),
+        gradeLabel: String(result.gradeLabel ?? selectedGrade?.label ?? "Unknown grade"),
+        total: typeof result.total === "string" ? result.total : null,
+        partialRecordedTotal: typeof result.partialRecordedTotal === "string" ? result.partialRecordedTotal : null,
+        average: calculateCandidateAverage(areas),
+        completenessState: String(result.completenessState ?? "INCOMPLETE"),
+        rank: typeof result.rank === "number" ? result.rank : null,
+        rankEligible: result.rankEligible === true,
+        learningAreas: areas
+      })).sort((a, b) =>
+        (a.rank ?? Number.MAX_SAFE_INTEGER) - (b.rank ?? Number.MAX_SAFE_INTEGER) ||
+        a.learnerName.localeCompare(b.learnerName, "en", { sensitivity: "base" })
+      );
+      const candidates = allCandidates.slice(
+        (candidatePage - 1) * REPORT_CANDIDATE_PAGE_SIZE,
+        candidatePage * REPORT_CANDIDATE_PAGE_SIZE
+      );
       selectedRun = {
         id: run.id, status: run.status, requestedBy: run.requestedBy, startedAt: run.startedAt,
         sourceManifest: asRecord(run.sourceManifest),
@@ -205,6 +218,7 @@ export async function getCouncilConsolidationWorkspace(
         snapshotHash: run.snapshot.snapshotHash,
         populationCount: run.snapshot.populationCount,
         candidates,
+        learningAreaRankings: buildLearningAreaRankings(rankingCandidates),
         aggregates,
         gradeOptions,
         selectedGradeId: selectedGrade?.id ?? null,

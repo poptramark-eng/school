@@ -56,10 +56,7 @@ function performanceGroups(
   }).sort((a, b) => a.label.localeCompare(b.label, "en", { numeric: true }));
 }
 
-export function buildSchoolGradeAnalytics(
-  candidates: SchoolAnalyticsCandidateInput[],
-  teacherView: boolean
-) {
+export function buildSchoolGradeAnalytics(candidates: SchoolAnalyticsCandidateInput[]) {
   const areaMap = new Map<string, {
     id: string; code: string; name: string; meanMark: number | null;
     recordedCount: number; exemptCount: number; notAssessedCount: number;
@@ -89,7 +86,7 @@ export function buildSchoolGradeAnalytics(
 
   const allGenderCaptured = candidates.length > 0 && candidates.every((candidate) => candidate.genderCaptured);
   const allStreamsCaptured = candidates.length > 0 && candidates.every((candidate) => candidate.streamCaptured);
-  const summary = teacherView ? null : {
+  const summary = {
     candidateCount: candidates.length,
     completeCount: candidates.filter((candidate) => candidate.completenessState === "COMPLETE").length,
     incompleteCount: candidates.filter((candidate) => candidate.completenessState !== "COMPLETE").length,
@@ -97,7 +94,7 @@ export function buildSchoolGradeAnalytics(
     meanTotal: mean(candidates.flatMap((candidate) => candidate.total === null ? [] : [candidate.total]))
   };
 
-  const genderGroups = !teacherView && allGenderCaptured
+  const genderGroups = allGenderCaptured
     ? performanceGroups(
       candidates,
       (candidate) => {
@@ -111,7 +108,7 @@ export function buildSchoolGradeAnalytics(
     )
     : [];
 
-  const streamGroups = !teacherView && allStreamsCaptured
+  const streamGroups = allStreamsCaptured
     ? performanceGroups(
       candidates,
       (candidate) => candidate.schoolStream?.id ?? "UNASSIGNED",
@@ -126,8 +123,8 @@ export function buildSchoolGradeAnalytics(
   return {
     summary,
     areaStats: [...areaMap.values()].sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true })),
-    genderAvailable: !teacherView && allGenderCaptured,
-    streamAvailable: !teacherView && allStreamsCaptured,
+    genderAvailable: allGenderCaptured,
+    streamAvailable: allStreamsCaptured,
     genderGroups,
     streamGroups
   };

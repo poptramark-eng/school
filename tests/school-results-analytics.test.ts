@@ -26,7 +26,7 @@ test("school analysis aggregates only the supplied grade's school candidates", (
       schoolStream: null, streamCaptured: true,
       areas: [area("math", "MISSING", null), area("eng", "EXEMPT", null)]
     }
-  ], false);
+  ]);
 
   assert.deepEqual(analytics.summary, {
     candidateCount: 3, completeCount: 2, incompleteCount: 1, rankEligibleCount: 2, meanTotal: 140
@@ -49,13 +49,13 @@ test("teacher analytics are limited to assigned learning-area marks", () => {
     genderCode: "FEMALE", genderCaptured: true,
     schoolStream: { id: "east", code: "E", name: "East" }, streamCaptured: true,
     areas: [area("math", "RECORDED", 88)]
-  }], true);
+  }]);
 
-  assert.equal(analytics.summary, null);
-  assert.equal(analytics.genderAvailable, false);
-  assert.equal(analytics.streamAvailable, false);
-  assert.deepEqual(analytics.genderGroups, []);
-  assert.deepEqual(analytics.streamGroups, []);
+  assert.deepEqual(analytics.summary, { candidateCount: 1, completeCount: 1, incompleteCount: 0, rankEligibleCount: 1, meanTotal: null });
+  assert.equal(analytics.genderAvailable, true);
+  assert.equal(analytics.streamAvailable, true);
+  assert.deepEqual(analytics.genderGroups.map((item) => [item.label, item.candidateCount]), [["Female", 1]]);
+  assert.deepEqual(analytics.streamGroups.map((item) => [item.label, item.candidateCount]), [["East (E)", 1]]);
   assert.deepEqual(analytics.areaStats.map((item) => [item.name, item.meanMark, item.recordedCount]), [["math", 88, 1]]);
 });
 
@@ -65,10 +65,22 @@ test("legacy snapshots do not invent gender or stream attributes that were not c
     genderCode: null, genderCaptured: false,
     schoolStream: null, streamCaptured: false,
     areas: [area("math", "RECORDED", 100)]
-  }], false);
+  }]);
 
   assert.equal(analytics.genderAvailable, false);
   assert.equal(analytics.streamAvailable, false);
   assert.deepEqual(analytics.genderGroups, []);
   assert.deepEqual(analytics.streamGroups, []);
+});
+
+
+test("learning-area rankings sort best to worst and give tied marks the same rank", async () => {
+  const { buildLearningAreaRankings } = await import("../lib/assessments/learning-area-rankings.ts");
+  const rankings = buildLearningAreaRankings([
+    { candidateId: "a", candidateNumber: "001", learnerName: "Amina", areas: [{ id: "math", code: "MAT", name: "Mathematics", markState: "RECORDED", numericMark: 95 }] },
+    { candidateId: "b", candidateNumber: "002", learnerName: "Brian", areas: [{ id: "math", code: "MAT", name: "Mathematics", markState: "RECORDED", numericMark: 90 }] },
+    { candidateId: "c", candidateNumber: "003", learnerName: "Caro", areas: [{ id: "math", code: "MAT", name: "Mathematics", markState: "RECORDED", numericMark: 90 }] },
+    { candidateId: "d", candidateNumber: "004", learnerName: "Dina", areas: [{ id: "math", code: "MAT", name: "Mathematics", markState: "MISSING", numericMark: null }] }
+  ]);
+  assert.deepEqual(rankings[0].entries.map((entry) => [entry.learnerName, entry.score, entry.rank]), [["Amina",95,1],["Brian",90,2],["Caro",90,2]]);
 });

@@ -1,4 +1,5 @@
 import { strToU8, zipSync } from "fflate";
+import { buildLearningAreaRankings } from "./learning-area-rankings.ts";
 
 export type ReportExportArea = {
   id: string;
@@ -319,16 +320,21 @@ function pdfEscape(value: string): string {
 
 type PdfPage = { width: number; height: number; commands: string[] };
 
-function pdfText(value: unknown, x: number, y: number, size: number, bold = false, align: "left" | "center" | "right" = "left"): string {
+function pdfText(
+  value: unknown, x: number, y: number, size: number, bold = false,
+  align: "left" | "center" | "right" = "left", color: "red" | "white" | "muted" = "muted"
+): string {
   const text = ascii(String(value ?? ""));
   const estimatedWidth = text.length * size * 0.49;
   const position = align === "center" ? x - estimatedWidth / 2 : align === "right" ? x - estimatedWidth : x;
-  return "BT /" + (bold ? "F2" : "F1") + " " + size + " Tf 1 0 0 1 " +
+  const colorCommand = color === "red" ? "0.56 0.11 0.17 rg " : color === "white" ? "1 1 1 rg " : "0.16 0.21 0.27 rg ";
+  return "BT /" + (bold ? "F2" : "F1") + " " + size + " Tf " + colorCommand + "1 0 0 1 " +
     position.toFixed(2) + " " + y.toFixed(2) + " Tm (" + pdfEscape(text) + ") Tj ET";
 }
 
 function pdfCell(x: number, y: number, width: number, height: number, value: unknown, options: {
-  size?: number; bold?: boolean; align?: "left" | "center" | "right"; padding?: number
+  size?: number; bold?: boolean; align?: "left" | "center" | "right"; padding?: number;
+  fill?: "red" | "paleRed"; textColor?: "red" | "white" | "muted";
 } = {}): string[] {
   const padding = options.padding ?? 3;
   const text = ascii(String(value ?? ""));
@@ -337,10 +343,16 @@ function pdfCell(x: number, y: number, width: number, height: number, value: unk
   const textX = options.align === "center" ? x + width / 2 :
     options.align === "right" ? x + width - padding : x + padding;
   const align = options.align ?? "left";
+  const fill = options.fill === "red"
+    ? "0.56 0.11 0.17 rg " + x.toFixed(2) + " " + y.toFixed(2) + " " + width.toFixed(2) + " " + height.toFixed(2) + " re f"
+    : options.fill === "paleRed"
+      ? "0.97 0.92 0.93 rg " + x.toFixed(2) + " " + y.toFixed(2) + " " + width.toFixed(2) + " " + height.toFixed(2) + " re f"
+      : "";
   return [
-    "0.35 w 0.18 G " + x.toFixed(2) + " " + y.toFixed(2) + " " + width.toFixed(2) + " " + height.toFixed(2) + " re S",
-    pdfText(visible, textX, y + (height - (options.size ?? 7)) / 2 + 1.4, options.size ?? 7, options.bold ?? false, align)
-  ];
+    fill,
+    "0.35 w 0.62 G " + x.toFixed(2) + " " + y.toFixed(2) + " " + width.toFixed(2) + " " + height.toFixed(2) + " re S",
+    pdfText(visible, textX, y + (height - (options.size ?? 7)) / 2 + 1.4, options.size ?? 7, options.bold ?? false, align, options.textColor ?? "muted")
+  ].filter(Boolean);
 }
 
 function pdfMark(area: ReportExportArea | undefined): string {
@@ -348,37 +360,29 @@ function pdfMark(area: ReportExportArea | undefined): string {
   if (area.markState === "RECORDED") return area.numericMark ?? "—";
   if (area.markState === "EXEMPT") return "EX";
   if (area.markState === "NOT_ASSESSED") return "N/A";
-  if (area.markState === "INVALID") return "INV";
-  return area.markState === "MISSING" ? "M" : "—";
-}
-
-function pdfGradeMetric(input: ReportExportInput, code: string): string {
-  return aggregateValue(input, "GRADE", code);
-}
-
-function pdfAreaMeans(input: ReportExportInput): string {
-  return input.aggregates
-    .filter((item) => item.groupingKey.scope === "LEARNING_AREA" && item.measureCode === "learning_area_mean")
-    .map((item) => String(item.groupingKey.areaCode ?? "").slice(0, 3).toUpperCase() + " " + (item.value ?? "—"))
-    .join("   ");
+  return "—";
 }
 
 function buildPdfPages(inputs: ReportExportInput[]): PdfPage[] {
   const pages: PdfPage[] = [];
   for (const input of inputs) {
-    const areas = input.candidates[0]?.learningAreas ?? [];
+    const sortedCandidates = [...input.candidates].sort((a, b) =>
+      (a.rank ?? Number.MAX_SAFE_INTEGER) - (b.rank ?? Number.MAX_SAFE_INTEGER) ||
+      a.learnerName.localeCompare(b.learnerName, "en", { sensitivity: "base" })
+    );
+    const areas = sortedCandidates[0]?.learningAreas ?? [];
     const wide = areas.length > 12;
     const width = wide ? 1191 : 842;
     const height = wide ? 842 : 595;
-    const margin = wide ? 28 : 22;
-    const rowHeight = wide ? 15 : 12.5;
-    const headerHeight = wide ? 24 : 21;
-    const pageTop = height - (wide ? 35 : 29);
-    const tableTop = height - (wide ? 150 : 126);
-    const fixedWidths = [48, wide ? 205 : 160, wide ? 145 : 112, 48, 48, 36];
+    const margin = wide ? 30 : 24;
+    const rowHeight = wide ? 16 : 13.5;
+    const headerHeight = wide ? 25 : 22;
+    const pageTop = height - (wide ? 38 : 32);
+    const tableTop = height - (wide ? 140 : 122);
+    const fixedWidths = [48, wide ? 220 : 176, wide ? 155 : 120, 48, 48, 38];
     const fixedTotal = fixedWidths.reduce((sum, value) => sum + value, 0);
     const available = width - margin * 2 - fixedTotal;
-    const areaWidth = areas.length ? Math.max(20, Math.min(wide ? 48 : 46, available / areas.length)) : 0;
+    const areaWidth = areas.length ? Math.max(22, Math.min(wide ? 52 : 46, available / areas.length)) : 0;
     const tableWidth = fixedTotal + areaWidth * areas.length;
     const tableLeft = (width - tableWidth) / 2;
     const columns: Array<{ label: string; width: number; kind: "text" | "number" }> = [
@@ -390,111 +394,138 @@ function buildPdfPages(inputs: ReportExportInput[]): PdfPage[] {
       { label: "AVERAGE", width: fixedWidths[4], kind: "number" },
       { label: "RANK", width: fixedWidths[5], kind: "number" }
     ];
-    const availableRows = Math.max(1, Math.floor((tableTop - headerHeight - 42) / rowHeight));
-    const candidatePageCount = Math.max(1, Math.ceil(input.candidates.length / availableRows));
+    const availableRows = Math.max(1, Math.floor((tableTop - headerHeight - 40) / rowHeight));
+    const candidatePageCount = Math.max(1, Math.ceil(sortedCandidates.length / availableRows));
     for (let pageIndex = 0; pageIndex < candidatePageCount; pageIndex++) {
       const commands: string[] = [];
-      commands.push(pdfText("SOFTFLIX ASSESSMENT PLATFORM", width / 2, pageTop, wide ? 15 : 13, true, "center"));
-      commands.push(pdfText("ASSESSMENT MARK LIST", width / 2, pageTop - 19, wide ? 10 : 9, true, "center"));
+      commands.push(pdfText("SOFTFLIX ASSESSMENT PLATFORM", width / 2, pageTop, wide ? 15 : 13, true, "center", "red"));
+      commands.push(pdfText("LEARNER RESULTS", width / 2, pageTop - 20, wide ? 11 : 10, true, "center", "red"));
       commands.push(pdfText("Assessment: " + input.title + "    Period: " + input.periodLabel + "    Grade: " + input.gradeLabel,
-        margin, pageTop - 35, wide ? 8 : 7.2, true));
-      commands.push(pdfText("Candidates: " + input.candidates.length +
-        "    Complete: " + pdfGradeMetric(input, "complete_candidate_count") +
-        "    Incomplete: " + pdfGradeMetric(input, "incomplete_candidate_count") +
-        "    Rank eligible: " + pdfGradeMetric(input, "rank_eligible_count") +
-        "    Mean total: " + pdfGradeMetric(input, "total_mean"),
-        margin, pageTop - 49, wide ? 7.5 : 6.7));
-      const areaLine = pdfAreaMeans(input);
-      if (areaLine) commands.push(pdfText("LEARNING AREA MEANS   " + areaLine, margin, pageTop - 63, wide ? 7 : 6.2));
-      commands.push(pdfText("Generated: " + input.generatedAt.toISOString().slice(0, 16).replace("T", " UTC  ") +
-        "    Snapshot: " + input.snapshotHash.slice(0, 16), margin, pageTop - 76, wide ? 6.8 : 6.1));
+        margin, pageTop - 40, wide ? 8.5 : 7.8, true, "left", "muted"));
+      commands.push(pdfText("Prepared: " + input.generatedAt.toLocaleDateString("en-KE", { dateStyle: "medium", timeZone: "Africa/Nairobi" }) +
+        "    Learning-area scores are shown as recorded.", margin, pageTop - 55, wide ? 7.4 : 6.8, false, "left", "muted"));
       let x = tableLeft;
       const headerY = tableTop - headerHeight;
       for (const column of columns) {
         commands.push(...pdfCell(x, headerY, column.width, headerHeight, column.label, {
-          size: wide ? 7.4 : 6.8, bold: true, align: column.kind === "number" ? "center" : "left", padding: 3
+          size: wide ? 7.4 : 6.8, bold: true, align: column.kind === "number" ? "center" : "left",
+          padding: 3, fill: "red", textColor: "white"
         }));
         x += column.width;
       }
-      const chunk = input.candidates.slice(pageIndex * availableRows, (pageIndex + 1) * availableRows);
+      const chunk = sortedCandidates.slice(pageIndex * availableRows, (pageIndex + 1) * availableRows);
       chunk.forEach((candidate, rowIndex) => {
         const y = headerY - (rowIndex + 1) * rowHeight;
         const values: string[] = [
-          candidate.candidateNumber ?? "—",
-          candidate.learnerName,
-          candidate.schoolName,
+          candidate.candidateNumber ?? "—", candidate.learnerName, candidate.schoolName,
           ...areas.map((area) => pdfMark(candidate.learningAreas.find((item) => item.id === area.id))),
-          candidate.total ?? (candidate.partialRecordedTotal ? "P " + candidate.partialRecordedTotal : "—"),
-          candidate.average ?? "—",
+          candidate.total ?? "—", candidate.average ?? "—",
           candidate.rank === null ? "—" : String(candidate.rank)
         ];
         let cellX = tableLeft;
         values.forEach((value, index) => {
           const column = columns[index];
           commands.push(...pdfCell(cellX, y, column.width, rowHeight, value, {
-            size: wide ? 7 : 6.4,
-            align: index >= 3 ? "right" : "left",
-            padding: index >= 3 ? 3 : 4
+            size: wide ? 7.2 : 6.5, align: index >= 3 ? "right" : "left", padding: index >= 3 ? 3 : 4,
+            fill: index >= 3 + areas.length ? "paleRed" : undefined
           }));
           cellX += column.width;
         });
       });
-      commands.push(pdfText("Softflix Assessment Platform  |  " + input.gradeLabel + "  |  Page " +
-        (pageIndex + 1) + " of " + candidatePageCount, width / 2, 20, 6.4, false, "center"));
+      commands.push(pdfText("EX = exempt    N/A = not assessed    — = no recorded score", margin, 31, 6.3, false, "left", "muted"));
+      commands.push(pdfText(input.gradeLabel + "  ·  Page " + (pageIndex + 1) + " of " + candidatePageCount,
+        width - margin, 20, 6.4, false, "right", "muted"));
       pages.push({ width, height, commands });
     }
 
-    const analysisRows = input.aggregates;
-    const analysisRowsPerPage = wide ? 42 : 31;
-    const analysisPageCount = Math.max(1, Math.ceil(analysisRows.length / analysisRowsPerPage));
+    const rankings = buildLearningAreaRankings(sortedCandidates.map((candidate) => ({
+      candidateId: candidate.candidateNumber ?? candidate.learnerName,
+      candidateNumber: candidate.candidateNumber,
+      learnerName: candidate.learnerName,
+      schoolName: candidate.schoolName,
+      areas: candidate.learningAreas.map((area) => ({
+        id: area.id, code: area.code, name: area.name, markState: area.markState,
+        numericMark: area.numericMark === null ? null : Number(area.numericMark)
+      }))
+    })));
+    for (const ranking of rankings) {
+      const rowsPerPage = wide ? 40 : 30;
+      const pageCount = Math.max(1, Math.ceil(ranking.entries.length / rowsPerPage));
+      for (let pageIndex = 0; pageIndex < pageCount; pageIndex++) {
+        const commands: string[] = [];
+        commands.push(pdfText("LEARNING AREA RANKING", width / 2, pageTop, wide ? 14 : 12, true, "center", "red"));
+        commands.push(pdfText(ranking.name + " (" + ranking.code + ")  ·  " + input.gradeLabel,
+          margin, pageTop - 24, wide ? 9 : 8, true, "left", "red"));
+        commands.push(pdfText("Assessment: " + input.title + "    Period: " + input.periodLabel,
+          margin, pageTop - 42, 7.2, false, "left", "muted"));
+        const headerY = pageTop - 76;
+        const tableLeft = margin;
+        const widths = [48, wide ? 255 : 220, 112, wide ? 280 : 220, 75];
+        const labels = ["RANK", "LEARNER", "CAND. NO.", "SCHOOL", "MARK"];
+        let x = tableLeft;
+        labels.forEach((label, index) => {
+          commands.push(...pdfCell(x, headerY, widths[index], headerHeight, label, {
+            size: 7, bold: true, align: index === 4 || index === 0 ? "center" : "left",
+            fill: "red", textColor: "white"
+          }));
+          x += widths[index];
+        });
+        const chunk = ranking.entries.slice(pageIndex * rowsPerPage, (pageIndex + 1) * rowsPerPage);
+        chunk.forEach((entry, rowIndex) => {
+          const y = headerY - (rowIndex + 1) * rowHeight;
+          const values = [String(entry.rank), entry.learnerName, entry.candidateNumber ?? "—", entry.schoolName ?? "—", entry.score.toFixed(3)];
+          let cellX = tableLeft;
+          values.forEach((value, index) => {
+            commands.push(...pdfCell(cellX, y, widths[index], rowHeight, value, {
+              size: 7, align: index === 0 || index === 4 ? "right" : "left",
+              fill: index === 4 ? "paleRed" : undefined
+            }));
+            cellX += widths[index];
+          });
+        });
+        commands.push(pdfText(input.gradeLabel + "  ·  Page " + (pageIndex + 1) + " of " + pageCount,
+          width - margin, 20, 6.4, false, "right", "muted"));
+        pages.push({ width, height, commands });
+      }
+    }
+
+    const areaMeans = input.aggregates.filter((item) => item.groupingKey.scope === "LEARNING_AREA" && item.measureCode === "learning_area_mean")
+      .map((item) => [String(item.groupingKey.areaName ?? item.groupingKey.areaCode ?? "Learning area"), item.value ?? "—"]);
+    const genderMeans = input.aggregates.filter((item) => item.groupingKey.scope === "GENDER_GRADE" && item.measureCode === "total_mean")
+      .map((item) => [String(item.groupingKey.genderLabel ?? "Not recorded"), item.value ?? "—"]);
+    const streamMeans = input.aggregates.filter((item) => item.groupingKey.scope === "STREAM_GRADE" && item.measureCode === "total_mean")
+      .map((item) => [String(item.groupingKey.streamName ?? "Not assigned"), item.value ?? "—"]);
+    const schoolMeans = input.aggregates.filter((item) => item.groupingKey.scope === "SCHOOL_GRADE" && item.measureCode === "total_mean" && item.value !== null)
+      .map((item) => [String(item.groupingKey.schoolName ?? "School"), item.value ?? "—"])
+      .sort((a, b) => Number(b[1]) - Number(a[1]) || a[0].localeCompare(b[0], "en", { sensitivity: "base" }));
+    const analysisRowsPerPage = 18;
+    const analysisPageCount = Math.max(1, Math.ceil(Math.max(areaMeans.length, genderMeans.length, streamMeans.length, schoolMeans.length) / analysisRowsPerPage));
     for (let pageIndex = 0; pageIndex < analysisPageCount; pageIndex++) {
       const commands: string[] = [];
-      commands.push(pdfText("GRADE ANALYSIS  ·  " + input.gradeLabel, width / 2, pageTop, wide ? 14 : 12, true, "center"));
-      commands.push(pdfText("Assessment: " + input.title + "    Period: " + input.periodLabel +
-        "    Candidates: " + input.candidates.length, margin, pageTop - 22, 7, true));
-      const metrics = [
-        ["Complete", pdfGradeMetric(input, "complete_candidate_count")],
-        ["Incomplete", pdfGradeMetric(input, "incomplete_candidate_count")],
-        ["Rank eligible", pdfGradeMetric(input, "rank_eligible_count")],
-        ["Mean total", pdfGradeMetric(input, "total_mean")]
-      ];
-      let metricX = margin;
-      const metricWidth = (width - margin * 2) / metrics.length;
-      for (const metric of metrics) {
-        commands.push(...pdfCell(metricX, pageTop - 52, metricWidth, 22, metric[0] + ": " + metric[1], {
-          size: 7.2, bold: true, align: "center"
+      commands.push(pdfText("PERFORMANCE ANALYSIS  ·  " + input.gradeLabel, width / 2, pageTop, wide ? 14 : 12, true, "center", "red"));
+      commands.push(pdfText("Assessment: " + input.title + "    Period: " + input.periodLabel, margin, pageTop - 24, 7.4, false, "left", "muted"));
+      const gap = 8;
+      const columnWidth = (width - margin * 2 - gap * 3) / 4;
+      const headings = ["LEARNING AREA AVERAGES", "GENDER ANALYSIS", "STREAM ANALYSIS", "SCHOOL PERFORMANCE"];
+      const groups = [areaMeans, genderMeans, streamMeans, schoolMeans];
+      for (let column = 0; column < 4; column++) {
+        const x = margin + column * (columnWidth + gap);
+        commands.push(pdfText(headings[column], x, pageTop - 62, 7.2, true, "left", "red"));
+        commands.push(...pdfCell(x, pageTop - 88, columnWidth * 0.7, 20, column === 0 ? "LEARNING AREA" : column === 1 ? "GENDER" : column === 2 ? "STREAM" : "SCHOOL", {
+          size: 6.5, bold: true, fill: "red", textColor: "white"
         }));
-        metricX += metricWidth;
-      }
-      const startY = pageTop - 82;
-      const headerY = startY - 20;
-      const widths = [wide ? 150 : 122, wide ? 270 : 220, wide ? 245 : 205, 65, 70];
-      const labels = ["SCOPE", "GROUP", "MEASURE", "N", "VALUE"];
-      let x = margin;
-      labels.forEach((label, index) => {
-        commands.push(...pdfCell(x, headerY, widths[index], 20, label, { size: 7, bold: true }));
-        x += widths[index];
-      });
-      const chunk = analysisRows.slice(pageIndex * analysisRowsPerPage, (pageIndex + 1) * analysisRowsPerPage);
-      chunk.forEach((item, rowIndex) => {
-        const key = item.groupingKey;
-        const values = [
-          String(key.scope ?? ""),
-          aggregateGroupLabel(key),
-          item.measureCode,
-          item.denominator === null ? "—" : String(item.denominator),
-          item.value ?? "—"
-        ];
-        let cellX = margin;
-        values.forEach((value, index) => {
-          commands.push(...pdfCell(cellX, headerY - (rowIndex + 1) * 13, widths[index], 13, value, {
-            size: 6.2, align: index >= 3 ? "right" : "left"
-          }));
-          cellX += widths[index];
+        commands.push(...pdfCell(x + columnWidth * 0.7, pageTop - 88, columnWidth * 0.3, 20, "AVERAGE", {
+          size: 6.5, bold: true, align: "center", fill: "red", textColor: "white"
+        }));
+        const chunk = groups[column].slice(pageIndex * analysisRowsPerPage, (pageIndex + 1) * analysisRowsPerPage);
+        chunk.forEach((entry, rowIndex) => {
+          const y = pageTop - 108 - rowIndex * 17;
+          commands.push(...pdfCell(x, y, columnWidth * 0.7, 17, entry[0], { size: 6.6 }));
+          commands.push(...pdfCell(x + columnWidth * 0.7, y, columnWidth * 0.3, 17, entry[1], { size: 6.6, align: "right", fill: "paleRed" }));
         });
-      });
-      commands.push(pdfText("Snapshot SHA-256: " + input.snapshotHash, margin, 26, 6.2));
-      commands.push(pdfText("Page " + (pageIndex + 1) + " of " + analysisPageCount, width - margin, 26, 6.2, false, "right"));
+      }
+      commands.push(pdfText("Averages are calculated from recorded results within this grade.", margin, 24, 6.5, false, "left", "muted"));
+      commands.push(pdfText("Page " + (pageIndex + 1) + " of " + analysisPageCount, width - margin, 24, 6.5, false, "right", "muted"));
       pages.push({ width, height, commands });
     }
 
@@ -513,14 +544,11 @@ function buildPdfPages(inputs: ReportExportInput[]): PdfPage[] {
       const narrativePages = Math.max(1, Math.ceil(narrativeLines.length / 30));
       for (let pageIndex = 0; pageIndex < narrativePages; pageIndex++) {
         const commands: string[] = [];
-        commands.push(pdfText("COUNCIL REPORT NARRATIVE  ·  " + input.gradeLabel, width / 2, pageTop, wide ? 14 : 12, true, "center"));
-        commands.push(pdfText("Assessment: " + input.title + "    Period: " + input.periodLabel, margin, pageTop - 24, 7.2, true));
+        commands.push(pdfText("COUNCIL COMMENTARY  ·  " + input.gradeLabel, width / 2, pageTop, wide ? 14 : 12, true, "center", "red"));
+        commands.push(pdfText("Assessment: " + input.title + "    Period: " + input.periodLabel, margin, pageTop - 24, 7.2, true, "left", "muted"));
         const chunk = narrativeLines.slice(pageIndex * 30, (pageIndex + 1) * 30);
-        chunk.forEach((line, index) => {
-          commands.push(pdfText(line, margin, pageTop - 58 - index * 14, 8));
-        });
-        commands.push(pdfText("Snapshot SHA-256: " + input.snapshotHash, margin, 26, 6.2));
-        commands.push(pdfText("Page " + (pageIndex + 1) + " of " + narrativePages, width - margin, 26, 6.2, false, "right"));
+        chunk.forEach((line, index) => commands.push(pdfText(line, margin, pageTop - 58 - index * 14, 8, false, "left", "muted")));
+        commands.push(pdfText("Page " + (pageIndex + 1) + " of " + narrativePages, width - margin, 26, 6.2, false, "right", "muted"));
         pages.push({ width, height, commands });
       }
     }
