@@ -59,7 +59,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ scho
     }
   }
   const summary: Cell[][] = [
-    ["School", result.schoolName], ["Assessment", result.assessmentTitle], ["Period", result.periodLabel],
+    ["School", result.schoolName], ["Official school code", result.schoolCode ?? ""], ["Assessment", result.assessmentTitle], ["Period", result.periodLabel],
     ["Publication version", result.publicationVersion], ["Published at", result.publishedAt?.toISOString() ?? ""],
     ["Grade scope", gradeLabel], ["Candidates", grades.reduce((sum, grade) => sum + grade.candidates.length, 0)],
     ["Generated at", generatedAt.toISOString()]
