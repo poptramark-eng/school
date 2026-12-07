@@ -247,7 +247,7 @@ export default async function CouncilConsolidationPage({
                   <input type="hidden" name="assessmentId" value={assessmentId} />
                   <input type="hidden" name="reportRunId" value={run.id} />
                   <input type="hidden" name="decision" value="APPROVED" />
-                  <button className="primary-button" type="submit">Approve report</button>
+                  <button id="approve-council-report" className="primary-button" type="submit">Approve report</button>
                 </form>
                 <form action={decideCouncilReportReview} className="admin-form-wrap">
                   <input type="hidden" name="councilId" value={councilId} />
@@ -293,7 +293,7 @@ export default async function CouncilConsolidationPage({
                     <textarea id="publication-reason" name="reason" maxLength={1000} rows={2} />
                   </>
                 )}
-                <button className="primary-button" type="submit">Publish official report</button>
+                <button id="publish-council-report" className="primary-button" type="submit">Publish official report</button>
               </form>
             ) : null}
 
