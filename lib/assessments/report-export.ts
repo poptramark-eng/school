@@ -493,20 +493,23 @@ function buildPdfPages(inputs: ReportExportInput[]): PdfPage[] {
       .map((item) => [String(item.groupingKey.genderLabel ?? "Not recorded"), item.value ?? "—"]);
     const streamMeans = input.aggregates.filter((item) => item.groupingKey.scope === "STREAM_GRADE" && item.measureCode === "total_mean")
       .map((item) => [String(item.groupingKey.streamName ?? "Not assigned"), item.value ?? "—"]);
+    const schoolMeans = input.aggregates.filter((item) => item.groupingKey.scope === "SCHOOL_GRADE" && item.measureCode === "total_mean" && item.value !== null)
+      .map((item) => [String(item.groupingKey.schoolName ?? "School"), item.value ?? "—"])
+      .sort((a, b) => Number(b[1]) - Number(a[1]) || a[0].localeCompare(b[0], "en", { sensitivity: "base" }));
     const analysisRowsPerPage = 18;
-    const analysisPageCount = Math.max(1, Math.ceil(Math.max(areaMeans.length, genderMeans.length, streamMeans.length) / analysisRowsPerPage));
+    const analysisPageCount = Math.max(1, Math.ceil(Math.max(areaMeans.length, genderMeans.length, streamMeans.length, schoolMeans.length) / analysisRowsPerPage));
     for (let pageIndex = 0; pageIndex < analysisPageCount; pageIndex++) {
       const commands: string[] = [];
       commands.push(pdfText("PERFORMANCE ANALYSIS  ·  " + input.gradeLabel, width / 2, pageTop, wide ? 14 : 12, true, "center", "red"));
       commands.push(pdfText("Assessment: " + input.title + "    Period: " + input.periodLabel, margin, pageTop - 24, 7.4, false, "left", "muted"));
-      const gap = 12;
-      const columnWidth = (width - margin * 2 - gap * 2) / 3;
-      const headings = ["LEARNING AREA AVERAGES", "GENDER ANALYSIS", "STREAM ANALYSIS"];
-      const groups = [areaMeans, genderMeans, streamMeans];
-      for (let column = 0; column < 3; column++) {
+      const gap = 8;
+      const columnWidth = (width - margin * 2 - gap * 3) / 4;
+      const headings = ["LEARNING AREA AVERAGES", "GENDER ANALYSIS", "STREAM ANALYSIS", "SCHOOL PERFORMANCE"];
+      const groups = [areaMeans, genderMeans, streamMeans, schoolMeans];
+      for (let column = 0; column < 4; column++) {
         const x = margin + column * (columnWidth + gap);
         commands.push(pdfText(headings[column], x, pageTop - 62, 7.2, true, "left", "red"));
-        commands.push(...pdfCell(x, pageTop - 88, columnWidth * 0.7, 20, column === 0 ? "LEARNING AREA" : column === 1 ? "GENDER" : "STREAM", {
+        commands.push(...pdfCell(x, pageTop - 88, columnWidth * 0.7, 20, column === 0 ? "LEARNING AREA" : column === 1 ? "GENDER" : column === 2 ? "STREAM" : "SCHOOL", {
           size: 6.5, bold: true, fill: "red", textColor: "white"
         }));
         commands.push(...pdfCell(x + columnWidth * 0.7, pageTop - 88, columnWidth * 0.3, 20, "AVERAGE", {

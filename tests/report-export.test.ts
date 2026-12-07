@@ -31,6 +31,7 @@ const sample: ReportExportInput = {
     { groupingKey: { scope: "LEARNING_AREA", gradeId: "grade-6", areaId: "area-math", areaCode: "MAT", areaName: "Mathematics" }, measureCode: "learning_area_mean", denominator: 1, value: "90.000" },
     { groupingKey: { scope: "LEARNING_AREA", gradeId: "grade-6", areaId: "area-math", areaCode: "MAT", areaName: "Mathematics" }, measureCode: "recorded_count", denominator: null, value: "1" },
     { groupingKey: { scope: "SCHOOL_GRADE", gradeId: "grade-6", schoolName: "School One" }, measureCode: "candidate_count", denominator: null, value: "1" },
+    { groupingKey: { scope: "SCHOOL_GRADE", gradeId: "grade-6", schoolName: "School One" }, measureCode: "total_mean", denominator: 1, value: "420.000" },
     { groupingKey: { scope: "GENDER_GRADE", gradeId: "grade-6", genderCode: "FEMALE", genderLabel: "Female" }, measureCode: "total_mean", denominator: 1, value: "420.000" },
     { groupingKey: { scope: "STREAM_GRADE", gradeId: "grade-6", streamId: "east", streamName: "East" }, measureCode: "total_mean", denominator: 1, value: "420.000" }
   ]
@@ -68,6 +69,7 @@ test("creates a PDF with the report title, snapshot and candidate results", () =
   assert.match(content, /PERFORMANCE ANALYSIS/);
   assert.match(content, /Female/);
   assert.match(content, /East/);
+  assert.match(content, /SCHOOL PERFORMANCE/);
   assert.doesNotMatch(content, /SHA-256|Snapshot|SCOPE|MEASURE|Complete:|Incomplete:|Rank eligible:/);
   assert.match(content, /%%EOF$/);
 });
