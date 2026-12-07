@@ -836,7 +836,7 @@ try {
 
 
   const artifacts = await database.query(
-    "SELECT id, format, storage_key, sha256 FROM public.report_artifact WHERE report_run_id = $1 ORDER BY format",
+    "SELECT id, format, storage_key, sha256 FROM public.report_artifact WHERE report_run_id = $1 ORDER BY format, generated_at ASC",
     [reportRunId]
   );
   assert.equal(artifacts.rowCount, 6, "single-grade and all-grade PDF, Excel and Word exports are persisted as report artifacts");
