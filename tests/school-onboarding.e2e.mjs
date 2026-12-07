@@ -745,6 +745,24 @@ try {
   await candidateDetails.locator("summary").click();
   assert.equal(await candidateDetails.evaluate((element) => element.open), true, "users can expand the candidate results they need");
 
+  const selfPublication = await database.query(
+    `SELECT rr.requested_by, approval.approved_by, publication.published_by,
+            publication.version, publication.status
+     FROM public.report_run rr
+     JOIN public.publication_approval approval ON approval.report_run_id = rr.id
+     JOIN public.published_snapshot snapshot ON snapshot.report_run_id = rr.id
+     JOIN public.publication publication ON publication.published_snapshot_id = snapshot.id
+     WHERE rr.id = $1 AND approval.decision = 'APPROVED'`,
+    [reportRunId]
+  );
+  assert.equal(selfPublication.rowCount, 1, "the report has one approved publication record");
+  assert.equal(selfPublication.rows[0].approved_by, selfPublication.rows[0].requested_by,
+    "the report generator is the recorded approver under the council self-approval policy");
+  assert.equal(selfPublication.rows[0].published_by, selfPublication.rows[0].requested_by,
+    "the report generator is the recorded publisher under the council self-approval policy");
+  assert.equal(selfPublication.rows[0].version, 1);
+  assert.equal(selfPublication.rows[0].status, "PUBLISHED");
+
   const reviewerContext = await browser.newContext();
   const reviewerPage = await reviewerContext.newPage();
   await reviewerPage.goto(`${baseUrl}/login`);
@@ -753,12 +771,12 @@ try {
   await reviewerPage.getByRole("button", { name: "Sign in" }).click();
   await reviewerPage.waitForURL("**/workspace");
   await reviewerPage.goto(`${baseUrl}/workspace/councils/${councilId}/assessments/${assessmentId}/reports?run=${reportRunId}`);
-  await reviewerPage.getByRole("button", { name: "Approve report" }).waitFor();
-  await reviewerPage.getByRole("button", { name: "Approve report" }).click();
-  await reviewerPage.waitForURL((url) => url.searchParams.get("notice") === "approved");
-  await reviewerPage.getByRole("button", { name: "Publish official report" }).waitFor();
-  await reviewerPage.getByRole("button", { name: "Publish official report" }).click();
-  await reviewerPage.waitForURL((url) => url.searchParams.get("notice") === "published_v1");
+  await reviewerPage.getByText("published", { exact: true }).first().waitFor();
+  await reviewerPage.getByRole("row").filter({ hasText: "Current official version" }).getByText("v1", { exact: true }).waitFor();
+  assert.equal(await reviewerPage.locator("#approve-council-report").count(), 0,
+    "a second council administrator cannot approve an already published report again");
+  assert.equal(await reviewerPage.locator("#publish-council-report").count(), 0,
+    "a second council administrator cannot publish the same report run twice");
   await reviewerPage.getByRole("link", { name: "Download PDF" }).waitFor();
   await reviewerPage.getByRole("link", { name: "Download Excel" }).waitFor();
   await reviewerPage.getByRole("link", { name: "Download Word" }).waitFor();
