@@ -65,7 +65,7 @@ export type SchoolPublishedResults =
   | { kind: "not_found" }
   | { kind: "unavailable" }
   | { kind: "not_published" }
-  | { kind: "ready"; schoolName: string; assessmentTitle: string; periodLabel: string; publishedAt: Date | null; publicationVersion: number; teacherView: boolean; grades: GradeResults[] };
+  | { kind: "ready"; schoolName: string; schoolCode: string | null; assessmentTitle: string; periodLabel: string; publishedAt: Date | null; publicationVersion: number; teacherView: boolean; grades: GradeResults[] };
 
 export async function getSchoolPublishedResults(schoolId: string, assessmentId: string): Promise<SchoolPublishedResults> {
   let authUserId: string;
@@ -83,7 +83,7 @@ export async function getSchoolPublishedResults(schoolId: string, assessmentId: 
     const context = resolveAccessContext(toAccessUser(profile), { type: "SCHOOL", schoolId });
     if (!context || !hasPermission(context, "school.assessments.results.read")) return { kind: "forbidden" };
 
-    const school = await prisma.school.findFirst({ where: { id: schoolId, status: "ACTIVE" }, select: { id: true, name: true } });
+    const school = await prisma.school.findFirst({ where: { id: schoolId, status: "ACTIVE" }, select: { id: true, name: true, officialCode: true } });
     if (!school) return { kind: "not_found" };
     const participation = await prisma.assessmentSchool.findFirst({
       where: {
@@ -188,7 +188,7 @@ export async function getSchoolPublishedResults(schoolId: string, assessmentId: 
       };
     }).sort((a,b) => a.gradeCode.localeCompare(b.gradeCode));
     return {
-      kind: "ready", schoolName: school.name, assessmentTitle: participation.assessment.title,
+      kind: "ready", schoolName: school.name, schoolCode: school.officialCode, assessmentTitle: participation.assessment.title,
       periodLabel: participation.assessment.periodLabel, publishedAt: publication.publishedAt,
       publicationVersion: publication.version, teacherView: !schoolAdmin, grades
     };
