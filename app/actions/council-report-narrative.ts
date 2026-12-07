@@ -48,13 +48,15 @@ export async function saveCouncilReportNarrative(formData: FormData): Promise<vo
         where: {
           id: reportRunId,
           assessmentId,
-          status: "PREVIEW_COMPLETE",
+          status: { in: ["PREVIEW_COMPLETE", "SUBMITTED_FOR_REVIEW"] },
           definition: { is: { reportType: "COUNCIL_CONSOLIDATION" } },
           snapshot: { isNot: null }
         },
         select: { id: true }
       });
       if (!run) return { ok: false, error: "narrative_locked" };
+      const existingDecision = await tx.publicationApproval.findFirst({ where: { reportRunId }, select: { id: true } });
+      if (existingDecision) return { ok: false, error: "narrative_locked" };
 
       const latest = await tx.reportNarrativeRevision.findFirst({
         where: { reportRunId },
