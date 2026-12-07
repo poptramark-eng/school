@@ -321,55 +321,6 @@ export function buildConsolidationSnapshot(input: {
     addAggregate(aggregates, key, "invalid_count", null, null, String(group.filter((item) => item.area.markState === "INVALID").length));
   }
 
-  // Whole-school gender and stream comparisons are stored per grade in the immutable report.
-  const genderGroups = new Map<string, typeof prepared>();
-  for (const item of prepared) {
-    const code = (item.candidate.genderCode ?? "").trim().toUpperCase();
-    const genderKey = code === "M" || code === "MALE" ? "MALE"
-      : code === "F" || code === "FEMALE" ? "FEMALE"
-      : code === "OTHER" ? "OTHER" : "NOT_RECORDED";
-    const key = item.candidate.gradeId + ":" + genderKey;
-    const group = genderGroups.get(key) ?? [];
-    group.push(item);
-    genderGroups.set(key, group);
-  }
-  for (const group of genderGroups.values()) {
-    const first = group[0].candidate;
-    const code = (first.genderCode ?? "").trim().toUpperCase();
-    const genderKey = code === "M" || code === "MALE" ? "MALE"
-      : code === "F" || code === "FEMALE" ? "FEMALE"
-      : code === "OTHER" ? "OTHER" : "NOT_RECORDED";
-    const genderLabel = ({ MALE: "Male", FEMALE: "Female", OTHER: "Other", NOT_RECORDED: "Not recorded" } as Record<string, string>)[genderKey];
-    const key = { scope: "GENDER_GRADE", gradeId: first.gradeId, gradeCode: first.gradeCode, gradeLabel: first.gradeLabel, genderCode: genderKey, genderLabel };
-    const complete = group.filter((item) => item.complete);
-    const totalSum = complete.reduce((sum, item) => sum + item.totalMilli, 0);
-    addAggregate(aggregates, key, "candidate_count", null, null, String(group.length));
-    addAggregate(aggregates, key, "total_mean", totalSum, complete.length, mean(totalSum, complete.length));
-  }
-
-  const streamGroups = new Map<string, typeof prepared>();
-  for (const item of prepared) {
-    const stream = item.candidate.schoolStream;
-    const streamKey = stream?.id ?? "UNASSIGNED";
-    const key = item.candidate.gradeId + ":" + streamKey;
-    const group = streamGroups.get(key) ?? [];
-    group.push(item);
-    streamGroups.set(key, group);
-  }
-  for (const group of streamGroups.values()) {
-    const first = group[0].candidate;
-    const stream = first.schoolStream;
-    const key = {
-      scope: "STREAM_GRADE", gradeId: first.gradeId, gradeCode: first.gradeCode, gradeLabel: first.gradeLabel,
-      streamId: stream?.id ?? null, streamCode: stream?.code ?? null,
-      streamName: stream?.name ?? "Not assigned"
-    };
-    const complete = group.filter((item) => item.complete);
-    const totalSum = complete.reduce((sum, item) => sum + item.totalMilli, 0);
-    addAggregate(aggregates, key, "candidate_count", null, null, String(group.length));
-    addAggregate(aggregates, key, "total_mean", totalSum, complete.length, mean(totalSum, complete.length));
-  }
-
   const completeCandidateCount = prepared.filter((item) => item.complete).length;
   const acceptedRequiredSchoolCount = Math.min(input.acceptedRequiredSchoolCount, input.requiredSchoolCount);
   return {

@@ -8,6 +8,7 @@ import { saveCouncilReportNarrative } from "@/app/actions/council-report-narrati
 import { getCouncilConsolidationWorkspace, type CouncilReportAggregate } from "@/lib/assessments/reports";
 import { parseReportCandidatePage } from "@/lib/assessments/report-pagination";
 import ReportGradeSelector from "./ReportGradeSelector";
+import LearningAreaRankingTable from "./LearningAreaRankingTable";
 
 export const metadata: Metadata = { title: "Council consolidation and reports" };
 
@@ -89,6 +90,8 @@ export default async function CouncilConsolidationPage({
   const zoneGroups = gradeAggregates.filter((item) => item.groupingKey.scope === "ZONE_GRADE" && item.measureCode === "candidate_count");
   const clusterGroups = gradeAggregates.filter((item) => item.groupingKey.scope === "CLUSTER_GRADE" && item.measureCode === "candidate_count");
   const unclassifiedGroups = gradeAggregates.filter((item) => item.groupingKey.scope === "GEOGRAPHY_UNCLASSIFIED_GRADE" && item.measureCode === "candidate_count");
+  const genderGroups = gradeAggregates.filter((item) => item.groupingKey.scope === "GENDER_GRADE" && item.measureCode === "total_mean");
+  const streamGroups = gradeAggregates.filter((item) => item.groupingKey.scope === "STREAM_GRADE" && item.measureCode === "total_mean");
   const candidateAreas = run?.candidates[0]?.learningAreas ?? areaGroups.map((item) => ({
     id: String(item.groupingKey.areaId ?? item.groupingKey.areaCode ?? ""),
     code: String(item.groupingKey.areaCode ?? ""),
@@ -426,6 +429,22 @@ export default async function CouncilConsolidationPage({
               })}
             </tbody></table></div>
           </details>
+
+          {genderGroups.length ? <details className="workspace-section workspace-section--spaced report-collapsible">
+            <summary className="section-heading"><h2>Gender analysis</h2><p>{run.selectedGradeLabel} only</p></summary>
+            <div className="table-scroll"><table className="report-stat-table"><thead><tr><th scope="col">Gender</th><th scope="col">Learners</th><th scope="col">Mean total</th></tr></thead><tbody>
+              {genderGroups.map((item, index) => <tr key={index}><th scope="row">{String(item.groupingKey.genderLabel ?? "Not recorded")}</th><td>{gradeAggregates.find((candidate) => candidate.groupingKey.scope === "GENDER_GRADE" && candidate.groupingKey.gradeId === item.groupingKey.gradeId && candidate.groupingKey.genderCode === item.groupingKey.genderCode && candidate.measureCode === "candidate_count")?.value ?? "—"}</td><td>{item.value ?? "—"}</td></tr>)}
+            </tbody></table></div>
+          </details> : null}
+
+          {streamGroups.length ? <details className="workspace-section workspace-section--spaced report-collapsible">
+            <summary className="section-heading"><h2>Stream analysis</h2><p>{run.selectedGradeLabel} only</p></summary>
+            <div className="table-scroll"><table className="report-stat-table"><thead><tr><th scope="col">Stream</th><th scope="col">Learners</th><th scope="col">Mean total</th></tr></thead><tbody>
+              {streamGroups.map((item, index) => <tr key={index}><th scope="row">{String(item.groupingKey.streamName ?? "Not assigned")}</th><td>{gradeAggregates.find((candidate) => candidate.groupingKey.scope === "STREAM_GRADE" && candidate.groupingKey.gradeId === item.groupingKey.gradeId && candidate.groupingKey.streamId === item.groupingKey.streamId && candidate.measureCode === "candidate_count")?.value ?? "—"}</td><td>{item.value ?? "—"}</td></tr>)}
+            </tbody></table></div>
+          </details> : null}
+
+          {run.learningAreaRankings.length ? <LearningAreaRankingTable rankings={run.learningAreaRankings} gradeLabel={run.selectedGradeLabel ?? "Selected grade"} /> : null}
 
           <details id="candidate-results-view" className="workspace-section workspace-section--spaced report-collapsible" aria-labelledby="candidate-title">
             <summary className="section-heading"><h2 id="candidate-title">Candidate mark sheet · {run.selectedGradeLabel}</h2><p>{run.candidateRowsTotal.toLocaleString("en-KE")} learners</p></summary>
