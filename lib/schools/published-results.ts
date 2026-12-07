@@ -132,6 +132,7 @@ export async function getSchoolPublishedResults(schoolId: string, assessmentId: 
       }>;
     }>();
     for (const row of rows) {
+      // Resolve teacher access against the candidate's current stream assignment, not the historical snapshot label.
       const streamId = candidateStreams.get(row.candidateId) ?? null;
       if (!candidateStreams.has(row.candidateId)) continue;
       const visibleAreas = schoolAdmin ? row.learningAreas : row.learningAreas.filter((area) => assignments.some((assignment) =>
