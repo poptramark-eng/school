@@ -78,8 +78,11 @@ export default async function CouncilConsolidationPage({
   const outstanding = Array.isArray(manifest.outstandingRequiredSchools) ? manifest.outstandingRequiredSchools as Array<Record<string, unknown>> : [];
   const sources = Array.isArray(manifest.sourceRevisions) ? manifest.sourceRevisions as Array<Record<string, unknown>> : [];
   const gradeOptions = run?.gradeOptions ?? [];
-  const selectedGrade = gradeOptions.find((grade) => grade.id === run?.selectedGradeId) ?? null;
-  const gradeAggregates = run?.aggregates.filter((item) => item.groupingKey.gradeId === run.selectedGradeId) ?? [];
+  const selectedGradeId = run?.selectedGradeId ?? null;
+  const selectedGrade = gradeOptions.find((grade) => grade.id === selectedGradeId) ?? null;
+  const gradeAggregates = run && selectedGradeId
+    ? run.aggregates.filter((item) => item.groupingKey.gradeId === selectedGradeId)
+    : [];
   const schoolGroups = gradeAggregates.filter((item) => item.groupingKey.scope === "SCHOOL_GRADE" && item.measureCode === "candidate_count");
   const areaGroups = gradeAggregates.filter((item) => item.groupingKey.scope === "LEARNING_AREA" && item.measureCode === "learning_area_mean");
   const zoneGroups = gradeAggregates.filter((item) => item.groupingKey.scope === "ZONE_GRADE" && item.measureCode === "candidate_count");
@@ -183,6 +186,22 @@ export default async function CouncilConsolidationPage({
             <p className="form-notice" role="status">The candidate snapshot is immutable. Review decisions bind to its verified SHA-256 hash.</p>
           </section>
 
+          <section className="workspace-section workspace-section--spaced" aria-labelledby="grade-summary-title">
+            <div className="section-heading"><h2 id="grade-summary-title">Grade performance</h2><p>One independent cohort at a time</p></div>
+            <form method="get" className="candidate-grade-filter">
+              <input type="hidden" name="run" value={run.id} />
+              <label htmlFor="candidate-grade-filter">Select grade</label>
+              <select id="candidate-grade-filter" name="grade" defaultValue={run.selectedGradeId ?? ""} required>
+                {gradeOptions.map((grade) => <option key={grade.id} value={grade.id}>{grade.label} · {grade.candidateCount.toLocaleString("en-KE")} candidates</option>)}
+              </select>
+              <button className="secondary-button" type="submit">View grade</button>
+            </form>
+            {selectedGrade ? <p className="form-help">All performance tables, learner ranks and downloads below are limited to {selectedGrade.label}. No results or averages from other grades are included.</p> : <p className="empty-state">No grade-level results are available in this report.</p>}
+            {selectedGrade ? <div className="table-scroll"><table className="report-stat-table report-stat-table--grades"><thead><tr><th scope="col">Grade</th><th scope="col">Candidates</th><th scope="col">Complete</th><th scope="col">Incomplete</th><th scope="col">Rank eligible</th><th scope="col">Mean total</th></tr></thead><tbody>
+              <tr><th scope="row">{selectedGrade.label}</th><td>{selectedGrade.candidateCount.toLocaleString("en-KE")}</td><td>{measure(gradeAggregates, "GRADE", selectedGrade.id, "complete_candidate_count")}</td><td>{measure(gradeAggregates, "GRADE", selectedGrade.id, "incomplete_candidate_count")}</td><td>{measure(gradeAggregates, "GRADE", selectedGrade.id, "rank_eligible_count")}</td><td>{measure(gradeAggregates, "GRADE", selectedGrade.id, "total_mean")}</td></tr>
+            </tbody></table></div> : null}
+          </section>
+
           <section className="workspace-section workspace-section--spaced" aria-labelledby="report-narrative-title">
             <div className="section-heading"><h2 id="report-narrative-title">Report narrative</h2><p>Versioned commentary, separate from calculated results</p></div>
             {(run.status === "PREVIEW_COMPLETE" || (run.status === "SUBMITTED_FOR_REVIEW" && run.approvals.length === 0)) && result.canApprove ? (
@@ -209,11 +228,11 @@ export default async function CouncilConsolidationPage({
               <div className="section-heading"><h2 id="report-export-title">Export approved report</h2><p>Generated from the verified immutable snapshot</p></div>
               <div className="admin-form-wrap">
                 <p className="form-help">Exports are available only after approval. Each download re-verifies the snapshot hash and is audit logged.</p>
-                <div className="workspace-actions">
+                {run.selectedGradeId && run.selectedGradeLabel ? <div className="workspace-actions" aria-label={`Export ${run.selectedGradeLabel} report`}>
                   <a className="secondary-button" href={`/api/councils/${councilId}/assessments/${assessmentId}/reports/${run.id}/export?format=pdf&grade=${run.selectedGradeId}`}>Download PDF · {run.selectedGradeLabel}</a>
                   <a className="secondary-button" href={`/api/councils/${councilId}/assessments/${assessmentId}/reports/${run.id}/export?format=xlsx&grade=${run.selectedGradeId}`}>Download Excel · {run.selectedGradeLabel}</a>
                   <a className="secondary-button" href={`/api/councils/${councilId}/assessments/${assessmentId}/reports/${run.id}/export?format=docx&grade=${run.selectedGradeId}`}>Download Word · {run.selectedGradeLabel}</a>
-                </div>
+                </div> : <p className="empty-state">Exports become available when the report contains grade-level candidate results.</p>}
                 <div className="workspace-section workspace-section--subtle" aria-labelledby="saved-artifacts-title">
                   <div className="section-heading"><h3 id="saved-artifacts-title">Saved exports</h3><p>{run.artifacts.length} stored artifact{run.artifacts.length === 1 ? "" : "s"}</p></div>
                   {run.artifacts.length ? (
@@ -378,21 +397,7 @@ export default async function CouncilConsolidationPage({
             ) : <p className="empty-state">All accepted candidates have complete assessment-time geography.</p>}
           </details>
 
-          <section className="workspace-section workspace-section--spaced" aria-labelledby="grade-summary-title">
-            <div className="section-heading"><h2 id="grade-summary-title">Grade performance</h2><p>One independent cohort at a time</p></div>
-            <form method="get" className="candidate-grade-filter">
-              <input type="hidden" name="run" value={run.id} />
-              <label htmlFor="candidate-grade-filter">Select grade</label>
-              <select id="candidate-grade-filter" name="grade" defaultValue={run.selectedGradeId ?? ""} required>
-                {gradeOptions.map((grade) => <option key={grade.id} value={grade.id}>{grade.label} · {grade.candidateCount.toLocaleString("en-KE")} candidates</option>)}
-              </select>
-              <button className="secondary-button" type="submit">View grade</button>
-            </form>
-            {selectedGrade ? <p className="form-help">All performance tables, learner ranks and downloads below are limited to {selectedGrade.label}. No results or averages from other grades are included.</p> : <p className="empty-state">No grade-level results are available in this report.</p>}
-            {selectedGrade ? <div className="table-scroll"><table className="report-stat-table report-stat-table--grades"><thead><tr><th scope="col">Grade</th><th scope="col">Candidates</th><th scope="col">Complete</th><th scope="col">Incomplete</th><th scope="col">Rank eligible</th><th scope="col">Mean total</th></tr></thead><tbody>
-              <tr><th scope="row">{selectedGrade.label}</th><td>{selectedGrade.candidateCount.toLocaleString("en-KE")}</td><td>{measure(gradeAggregates, "GRADE", selectedGrade.id, "complete_candidate_count")}</td><td>{measure(gradeAggregates, "GRADE", selectedGrade.id, "incomplete_candidate_count")}</td><td>{measure(gradeAggregates, "GRADE", selectedGrade.id, "rank_eligible_count")}</td><td>{measure(gradeAggregates, "GRADE", selectedGrade.id, "total_mean")}</td></tr>
-            </tbody></table></div> : null}
-          </section>
+
 
           <details className="workspace-section workspace-section--spaced report-collapsible" aria-labelledby="school-summary-title">
             <summary className="section-heading"><h2 id="school-summary-title">School results</h2><p>{run.selectedGradeLabel} only</p></summary>
