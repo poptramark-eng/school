@@ -89,11 +89,9 @@ function aggregateValue(input: ReportExportInput, scope: string, measureCode: st
     item.measureCode === measureCode && (areaId === undefined || item.groupingKey.areaId === areaId))?.value ?? "—";
 }
 
-
-function groupLabel(key: Record<string, unknown>): string {
-  const fields = ["gradeLabel", "schoolName", "areaName", "zoneName", "clusterName", "geographyName"];
-  const values = fields.map((field) => key[field]).filter((value) => typeof value === "string" && value.length > 0);
-  return values.length ? values.join(" / ") : String(key.scope ?? "Overall");
+function candidateTotal(candidate: ReportExportCandidate): number | string {
+  if (candidate.total !== null) return numericCell(candidate.total);
+  return candidate.partialRecordedTotal !== null ? "Partial: " + candidate.partialRecordedTotal : "";
 }
 
 export function buildReportWorkbook(input: ReportExportInput): Uint8Array {
@@ -108,7 +106,7 @@ export function buildReportWorkbook(input: ReportExportInput): Uint8Array {
       candidate.learnerName,
       candidate.schoolName,
       ...areaColumns.map((column) => areaScore(candidate.learningAreas.find((area) => area.id === column.id))),
-      numericCell(candidate.total ?? candidate.partialRecordedTotal),
+      candidateTotal(candidate),
       numericCell(candidate.average),
       candidate.rank ?? "",
       candidate.completenessState
@@ -234,7 +232,7 @@ export function buildReportWordDocument(input: ReportExportInput): Uint8Array {
     candidateRows.push([
       candidate.candidateNumber ?? "", candidate.learnerName, candidate.schoolName,
       ...areaColumns.map((column) => areaScore(candidate.learningAreas.find((area) => area.id === column.id))),
-      candidate.total ?? candidate.partialRecordedTotal ?? "", candidate.average ?? "",
+      candidate.total ?? (candidate.partialRecordedTotal ? "Partial: " + candidate.partialRecordedTotal : ""), candidate.average ?? "",
       candidate.rank ?? "", candidate.completenessState
     ]);
   }
@@ -339,10 +337,10 @@ export function buildReportPdf(input: ReportExportInput): Uint8Array {
         area.markState === "INVALID" ? "INV" : "M";
     });
     lines.push((candidate.candidateNumber ?? "—") + " | " + candidate.learnerName + " | " + candidate.schoolName +
-      " | " + marks.join(" | ") + " | " + (candidate.total ?? candidate.partialRecordedTotal ?? "—") +
+      " | " + marks.join(" | ") + " | " + (candidate.total ?? (candidate.partialRecordedTotal ? "Partial: " + candidate.partialRecordedTotal : "—")) +
       " | " + (candidate.average ?? "—") + " | " + (candidate.rank ?? "—"));
   }
-  const pageLines = 58;
+  const pageLines = 30;
   const pages: string[][] = [];
   for (let index = 0; index < lines.length; index += pageLines) pages.push(lines.slice(index, index + pageLines));
   if (!pages.length) pages.push(["No report data."]);
