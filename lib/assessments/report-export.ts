@@ -152,8 +152,6 @@ export function buildReportWorkbook(input: ReportExportInput): Uint8Array {
 }
 
 
-function wordEscape
-
 function wordEscape(value: unknown): string {
   return String(value ?? "")
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
