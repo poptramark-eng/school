@@ -140,7 +140,7 @@ export async function submitCouncilReportForReview(formData: FormData): Promise<
         data: {
           actorUserId: actor.id, scopeType: "COUNCIL", scopeId: councilId,
           action: "COUNCIL_REPORT_SUBMITTED_FOR_REVIEW", resourceType: "REPORT_RUN", resourceId: reportRunId,
-          reason: "Submitted the complete, hash-verified consolidation snapshot for independent council review.",
+          reason: "Submitted the complete, hash-verified consolidation snapshot for council review.",
           afterRef: { assessmentId, reportRunId, snapshotHash: checked.snapshotHash, status: "SUBMITTED_FOR_REVIEW" }
         }
       });
@@ -175,7 +175,6 @@ export async function decideCouncilReportReview(formData: FormData): Promise<voi
       if (!actor) return { ok: false, error: "forbidden" };
       const checked = await verifySnapshotHash(tx, reportRunId);
       if (!checked.ok || checked.run.assessmentId !== assessmentId) return { ok: false, error: checked.ok ? "report_not_found" : checked.error };
-      if (checked.run.requestedBy === actor.id) return { ok: false, error: "creator_cannot_approve" };
       if (checked.run.status !== "SUBMITTED_FOR_REVIEW") return { ok: false, error: "report_not_awaiting_review" };
 
       const savedDecision = decision as "APPROVED" | "RETURNED" | "REJECTED";
@@ -194,7 +193,7 @@ export async function decideCouncilReportReview(formData: FormData): Promise<voi
         data: {
           actorUserId: actor.id, scopeType: "COUNCIL", scopeId: councilId,
           action: "COUNCIL_REPORT_REVIEW_" + savedDecision, resourceType: "REPORT_RUN", resourceId: reportRunId,
-          reason: reason || "Approved the hash-verified report snapshot.",
+          reason: reason || "Approved the hash-verified report snapshot under the council self-approval policy.",
           afterRef: { assessmentId, reportRunId, snapshotHash: checked.snapshotHash, decision: savedDecision }
         }
       });
@@ -237,7 +236,7 @@ export async function publishCouncilReport(formData: FormData): Promise<void> {
         orderBy: { approvedAt: "desc" },
         select: { id: true, approvedBy: true, sourceManifestHash: true }
       });
-      if (!approval || approval.approvedBy === checked.run.requestedBy) return { ok: false, error: "valid_independent_approval_missing" };
+      if (!approval) return { ok: false, error: "valid_approval_missing" };
 
       const reportRuns = await tx.reportRun.findMany({
         where: { assessmentId, definition: { is: { reportType: REPORT_TYPE } } },
