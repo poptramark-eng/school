@@ -109,12 +109,14 @@ export async function getSchoolPublishedResults(schoolId: string, assessmentId: 
     const rows = publication.snapshot.candidateRows.map((item) => snapshotRow(item.resultSnapshot))
       .filter((row): row is SnapshotRow => !!row && row.schoolId === schoolId);
     const candidateIds = rows.map((row) => row.candidateId);
-    const candidateRecords = candidateIds.length ? await prisma.assessmentCandidate.findMany({
+    const schoolAdmin = hasPermission(context, "school.staff.manage");
+    // Published snapshots are authoritative for school administrators. Only teacher
+    // authorization needs a live candidate lookup to enforce current stream assignments.
+    const candidateRecords = !schoolAdmin && candidateIds.length ? await prisma.assessmentCandidate.findMany({
       where: { id: { in: candidateIds }, assessmentSchoolId: participation.id },
       select: { id: true, schoolStreamId: true }
     }) : [];
     const candidateStreams = new Map(candidateRecords.map((item) => [item.id, item.schoolStreamId]));
-    const schoolAdmin = hasPermission(context, "school.staff.manage");
     const assignments = schoolAdmin ? [] : await prisma.teacherAssignment.findMany({
       where: { membershipId: context.membership.id, status: "ACTIVE", learningArea: { is: { grade: { is: { assessmentId } } } } },
       select: { assessmentLearningAreaId: true, schoolStreamId: true, learningArea: { select: { assessmentGradeId: true } } }
@@ -134,7 +136,7 @@ export async function getSchoolPublishedResults(schoolId: string, assessmentId: 
     for (const row of rows) {
       // Resolve teacher access against the candidate's current stream assignment, not the historical snapshot label.
       const streamId = candidateStreams.get(row.candidateId) ?? null;
-      if (!candidateStreams.has(row.candidateId)) continue;
+      if (!schoolAdmin && !candidateStreams.has(row.candidateId)) continue;
       const visibleAreas = schoolAdmin ? row.learningAreas : row.learningAreas.filter((area) => assignments.some((assignment) =>
         assignment.assessmentLearningAreaId === area.id &&
         assignment.learningArea.assessmentGradeId === row.gradeId &&
