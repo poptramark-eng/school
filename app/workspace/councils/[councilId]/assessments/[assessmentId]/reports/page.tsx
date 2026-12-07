@@ -7,6 +7,7 @@ import { decideCouncilReportReview, publishCouncilReport, submitCouncilReportFor
 import { saveCouncilReportNarrative } from "@/app/actions/council-report-narrative";
 import { getCouncilConsolidationWorkspace, type CouncilReportAggregate } from "@/lib/assessments/reports";
 import { parseReportCandidatePage } from "@/lib/assessments/report-pagination";
+import ReportGradeSelector from "./ReportGradeSelector";
 
 export const metadata: Metadata = { title: "Council consolidation and reports" };
 
@@ -188,14 +189,13 @@ export default async function CouncilConsolidationPage({
 
           <section className="workspace-section workspace-section--spaced" aria-labelledby="grade-summary-title">
             <div className="section-heading"><h2 id="grade-summary-title">Grade performance</h2><p>One independent cohort at a time</p></div>
-            <form method="get" className="candidate-grade-filter">
-              <input type="hidden" name="run" value={run.id} />
-              <label htmlFor="candidate-grade-filter">Select grade</label>
-              <select id="candidate-grade-filter" name="grade" defaultValue={run.selectedGradeId ?? ""} required>
-                {gradeOptions.map((grade) => <option key={grade.id} value={grade.id}>{grade.label} · {grade.candidateCount.toLocaleString("en-KE")} candidates</option>)}
-              </select>
-              <button className="secondary-button" type="submit">View grade</button>
-            </form>
+            <ReportGradeSelector
+              key={run.selectedGradeId ?? ""}
+              baseHref={`/workspace/councils/${councilId}/assessments/${assessmentId}/reports`}
+              runId={run.id}
+              selectedGradeId={run.selectedGradeId ?? ""}
+              grades={gradeOptions}
+            />
             {selectedGrade ? <p className="form-help">All performance tables, learner ranks and downloads below are limited to {selectedGrade.label}. No results or averages from other grades are included.</p> : <p className="empty-state">No grade-level results are available in this report.</p>}
             {selectedGrade ? <div className="table-scroll"><table className="report-stat-table report-stat-table--grades"><thead><tr><th scope="col">Grade</th><th scope="col">Candidates</th><th scope="col">Complete</th><th scope="col">Incomplete</th><th scope="col">Rank eligible</th><th scope="col">Mean total</th></tr></thead><tbody>
               <tr><th scope="row">{selectedGrade.label}</th><td>{selectedGrade.candidateCount.toLocaleString("en-KE")}</td><td>{measure(gradeAggregates, "GRADE", selectedGrade.id, "complete_candidate_count")}</td><td>{measure(gradeAggregates, "GRADE", selectedGrade.id, "incomplete_candidate_count")}</td><td>{measure(gradeAggregates, "GRADE", selectedGrade.id, "rank_eligible_count")}</td><td>{measure(gradeAggregates, "GRADE", selectedGrade.id, "total_mean")}</td></tr>
@@ -233,6 +233,17 @@ export default async function CouncilConsolidationPage({
                   <a className="secondary-button" href={`/api/councils/${councilId}/assessments/${assessmentId}/reports/${run.id}/export?format=xlsx&grade=${run.selectedGradeId}`}>Download Excel · {run.selectedGradeLabel}</a>
                   <a className="secondary-button" href={`/api/councils/${councilId}/assessments/${assessmentId}/reports/${run.id}/export?format=docx&grade=${run.selectedGradeId}`}>Download Word · {run.selectedGradeLabel}</a>
                 </div> : <p className="empty-state">Exports become available when the report contains grade-level candidate results.</p>}
+                {gradeOptions.length > 1 ? (
+                  <div className="workspace-section workspace-section--subtle" aria-labelledby="all-grades-export-title">
+                    <div className="section-heading"><h3 id="all-grades-export-title">Complete assessment export</h3><p>All grades · kept separate</p></div>
+                    <p className="form-help">Download one file containing every grade. Each grade has its own section (PDF/Word) or worksheets (Excel); candidates, totals, averages and ranks are never combined across grades.</p>
+                    <div className="workspace-actions" aria-label="Export all grades">
+                      <a className="secondary-button" href={`/api/councils/${councilId}/assessments/${assessmentId}/reports/${run.id}/export?format=pdf&grade=all`}>Download all grades · PDF</a>
+                      <a className="secondary-button" href={`/api/councils/${councilId}/assessments/${assessmentId}/reports/${run.id}/export?format=xlsx&grade=all`}>Download all grades · Excel</a>
+                      <a className="secondary-button" href={`/api/councils/${councilId}/assessments/${assessmentId}/reports/${run.id}/export?format=docx&grade=all`}>Download all grades · Word</a>
+                    </div>
+                  </div>
+                ) : null}
                 <div className="workspace-section workspace-section--subtle" aria-labelledby="saved-artifacts-title">
                   <div className="section-heading"><h3 id="saved-artifacts-title">Saved exports</h3><p>{run.artifacts.length} stored artifact{run.artifacts.length === 1 ? "" : "s"}</p></div>
                   {run.artifacts.length ? (

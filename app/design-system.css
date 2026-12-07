@@ -465,3 +465,11 @@ tbody tr:hover { background: #fafbfc; }
 .report-candidate-sheet tbody tr:hover {
   background: #fff;
 }
+
+
+.grade-selector-status {
+  align-self: center;
+  color: #64748b;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}

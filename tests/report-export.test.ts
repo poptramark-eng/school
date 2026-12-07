@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { strFromU8, unzipSync } from "fflate";
-import { buildReportPdf, buildReportWorkbook, buildReportWordDocument, type ReportExportInput } from "../lib/assessments/report-export.ts";
+import { buildReportPdf, buildReportWorkbook, buildReportWordDocument, buildReportWorkbookBundle, buildReportWordDocumentBundle, type ReportExportInput } from "../lib/assessments/report-export.ts";
 
 const sample: ReportExportInput = {
   title: "Disposable Assessment",
@@ -81,4 +81,57 @@ test("creates an editable Word document with report metadata, narrative and cand
   assert.match(document, /Average/);
   assert.match(document, /SCHOOL_GRADE/);
   assert.match(document, /Snapshot SHA-256/);
+});
+
+
+const grade7: ReportExportInput = {
+  ...sample,
+  gradeLabel: "Grade 7",
+  candidates: sample.candidates.map((candidate) => ({ ...candidate, gradeLabel: "Grade 7", learnerName: "Learner Two" })),
+  aggregates: sample.aggregates.map((item) => ({
+    ...item,
+    groupingKey: { ...item.groupingKey, gradeId: "grade-7", gradeLabel: "Grade 7" }
+  }))
+};
+
+const allGrades = {
+  title: "Disposable Assessment",
+  periodLabel: "2026",
+  snapshotHash: "b".repeat(64),
+  generatedAt: new Date("2026-12-05T12:00:00.000Z"),
+  grades: [sample, grade7]
+};
+
+test("creates one landscape mark-list PDF with separate sections for each grade", () => {
+  const content = new TextDecoder().decode(buildReportPdf(allGrades));
+  assert.ok(content.startsWith("%PDF-1.4"));
+  assert.match(content, /Grade: Grade 6/);
+  assert.match(content, /Grade: Grade 7/);
+  assert.match(content, /LEARNER/);
+  assert.match(content, /TOTAL/);
+  assert.match(content, /AVERAGE/);
+  assert.match(content, /RANK/);
+  assert.match(content, /re S/, "the mark sheet uses drawn cell borders");
+  assert.match(content, /%%EOF$/);
+});
+
+test("creates one Excel workbook with separate result and analysis sheets per grade", () => {
+  const files = unzipSync(buildReportWorkbookBundle(allGrades));
+  const workbook = strFromU8(files["xl/workbook.xml"]);
+  assert.match(workbook, /Grade 6 Results/);
+  assert.match(workbook, /Grade 6 Analysis/);
+  assert.match(workbook, /Grade 7 Results/);
+  assert.match(workbook, /Grade 7 Analysis/);
+  assert.match(strFromU8(files["xl/worksheets/sheet1.xml"]), /Learner One/);
+  assert.match(strFromU8(files["xl/worksheets/sheet3.xml"]), /Learner Two/);
+});
+
+test("creates one Word document with distinct grade sections", () => {
+  const files = unzipSync(buildReportWordDocumentBundle(allGrades));
+  const document = strFromU8(files["word/document.xml"]);
+  assert.match(document, /Grade 6/);
+  assert.match(document, /Grade 7/);
+  assert.match(document, /Learner One/);
+  assert.match(document, /Learner Two/);
+  assert.match(document, /w:type="page"/);
 });
