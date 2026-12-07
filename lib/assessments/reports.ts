@@ -3,7 +3,6 @@ import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 import { calculateCandidateAverage, getReportCandidatePageCount, parseReportCandidatePage, REPORT_CANDIDATE_PAGE_SIZE } from "@/lib/assessments/report-pagination";
-import { buildLearningAreaRankings, type LearningAreaRankingCandidate } from "@/lib/assessments/learning-area-rankings";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -37,7 +36,6 @@ export type SelectedCouncilReportRun = {
   canReviewSelectedRun: boolean;
   snapshotHash: string; populationCount: number;
   candidates: CouncilReportCandidate[];
-  learningAreaRankings: ReturnType<typeof buildLearningAreaRankings>;
   aggregates: CouncilReportAggregate[];
   gradeOptions: Array<{ id: string; code: string; label: string; candidateCount: number }>;
   selectedGradeId: string | null;
@@ -153,33 +151,6 @@ export async function getCouncilConsolidationWorkspace(
       const candidateRowsTotal = selectedGrade?.candidateCount ?? 0;
       const candidatePageCount = getReportCandidatePageCount(candidateRowsTotal);
       const candidatePage = Math.min(parseReportCandidatePage(requestedCandidatePage), candidatePageCount);
-      const rankingRows = selectedGrade ? await prisma.snapshotCandidateResult.findMany({
-        where: {
-          publishedSnapshotId: run.snapshot.id,
-          resultSnapshot: { path: ["gradeId"], equals: selectedGrade.id }
-        },
-        select: { resultSnapshot: true }
-      }) : [];
-      const rankingCandidates: LearningAreaRankingCandidate[] = rankingRows.map((row) => {
-        const result = asRecord(row.resultSnapshot);
-        const areas = Array.isArray(result.learningAreas) ? result.learningAreas.map((value) => {
-          const area = asRecord(value);
-          const mark = typeof area.numericMark === "string" ? Number(area.numericMark)
-            : typeof area.numericMark === "number" ? area.numericMark : null;
-          return {
-            id: String(area.id ?? ""), code: String(area.code ?? ""), name: String(area.name ?? ""),
-            markState: String(area.markState ?? "MISSING"),
-            numericMark: mark !== null && Number.isFinite(mark) ? mark : null
-          };
-        }) : [];
-        return {
-          candidateId: String(result.candidateId ?? ""),
-          candidateNumber: typeof result.candidateNumber === "string" ? result.candidateNumber : null,
-          learnerName: String(result.learnerName ?? "Unknown candidate"),
-          schoolName: String(result.schoolName ?? "Unknown school"),
-          areas
-        };
-      }).filter((candidate) => candidate.candidateId.length > 0);
       const candidateRows = selectedGrade ? await prisma.snapshotCandidateResult.findMany({
         where: {
           publishedSnapshotId: run.snapshot.id,
@@ -234,7 +205,6 @@ export async function getCouncilConsolidationWorkspace(
         snapshotHash: run.snapshot.snapshotHash,
         populationCount: run.snapshot.populationCount,
         candidates,
-        learningAreaRankings: buildLearningAreaRankings(rankingCandidates),
         aggregates,
         gradeOptions,
         selectedGradeId: selectedGrade?.id ?? null,

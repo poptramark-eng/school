@@ -30,7 +30,9 @@ const sample: ReportExportInput = {
     { groupingKey: { scope: "GRADE", gradeId: "grade-6", gradeLabel: "Grade 6" }, measureCode: "total_mean", denominator: 1, value: "420.000" },
     { groupingKey: { scope: "LEARNING_AREA", gradeId: "grade-6", areaId: "area-math", areaCode: "MAT", areaName: "Mathematics" }, measureCode: "learning_area_mean", denominator: 1, value: "90.000" },
     { groupingKey: { scope: "LEARNING_AREA", gradeId: "grade-6", areaId: "area-math", areaCode: "MAT", areaName: "Mathematics" }, measureCode: "recorded_count", denominator: null, value: "1" },
-    { groupingKey: { scope: "SCHOOL_GRADE", gradeId: "grade-6", schoolName: "School One" }, measureCode: "candidate_count", denominator: null, value: "1" }
+    { groupingKey: { scope: "SCHOOL_GRADE", gradeId: "grade-6", schoolName: "School One" }, measureCode: "candidate_count", denominator: null, value: "1" },
+    { groupingKey: { scope: "GENDER_GRADE", gradeId: "grade-6", genderCode: "FEMALE", genderLabel: "Female" }, measureCode: "total_mean", denominator: 1, value: "420.000" },
+    { groupingKey: { scope: "STREAM_GRADE", gradeId: "grade-6", streamId: "east", streamName: "East" }, measureCode: "total_mean", denominator: 1, value: "420.000" }
   ]
 };
 
@@ -62,8 +64,11 @@ test("creates a PDF with the report title, snapshot and candidate results", () =
   assert.match(content, /Grade: Grade 6/);
   assert.match(content, /Learner One/);
   assert.match(content, /MAT/);
-  assert.match(content, /SCHOOL_GRADE/);
-  assert.match(content, /Snapshot SHA-256/);
+  assert.match(content, /LEARNING AREA RANKING/);
+  assert.match(content, /PERFORMANCE ANALYSIS/);
+  assert.match(content, /Female/);
+  assert.match(content, /East/);
+  assert.doesNotMatch(content, /SHA-256|Snapshot|SCOPE|MEASURE|Complete:|Incomplete:|Rank eligible:/);
   assert.match(content, /%%EOF$/);
 });
 
@@ -112,6 +117,9 @@ test("creates one landscape mark-list PDF with separate sections for each grade"
   assert.match(content, /AVERAGE/);
   assert.match(content, /RANK/);
   assert.match(content, /re S/, "the mark sheet uses drawn cell borders");
+  assert.match(content, /LEARNING AREA RANKING/);
+  assert.match(content, /PERFORMANCE ANALYSIS/);
+  assert.doesNotMatch(content, /SHA-256|Snapshot|Candidates:|Complete:|Incomplete:/);
   assert.match(content, /%%EOF$/);
 });
 
