@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { calculateSnapshotHash, canonicalSnapshotPayload } from "../lib/assessments/snapshot-hash.ts";
+import { calculateSnapshotHash, canonicalSnapshotPayload, isSupportedSnapshotHashVersion } from "../lib/assessments/snapshot-hash.ts";
 
 const manifest = { assessmentId: "assessment-1", snapshotHashVersion: 2 };
 const rows = [
@@ -30,4 +30,13 @@ test("snapshot hash is stable across row order", async () => {
   const first = await calculateSnapshotHash(manifest, rows, aggregates);
   const second = await calculateSnapshotHash(manifest, [...rows].reverse(), [...aggregates].reverse());
   assert.equal(first, second);
+});
+
+
+test("publication accepts legacy and current immutable snapshot hash versions", () => {
+  assert.equal(isSupportedSnapshotHashVersion(2), true);
+  assert.equal(isSupportedSnapshotHashVersion(3), true);
+  assert.equal(isSupportedSnapshotHashVersion(1), false);
+  assert.equal(isSupportedSnapshotHashVersion(4), false);
+  assert.equal(isSupportedSnapshotHashVersion(null), false);
 });
