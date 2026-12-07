@@ -60,10 +60,10 @@ export default async function CouncilConsolidationPage({
   params, searchParams
 }: {
   params: Promise<{ councilId: string; assessmentId: string }>;
-  searchParams: Promise<{ run?: string; page?: string; error?: string; notice?: string }>;
+  searchParams: Promise<{ run?: string; grade?: string; page?: string; error?: string; notice?: string }>;
 }) {
   const [{ councilId, assessmentId }, query] = await Promise.all([params, searchParams]);
-  const result = await getCouncilConsolidationWorkspace(councilId, assessmentId, query.run, parseReportCandidatePage(query.page));
+  const result = await getCouncilConsolidationWorkspace(councilId, assessmentId, query.run, parseReportCandidatePage(query.page), query.grade);
   if (result.kind === "unauthenticated") redirect("/login");
   if (result.kind === "profile_missing") redirect("/workspace");
   if (result.kind === "forbidden" || result.kind === "not_found") notFound();
@@ -77,12 +77,20 @@ export default async function CouncilConsolidationPage({
   const currentPublication = result.publications.find((item) => item.status === "PUBLISHED") ?? null;
   const outstanding = Array.isArray(manifest.outstandingRequiredSchools) ? manifest.outstandingRequiredSchools as Array<Record<string, unknown>> : [];
   const sources = Array.isArray(manifest.sourceRevisions) ? manifest.sourceRevisions as Array<Record<string, unknown>> : [];
-  const grades = run?.aggregates.filter((item) => item.groupingKey.scope === "GRADE") ?? [];
-  const schoolGroups = run?.aggregates.filter((item) => item.groupingKey.scope === "SCHOOL_GRADE" && item.measureCode === "candidate_count") ?? [];
-  const areaGroups = run?.aggregates.filter((item) => item.groupingKey.scope === "LEARNING_AREA" && item.measureCode === "learning_area_mean") ?? [];
-  const zoneGroups = run?.aggregates.filter((item) => item.groupingKey.scope === "ZONE_GRADE" && item.measureCode === "candidate_count") ?? [];
-  const clusterGroups = run?.aggregates.filter((item) => item.groupingKey.scope === "CLUSTER_GRADE" && item.measureCode === "candidate_count") ?? [];
-  const unclassifiedGroups = run?.aggregates.filter((item) => item.groupingKey.scope === "GEOGRAPHY_UNCLASSIFIED_GRADE" && item.measureCode === "candidate_count") ?? [];
+  const gradeOptions = run?.gradeOptions ?? [];
+  const selectedGrade = gradeOptions.find((grade) => grade.id === run?.selectedGradeId) ?? null;
+  const gradeAggregates = run?.aggregates.filter((item) => item.groupingKey.gradeId === run.selectedGradeId) ?? [];
+  const schoolGroups = gradeAggregates.filter((item) => item.groupingKey.scope === "SCHOOL_GRADE" && item.measureCode === "candidate_count");
+  const areaGroups = gradeAggregates.filter((item) => item.groupingKey.scope === "LEARNING_AREA" && item.measureCode === "learning_area_mean");
+  const zoneGroups = gradeAggregates.filter((item) => item.groupingKey.scope === "ZONE_GRADE" && item.measureCode === "candidate_count");
+  const clusterGroups = gradeAggregates.filter((item) => item.groupingKey.scope === "CLUSTER_GRADE" && item.measureCode === "candidate_count");
+  const unclassifiedGroups = gradeAggregates.filter((item) => item.groupingKey.scope === "GEOGRAPHY_UNCLASSIFIED_GRADE" && item.measureCode === "candidate_count");
+  const candidateAreas = run?.candidates[0]?.learningAreas ?? areaGroups.map((item) => ({
+    id: String(item.groupingKey.areaId ?? item.groupingKey.areaCode ?? ""),
+    code: String(item.groupingKey.areaCode ?? ""),
+    name: String(item.groupingKey.areaName ?? item.groupingKey.areaCode ?? ""),
+    required: true, markState: "MISSING", numericMark: null
+  }));
   const hasGeographyCoverageManifest = Array.isArray(manifest.participationGeographySnapshots);
   const geographySources = hasGeographyCoverageManifest
     ? manifest.participationGeographySnapshots as Array<Record<string, unknown>>
@@ -169,10 +177,7 @@ export default async function CouncilConsolidationPage({
               <tr><th scope="row">Required schools</th><td>{String(manifest.requiredSchoolCount ?? "—")}</td></tr>
               <tr><th scope="row">Accepted required schools</th><td>{String(manifest.acceptedRequiredSchoolCount ?? "—")}</td></tr>
               <tr><th scope="row">Outstanding required schools</th><td>{String(manifest.outstandingRequiredSchools instanceof Array ? manifest.outstandingRequiredSchools.length : 0)}</td></tr>
-              <tr><th scope="row">Candidates in accepted revisions</th><td>{run.populationCount.toLocaleString("en-KE")}</td></tr>
-              <tr><th scope="row">Complete candidates</th><td>{String(manifest.completeCandidateCount ?? "—")}</td></tr>
-              <tr><th scope="row">Incomplete candidates</th><td>{String(manifest.incompleteCandidateCount ?? "—")}</td></tr>
-              <tr><th scope="row">Rank eligible</th><td>{String(manifest.rankEligibleCount ?? "—")}</td></tr>
+              <tr><th scope="row">Snapshot population (all grades)</th><td>{run.populationCount.toLocaleString("en-KE")}</td></tr>
               <tr><th scope="row">Snapshot SHA-256</th><td><code>{run.snapshotHash}</code></td></tr>
             </tbody></table></div>
             <p className="form-notice" role="status">The candidate snapshot is immutable. Review decisions bind to its verified SHA-256 hash.</p>
@@ -205,9 +210,9 @@ export default async function CouncilConsolidationPage({
               <div className="admin-form-wrap">
                 <p className="form-help">Exports are available only after approval. Each download re-verifies the snapshot hash and is audit logged.</p>
                 <div className="workspace-actions">
-                  <a className="secondary-button" href={`/api/councils/${councilId}/assessments/${assessmentId}/reports/${run.id}/export?format=pdf`}>Download PDF</a>
-                  <a className="secondary-button" href={`/api/councils/${councilId}/assessments/${assessmentId}/reports/${run.id}/export?format=xlsx`}>Download Excel</a>
-                  <a className="secondary-button" href={`/api/councils/${councilId}/assessments/${assessmentId}/reports/${run.id}/export?format=docx`}>Download Word</a>
+                  <a className="secondary-button" href={`/api/councils/${councilId}/assessments/${assessmentId}/reports/${run.id}/export?format=pdf&grade=${run.selectedGradeId}`}>Download PDF · {run.selectedGradeLabel}</a>
+                  <a className="secondary-button" href={`/api/councils/${councilId}/assessments/${assessmentId}/reports/${run.id}/export?format=xlsx&grade=${run.selectedGradeId}`}>Download Excel · {run.selectedGradeLabel}</a>
+                  <a className="secondary-button" href={`/api/councils/${councilId}/assessments/${assessmentId}/reports/${run.id}/export?format=docx&grade=${run.selectedGradeId}`}>Download Word · {run.selectedGradeLabel}</a>
                 </div>
                 <div className="workspace-section workspace-section--subtle" aria-labelledby="saved-artifacts-title">
                   <div className="section-heading"><h3 id="saved-artifacts-title">Saved exports</h3><p>{run.artifacts.length} stored artifact{run.artifacts.length === 1 ? "" : "s"}</p></div>
@@ -333,28 +338,28 @@ export default async function CouncilConsolidationPage({
           </details>
 
           <details className="workspace-section workspace-section--spaced report-collapsible" aria-labelledby="zone-summary-title">
-            <summary className="section-heading"><h2 id="zone-summary-title">Zone results</h2><p>Grouped by assessment-time zone and grade</p></summary>
+            <summary className="section-heading"><h2 id="zone-summary-title">Zone results</h2><p>{run.selectedGradeLabel} only · assessment-time zone</p></summary>
             {zoneGroups.length ? (
-              <div className="table-scroll"><table className="report-stat-table report-stat-table--zones"><thead><tr><th scope="col">Region</th><th scope="col">County</th><th scope="col">Subcounty</th><th scope="col">Zone</th><th scope="col">Grade</th><th scope="col">Candidates</th><th scope="col">Complete</th><th scope="col">Incomplete</th><th scope="col">Rank eligible</th><th scope="col">Mean total</th></tr></thead><tbody>
+              <div className="table-scroll"><table className="report-stat-table report-stat-table--zones"><thead><tr><th scope="col">Region</th><th scope="col">County</th><th scope="col">Subcounty</th><th scope="col">Zone</th><th scope="col">Candidates</th><th scope="col">Complete</th><th scope="col">Incomplete</th><th scope="col">Rank eligible</th><th scope="col">Mean total</th></tr></thead><tbody>
                 {zoneGroups.map((item, index) => <tr key={index}>
                   <td>{String(item.groupingKey.regionName ?? "—")}</td><td>{String(item.groupingKey.countyName ?? "—")}</td><td>{String(item.groupingKey.subcountyName ?? "—")}</td>
-                  <th scope="row">{String(item.groupingKey.zoneName ?? item.groupingKey.zoneCode ?? "—")}</th><td>{String(item.groupingKey.gradeLabel ?? item.groupingKey.gradeCode ?? "—")}</td><td>{item.value ?? "—"}</td>
-                  <td>{geographyMeasure(run.aggregates, item, "ZONE_GRADE", "complete_candidate_count")}</td><td>{geographyMeasure(run.aggregates, item, "ZONE_GRADE", "incomplete_candidate_count")}</td>
-                  <td>{geographyMeasure(run.aggregates, item, "ZONE_GRADE", "rank_eligible_count")}</td><td>{geographyMeasure(run.aggregates, item, "ZONE_GRADE", "total_mean")}</td>
+                  <th scope="row">{String(item.groupingKey.zoneName ?? item.groupingKey.zoneCode ?? "—")}</th><td>{item.value ?? "—"}</td>
+                  <td>{geographyMeasure(gradeAggregates, item, "ZONE_GRADE", "complete_candidate_count")}</td><td>{geographyMeasure(gradeAggregates, item, "ZONE_GRADE", "incomplete_candidate_count")}</td>
+                  <td>{geographyMeasure(gradeAggregates, item, "ZONE_GRADE", "rank_eligible_count")}</td><td>{geographyMeasure(gradeAggregates, item, "ZONE_GRADE", "total_mean")}</td>
                 </tr>)}
               </tbody></table></div>
             ) : <p className="empty-state">No candidates with complete assessment-time geography are available for zone reporting.</p>}
           </details>
 
           <details className="workspace-section workspace-section--spaced report-collapsible" aria-labelledby="cluster-summary-title">
-            <summary className="section-heading"><h2 id="cluster-summary-title">Cluster results</h2><p>Grouped by assessment-time cluster and grade</p></summary>
+            <summary className="section-heading"><h2 id="cluster-summary-title">Cluster results</h2><p>{run.selectedGradeLabel} only · assessment-time cluster</p></summary>
             {clusterGroups.length ? (
-              <div className="table-scroll"><table className="report-stat-table report-stat-table--clusters"><thead><tr><th scope="col">County</th><th scope="col">Subcounty</th><th scope="col">Zone</th><th scope="col">Cluster</th><th scope="col">Grade</th><th scope="col">Candidates</th><th scope="col">Complete</th><th scope="col">Incomplete</th><th scope="col">Rank eligible</th><th scope="col">Mean total</th></tr></thead><tbody>
+              <div className="table-scroll"><table className="report-stat-table report-stat-table--clusters"><thead><tr><th scope="col">County</th><th scope="col">Subcounty</th><th scope="col">Zone</th><th scope="col">Cluster</th><th scope="col">Candidates</th><th scope="col">Complete</th><th scope="col">Incomplete</th><th scope="col">Rank eligible</th><th scope="col">Mean total</th></tr></thead><tbody>
                 {clusterGroups.map((item, index) => <tr key={index}>
                   <td>{String(item.groupingKey.countyName ?? "—")}</td><td>{String(item.groupingKey.subcountyName ?? "—")}</td><td>{String(item.groupingKey.zoneName ?? "—")}</td>
-                  <th scope="row">{String(item.groupingKey.clusterName ?? item.groupingKey.clusterCode ?? "—")}</th><td>{String(item.groupingKey.gradeLabel ?? item.groupingKey.gradeCode ?? "—")}</td><td>{item.value ?? "—"}</td>
-                  <td>{geographyMeasure(run.aggregates, item, "CLUSTER_GRADE", "complete_candidate_count")}</td><td>{geographyMeasure(run.aggregates, item, "CLUSTER_GRADE", "incomplete_candidate_count")}</td>
-                  <td>{geographyMeasure(run.aggregates, item, "CLUSTER_GRADE", "rank_eligible_count")}</td><td>{geographyMeasure(run.aggregates, item, "CLUSTER_GRADE", "total_mean")}</td>
+                  <th scope="row">{String(item.groupingKey.clusterName ?? item.groupingKey.clusterCode ?? "—")}</th><td>{item.value ?? "—"}</td>
+                  <td>{geographyMeasure(gradeAggregates, item, "CLUSTER_GRADE", "complete_candidate_count")}</td><td>{geographyMeasure(gradeAggregates, item, "CLUSTER_GRADE", "incomplete_candidate_count")}</td>
+                  <td>{geographyMeasure(gradeAggregates, item, "CLUSTER_GRADE", "rank_eligible_count")}</td><td>{geographyMeasure(gradeAggregates, item, "CLUSTER_GRADE", "total_mean")}</td>
                 </tr>)}
               </tbody></table></div>
             ) : <p className="empty-state">No candidates with complete assessment-time geography are available for cluster reporting.</p>}
@@ -362,50 +367,81 @@ export default async function CouncilConsolidationPage({
 
           <details className="workspace-section workspace-section--spaced report-collapsible" aria-labelledby="unclassified-geography-title">
             <summary className="section-heading"><h2 id="unclassified-geography-title">Unclassified candidate results</h2><p>Excluded from zone and cluster aggregates</p></summary>
-            <p className="form-help">These accepted candidate records remain part of council-wide and school reporting. They are excluded only from geographic groupings, with the reason and grade shown here.</p>
+            <p className="form-help">These are the unclassified candidates in {run.selectedGradeLabel}. They are excluded from this grade&apos;s zone and cluster groupings only.</p>
             {unclassifiedGroups.length ? (
-              <div className="table-scroll"><table className="report-stat-table report-stat-table--unclassified"><thead><tr><th scope="col">Geography status</th><th scope="col">Grade</th><th scope="col">Candidates</th><th scope="col">Complete</th><th scope="col">Incomplete</th></tr></thead><tbody>
+              <div className="table-scroll"><table className="report-stat-table report-stat-table--unclassified"><thead><tr><th scope="col">Geography status</th><th scope="col">Candidates</th><th scope="col">Complete</th><th scope="col">Incomplete</th></tr></thead><tbody>
                 {unclassifiedGroups.map((item, index) => <tr key={index}><th scope="row">{String(item.groupingKey.geographyStatus ?? "unknown").replaceAll("_", " ").toLowerCase()}</th>
-                  <td>{String(item.groupingKey.gradeLabel ?? item.groupingKey.gradeCode ?? "—")}</td><td>{item.value ?? "—"}</td>
-                  <td>{geographyMeasure(run.aggregates, item, "GEOGRAPHY_UNCLASSIFIED_GRADE", "complete_candidate_count")}</td>
-                  <td>{geographyMeasure(run.aggregates, item, "GEOGRAPHY_UNCLASSIFIED_GRADE", "incomplete_candidate_count")}</td></tr>)}
+                  <td>{item.value ?? "—"}</td>
+                  <td>{geographyMeasure(gradeAggregates, item, "GEOGRAPHY_UNCLASSIFIED_GRADE", "complete_candidate_count")}</td>
+                  <td>{geographyMeasure(gradeAggregates, item, "GEOGRAPHY_UNCLASSIFIED_GRADE", "incomplete_candidate_count")}</td></tr>)}
               </tbody></table></div>
             ) : <p className="empty-state">All accepted candidates have complete assessment-time geography.</p>}
           </details>
 
           <section className="workspace-section workspace-section--spaced" aria-labelledby="grade-summary-title">
-            <div className="section-heading"><h2 id="grade-summary-title">Grade summary</h2><p>Candidate and total measures</p></div>
-            <div className="table-scroll"><table className="report-stat-table report-stat-table--grades"><thead><tr><th scope="col">Grade</th><th scope="col">Candidates</th><th scope="col">Complete</th><th scope="col">Incomplete</th><th scope="col">Rank eligible</th><th scope="col">Mean total</th></tr></thead><tbody>
-              {grades.filter((item) => item.measureCode === "candidate_count").map((item) => <tr key={String(item.groupingKey.gradeId)}><th scope="row">{String(item.groupingKey.gradeLabel ?? item.groupingKey.gradeCode ?? "Grade")}</th><td>{item.value ?? "—"}</td><td>{measure(run.aggregates, "GRADE", String(item.groupingKey.gradeId), "complete_candidate_count")}</td><td>{measure(run.aggregates, "GRADE", String(item.groupingKey.gradeId), "incomplete_candidate_count")}</td><td>{measure(run.aggregates, "GRADE", String(item.groupingKey.gradeId), "rank_eligible_count")}</td><td>{measure(run.aggregates, "GRADE", String(item.groupingKey.gradeId), "total_mean")}</td></tr>)}
-            </tbody></table></div>
+            <div className="section-heading"><h2 id="grade-summary-title">Grade performance</h2><p>One independent cohort at a time</p></div>
+            <form method="get" className="candidate-grade-filter">
+              <input type="hidden" name="run" value={run.id} />
+              <label htmlFor="candidate-grade-filter">Select grade</label>
+              <select id="candidate-grade-filter" name="grade" defaultValue={run.selectedGradeId ?? ""} required>
+                {gradeOptions.map((grade) => <option key={grade.id} value={grade.id}>{grade.label} · {grade.candidateCount.toLocaleString("en-KE")} candidates</option>)}
+              </select>
+              <button className="secondary-button" type="submit">View grade</button>
+            </form>
+            {selectedGrade ? <p className="form-help">All performance tables, learner ranks and downloads below are limited to {selectedGrade.label}. No results or averages from other grades are included.</p> : <p className="empty-state">No grade-level results are available in this report.</p>}
+            {selectedGrade ? <div className="table-scroll"><table className="report-stat-table report-stat-table--grades"><thead><tr><th scope="col">Grade</th><th scope="col">Candidates</th><th scope="col">Complete</th><th scope="col">Incomplete</th><th scope="col">Rank eligible</th><th scope="col">Mean total</th></tr></thead><tbody>
+              <tr><th scope="row">{selectedGrade.label}</th><td>{selectedGrade.candidateCount.toLocaleString("en-KE")}</td><td>{measure(gradeAggregates, "GRADE", selectedGrade.id, "complete_candidate_count")}</td><td>{measure(gradeAggregates, "GRADE", selectedGrade.id, "incomplete_candidate_count")}</td><td>{measure(gradeAggregates, "GRADE", selectedGrade.id, "rank_eligible_count")}</td><td>{measure(gradeAggregates, "GRADE", selectedGrade.id, "total_mean")}</td></tr>
+            </tbody></table></div> : null}
           </section>
 
           <details className="workspace-section workspace-section--spaced report-collapsible" aria-labelledby="school-summary-title">
-            <summary className="section-heading"><h2 id="school-summary-title">School results</h2><p>Grouped by grade</p></summary>
-            <div className="table-scroll"><table className="report-stat-table report-stat-table--schools"><thead><tr><th scope="col">School</th><th scope="col">Grade</th><th scope="col">Candidates</th><th scope="col">Complete</th><th scope="col">Incomplete</th><th scope="col">Mean total</th></tr></thead><tbody>
-              {schoolGroups.map((item, index) => <tr key={index}><th scope="row">{String(item.groupingKey.schoolName ?? "Unknown school")}</th><td>{String(item.groupingKey.gradeLabel ?? item.groupingKey.gradeCode ?? "—")}</td><td>{item.value ?? "—"}</td><td>{run.aggregates.find((x) => x.groupingKey.scope === "SCHOOL_GRADE" && x.groupingKey.schoolId === item.groupingKey.schoolId && x.groupingKey.gradeId === item.groupingKey.gradeId && x.measureCode === "complete_candidate_count")?.value ?? "—"}</td><td>{run.aggregates.find((x) => x.groupingKey.scope === "SCHOOL_GRADE" && x.groupingKey.schoolId === item.groupingKey.schoolId && x.groupingKey.gradeId === item.groupingKey.gradeId && x.measureCode === "incomplete_candidate_count")?.value ?? "—"}</td><td>{run.aggregates.find((x) => x.groupingKey.scope === "SCHOOL_GRADE" && x.groupingKey.schoolId === item.groupingKey.schoolId && x.groupingKey.gradeId === item.groupingKey.gradeId && x.measureCode === "total_mean")?.value ?? "—"}</td></tr>)}
+            <summary className="section-heading"><h2 id="school-summary-title">School results</h2><p>{run.selectedGradeLabel} only</p></summary>
+            <div className="table-scroll"><table className="report-stat-table report-stat-table--schools"><thead><tr><th scope="col">School</th><th scope="col">Candidates</th><th scope="col">Complete</th><th scope="col">Incomplete</th><th scope="col">Mean total</th></tr></thead><tbody>
+              {schoolGroups.map((item, index) => <tr key={index}><th scope="row">{String(item.groupingKey.schoolName ?? "Unknown school")}</th><td>{item.value ?? "—"}</td><td>{gradeAggregates.find((x) => x.groupingKey.scope === "SCHOOL_GRADE" && x.groupingKey.schoolId === item.groupingKey.schoolId && x.groupingKey.gradeId === item.groupingKey.gradeId && x.measureCode === "complete_candidate_count")?.value ?? "—"}</td><td>{gradeAggregates.find((x) => x.groupingKey.scope === "SCHOOL_GRADE" && x.groupingKey.schoolId === item.groupingKey.schoolId && x.groupingKey.gradeId === item.groupingKey.gradeId && x.measureCode === "incomplete_candidate_count")?.value ?? "—"}</td><td>{gradeAggregates.find((x) => x.groupingKey.scope === "SCHOOL_GRADE" && x.groupingKey.schoolId === item.groupingKey.schoolId && x.groupingKey.gradeId === item.groupingKey.gradeId && x.measureCode === "total_mean")?.value ?? "—"}</td></tr>)}
             </tbody></table></div>
           </details>
 
           <details className="workspace-section workspace-section--spaced report-collapsible" aria-labelledby="area-summary-title">
-            <summary className="section-heading"><h2 id="area-summary-title">Learning-area analysis</h2><p>Recorded marks only in the mean denominator</p></summary>
-            <div className="table-scroll"><table className="report-stat-table report-stat-table--areas"><thead><tr><th scope="col">Grade</th><th scope="col">Learning area</th><th scope="col">Mean</th><th scope="col">Recorded</th><th scope="col">Exempt</th><th scope="col">Not assessed</th><th scope="col">Missing</th><th scope="col">Invalid</th></tr></thead><tbody>
+            <summary className="section-heading"><h2 id="area-summary-title">Learning-area analysis</h2><p>{run.selectedGradeLabel} only · recorded marks in the mean denominator</p></summary>
+            <div className="table-scroll"><table className="report-stat-table report-stat-table--areas"><thead><tr><th scope="col">Learning area</th><th scope="col">Mean</th><th scope="col">Recorded</th><th scope="col">Exempt</th><th scope="col">Not assessed</th><th scope="col">Missing</th><th scope="col">Invalid</th></tr></thead><tbody>
               {areaGroups.map((item, index) => {
-                const key = (code: string) => run.aggregates.find((x) => x.groupingKey.scope === "LEARNING_AREA" && x.groupingKey.areaId === item.groupingKey.areaId && x.groupingKey.gradeId === item.groupingKey.gradeId && x.measureCode === code)?.value ?? "—";
-                return <tr key={index}><th scope="row">{String(item.groupingKey.gradeCode ?? "—")}</th><td>{String(item.groupingKey.areaName ?? item.groupingKey.areaCode ?? "—")}</td><td>{item.value ?? "—"}</td><td>{key("recorded_count")}</td><td>{key("exempt_count")}</td><td>{key("not_assessed_count")}</td><td>{key("missing_count")}</td><td>{key("invalid_count")}</td></tr>;
+                const key = (code: string) => gradeAggregates.find((x) => x.groupingKey.scope === "LEARNING_AREA" && x.groupingKey.areaId === item.groupingKey.areaId && x.groupingKey.gradeId === item.groupingKey.gradeId && x.measureCode === code)?.value ?? "—";
+                return <tr key={index}><th scope="row">{String(item.groupingKey.areaName ?? item.groupingKey.areaCode ?? "—")}</th><td>{item.value ?? "—"}</td><td>{key("recorded_count")}</td><td>{key("exempt_count")}</td><td>{key("not_assessed_count")}</td><td>{key("missing_count")}</td><td>{key("invalid_count")}</td></tr>;
               })}
             </tbody></table></div>
           </details>
 
           <details id="candidate-results-view" className="workspace-section workspace-section--spaced report-collapsible" aria-labelledby="candidate-title">
-            <summary className="section-heading"><h2 id="candidate-title">Candidate results</h2><p>{run.candidates.length.toLocaleString("en-KE")} shown of {run.candidateRowsTotal.toLocaleString("en-KE")}</p></summary>
-            <div className="table-scroll"><table className="report-stat-table report-stat-table--candidates"><thead><tr><th scope="col">Candidate no.</th><th scope="col">Learner</th><th scope="col">School</th><th scope="col">Grade</th><th scope="col">Required-area total</th><th scope="col">Learning-area marks</th><th scope="col">Rank</th><th scope="col">Completeness</th></tr></thead><tbody>
-              {run.candidates.map((candidate, index) => <tr key={index}><td>{candidate.candidateNumber ?? "—"}</td><th scope="row">{candidate.learnerName}</th><td>{candidate.schoolName}</td><td>{candidate.gradeLabel}</td><td>{candidate.total ?? `Partial: ${candidate.partialRecordedTotal ?? "—"}`}</td><td>{candidate.learningAreas.map((area) => `${area.name}: ${area.numericMark ?? area.markState.toLowerCase()}`).join(" · ")}</td><td>{candidate.rank ?? "—"}</td><td>{candidate.completenessState.toLowerCase()}{!candidate.rankEligible && candidate.completenessState === "COMPLETE" ? " · not rank eligible" : ""}</td></tr>)}
+            <summary className="section-heading"><h2 id="candidate-title">Candidate mark sheet · {run.selectedGradeLabel}</h2><p>{run.candidateRowsTotal.toLocaleString("en-KE")} learners</p></summary>
+            <p className="field-hint">One learner per row. Learning-area headings use three-letter codes; hover or focus a heading to see its full name. Scores are shown as recorded. EX = exempt, N/A = not assessed, M = missing, INV = invalid.</p>
+            <div className="table-scroll candidate-sheet-scroll"><table className="report-candidate-sheet"><thead><tr>
+              <th scope="col">Candidate no.</th><th scope="col">Learner</th><th scope="col">School</th>
+              {candidateAreas.map((area) => <th scope="col" key={area.id}><abbr title={area.name}>{(area.code.trim().slice(0, 3) || area.name.trim().slice(0, 3)).toUpperCase()}</abbr></th>)}
+              <th scope="col" className="numeric">Total</th><th scope="col" className="numeric">Average</th><th scope="col" className="numeric">Rank</th>
+            </tr></thead><tbody>
+              {run.candidates.map((candidate) => <tr key={candidate.candidateNumber ?? candidate.learnerName}>
+                <td title={candidate.candidateNumber ?? ""}>{candidate.candidateNumber ?? "—"}</td>
+                <th scope="row" title={candidate.learnerName}>{candidate.learnerName}</th>
+                <td title={candidate.schoolName}>{candidate.schoolName}</td>
+                {candidateAreas.map((column) => {
+                  const area = candidate.learningAreas.find((item) => item.id === column.id);
+                  const score = area?.markState === "RECORDED" && area.numericMark !== null ? area.numericMark
+                    : area?.markState === "EXEMPT" ? "EX"
+                    : area?.markState === "NOT_ASSESSED" ? "N/A"
+                    : area?.markState === "INVALID" ? "INV"
+                    : area?.markState === "MISSING" ? "M" : "—";
+                  return <td key={column.id} className="numeric" title={`${column.name}: ${area?.markState ?? "unavailable"}`}>{score}</td>;
+                })}
+                <td className="numeric">{candidate.total ?? candidate.partialRecordedTotal ?? "—"}</td>
+                <td className="numeric">{candidate.average ?? "—"}</td>
+                <td className="numeric">{candidate.rankEligible ? candidate.rank ?? "—" : "—"}</td>
+              </tr>)}
             </tbody></table></div>
+            {run.candidates.length === 0 ? <p className="empty-state">No candidate rows are available for this grade.</p> : null}
             <div className="workspace-actions" aria-label="Candidate result pagination">
-              <p className="field-hint">Page {run.candidatePage.toLocaleString("en-KE")} of {run.candidatePageCount.toLocaleString("en-KE")} · {run.candidatePageSize.toLocaleString("en-KE")} candidates per page</p>
-              {run.candidatePage > 1 ? <Link className="secondary-button" href={`?run=${run.id}&page=${run.candidatePage - 1}`} rel="prev">Previous page</Link> : null}
-              {run.candidatePage < run.candidatePageCount ? <Link className="secondary-button" href={`?run=${run.id}&page=${run.candidatePage + 1}`} rel="next">Next page</Link> : null}
+              <p className="field-hint">Page {run.candidatePage.toLocaleString("en-KE")} of {run.candidatePageCount.toLocaleString("en-KE")} · {run.candidatePageSize.toLocaleString("en-KE")} learners per page</p>
+              {run.candidatePage > 1 ? <Link className="secondary-button" href={`?run=${run.id}&grade=${run.selectedGradeId}&page=${run.candidatePage - 1}`} rel="prev">Previous page</Link> : null}
+              {run.candidatePage < run.candidatePageCount ? <Link className="secondary-button" href={`?run=${run.id}&grade=${run.selectedGradeId}&page=${run.candidatePage + 1}`} rel="next">Next page</Link> : null}
             </div>
           </details>
         </>
