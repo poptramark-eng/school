@@ -132,7 +132,7 @@ export async function getSchoolPublishedResults(schoolId: string, assessmentId: 
       }>;
     }>();
     for (const row of rows) {
-      const streamId = row.schoolStream?.id ?? candidateStreams.get(row.candidateId) ?? null;
+      const streamId = candidateStreams.get(row.candidateId) ?? null;
       if (!candidateStreams.has(row.candidateId)) continue;
       const visibleAreas = schoolAdmin ? row.learningAreas : row.learningAreas.filter((area) => assignments.some((assignment) =>
         assignment.assessmentLearningAreaId === area.id &&
