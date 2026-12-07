@@ -864,6 +864,38 @@ try {
   assert.equal(publication.rows[0].status, "PUBLISHED");
   assert.equal(publication.rows[0].version, 1);
   assert.equal(publication.rows[0].report_status, "PUBLISHED");
+  const schoolSnapshotCandidates = await database.query(
+    `SELECT result_snapshot->>'schoolId' AS school_id, count(*)::int AS candidate_count
+     FROM public.snapshot_candidate_result
+     WHERE published_snapshot_id = (SELECT id FROM public.published_snapshot WHERE report_run_id = $1)
+     GROUP BY result_snapshot->>'schoolId'`,
+    [reportRunId]
+  );
+  assert.deepEqual(schoolSnapshotCandidates.rows, [{ school_id: schoolId, candidate_count: 2 }],
+    "the immutable published snapshot contains the expected school-scoped candidates");
+
+  await schoolPage.goto(`${baseUrl}/workspace/schools/${schoolId}/assessments/${assessmentId}/results`);
+  await schoolPage.getByRole("heading", { name: assessmentTitle }).waitFor();
+  const schoolResultsScopeMessage = await schoolPage.locator(".workspace-message--subtle").first().textContent();
+  console.log("School published-results scope diagnostics:", {
+    scopeMessage: schoolResultsScopeMessage,
+    snapshotCandidateCount: schoolSnapshotCandidates.rows[0]?.candidate_count ?? 0
+  });
+  assert.match(schoolResultsScopeMessage ?? "", /These results belong to this school only/,
+    "the registered school administrator receives the school-wide view");
+  await schoolPage.getByRole("heading", { name: "School performance" }).waitFor();
+  await schoolPage.getByText("Learning-area analysis", { exact: true }).waitFor();
+  await schoolPage.getByText("Gender analysis", { exact: true }).waitFor();
+  await schoolPage.getByText("Stream analysis", { exact: true }).waitFor();
+
+  await teacherPage.goto(`${baseUrl}/workspace/schools/${schoolId}/assessments/${assessmentId}/results`);
+  await teacherPage.getByRole("heading", { name: assessmentTitle }).waitFor();
+  await teacherPage.getByText("Learning-area analysis", { exact: true }).waitFor();
+  assert.equal(await teacherPage.getByText("Gender analysis", { exact: true }).count(), 0,
+    "teachers do not receive school-wide demographic analysis");
+  assert.equal(await teacherPage.getByRole("heading", { name: "School performance" }).count(), 0,
+    "teachers do not receive school-wide total or ranking statistics");
+
   const exportAudit = await database.query(
     "SELECT count(*)::int AS count FROM public.audit_event WHERE resource_id = $1 AND action = 'COUNCIL_REPORT_EXPORTED'",
     [reportRunId]

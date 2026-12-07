@@ -63,3 +63,8 @@ export async function calculateSnapshotHash(
   );
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
+
+
+export function isSupportedSnapshotHashVersion(value: unknown): value is 2 | 3 {
+  return value === 2 || value === 3;
+}

@@ -3,7 +3,7 @@ import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { calculateSnapshotHash } from "@/lib/assessments/snapshot-hash";
+import { calculateSnapshotHash, isSupportedSnapshotHashVersion } from "@/lib/assessments/snapshot-hash";
 import { calculateCandidateAverage } from "@/lib/assessments/report-pagination";
 import { buildReportPdf, buildReportWorkbook, buildReportWordDocument, buildReportWorkbookBundle, buildReportWordDocumentBundle, type ReportExportCandidate, type ReportExportAggregate } from "@/lib/assessments/report-export";
 
@@ -98,7 +98,7 @@ export async function GET(
     if (run.snapshot.populationCount !== run.snapshot.candidateRows.length) return jsonError(409, "Report snapshot row count does not match its population.");
 
     const manifest = asRecord(run.sourceManifest);
-    if (manifest.snapshotHashVersion !== 2) return jsonError(409, "This report uses an older snapshot format. Generate a fresh report preview.");
+    if (!isSupportedSnapshotHashVersion(manifest.snapshotHashVersion)) return jsonError(409, "This report uses an unsupported snapshot format. Generate a fresh report preview.");
     const rows = run.snapshot.candidateRows.map((row) => ({
       candidateId: row.assessmentCandidateId,
       total: row.totalSnapshot?.toFixed(3) ?? null,
