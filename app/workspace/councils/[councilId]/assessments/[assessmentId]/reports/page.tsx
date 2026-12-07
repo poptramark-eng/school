@@ -28,14 +28,14 @@ const messages: Record<string, string> = {
   reason_too_long: "The reason must be no longer than 1,000 characters.",
   supersession_reason_required: "A correction reason is required when superseding a published report.",
   report_not_approved: "Only an approved report can be published.",
-  valid_approval_missing: "A valid approval for this exact snapshot was not found.",
+  valid_approval_missing: "A valid approval for this report was not found.",
   supersession_target_changed: "The current publication changed. Refresh the report history before publishing.",
   supersession_target_not_current: "The selected publication is no longer the current version.",
   publication_history_conflict: "More than one current publication exists. Publication is blocked for data integrity.",
   report_already_released: "This report run has already been published and cannot be published again.",
   supersession_conflict: "The current publication changed during this operation. Refresh the page and retry.",
-  snapshot_integrity_failed: "The stored report snapshot did not match its integrity hash. Publication is blocked.",
-  regenerate_preview: "This older preview uses a previous hash format. Generate a fresh preview before submitting it for review.",
+  snapshot_integrity_failed: "The stored report could not be verified. Publication is blocked.",
+  regenerate_preview: "This preview uses an older report format. Generate a fresh preview before submitting it for review.",
   assessment_not_found: "The assessment was not found in this council.",
   invalid_decision: "The requested review decision is invalid.",
   invalid_supersession_target: "The supersession reference is invalid.",
@@ -150,8 +150,8 @@ export default async function CouncilConsolidationPage({
       {result.runs.length ? (
         <details className="workspace-section workspace-section--spaced report-collapsible" aria-labelledby="history-title">
           <summary className="section-heading"><h2 id="history-title">Preview history</h2><p>Immutable report runs</p></summary>
-          <div className="table-scroll"><table><thead><tr><th scope="col">Generated</th><th scope="col">Status</th><th scope="col">Candidates</th><th scope="col">Snapshot</th></tr></thead><tbody>
-            {result.runs.map((item) => <tr key={item.id}><th scope="row"><Link className="table-link" href={`?run=${item.id}`}>{displayDate(item.startedAt, result.council.timezone)}</Link></th><td>{item.status.replaceAll("_", " ").toLowerCase()}</td><td>{item.populationCount?.toLocaleString("en-KE") ?? "—"}</td><td><code>{item.snapshotHash?.slice(0, 12) ?? "—"}</code></td></tr>)}
+          <div className="table-scroll"><table><thead><tr><th scope="col">Generated</th><th scope="col">Status</th><th scope="col">Learners</th></tr></thead><tbody>
+            {result.runs.map((item) => <tr key={item.id}><th scope="row"><Link className="table-link" href={`?run=${item.id}`}>{displayDate(item.startedAt, result.council.timezone)}</Link></th><td>{item.status.replaceAll("_", " ").toLowerCase()}</td><td>{item.populationCount?.toLocaleString("en-KE") ?? "—"}</td></tr>)}
           </tbody></table></div>
         </details>
       ) : <p className="empty-state">No consolidation previews have been generated for this assessment.</p>}
@@ -159,13 +159,12 @@ export default async function CouncilConsolidationPage({
       {result.publications.length ? (
         <details className="workspace-section workspace-section--spaced report-collapsible" aria-labelledby="publication-history-title">
           <summary className="section-heading"><h2 id="publication-history-title">Publication history</h2><p>Official, versioned council reports</p></summary>
-          <div className="table-scroll"><table><thead><tr><th scope="col">Version</th><th scope="col">Status</th><th scope="col">Published</th><th scope="col">Report run</th><th scope="col">Supersedes</th><th scope="col">Reason</th><th scope="col">Snapshot</th></tr></thead><tbody>
+          <div className="table-scroll"><table><thead><tr><th scope="col">Version</th><th scope="col">Status</th><th scope="col">Published</th><th scope="col">Report</th><th scope="col">Reason</th></tr></thead><tbody>
             {result.publications.map((item) => <tr key={item.id}>
               <th scope="row">v{item.version}</th><td>{item.status.toLowerCase().replaceAll("_", " ")}</td>
               <td>{displayDate(item.publishedAt, result.council.timezone)}</td>
-              <td><Link className="table-link" href={`?run=${item.reportRunId}`}>{item.reportRunId.slice(0, 8)}</Link></td>
-              <td>{item.supersedesPublicationId ? item.supersedesPublicationId.slice(0, 8) : "—"}</td>
-              <td>{item.reason ?? "—"}</td><td><code>{item.snapshotHash.slice(0, 12)}</code></td>
+              <td><Link className="table-link" href={`?run=${item.reportRunId}`}>View report</Link></td>
+              <td>{item.reason ?? "—"}</td>
             </tr>)}
           </tbody></table></div>
         </details>
@@ -181,10 +180,8 @@ export default async function CouncilConsolidationPage({
               <tr><th scope="row">Required schools</th><td>{String(manifest.requiredSchoolCount ?? "—")}</td></tr>
               <tr><th scope="row">Accepted required schools</th><td>{String(manifest.acceptedRequiredSchoolCount ?? "—")}</td></tr>
               <tr><th scope="row">Outstanding required schools</th><td>{String(manifest.outstandingRequiredSchools instanceof Array ? manifest.outstandingRequiredSchools.length : 0)}</td></tr>
-              <tr><th scope="row">Snapshot population (all grades)</th><td>{run.populationCount.toLocaleString("en-KE")}</td></tr>
-              <tr><th scope="row">Snapshot SHA-256</th><td><code>{run.snapshotHash}</code></td></tr>
             </tbody></table></div>
-            <p className="form-notice" role="status">The candidate snapshot is immutable. Review decisions bind to its verified SHA-256 hash.</p>
+            <p className="form-notice" role="status">The results used for this review are fixed. If marks need to change, prepare a new preview after the school revisions are updated.</p>
           </section>
 
           <section className="workspace-section workspace-section--spaced" aria-labelledby="grade-summary-title">
@@ -225,9 +222,9 @@ export default async function CouncilConsolidationPage({
 
           {(run.status === "APPROVED" || run.status === "PUBLISHED") ? (
             <section className="workspace-section workspace-section--spaced" aria-labelledby="report-export-title">
-              <div className="section-heading"><h2 id="report-export-title">Export approved report</h2><p>Generated from the verified immutable snapshot</p></div>
+              <div className="section-heading"><h2 id="report-export-title">Export approved report</h2><p>Prepared from the approved assessment results</p></div>
               <div className="admin-form-wrap">
-                <p className="form-help">Exports are available only after approval. Each download re-verifies the snapshot hash and is audit logged.</p>
+                <p className="form-help">Exports are available only after approval. Each download is checked against the approved results and recorded for accountability.</p>
                 {run.selectedGradeId && run.selectedGradeLabel ? <div className="workspace-actions" aria-label={`Export ${run.selectedGradeLabel} report`}>
                   <a className="secondary-button" href={`/api/councils/${councilId}/assessments/${assessmentId}/reports/${run.id}/export?format=pdf&grade=${run.selectedGradeId}`}>Download PDF · {run.selectedGradeLabel}</a>
                   <a className="secondary-button" href={`/api/councils/${councilId}/assessments/${assessmentId}/reports/${run.id}/export?format=xlsx&grade=${run.selectedGradeId}`}>Download Excel · {run.selectedGradeLabel}</a>
@@ -247,8 +244,8 @@ export default async function CouncilConsolidationPage({
                 <div className="workspace-section workspace-section--subtle" aria-labelledby="saved-artifacts-title">
                   <div className="section-heading"><h3 id="saved-artifacts-title">Saved exports</h3><p>{run.artifacts.length} stored artifact{run.artifacts.length === 1 ? "" : "s"}</p></div>
                   {run.artifacts.length ? (
-                    <div className="table-scroll"><table><thead><tr><th scope="col">Format</th><th scope="col">Grade scope</th><th scope="col">Generated</th><th scope="col">SHA-256</th><th scope="col">File</th></tr></thead><tbody>
-                      {run.artifacts.map((artifact) => <tr key={artifact.id}><th scope="row">{artifact.format.toUpperCase()}</th><td>{artifact.gradeLabel ?? "Legacy all-grade export"}</td><td>{displayDate(artifact.generatedAt, result.council.timezone)}</td><td><code>{artifact.sha256.slice(0, 12)}</code></td><td><a className="table-link" href={`/api/councils/${councilId}/assessments/${assessmentId}/reports/${run.id}/artifacts/${artifact.id}`}>Download saved file</a></td></tr>)}
+                    <div className="table-scroll"><table><thead><tr><th scope="col">Format</th><th scope="col">Grade scope</th><th scope="col">Generated</th><th scope="col">File</th></tr></thead><tbody>
+                      {run.artifacts.map((artifact) => <tr key={artifact.id}><th scope="row">{artifact.format.toUpperCase()}</th><td>{artifact.gradeLabel ?? "Legacy all-grade export"}</td><td>{displayDate(artifact.generatedAt, result.council.timezone)}</td><td><a className="table-link" href={`/api/councils/${councilId}/assessments/${assessmentId}/reports/${run.id}/artifacts/${artifact.id}`}>Download saved file</a></td></tr>)}
                     </tbody></table></div>
                   ) : <p className="empty-state">No saved exports yet. Generate a PDF, Excel or Word file to add it to this report&apos;s artifact history.</p>}
                 </div>
@@ -276,7 +273,7 @@ export default async function CouncilConsolidationPage({
 
             {run.status === "SUBMITTED_FOR_REVIEW" && run.canReviewSelectedRun ? (
               <div className="admin-form-wrap">
-                <p className="form-help">Review the source coverage, candidate results and snapshot hash above before deciding. The decision will be attributed to your council account and recorded against this exact snapshot. The generator may approve their own report if they hold the approval permission.</p>
+                <p className="form-help">Review the source coverage and candidate results above before deciding. The decision will be recorded against this report and attributed to your council account. The generator may approve their own report if they hold the approval permission.</p>
                 <form action={decideCouncilReportReview}>
                   <input type="hidden" name="councilId" value={councilId} />
                   <input type="hidden" name="assessmentId" value={assessmentId} />
@@ -335,10 +332,10 @@ export default async function CouncilConsolidationPage({
             {run.approvals.length ? (
               <div className="table-scroll">
                 <h3>Review decision history</h3>
-                <table><thead><tr><th scope="col">Decision</th><th scope="col">Reviewer</th><th scope="col">Date</th><th scope="col">Reason</th><th scope="col">Snapshot hash</th></tr></thead><tbody>
+                <table><thead><tr><th scope="col">Decision</th><th scope="col">Reviewer</th><th scope="col">Date</th><th scope="col">Reason</th></tr></thead><tbody>
                   {run.approvals.map((approval) => <tr key={approval.id}>
                     <th scope="row">{approval.decision.toLowerCase()}</th><td><code>{approval.approvedBy.slice(0, 8)}</code></td>
-                    <td>{displayDate(approval.approvedAt, result.council.timezone)}</td><td>{approval.reason ?? "—"}</td><td><code>{approval.sourceManifestHash.slice(0, 12)}</code></td>
+                    <td>{displayDate(approval.approvedAt, result.council.timezone)}</td><td>{approval.reason ?? "—"}</td>
                   </tr>)}
                 </tbody></table>
               </div>
