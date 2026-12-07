@@ -1,5 +1,5 @@
 import { strToU8, zipSync } from "fflate";
-import { buildLearningAreaRankings } from "@/lib/assessments/learning-area-rankings";
+import { buildLearningAreaRankings } from "./learning-area-rankings";
 
 export type ReportExportArea = {
   id: string;
