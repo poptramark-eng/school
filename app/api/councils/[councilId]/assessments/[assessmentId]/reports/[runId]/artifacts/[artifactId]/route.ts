@@ -77,11 +77,13 @@ export async function GET(
       ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
       : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
     const safeTitle = artifact.reportRun.assessment.title.normalize("NFKD").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").slice(0, 60) || "assessment";
+    const storedScope = artifact.storageKey.split("/")[3] ?? "";
+    const gradeScope = storedScope && !UUID_PATTERN.test(storedScope) ? "-" + storedScope : "";
     return new Response(bytes, {
       status: 200,
       headers: {
         "Content-Type": contentType,
-        "Content-Disposition": `attachment; filename="${safeTitle}-${runId.slice(0, 8)}.${extension}"`,
+        "Content-Disposition": `attachment; filename="${safeTitle}${gradeScope}-${runId.slice(0, 8)}.${extension}"`,
         "Content-Length": String(bytes.byteLength),
         "Cache-Control": "private, no-store",
         "X-Report-Artifact-SHA256": artifact.sha256

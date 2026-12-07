@@ -6,6 +6,7 @@ import { buildReportPdf, buildReportWorkbook, buildReportWordDocument, type Repo
 const sample: ReportExportInput = {
   title: "Disposable Assessment",
   periodLabel: "2026",
+  gradeLabel: "Grade 6",
   snapshotHash: "a".repeat(64),
   generatedAt: new Date("2026-12-05T12:00:00.000Z"),
   narrative: "A short, reviewed narrative.",
@@ -16,16 +17,21 @@ const sample: ReportExportInput = {
     gradeLabel: "Grade 6",
     total: "420.000",
     partialRecordedTotal: null,
+    average: "60.000",
     completenessState: "COMPLETE",
     rank: 1,
-    learningAreas: [{ code: "MAT", name: "Mathematics", markState: "RECORDED", numericMark: "90.000" }]
+    learningAreas: [{ id: "area-math", code: "MAT", name: "Mathematics", required: true, markState: "RECORDED", numericMark: "90.000" }]
   }],
-  aggregates: [{
-    groupingKey: { scope: "GRADE", gradeLabel: "Grade 6" },
-    measureCode: "candidate_count",
-    denominator: 1,
-    value: "1"
-  }]
+  aggregates: [
+    { groupingKey: { scope: "GRADE", gradeId: "grade-6", gradeLabel: "Grade 6" }, measureCode: "candidate_count", denominator: null, value: "1" },
+    { groupingKey: { scope: "GRADE", gradeId: "grade-6", gradeLabel: "Grade 6" }, measureCode: "complete_candidate_count", denominator: null, value: "1" },
+    { groupingKey: { scope: "GRADE", gradeId: "grade-6", gradeLabel: "Grade 6" }, measureCode: "incomplete_candidate_count", denominator: null, value: "0" },
+    { groupingKey: { scope: "GRADE", gradeId: "grade-6", gradeLabel: "Grade 6" }, measureCode: "rank_eligible_count", denominator: null, value: "1" },
+    { groupingKey: { scope: "GRADE", gradeId: "grade-6", gradeLabel: "Grade 6" }, measureCode: "total_mean", denominator: 1, value: "420.000" },
+    { groupingKey: { scope: "LEARNING_AREA", gradeId: "grade-6", areaId: "area-math", areaCode: "MAT", areaName: "Mathematics" }, measureCode: "learning_area_mean", denominator: 1, value: "90.000" },
+    { groupingKey: { scope: "LEARNING_AREA", gradeId: "grade-6", areaId: "area-math", areaCode: "MAT", areaName: "Mathematics" }, measureCode: "recorded_count", denominator: null, value: "1" },
+    { groupingKey: { scope: "SCHOOL_GRADE", gradeId: "grade-6", schoolName: "School One" }, measureCode: "candidate_count", denominator: null, value: "1" }
+  ]
 };
 
 test("creates a valid XLSX package with candidate and analysis sheets", () => {
@@ -37,9 +43,15 @@ test("creates a valid XLSX package with candidate and analysis sheets", () => {
   const candidates = strFromU8(files["xl/worksheets/sheet1.xml"]);
   const summary = strFromU8(files["xl/worksheets/sheet2.xml"]);
   assert.match(candidates, /Learner One/);
-  assert.match(candidates, /Mathematics/);
+  assert.match(candidates, /MAT/);
+  assert.match(candidates, /<v>90<\/v>/, "recorded marks are numeric Excel cells");
+  assert.match(candidates, /<v>420<\/v>/, "total marks are numeric Excel cells");
+  assert.match(summary, /Grade 6/);
+  assert.match(summary, /Mathematics/);
   assert.match(summary, /a{64}/);
-  assert.match(summary, /candidate_count/);
+  assert.match(summary, /Complete candidates/);
+  assert.match(summary, /Mean total/);
+  assert.match(summary, /SCHOOL_GRADE/);
 });
 
 test("creates a PDF with the report title, snapshot and candidate results", () => {
@@ -47,7 +59,10 @@ test("creates a PDF with the report title, snapshot and candidate results", () =
   const content = new TextDecoder().decode(bytes);
   assert.ok(content.startsWith("%PDF-1.4"));
   assert.match(content, /Disposable Assessment/);
+  assert.match(content, /Grade: Grade 6/);
   assert.match(content, /Learner One/);
+  assert.match(content, /MAT/);
+  assert.match(content, /SCHOOL_GRADE/);
   assert.match(content, /Snapshot SHA-256/);
   assert.match(content, /%%EOF$/);
 });
@@ -60,7 +75,10 @@ test("creates an editable Word document with report metadata, narrative and cand
   const document = strFromU8(files["word/document.xml"]);
   assert.match(document, /Disposable Assessment/);
   assert.match(document, /A short, reviewed narrative\./);
+  assert.match(document, /Grade: Grade 6/);
   assert.match(document, /Learner One/);
-  assert.match(document, /Mathematics/);
+  assert.match(document, /MAT/);
+  assert.match(document, /Average/);
+  assert.match(document, /SCHOOL_GRADE/);
   assert.match(document, /Snapshot SHA-256/);
 });

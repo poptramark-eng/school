@@ -374,3 +374,94 @@ tbody tr:hover { background: #fafbfc; }
 .report-stat-table--candidates td:nth-child(7) {
   text-align: right;
 }
+
+
+/* Grade-specific candidate mark sheet: compact, white and fully gridded. */
+.candidate-sheet-scroll { background: #fff; }
+.report-candidate-sheet {
+  width: max-content;
+  min-width: 100%;
+  border: 1px solid #9ca3af;
+  border-collapse: collapse;
+  background: #fff;
+  color: #111827;
+  font-size: 12px;
+  line-height: 1.2;
+}
+.report-candidate-sheet th,
+.report-candidate-sheet td {
+  height: 32px;
+  max-width: 220px;
+  padding: 6px 9px;
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: #111827;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+.report-candidate-sheet thead th {
+  border-bottom: 2px solid #64748b;
+  background: #fff;
+  font-weight: 650;
+  text-align: center;
+}
+.report-candidate-sheet tbody th {
+  background: #fff;
+  font-weight: 500;
+  text-align: left;
+}
+.report-candidate-sheet .numeric {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.report-candidate-sheet abbr { cursor: help; text-decoration: none; }
+.candidate-grade-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+  padding: 14px 20px;
+}
+.candidate-grade-filter label {
+  display: grid;
+  gap: 5px;
+  color: #29465e;
+  font-size: 12px;
+  font-weight: 700;
+}
+.candidate-grade-filter select {
+  min-width: 190px;
+  min-height: 40px;
+  padding: 7px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  background: #fff;
+  color: #111827;
+}
+
+
+/* Report analytics use the same white, fully bordered table surface. */
+.report-stat-table {
+  border: 1px solid #cbd5e1;
+  border-collapse: collapse;
+  background: #fff;
+  color: #111827;
+}
+.report-stat-table th,
+.report-stat-table td {
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: #111827;
+}
+.report-stat-table thead th {
+  border-bottom: 2px solid #64748b;
+  background: #fff;
+  color: #111827;
+}
+.report-stat-table tbody tr:hover,
+.report-candidate-sheet tbody tr:hover {
+  background: #fff;
+}

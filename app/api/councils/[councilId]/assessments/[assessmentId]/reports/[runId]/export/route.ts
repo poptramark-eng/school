@@ -4,6 +4,7 @@ import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { calculateSnapshotHash } from "@/lib/assessments/snapshot-hash";
+import { calculateCandidateAverage } from "@/lib/assessments/report-pagination";
 import { buildReportPdf, buildReportWorkbook, buildReportWordDocument, type ReportExportCandidate, type ReportExportAggregate } from "@/lib/assessments/report-export";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -28,8 +29,11 @@ export async function GET(
   const { councilId, assessmentId, runId } = await params;
   if (![councilId, assessmentId, runId].every((value) => UUID_PATTERN.test(value))) return jsonError(404, "Report not found.");
 
-  const format = new URL(request.url).searchParams.get("format");
+  const searchParams = new URL(request.url).searchParams;
+  const format = searchParams.get("format");
+  const gradeId = searchParams.get("grade");
   if (format !== "pdf" && format !== "xlsx" && format !== "docx") return jsonError(400, "Choose PDF, Excel or Word format.");
+  if (!gradeId || !UUID_PATTERN.test(gradeId)) return jsonError(400, "Select a valid grade before exporting.");
 
   let authUserId: string | null = null;
   try {
@@ -112,13 +116,28 @@ export async function GET(
     const verifiedHash = await calculateSnapshotHash(manifest, rows, aggregatesForHash);
     if (verifiedHash !== run.snapshot.snapshotHash) return jsonError(409, "Report snapshot integrity verification failed.");
 
-    const candidates: ReportExportCandidate[] = run.snapshot.candidateRows.map((row) => {
+    const gradeAggregate = run.snapshot.aggregates.find((item) => {
+      const key = asRecord(item.groupingKey);
+      return key.scope === "GRADE" && key.gradeId === gradeId && item.measureCode === "candidate_count";
+    });
+    if (!gradeAggregate) return jsonError(404, "The selected grade is not part of this report.");
+    const gradeKey = asRecord(gradeAggregate.groupingKey);
+    const gradeLabel = String(gradeKey.gradeLabel ?? gradeKey.gradeCode ?? "Selected grade");
+    const expectedGradeCount = Number(gradeAggregate.value ?? 0);
+    const gradeRows = run.snapshot.candidateRows.filter((row) => asRecord(row.resultSnapshot).gradeId === gradeId);
+    if (!Number.isSafeInteger(expectedGradeCount) || gradeRows.length !== expectedGradeCount) {
+      return jsonError(409, "The selected grade population does not match its immutable grade summary.");
+    }
+    if (gradeRows.length > MAX_EXPORT_CANDIDATES) return jsonError(413, "This grade exceeds the current export limit.");
+    const candidates: ReportExportCandidate[] = gradeRows.map((row) => {
       const result = asRecord(row.resultSnapshot);
       const learningAreas = Array.isArray(result.learningAreas) ? result.learningAreas.map((value) => {
         const area = asRecord(value);
         return {
+          id: String(area.id ?? ""),
           code: String(area.code ?? ""),
           name: String(area.name ?? ""),
+          required: area.required === true,
           markState: String(area.markState ?? "MISSING"),
           numericMark: typeof area.numericMark === "string" ? area.numericMark : null
         };
@@ -127,20 +146,23 @@ export async function GET(
         candidateNumber: typeof result.candidateNumber === "string" ? result.candidateNumber : null,
         learnerName: String(result.learnerName ?? "Unknown candidate"),
         schoolName: String(result.schoolName ?? "Unknown school"),
-        gradeLabel: String(result.gradeLabel ?? "Unknown grade"),
+        gradeLabel,
         total: typeof result.total === "string" ? result.total : null,
         partialRecordedTotal: typeof result.partialRecordedTotal === "string" ? result.partialRecordedTotal : null,
+        average: calculateCandidateAverage(learningAreas),
         completenessState: String(result.completenessState ?? "INCOMPLETE"),
         rank: typeof result.rank === "number" ? result.rank : null,
         learningAreas
       };
     });
-    const aggregates: ReportExportAggregate[] = run.snapshot.aggregates.map((item) => ({
-      groupingKey: asRecord(item.groupingKey),
-      measureCode: item.measureCode,
-      denominator: item.denominator,
-      value: item.value?.toString() ?? null
-    }));
+    const aggregates: ReportExportAggregate[] = run.snapshot.aggregates
+      .filter((item) => asRecord(item.groupingKey).gradeId === gradeId)
+      .map((item) => ({
+        groupingKey: asRecord(item.groupingKey),
+        measureCode: item.measureCode,
+        denominator: item.denominator,
+        value: item.value?.toString() ?? null
+      }));
     const narrative = await prisma.reportNarrativeRevision.findFirst({
       where: { reportRunId: run.id },
       orderBy: { version: "desc" },
@@ -149,6 +171,7 @@ export async function GET(
     const exportInput = {
       title: run.assessment.title,
       periodLabel: run.assessment.periodLabel,
+      gradeLabel,
       snapshotHash: verifiedHash,
       generatedAt: new Date(),
       narrative: narrative?.content ?? "",
@@ -160,10 +183,11 @@ export async function GET(
     new Uint8Array(exportBuffer).set(bytes);
     const digest = await crypto.subtle.digest("SHA-256", exportBuffer);
     const artifactHash = sha256Hex(digest);
-    const safeTitle = run.assessment.title.normalize("NFKD").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").slice(0, 60) || "assessment";
+    const safeTitle = (run.assessment.title + "-" + gradeLabel).normalize("NFKD").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").slice(0, 80) || "assessment";
     const extension = format === "pdf" ? "pdf" : format === "xlsx" ? "xlsx" : "docx";
     const contentType = format === "pdf" ? "application/pdf" : format === "xlsx" ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-    const storageKey = `${councilId}/${assessmentId}/${run.id}/${crypto.randomUUID()}.${extension}`;
+    const gradeSlug = gradeLabel.normalize("NFKD").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase().slice(0, 32) || "grade";
+    const storageKey = `${councilId}/${assessmentId}/${run.id}/${gradeSlug}/${crypto.randomUUID()}.${extension}`;
     const storage = createSupabaseAdminClient();
     const uploaded = await storage.storage.from("council-report-artifacts").upload(storageKey, exportBuffer, { contentType, cacheControl: "31536000", upsert: false });
     if (uploaded.error) throw new Error("Report artifact storage upload failed.");
@@ -174,8 +198,8 @@ export async function GET(
           data: {
             actorUserId: profile.id, scopeType: "COUNCIL", scopeId: councilId,
             action: "COUNCIL_REPORT_EXPORTED", resourceType: "REPORT_RUN", resourceId: run.id,
-            reason: "Generated and persisted an approved, hash-verified report artifact.",
-            afterRef: { reportRunId: run.id, format, snapshotHash: verifiedHash, artifactSha256: artifactHash, candidateCount: candidates.length, storageKey }
+            reason: "Generated and persisted an approved, hash-verified report artifact for one grade only.",
+            afterRef: { reportRunId: run.id, format, gradeId, gradeLabel, snapshotHash: verifiedHash, artifactSha256: artifactHash, candidateCount: candidates.length, storageKey }
           }
         });
       });
@@ -191,6 +215,7 @@ export async function GET(
         "Content-Length": String(bytes.byteLength),
         "Cache-Control": "private, no-store",
         "X-Report-Snapshot-SHA256": verifiedHash,
+        "X-Report-Grade": gradeLabel,
         "X-Report-Artifact-SHA256": artifactHash
       }
     });

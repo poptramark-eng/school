@@ -55,6 +55,38 @@ jobs:
             echo "::error::Missing CLOUDFLARE_API_TOKEN repository Actions secret."
             exit 1
           fi
+      - name: Ensure private council report artifact bucket
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://riairnyburqtgiyowubm.supabase.co
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { createClient } from "@supabase/supabase-js";
+          if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SECRET_KEY) {
+            throw new Error("Supabase URL and secret key are required to verify report storage.");
+          }
+          const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SECRET_KEY, {
+            auth: { persistSession: false, autoRefreshToken: false }
+          });
+          const bucketId = "council-report-artifacts";
+          const { data: existing } = await supabase.storage.getBucket(bucketId);
+          if (!existing) {
+            const { error } = await supabase.storage.createBucket(bucketId, {
+              public: false,
+              fileSizeLimit: 33554432,
+              allowedMimeTypes: [
+                "application/pdf",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              ]
+            });
+            if (error && !/already exists/i.test(error.message)) throw error;
+          }
+          const { data: verified, error: verifyError } = await supabase.storage.getBucket(bucketId);
+          if (verifyError || !verified || verified.public) throw verifyError ?? new Error("Private report artifact bucket verification failed.");
+          console.log("Verified private council report artifact bucket.");
+          NODE
+
       - name: Deploy production Worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
