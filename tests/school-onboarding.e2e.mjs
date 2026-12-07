@@ -744,7 +744,7 @@ try {
 
   await councilPage.getByRole("button", { name: "Submit for council review" }).click();
   await councilPage.waitForURL((url) => url.searchParams.get("notice") === "submitted");
-  await councilPage.getByText("The decision will be attributed to your council account and recorded against this exact snapshot.", { exact: false }).waitFor();
+  await councilPage.getByText("Review the source coverage and candidate results above before deciding.", { exact: false }).waitFor();
   await councilPage.locator("#approve-council-report").waitFor();
   await councilPage.locator("#approve-council-report").click();
   await councilPage.waitForURL((url) => url.searchParams.get("notice") === "approved");
