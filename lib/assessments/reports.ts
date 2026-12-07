@@ -2,7 +2,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
-import { getReportCandidatePageCount, parseReportCandidatePage, REPORT_CANDIDATE_PAGE_SIZE } from "@/lib/assessments/report-pagination";
+import { calculateCandidateAverage, getReportCandidatePageCount, parseReportCandidatePage, REPORT_CANDIDATE_PAGE_SIZE } from "@/lib/assessments/report-pagination";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -10,13 +10,15 @@ export type CouncilReportCandidate = {
   candidateNumber: string | null;
   learnerName: string;
   schoolName: string;
+  gradeId: string;
   gradeLabel: string;
   total: string | null;
   partialRecordedTotal: string | null;
+  average: string | null;
   completenessState: string;
   rank: number | null;
   rankEligible: boolean;
-  learningAreas: Array<{ code: string; name: string; markState: string; numericMark: string | null }>;
+  learningAreas: Array<{ id: string; code: string; name: string; required: boolean; markState: string; numericMark: string | null }>;
 };
 
 export type CouncilReportAggregate = {
@@ -35,6 +37,9 @@ export type SelectedCouncilReportRun = {
   snapshotHash: string; populationCount: number;
   candidates: CouncilReportCandidate[];
   aggregates: CouncilReportAggregate[];
+  gradeOptions: Array<{ id: string; code: string; label: string; candidateCount: number }>;
+  selectedGradeId: string | null;
+  selectedGradeLabel: string | null;
   candidateRowsTotal: number;
   candidatePage: number;
   candidatePageCount: number;
@@ -67,7 +72,8 @@ export async function getCouncilConsolidationWorkspace(
   councilId: string,
   assessmentId: string,
   selectedRunId?: string,
-  requestedCandidatePage = 1
+  requestedCandidatePage = 1,
+  requestedGradeId?: string
 ): Promise<CouncilConsolidationWorkspace> {
   if (!UUID_PATTERN.test(councilId) || !UUID_PATTERN.test(assessmentId)) return { kind: "not_found" };
   if (selectedRunId && !UUID_PATTERN.test(selectedRunId)) return { kind: "not_found" };
@@ -118,20 +124,52 @@ export async function getCouncilConsolidationWorkspace(
           artifacts: { orderBy: { generatedAt: "desc" }, take: 20, select: { id: true, format: true, sha256: true, generatedAt: true } },
           snapshot: {
             select: {
-              snapshotHash: true, populationCount: true,
-              candidateRows: { orderBy: { assessmentCandidateId: "asc" }, skip: (candidatePage - 1) * REPORT_CANDIDATE_PAGE_SIZE, take: REPORT_CANDIDATE_PAGE_SIZE, select: { resultSnapshot: true } },
+              id: true, snapshotHash: true, populationCount: true,
               aggregates: { orderBy: [{ measureCode: "asc" }], take: 1000, select: { groupingKey: true, measureCode: true, denominator: true, value: true } }
             }
           }
         }
       });
       if (!run?.snapshot) return { kind: "not_found" };
-      const candidates = run.snapshot.candidateRows.map((row) => {
+      const aggregates: CouncilReportAggregate[] = run.snapshot.aggregates.map((aggregate) => ({
+        groupingKey: asRecord(aggregate.groupingKey) as CouncilReportAggregate["groupingKey"],
+        measureCode: aggregate.measureCode,
+        denominator: aggregate.denominator,
+        value: aggregate.value?.toString() ?? null
+      }));
+      const gradeOptions = aggregates
+        .filter((aggregate) => aggregate.groupingKey.scope === "GRADE" && aggregate.measureCode === "candidate_count")
+        .map((aggregate) => ({
+          id: String(aggregate.groupingKey.gradeId ?? ""),
+          code: String(aggregate.groupingKey.gradeCode ?? ""),
+          label: String(aggregate.groupingKey.gradeLabel ?? aggregate.groupingKey.gradeCode ?? "Grade"),
+          candidateCount: Number(aggregate.value ?? 0)
+        }))
+        .filter((grade) => UUID_PATTERN.test(grade.id) && Number.isSafeInteger(grade.candidateCount) && grade.candidateCount >= 0)
+        .sort((a, b) => a.code.localeCompare(b.code, "en", { numeric: true }));
+      const selectedGrade = gradeOptions.find((grade) => grade.id === requestedGradeId) ?? gradeOptions[0] ?? null;
+      const candidateRowsTotal = selectedGrade?.candidateCount ?? 0;
+      const candidatePageCount = getReportCandidatePageCount(candidateRowsTotal);
+      const candidatePage = Math.min(parseReportCandidatePage(requestedCandidatePage), candidatePageCount);
+      const candidateRows = selectedGrade ? await prisma.snapshotCandidateResult.findMany({
+        where: {
+          publishedSnapshotId: run.snapshot.id,
+          resultSnapshot: { path: ["gradeId"], equals: selectedGrade.id }
+        },
+        orderBy: { assessmentCandidateId: "asc" },
+        skip: (candidatePage - 1) * REPORT_CANDIDATE_PAGE_SIZE,
+        take: REPORT_CANDIDATE_PAGE_SIZE,
+        select: { resultSnapshot: true }
+      }) : [];
+      const candidates = candidateRows.map((row) => {
         const result = asRecord(row.resultSnapshot);
         const areas = Array.isArray(result.learningAreas) ? result.learningAreas.map((value) => {
           const area = asRecord(value);
           return {
-            code: String(area.code ?? ""), name: String(area.name ?? ""),
+            id: String(area.id ?? ""),
+            code: String(area.code ?? ""),
+            name: String(area.name ?? ""),
+            required: area.required === true,
             markState: String(area.markState ?? "MISSING"),
             numericMark: typeof area.numericMark === "string" ? area.numericMark : null
           };
@@ -140,9 +178,11 @@ export async function getCouncilConsolidationWorkspace(
           candidateNumber: typeof result.candidateNumber === "string" ? result.candidateNumber : null,
           learnerName: String(result.learnerName ?? "Unknown candidate"),
           schoolName: String(result.schoolName ?? "Unknown school"),
-          gradeLabel: String(result.gradeLabel ?? "Unknown grade"),
+          gradeId: String(result.gradeId ?? selectedGrade?.id ?? ""),
+          gradeLabel: String(result.gradeLabel ?? selectedGrade?.label ?? "Unknown grade"),
           total: typeof result.total === "string" ? result.total : null,
           partialRecordedTotal: typeof result.partialRecordedTotal === "string" ? result.partialRecordedTotal : null,
+          average: calculateCandidateAverage(areas),
           completenessState: String(result.completenessState ?? "INCOMPLETE"),
           rank: typeof result.rank === "number" ? result.rank : null,
           rankEligible: result.rankEligible === true,
@@ -159,16 +199,14 @@ export async function getCouncilConsolidationWorkspace(
         snapshotHash: run.snapshot.snapshotHash,
         populationCount: run.snapshot.populationCount,
         candidates,
-        candidateRowsTotal: run.snapshot.populationCount,
+        aggregates,
+        gradeOptions,
+        selectedGradeId: selectedGrade?.id ?? null,
+        selectedGradeLabel: selectedGrade?.label ?? null,
+        candidateRowsTotal,
         candidatePage,
-        candidatePageCount: getReportCandidatePageCount(run.snapshot.populationCount),
-        candidatePageSize: REPORT_CANDIDATE_PAGE_SIZE,
-        aggregates: run.snapshot.aggregates.map((aggregate) => ({
-          groupingKey: asRecord(aggregate.groupingKey) as CouncilReportAggregate["groupingKey"],
-          measureCode: aggregate.measureCode,
-          denominator: aggregate.denominator,
-          value: aggregate.value?.toString() ?? null
-        }))
+        candidatePageCount,
+        candidatePageSize: REPORT_CANDIDATE_PAGE_SIZE
       };
     }
 
