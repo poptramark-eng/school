@@ -29,7 +29,8 @@ const sample: ReportExportInput = {
     { groupingKey: { scope: "GRADE", gradeId: "grade-6", gradeLabel: "Grade 6" }, measureCode: "rank_eligible_count", denominator: null, value: "1" },
     { groupingKey: { scope: "GRADE", gradeId: "grade-6", gradeLabel: "Grade 6" }, measureCode: "total_mean", denominator: 1, value: "420.000" },
     { groupingKey: { scope: "LEARNING_AREA", gradeId: "grade-6", areaId: "area-math", areaCode: "MAT", areaName: "Mathematics" }, measureCode: "learning_area_mean", denominator: 1, value: "90.000" },
-    { groupingKey: { scope: "LEARNING_AREA", gradeId: "grade-6", areaId: "area-math", areaCode: "MAT", areaName: "Mathematics" }, measureCode: "recorded_count", denominator: null, value: "1" }
+    { groupingKey: { scope: "LEARNING_AREA", gradeId: "grade-6", areaId: "area-math", areaCode: "MAT", areaName: "Mathematics" }, measureCode: "recorded_count", denominator: null, value: "1" },
+    { groupingKey: { scope: "SCHOOL_GRADE", gradeId: "grade-6", schoolName: "School One" }, measureCode: "candidate_count", denominator: null, value: "1" }
   ]
 };
 
@@ -50,6 +51,7 @@ test("creates a valid XLSX package with candidate and analysis sheets", () => {
   assert.match(summary, /a{64}/);
   assert.match(summary, /Complete candidates/);
   assert.match(summary, /Mean total/);
+  assert.match(summary, /SCHOOL_GRADE/);
 });
 
 test("creates a PDF with the report title, snapshot and candidate results", () => {
@@ -60,6 +62,7 @@ test("creates a PDF with the report title, snapshot and candidate results", () =
   assert.match(content, /Grade: Grade 6/);
   assert.match(content, /Learner One/);
   assert.match(content, /MAT/);
+  assert.match(content, /SCHOOL_GRADE/);
   assert.match(content, /Snapshot SHA-256/);
   assert.match(content, /%%EOF$/);
 });
@@ -76,5 +79,6 @@ test("creates an editable Word document with report metadata, narrative and cand
   assert.match(document, /Learner One/);
   assert.match(document, /MAT/);
   assert.match(document, /Average/);
+  assert.match(document, /SCHOOL_GRADE/);
   assert.match(document, /Snapshot SHA-256/);
 });
