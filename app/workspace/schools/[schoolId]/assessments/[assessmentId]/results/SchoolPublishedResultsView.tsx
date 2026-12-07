@@ -7,6 +7,14 @@ type GradeResults = {
   gradeCode: string;
   gradeLabel: string;
   areas: Array<{ id: string; code: string; name: string; maxMark: number }>;
+  analytics: {
+    summary: { candidateCount: number; completeCount: number; incompleteCount: number; rankEligibleCount: number; meanTotal: number | null } | null;
+    areaStats: Array<{ id: string; code: string; name: string; meanMark: number | null; recordedCount: number; exemptCount: number; notAssessedCount: number; missingCount: number; invalidCount: number; maxMark: number }>;
+    genderAvailable: boolean;
+    streamAvailable: boolean;
+    genderGroups: Array<{ label: string; candidateCount: number; completeCount: number; incompleteCount: number; meanTotal: number | null }>;
+    streamGroups: Array<{ label: string; candidateCount: number; completeCount: number; incompleteCount: number; meanTotal: number | null }>;
+  };
   candidates: Array<{
     id: string;
     candidateNumber: string | null;
@@ -21,6 +29,27 @@ const PAGE_SIZE = 20;
 function formatMark(value: number | null): string {
   if (value === null) return "—";
   return Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
+}
+
+function formatCount(value: number): string {
+  return value.toLocaleString("en-KE");
+}
+
+function PerformanceBreakdown({ title, groups }: {
+  title: string;
+  groups: Array<{ label: string; candidateCount: number; completeCount: number; incompleteCount: number; meanTotal: number | null }>;
+}) {
+  return <details className="workspace-section workspace-section--spaced report-collapsible">
+    <summary className="section-heading"><h2>{title}</h2><p>{groups.length} groups · selected grade only</p></summary>
+    <div className="table-scroll">
+      <table className="report-stat-table report-stat-table--schools">
+        <thead><tr><th scope="col">Group</th><th scope="col">Candidates</th><th scope="col">Complete</th><th scope="col">Incomplete</th><th scope="col">Mean total</th></tr></thead>
+        <tbody>{groups.map((group) => <tr key={group.label}>
+          <th scope="row">{group.label}</th><td>{formatCount(group.candidateCount)}</td><td>{formatCount(group.completeCount)}</td><td>{formatCount(group.incompleteCount)}</td><td>{formatMark(group.meanTotal)}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>
+  </details>;
 }
 
 export default function SchoolPublishedResultsView({
@@ -58,6 +87,30 @@ export default function SchoolPublishedResultsView({
       </label>
       <span className="grade-selector-status">{selectedGrade.candidates.length} candidates in this grade</span>
     </div>
+    {!teacherView && selectedGrade.analytics.summary ? <details className="workspace-section workspace-section--spaced report-collapsible">
+      <summary className="section-heading"><h2>School performance</h2><p>{selectedGrade.gradeLabel} only · school-wide summary</p></summary>
+      <div className="table-scroll"><table className="report-stat-table report-stat-table--grades">
+        <thead><tr><th scope="col">Grade</th><th scope="col">Candidates</th><th scope="col">Complete</th><th scope="col">Incomplete</th><th scope="col">Rank eligible</th><th scope="col">Mean total</th></tr></thead>
+        <tbody><tr><th scope="row">{selectedGrade.gradeLabel}</th>
+          <td>{formatCount(selectedGrade.analytics.summary.candidateCount)}</td>
+          <td>{formatCount(selectedGrade.analytics.summary.completeCount)}</td>
+          <td>{formatCount(selectedGrade.analytics.summary.incompleteCount)}</td>
+          <td>{formatCount(selectedGrade.analytics.summary.rankEligibleCount)}</td>
+          <td>{formatMark(selectedGrade.analytics.summary.meanTotal)}</td>
+        </tr></tbody>
+      </table></div>
+    </details> : null}
+    <details className="workspace-section workspace-section--spaced report-collapsible">
+      <summary className="section-heading"><h2>Learning-area analysis</h2><p>{selectedGrade.gradeLabel} only · recorded marks in the mean denominator</p></summary>
+      <div className="table-scroll"><table className="report-stat-table report-stat-table--areas">
+        <thead><tr><th scope="col">Learning area</th><th scope="col">Mean</th><th scope="col">Recorded</th><th scope="col">Exempt</th><th scope="col">Not assessed</th><th scope="col">Missing</th><th scope="col">Invalid</th></tr></thead>
+        <tbody>{selectedGrade.analytics.areaStats.map((area) => <tr key={area.id}>
+          <th scope="row">{area.name}</th><td>{formatMark(area.meanMark)}</td><td>{formatCount(area.recordedCount)}</td><td>{formatCount(area.exemptCount)}</td><td>{formatCount(area.notAssessedCount)}</td><td>{formatCount(area.missingCount)}</td><td>{formatCount(area.invalidCount)}</td>
+        </tr>)}</tbody>
+      </table></div>
+    </details>
+    {!teacherView && selectedGrade.analytics.genderAvailable ? <PerformanceBreakdown title="Gender analysis" groups={selectedGrade.analytics.genderGroups} /> : null}
+    {!teacherView && selectedGrade.analytics.streamAvailable ? <PerformanceBreakdown title="Stream analysis" groups={selectedGrade.analytics.streamGroups} /> : null}
     <div className="section-heading">
       <h2 id="school-results-grade-title">{selectedGrade.gradeLabel}</h2>
       <p>{selectedGrade.candidates.length ? `Showing ${firstVisible}–${lastVisible} of ${selectedGrade.candidates.length}` : "No candidates"}</p>
