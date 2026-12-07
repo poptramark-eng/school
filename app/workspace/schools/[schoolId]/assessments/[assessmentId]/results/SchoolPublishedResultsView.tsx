@@ -15,7 +15,6 @@ type GradeResults = {
     genderGroups: Array<{ label: string; candidateCount: number; completeCount: number; incompleteCount: number; meanTotal: number | null }>;
     streamGroups: Array<{ label: string; candidateCount: number; completeCount: number; incompleteCount: number; meanTotal: number | null }>;
   };
-  areaRankings: Array<{ areaId: string; code: string; name: string; entries: Array<{ candidateId: string; candidateNumber: string | null; learnerName: string; schoolName: string | null; score: number; rank: number }> }>;
   candidates: Array<{
     id: string;
     candidateNumber: string | null;
@@ -62,8 +61,6 @@ export default function SchoolPublishedResultsView({
 }) {
   const [selectedGradeId, setSelectedGradeId] = useState(grades[0]?.gradeId ?? "");
   const [page, setPage] = useState(1);
-  const [rankingAreaId, setRankingAreaId] = useState(grades[0]?.areaRankings[0]?.areaId ?? "");
-  const [rankingLimit, setRankingLimit] = useState("10");
   const selectedGrade = grades.find((grade) => grade.gradeId === selectedGradeId) ?? grades[0];
   if (!selectedGrade) return null;
 
@@ -73,9 +70,6 @@ export default function SchoolPublishedResultsView({
   const visibleCandidates = selectedGrade.candidates.slice(start, start + PAGE_SIZE);
   const firstVisible = selectedGrade.candidates.length ? start + 1 : 0;
   const lastVisible = Math.min(start + PAGE_SIZE, selectedGrade.candidates.length);
-  const selectedRanking = selectedGrade.areaRankings.find((area) => area.areaId === rankingAreaId) ?? selectedGrade.areaRankings[0];
-  const rankingEntries = selectedRanking?.entries ?? [];
-  const visibleRankingEntries = rankingLimit === "all" ? rankingEntries : rankingEntries.slice(0, Number(rankingLimit));
 
   return <section className="workspace-section workspace-section--spaced" aria-labelledby="school-results-grade-title">
     <div className="candidate-grade-filter">
@@ -84,9 +78,7 @@ export default function SchoolPublishedResultsView({
           id="school-results-grade"
           value={selectedGrade.gradeId}
           onChange={(event) => {
-            const nextGrade = grades.find((grade) => grade.gradeId === event.target.value);
             setSelectedGradeId(event.target.value);
-            setRankingAreaId(nextGrade?.areaRankings[0]?.areaId ?? "");
             setPage(1);
           }}
         >
@@ -95,7 +87,7 @@ export default function SchoolPublishedResultsView({
       </label>
       <span className="grade-selector-status">{selectedGrade.candidates.length} candidates in this grade</span>
     </div>
-    {selectedGrade.analytics.summary ? <details className="workspace-section workspace-section--spaced report-collapsible">
+    {!teacherView && selectedGrade.analytics.summary ? <details className="workspace-section workspace-section--spaced report-collapsible">
       <summary className="section-heading"><h2>School performance</h2><p>{selectedGrade.gradeLabel} only · school-wide summary</p></summary>
       <div className="table-scroll"><table className="report-stat-table report-stat-table--grades">
         <thead><tr><th scope="col">Grade</th><th scope="col">Candidates</th><th scope="col">Complete</th><th scope="col">Incomplete</th><th scope="col">Rank eligible</th><th scope="col">Mean total</th></tr></thead>
@@ -117,32 +109,8 @@ export default function SchoolPublishedResultsView({
         </tr>)}</tbody>
       </table></div>
     </details>
-    {selectedGrade.analytics.genderAvailable ? <PerformanceBreakdown title="Gender analysis" groups={selectedGrade.analytics.genderGroups} /> : null}
-    {selectedGrade.analytics.streamAvailable ? <PerformanceBreakdown title="Stream analysis" groups={selectedGrade.analytics.streamGroups} /> : null}
-    <details className="workspace-section workspace-section--spaced report-collapsible">
-      <summary className="section-heading"><h2>Learning-area rankings</h2><p>{selectedGrade.gradeLabel} · highest score first</p></summary>
-      {selectedGrade.areaRankings.length ? <>
-        <div className="candidate-grade-filter">
-          <label htmlFor="school-ranking-area">Learning area
-            <select id="school-ranking-area" value={selectedRanking?.areaId ?? ""} onChange={(event) => setRankingAreaId(event.target.value)}>
-              {selectedGrade.areaRankings.map((area) => <option key={area.areaId} value={area.areaId}>{area.name}</option>)}
-            </select>
-          </label>
-          <label htmlFor="school-ranking-limit">Show
-            <select id="school-ranking-limit" value={rankingLimit} onChange={(event) => setRankingLimit(event.target.value)}>
-              <option value="5">Top 5</option><option value="10">Top 10</option><option value="20">Top 20</option><option value="all">All learners</option>
-            </select>
-          </label>
-          <span className="grade-selector-status">{rankingEntries.length} ranked learners</span>
-        </div>
-        <div className="table-scroll"><table className="report-stat-table report-stat-table--schools">
-          <thead><tr><th scope="col">Rank</th><th scope="col">Learner</th><th scope="col">Candidate no.</th><th scope="col">Score</th></tr></thead>
-          <tbody>{visibleRankingEntries.map((entry) => <tr key={entry.candidateId}>
-            <td className="numeric">{entry.rank}</td><th scope="row">{entry.learnerName}</th><td>{entry.candidateNumber ?? "—"}</td><td className="numeric">{formatMark(entry.score)}</td>
-          </tr>)}</tbody>
-        </table></div>
-      </> : <p className="empty-state">No subject rankings are available for the learning areas assigned to this view.</p>}
-    </details>
+    {!teacherView && selectedGrade.analytics.genderAvailable ? <PerformanceBreakdown title="Gender analysis" groups={selectedGrade.analytics.genderGroups} /> : null}
+    {!teacherView && selectedGrade.analytics.streamAvailable ? <PerformanceBreakdown title="Stream analysis" groups={selectedGrade.analytics.streamGroups} /> : null}
     <div className="section-heading">
       <h2 id="school-results-grade-title">{selectedGrade.gradeLabel}</h2>
       <p>{selectedGrade.candidates.length ? `Showing ${firstVisible}–${lastVisible} of ${selectedGrade.candidates.length}` : "No candidates"}</p>

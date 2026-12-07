@@ -221,3 +221,21 @@ test("immutable result snapshots retain gender and school stream dimensions", ()
   assert.equal(result.rows[0].resultSnapshot.genderCode, "FEMALE");
   assert.deepEqual(result.rows[0].resultSnapshot.schoolStream, { id: "stream-1", code: "E", name: "East" });
 });
+
+
+test("aggregates gender and stream performance independently within each grade", () => {
+  const result = buildConsolidationSnapshot({
+    candidates: [
+      candidate("a", "90", { genderCode: "FEMALE", schoolStream: { id: "east", code: "E", name: "East" } }),
+      candidate("b", "70", { genderCode: "MALE", schoolStream: { id: "west", code: "W", name: "West" } }),
+      candidate("c", "80", { gradeId: "grade-7", gradeCode: "GRADE_7", gradeLabel: "Grade 7", genderCode: "FEMALE", schoolStream: { id: "east", code: "E", name: "East" } })
+    ],
+    requiredSchoolCount: 1, acceptedRequiredSchoolCount: 1
+  });
+  const gender = result.aggregates.find((item) => item.groupingKey.scope === "GENDER_GRADE" && item.groupingKey.gradeId === "grade-6" && item.groupingKey.genderCode === "FEMALE" && item.measureCode === "total_mean");
+  const stream = result.aggregates.find((item) => item.groupingKey.scope === "STREAM_GRADE" && item.groupingKey.gradeId === "grade-6" && item.groupingKey.streamId === "east" && item.measureCode === "total_mean");
+  const otherGrade = result.aggregates.find((item) => item.groupingKey.scope === "GENDER_GRADE" && item.groupingKey.gradeId === "grade-7" && item.groupingKey.genderCode === "FEMALE" && item.measureCode === "total_mean");
+  assert.equal(gender?.value, "90.000");
+  assert.equal(stream?.value, "90.000");
+  assert.equal(otherGrade?.value, "80.000");
+});

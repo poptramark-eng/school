@@ -56,7 +56,10 @@ function performanceGroups(
   }).sort((a, b) => a.label.localeCompare(b.label, "en", { numeric: true }));
 }
 
-export function buildSchoolGradeAnalytics(candidates: SchoolAnalyticsCandidateInput[]) {
+export function buildSchoolGradeAnalytics(
+  candidates: SchoolAnalyticsCandidateInput[],
+  teacherView: boolean
+) {
   const areaMap = new Map<string, {
     id: string; code: string; name: string; meanMark: number | null;
     recordedCount: number; exemptCount: number; notAssessedCount: number;
@@ -86,7 +89,7 @@ export function buildSchoolGradeAnalytics(candidates: SchoolAnalyticsCandidateIn
 
   const allGenderCaptured = candidates.length > 0 && candidates.every((candidate) => candidate.genderCaptured);
   const allStreamsCaptured = candidates.length > 0 && candidates.every((candidate) => candidate.streamCaptured);
-  const summary = {
+  const summary = teacherView ? null : {
     candidateCount: candidates.length,
     completeCount: candidates.filter((candidate) => candidate.completenessState === "COMPLETE").length,
     incompleteCount: candidates.filter((candidate) => candidate.completenessState !== "COMPLETE").length,
@@ -94,7 +97,7 @@ export function buildSchoolGradeAnalytics(candidates: SchoolAnalyticsCandidateIn
     meanTotal: mean(candidates.flatMap((candidate) => candidate.total === null ? [] : [candidate.total]))
   };
 
-  const genderGroups = allGenderCaptured
+  const genderGroups = !teacherView && allGenderCaptured
     ? performanceGroups(
       candidates,
       (candidate) => {
@@ -108,7 +111,7 @@ export function buildSchoolGradeAnalytics(candidates: SchoolAnalyticsCandidateIn
     )
     : [];
 
-  const streamGroups = allStreamsCaptured
+  const streamGroups = !teacherView && allStreamsCaptured
     ? performanceGroups(
       candidates,
       (candidate) => candidate.schoolStream?.id ?? "UNASSIGNED",
@@ -123,8 +126,8 @@ export function buildSchoolGradeAnalytics(candidates: SchoolAnalyticsCandidateIn
   return {
     summary,
     areaStats: [...areaMap.values()].sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true })),
-    genderAvailable: allGenderCaptured,
-    streamAvailable: allStreamsCaptured,
+    genderAvailable: !teacherView && allGenderCaptured,
+    streamAvailable: !teacherView && allStreamsCaptured,
     genderGroups,
     streamGroups
   };
