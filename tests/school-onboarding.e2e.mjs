@@ -743,6 +743,9 @@ try {
   assert.equal(await candidateDetails.count(), 1, "candidate results are available as a user-controlled detail view");
   assert.equal(await councilPage.locator("#candidate-grade-filter").inputValue(), gradeId,
     "candidate results default to one selected grade rather than all assessment grades");
+  await councilPage.getByText("Results update automatically", { exact: true }).waitFor();
+  assert.equal(await councilPage.getByRole("button", { name: "View grade" }).count(), 0,
+    "changing the grade does not require a separate refresh action");
   assert.equal(await candidateDetails.evaluate((element) => element.open), false, "long result tables start collapsed");
   await candidateDetails.locator("summary").click();
   assert.equal(await candidateDetails.evaluate((element) => element.open), true, "users can expand the candidate results they need");
@@ -816,11 +819,27 @@ try {
   assert.ok(docxDocument.includes(reportNarrative));
   assert.ok(docxDocument.includes("Disposable Assessment Candidate"));
 
+  const allPdfResponse = await reviewerContext.request.get(`${baseUrl}${reportPath}?format=pdf&grade=all`);
+  assert.equal(allPdfResponse.status(), 200, "all-grade PDF export is available");
+  assert.equal(allPdfResponse.headers()["x-report-grade"], "All Grades");
+  const allPdfBytes = await allPdfResponse.body();
+  const allPdfText = [...allPdfBytes.toString("ascii").matchAll(/\\((.*?)\\) Tj/g)].map((match) => match[1]).join(" ");
+  assert.ok(allPdfText.includes("Grade: Grade 7"), "the all-grade PDF keeps the grade section heading");
+  const allXlsxResponse = await reviewerContext.request.get(`${baseUrl}${reportPath}?format=xlsx&grade=all`);
+  assert.equal(allXlsxResponse.status(), 200, "all-grade Excel export is available");
+  const allXlsxFiles = unzipSync(await allXlsxResponse.body());
+  assert.ok(strFromU8(allXlsxFiles["xl/workbook.xml"]).includes("Grade 7 Results"));
+  const allDocxResponse = await reviewerContext.request.get(`${baseUrl}${reportPath}?format=docx&grade=all`);
+  assert.equal(allDocxResponse.status(), 200, "all-grade Word export is available");
+  const allDocxFiles = unzipSync(await allDocxResponse.body());
+  assert.ok(strFromU8(allDocxFiles["word/document.xml"]).includes("Grade 7"));
+
+
   const artifacts = await database.query(
     "SELECT id, format, storage_key, sha256 FROM public.report_artifact WHERE report_run_id = $1 ORDER BY format",
     [reportRunId]
   );
-  assert.equal(artifacts.rowCount, 3, "PDF, Excel and Word exports are persisted as report artifacts");
+  assert.equal(artifacts.rowCount, 6, "single-grade and all-grade PDF, Excel and Word exports are persisted as report artifacts");
   assert.deepEqual(artifacts.rows.map((item) => item.format).sort(), ["docx", "pdf", "xlsx"]);
   const savedPdf = artifacts.rows.find((item) => item.format === "pdf");
   assert.ok(savedPdf.storage_key.startsWith(`${councilId}/${assessmentId}/${reportRunId}/`));
@@ -830,7 +849,7 @@ try {
   assert.deepEqual(await savedPdfResponse.body(), pdfBytes);
   await reviewerPage.reload();
   await reviewerPage.getByRole("heading", { name: "Saved exports" }).waitFor();
-  assert.equal(await reviewerPage.getByRole("link", { name: "Download saved file" }).count(), 3);
+  assert.equal(await reviewerPage.getByRole("link", { name: "Download saved file" }).count(), 6);
 
   const publication = await database.query(
     `SELECT p.status, p.version, r.status AS report_status
@@ -848,7 +867,7 @@ try {
     "SELECT count(*)::int AS count FROM public.audit_event WHERE resource_id = $1 AND action = 'COUNCIL_REPORT_EXPORTED'",
     [reportRunId]
   );
-  assert.equal(exportAudit.rows[0].count, 3, "PDF, Excel and Word exports are separately audit logged");
+  assert.equal(exportAudit.rows[0].count, 6, "single-grade and all-grade exports are separately audit logged");
   const finalSnapshot = await database.query(
     "SELECT snapshot_hash FROM public.published_snapshot WHERE report_run_id = $1",
     [reportRunId]
