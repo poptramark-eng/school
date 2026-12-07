@@ -903,10 +903,11 @@ try {
   await teacherPage.goto(`${baseUrl}/workspace/schools/${schoolId}/assessments/${assessmentId}/results`);
   await teacherPage.getByRole("heading", { name: assessmentTitle }).waitFor();
   await teacherPage.getByText("Learning-area analysis", { exact: true }).waitFor();
-  assert.equal(await teacherPage.getByText("Gender analysis", { exact: true }).count(), 0,
-    "teachers do not receive school-wide demographic analysis");
-  assert.equal(await teacherPage.getByRole("heading", { name: "School performance" }).count(), 0,
-    "teachers do not receive school-wide total or ranking statistics");
+  await teacherPage.getByRole("heading", { name: "School performance" }).waitFor();
+  await teacherPage.getByText("Gender analysis", { exact: true }).waitFor();
+  await teacherPage.getByText("Stream analysis", { exact: true }).waitFor();
+  assert.equal(await teacherPage.getByRole("columnheader", { name: "Total", exact: true }).count(), 0,
+    "teachers receive school-wide aggregates without unrestricted learner totals");
 
   const exportAudit = await database.query(
     "SELECT count(*)::int AS count FROM public.audit_event WHERE resource_id = $1 AND action = 'COUNCIL_REPORT_EXPORTED'",
