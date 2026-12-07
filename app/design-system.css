@@ -354,3 +354,23 @@ tbody tr:hover { background: #fafbfc; }
   .report-collapsible > summary::after { padding-left: 8px; }
   th, td { padding: 9px 10px; }
 }
+
+
+/* Numeric columns in statistical summaries use consistent, tabular alignment. */
+.report-stat-table td {
+  font-variant-numeric: tabular-nums;
+}
+.report-stat-table--coverage td:nth-child(2),
+.report-stat-table--zones td:nth-child(n+6),
+.report-stat-table--clusters td:nth-child(n+6),
+.report-stat-table--unclassified td:nth-child(n+3),
+.report-stat-table--grades td,
+.report-stat-table--schools td:nth-child(n+3),
+.report-stat-table--areas td:nth-child(n+3) {
+  text-align: right;
+}
+.report-stat-table--candidates td:nth-child(1),
+.report-stat-table--candidates td:nth-child(5),
+.report-stat-table--candidates td:nth-child(7) {
+  text-align: right;
+}
