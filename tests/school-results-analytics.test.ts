@@ -65,7 +65,7 @@ test("legacy snapshots do not invent gender or stream attributes that were not c
     genderCode: null, genderCaptured: false,
     schoolStream: null, streamCaptured: false,
     areas: [area("math", "RECORDED", 100)]
-  }], false);
+  }]);
 
   assert.equal(analytics.genderAvailable, false);
   assert.equal(analytics.streamAvailable, false);
