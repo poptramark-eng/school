@@ -192,7 +192,7 @@ function wordTable(rows: unknown[][], header = true): string {
     const isHeader = header && rowIndex === 0;
     const cells = Array.from({ length: columnCount }, (_, columnIndex) => {
       const value = row[columnIndex] ?? "";
-      const shade = isHeader ? '<w:shd w:fill="EAF0F6"/>' : "";
+      const shade = isHeader ? '<w:shd w:fill="FFFFFF"/>' : "";
       const run = wordRun(value, { bold: isHeader, size: 16, color: isHeader ? "012650" : undefined });
       return '<w:tc><w:tcPr><w:tcW w:w="' + cellWidth + '" w:type="dxa"/>' + shade +
         '<w:tcMar><w:top w:w="70" w:type="dxa"/><w:left w:w="90" w:type="dxa"/><w:bottom w:w="70" w:type="dxa"/><w:right w:w="90" w:type="dxa"/></w:tcMar></w:tcPr>' +
