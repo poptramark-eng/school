@@ -394,9 +394,9 @@ function buildPdfPages(inputs: ReportExportInput[]): PdfPage[] {
     const candidatePageCount = Math.max(1, Math.ceil(input.candidates.length / availableRows));
     for (let pageIndex = 0; pageIndex < candidatePageCount; pageIndex++) {
       const commands: string[] = [];
-      commands.push(pdfText("NAVAKHOLO ASSESSMENT COUNCIL", width / 2, pageTop, wide ? 15 : 13, true, "center"));
+      commands.push(pdfText("SOFTFLIX ASSESSMENT PLATFORM", width / 2, pageTop, wide ? 15 : 13, true, "center"));
       commands.push(pdfText("ASSESSMENT MARK LIST", width / 2, pageTop - 19, wide ? 10 : 9, true, "center"));
-      commands.push(pdfText("Assessment: " + input.title + "    Period: " + input.periodLabel + "    " + input.gradeLabel,
+      commands.push(pdfText("Assessment: " + input.title + "    Period: " + input.periodLabel + "    Grade: " + input.gradeLabel,
         margin, pageTop - 35, wide ? 8 : 7.2, true));
       commands.push(pdfText("Candidates: " + input.candidates.length +
         "    Complete: " + pdfGradeMetric(input, "complete_candidate_count") +
@@ -545,7 +545,7 @@ export function buildReportPdf(input: ReportExportInput | ReportExportBundleInpu
 export function buildReportWorkbookBundle(input: ReportExportBundleInput): Uint8Array {
   const sheets: Array<{ name: string; rows: unknown[][] }> = [];
   input.grades.forEach((grade, index) => {
-    const prefix = "G" + String(index + 1);
+    const prefix = grade.gradeLabel.replace(/[\\/?*\[\]:]/g, " ").trim().slice(0, 20) || "Grade " + String(index + 1);
     const areas = grade.candidates[0]?.learningAreas ?? [];
     const candidates: unknown[][] = [
       ["Candidate no.", "Learner", "School", ...areas.map((area) => area.code.slice(0, 3).toUpperCase()), "Total", "Average", "Rank", "Completeness"]
