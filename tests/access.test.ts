@@ -171,3 +171,25 @@ test("a school-scoped grant cannot authorize council workbook intake", () => {
     null
   );
 });
+
+test("published results permission remains school-scoped", () => {
+  const schoolMembership = membership({
+    scope: "SCHOOL",
+    councilId: null,
+    schoolId: "school-a",
+    council: null,
+    school: { status: "ACTIVE" },
+    roles: [{ permissions: [{ code: "school.assessments.results.read" }] }]
+  });
+  const context = resolveAccessContext(
+    user({ memberships: [schoolMembership] }),
+    { type: "SCHOOL", schoolId: "school-a" },
+    now
+  );
+  assert.ok(context);
+  assert.equal(hasPermission(context, "school.assessments.results.read"), true);
+  assert.equal(
+    resolveAccessContext(user({ memberships: [schoolMembership] }), { type: "COUNCIL", councilId: "council-a" }, now),
+    null
+  );
+});

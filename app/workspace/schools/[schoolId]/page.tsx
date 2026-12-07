@@ -111,13 +111,14 @@ export default async function SchoolWorkspacePage({
                             </div>
                            ) : <span className="status-text">{invitation.status === "INVITED" ? "Response unavailable" : invitation.status === "ACCEPTED" || invitation.status === "ACTIVE" ? "Response recorded" : "No further action"}</span>}
                           {(invitation.status === "ACCEPTED" || invitation.status === "ACTIVE") && invitation.assessment.status === "OPEN" ? <Link className="text-button" href={"/workspace/schools/" + schoolId + "/assessments/" + invitation.assessment.id}>Manage learners and results</Link> : null}
+                          {result.publishedAssessmentIds.includes(invitation.assessment.id) ? <Link className="text-button" href={"/workspace/schools/" + schoolId + "/assessments/" + invitation.assessment.id + "/results"}>View published results</Link> : null}
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-            ) : <p className="empty-state">There are no configured or open council assessment invitations for this school.</p>}
+            ) : <p className="empty-state">There are no council assessment records available for this school.</p>}
           </section>
           {result.canManageStaff || result.canManageLearners || result.canManageStreams ? (
             <section className="workspace-message workspace-message--subtle">

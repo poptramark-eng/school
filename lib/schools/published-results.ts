@@ -1,0 +1,139 @@
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createApplicationPrisma } from "@/lib/db/prisma";
+import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
+import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
+
+type SnapshotArea = { id: string; code: string; name: string; markState: string; numericMark: number | null; maxMark: number };
+type SnapshotRow = { candidateId: string; candidateNumber: string | null; learnerName: string; schoolId: string; gradeId: string; gradeCode: string; gradeLabel: string; total: number | null; learningAreas: SnapshotArea[] };
+type GradeResults = { gradeId: string; gradeCode: string; gradeLabel: string; areas: Array<{ id: string; code: string; name: string; maxMark: number }>; candidates: Array<{ id: string; candidateNumber: string | null; learnerName: string; total: number | null; marks: Record<string, number | null> }> };
+
+function numeric(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value))) return Number(value);
+  return null;
+}
+function object(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
+}
+function snapshotRow(value: unknown): SnapshotRow | null {
+  const row = object(value);
+  if (!row || typeof row.candidateId !== "string" || typeof row.schoolId !== "string" || typeof row.gradeId !== "string" || typeof row.learnerName !== "string") return null;
+  const areas = Array.isArray(row.learningAreas) ? row.learningAreas.flatMap((item): SnapshotArea[] => {
+    const area = object(item);
+    if (!area || typeof area.id !== "string" || typeof area.code !== "string" || typeof area.name !== "string") return [];
+    return [{
+      id: area.id, code: area.code, name: area.name,
+      markState: typeof area.markState === "string" ? area.markState : "MISSING",
+      numericMark: numeric(area.numericMark),
+      maxMark: numeric(area.maxMark) ?? 0
+    }];
+  }) : [];
+  return {
+    candidateId: row.candidateId,
+    candidateNumber: typeof row.candidateNumber === "string" ? row.candidateNumber : null,
+    learnerName: row.learnerName, schoolId: row.schoolId, gradeId: row.gradeId,
+    gradeCode: typeof row.gradeCode === "string" ? row.gradeCode : "",
+    gradeLabel: typeof row.gradeLabel === "string" ? row.gradeLabel : "Grade",
+    total: numeric(row.total),
+    learningAreas: areas
+  };
+}
+
+export type SchoolPublishedResults =
+  | { kind: "unauthenticated" }
+  | { kind: "profile_missing" }
+  | { kind: "forbidden" }
+  | { kind: "not_found" }
+  | { kind: "unavailable" }
+  | { kind: "not_published" }
+  | { kind: "ready"; schoolName: string; assessmentTitle: string; periodLabel: string; publishedAt: Date | null; publicationVersion: number; teacherView: boolean; grades: GradeResults[] };
+
+export async function getSchoolPublishedResults(schoolId: string, assessmentId: string): Promise<SchoolPublishedResults> {
+  let authUserId: string;
+  try {
+    const supabase = await createSupabaseServerClient();
+    const result = await supabase.auth.getUser();
+    if (result.error || !result.data.user) return { kind: "unauthenticated" };
+    authUserId = result.data.user.id;
+  } catch { return { kind: "unavailable" }; }
+
+  const prisma = createApplicationPrisma();
+  try {
+    const profile = await findAccessProfile(prisma, authUserId);
+    if (!profile) return { kind: "profile_missing" };
+    const context = resolveAccessContext(toAccessUser(profile), { type: "SCHOOL", schoolId });
+    if (!context || !hasPermission(context, "school.assessments.results.read")) return { kind: "forbidden" };
+
+    const school = await prisma.school.findFirst({ where: { id: schoolId, status: "ACTIVE" }, select: { id: true, name: true } });
+    if (!school) return { kind: "not_found" };
+    const participation = await prisma.assessmentSchool.findFirst({
+      where: {
+        assessmentId, status: { in: ["ACCEPTED", "ACTIVE"] },
+        councilSchool: { schoolId, status: "ACTIVE", school: { status: "ACTIVE" } },
+        assessment: { council: { status: "ACTIVE" } }
+      },
+      select: {
+        id: true,
+        assessment: { select: { title: true, periodLabel: true } }
+      }
+    });
+    if (!participation) return { kind: "not_found" };
+
+    const publication = await prisma.publication.findFirst({
+      where: { status: "PUBLISHED", snapshot: { reportRun: { assessmentId } } },
+      orderBy: [{ publishedAt: "desc" }, { version: "desc" }],
+      select: {
+        version: true, publishedAt: true,
+        snapshot: { select: { candidateRows: { select: { resultSnapshot: true } } } }
+      }
+    });
+    if (!publication) return { kind: "not_published" };
+
+    const rows = publication.snapshot.candidateRows.map((item) => snapshotRow(item.resultSnapshot))
+      .filter((row): row is SnapshotRow => !!row && row.schoolId === schoolId);
+    const candidateIds = rows.map((row) => row.candidateId);
+    const candidateRecords = candidateIds.length ? await prisma.assessmentCandidate.findMany({
+      where: { id: { in: candidateIds }, assessmentSchoolId: participation.id },
+      select: { id: true, schoolStreamId: true }
+    }) : [];
+    const candidateStreams = new Map(candidateRecords.map((item) => [item.id, item.schoolStreamId]));
+    const schoolAdmin = hasPermission(context, "school.staff.manage");
+    const assignments = schoolAdmin ? [] : await prisma.teacherAssignment.findMany({
+      where: { membershipId: context.membership.id, status: "ACTIVE", learningArea: { is: { grade: { is: { assessmentId } } } } },
+      select: { assessmentLearningAreaId: true, schoolStreamId: true, learningArea: { select: { assessmentGradeId: true } } }
+    });
+
+    const byGrade = new Map<string, GradeResults>();
+    for (const row of rows) {
+      const streamId = candidateStreams.get(row.candidateId);
+      if (!candidateStreams.has(row.candidateId)) continue;
+      const visibleAreas = schoolAdmin ? row.learningAreas : row.learningAreas.filter((area) => assignments.some((assignment) =>
+        assignment.assessmentLearningAreaId === area.id &&
+        assignment.learningArea.assessmentGradeId === row.gradeId &&
+        (assignment.schoolStreamId === null || assignment.schoolStreamId === streamId)
+      ));
+      if (!visibleAreas.length) continue;
+      let group = byGrade.get(row.gradeId);
+      if (!group) {
+        group = { gradeId: row.gradeId, gradeCode: row.gradeCode, gradeLabel: row.gradeLabel, areas: visibleAreas.map(({ id, code, name, maxMark }) => ({ id, code, name, maxMark })), candidates: [] };
+        byGrade.set(row.gradeId, group);
+      }
+      const marks = Object.fromEntries(visibleAreas.map((area) => [area.id, area.markState === "RECORDED" ? area.numericMark : null]));
+      group.candidates.push({
+        id: row.candidateId, candidateNumber: row.candidateNumber, learnerName: row.learnerName,
+        total: schoolAdmin ? row.total : null, marks
+      });
+    }
+    const grades = [...byGrade.values()].sort((a,b) => a.gradeCode.localeCompare(b.gradeCode));
+    for (const grade of grades) grade.candidates.sort((a,b) => a.learnerName.localeCompare(b.learnerName));
+    return {
+      kind: "ready", schoolName: school.name, assessmentTitle: participation.assessment.title,
+      periodLabel: participation.assessment.periodLabel, publishedAt: publication.publishedAt,
+      publicationVersion: publication.version, teacherView: !schoolAdmin, grades
+    };
+  } catch (error) {
+    const value = error && typeof error === "object" ? error as { name?: unknown; code?: unknown } : {};
+    console.error("School published results query failed", { name: typeof value.name === "string" ? value.name : "UnknownError", code: typeof value.code === "string" ? value.code : undefined });
+    return { kind: "unavailable" };
+  } finally { await prisma.$disconnect().catch(() => undefined); }
+}
