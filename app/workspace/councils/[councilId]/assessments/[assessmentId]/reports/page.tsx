@@ -424,7 +424,7 @@ export default async function CouncilConsolidationPage({
               {candidateAreas.map((area) => <th scope="col" key={area.id}><abbr title={area.name}>{(area.code.trim().slice(0, 3) || area.name.trim().slice(0, 3)).toUpperCase()}</abbr></th>)}
               <th scope="col" className="numeric">Total</th><th scope="col" className="numeric">Average</th><th scope="col" className="numeric">Rank</th>
             </tr></thead><tbody>
-              {run.candidates.map((candidate) => <tr key={candidate.candidateNumber ?? candidate.learnerName}>
+              {run.candidates.map((candidate) => <tr key={candidate.candidateNumber ?? `${candidate.gradeId}-${candidate.learnerName}`}>
                 <td title={candidate.candidateNumber ?? ""}>{candidate.candidateNumber ?? "—"}</td>
                 <th scope="row" title={candidate.learnerName}>{candidate.learnerName}</th>
                 <td title={candidate.schoolName}>{candidate.schoolName}</td>
@@ -437,7 +437,7 @@ export default async function CouncilConsolidationPage({
                     : area?.markState === "MISSING" ? "M" : "—";
                   return <td key={column.id} className="numeric" title={`${column.name}: ${area?.markState ?? "unavailable"}`}>{score}</td>;
                 })}
-                <td className="numeric">{candidate.total ?? candidate.partialRecordedTotal ?? "—"}</td>
+                <td className="numeric">{candidate.total ?? (candidate.partialRecordedTotal ? `Partial: ${candidate.partialRecordedTotal}` : "—")}</td>
                 <td className="numeric">{candidate.average ?? "—"}</td>
                 <td className="numeric">{candidate.rankEligible ? candidate.rank ?? "—" : "—"}</td>
               </tr>)}
