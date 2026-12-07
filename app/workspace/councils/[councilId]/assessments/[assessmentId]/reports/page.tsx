@@ -23,12 +23,11 @@ const messages: Record<string, string> = {
   report_not_ready_for_review: "Only a complete, verified preview can be submitted for review.",
   report_state_conflict: "The report changed while this action was being processed. Refresh and try again.",
   report_not_awaiting_review: "This report is no longer awaiting a review decision.",
-  creator_cannot_approve: "The person who generated this report cannot approve it. Another council administrator must review it.",
   reason_required: "A reason of at least five characters is required for a return or rejection.",
   reason_too_long: "The reason must be no longer than 1,000 characters.",
   supersession_reason_required: "A correction reason is required when superseding a published report.",
-  report_not_approved: "Only an independently approved report can be published.",
-  valid_independent_approval_missing: "A valid independent approval for this exact snapshot was not found.",
+  report_not_approved: "Only an approved report can be published.",
+  valid_approval_missing: "A valid approval for this exact snapshot was not found.",
   supersession_target_changed: "The current publication changed. Refresh the report history before publishing.",
   supersession_target_not_current: "The selected publication is no longer the current version.",
   publication_history_conflict: "More than one current publication exists. Publication is blocked for data integrity.",
@@ -181,12 +180,12 @@ export default async function CouncilConsolidationPage({
 
           <section className="workspace-section workspace-section--spaced" aria-labelledby="report-narrative-title">
             <div className="section-heading"><h2 id="report-narrative-title">Report narrative</h2><p>Versioned commentary, separate from calculated results</p></div>
-            {run.status === "PREVIEW_COMPLETE" && result.canApprove ? (
+            {(run.status === "PREVIEW_COMPLETE" || (run.status === "SUBMITTED_FOR_REVIEW" && run.approvals.length === 0)) && result.canApprove ? (
               <form action={saveCouncilReportNarrative} className="admin-form-wrap">
                 <input type="hidden" name="councilId" value={councilId} />
                 <input type="hidden" name="assessmentId" value={assessmentId} />
                 <input type="hidden" name="reportRunId" value={run.id} />
-                <p className="form-help">Add the council&apos;s introduction, interpretation and recommendations. This text is versioned separately and cannot change marks, totals, averages, ranks or the snapshot hash. Editing locks when the report is submitted for review.</p>
+                <p className="form-help">Add the council&apos;s introduction, interpretation and recommendations. This text is versioned separately and cannot change marks, totals, averages, ranks or the snapshot hash. Narrative revisions are versioned separately. Editing locks after a review decision is recorded.</p>
                 <label className="form-label" htmlFor="report-narrative">Narrative</label>
                 <textarea id="report-narrative" name="content" rows={7} maxLength={5000} defaultValue={run.narrative?.content ?? ""} />
                 <p className="field-hint">{(run.narrative?.content ?? "").length.toLocaleString("en-KE")} / 5,000 characters in the saved version</p>
@@ -204,7 +203,7 @@ export default async function CouncilConsolidationPage({
             <section className="workspace-section workspace-section--spaced" aria-labelledby="report-export-title">
               <div className="section-heading"><h2 id="report-export-title">Export approved report</h2><p>Generated from the verified immutable snapshot</p></div>
               <div className="admin-form-wrap">
-                <p className="form-help">Exports are available only after independent approval. Each download re-verifies the snapshot hash and is audit logged.</p>
+                <p className="form-help">Exports are available only after approval. Each download re-verifies the snapshot hash and is audit logged.</p>
                 <div className="workspace-actions">
                   <a className="secondary-button" href={`/api/councils/${councilId}/assessments/${assessmentId}/reports/${run.id}/export?format=pdf`}>Download PDF</a>
                   <a className="secondary-button" href={`/api/councils/${councilId}/assessments/${assessmentId}/reports/${run.id}/export?format=xlsx`}>Download Excel</a>
@@ -235,14 +234,14 @@ export default async function CouncilConsolidationPage({
                 <input type="hidden" name="councilId" value={councilId} />
                 <input type="hidden" name="assessmentId" value={assessmentId} />
                 <input type="hidden" name="reportRunId" value={run.id} />
-                <p className="form-help">Submit this complete snapshot for independent review. The person who generated it cannot approve it.</p>
+                <p className="form-help">Submit this complete snapshot for council review. A council user with approval permission may approve it, including the user who generated it.</p>
                 <button className="primary-button" type="submit">Submit for council review</button>
               </form>
             ) : null}
 
             {run.status === "SUBMITTED_FOR_REVIEW" && run.canReviewSelectedRun ? (
               <div className="admin-form-wrap">
-                <p className="form-help">Review the source coverage, candidate results and snapshot hash above before deciding. You did not generate this report.</p>
+                <p className="form-help">Review the source coverage, candidate results and snapshot hash above before deciding. The decision will be attributed to your council account and recorded against this exact snapshot. The generator may approve their own report if they hold the approval permission.</p>
                 <form action={decideCouncilReportReview}>
                   <input type="hidden" name="councilId" value={councilId} />
                   <input type="hidden" name="assessmentId" value={assessmentId} />
@@ -271,8 +270,8 @@ export default async function CouncilConsolidationPage({
               </div>
             ) : null}
 
-            {run.status === "SUBMITTED_FOR_REVIEW" && result.canApprove && !run.canReviewSelectedRun ? (
-              <p className="form-help">You generated this report. Another council administrator must make the approval decision.</p>
+            {run.status === "SUBMITTED_FOR_REVIEW" && !result.canApprove ? (
+              <p className="form-help">Your current council role does not permit report approval.</p>
             ) : null}
 
             {run.status === "APPROVED" && result.canPublish ? (
