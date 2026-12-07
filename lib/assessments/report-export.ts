@@ -178,7 +178,7 @@ function wordParagraph(value: unknown, options: { style?: string; bold?: boolean
 function wordTable(rows: unknown[][], header = true): string {
   if (!rows.length) return "";
   const columnCount = Math.max(1, ...rows.map((row) => row.length));
-  const cellWidth = Math.floor(9000 / columnCount);
+  const cellWidth = Math.floor(15000 / columnCount);
   const borders = "<w:tblBorders>" +
     '<w:top w:val="single" w:sz="4" w:color="CBD5E1"/>' +
     '<w:left w:val="single" w:sz="4" w:color="CBD5E1"/>' +
@@ -200,7 +200,7 @@ function wordTable(rows: unknown[][], header = true): string {
     }).join("");
     return "<w:tr>" + (isHeader ? "<w:trPr><w:tblHeader/></w:trPr>" : "") + cells + "</w:tr>";
   }).join("");
-  return '<w:tbl><w:tblPr><w:tblW w:w="9000" w:type="dxa"/><w:tblLayout w:type="fixed"/>' + borders +
+  return '<w:tbl><w:tblPr><w:tblW w:w="15000" w:type="dxa"/><w:tblLayout w:type="fixed"/>' + borders +
     "</w:tblPr><w:tblGrid>" + grid + "</w:tblGrid>" + body + "</w:tbl>";
 }
 
@@ -253,7 +253,7 @@ export function buildReportWordDocument(input: ReportExportInput): Uint8Array {
     wordTable(analysisRows, false),
     wordParagraph("Candidate results · " + input.gradeLabel, { bold: true, size: 26, color: "012650", after: 120 }),
     wordTable(candidateRows),
-    '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="850" w:right="720" w:bottom="850" w:left="720" w:header="420" w:footer="420" w:gutter="0"/></w:sectPr>'
+    '<w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="480" w:right="480" w:bottom="480" w:left="480" w:header="240" w:footer="240" w:gutter="0"/></w:sectPr>'
   ].join("");
   const documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
@@ -340,7 +340,7 @@ export function buildReportPdf(input: ReportExportInput): Uint8Array {
       " | " + marks.join(" | ") + " | " + (candidate.total ?? (candidate.partialRecordedTotal ? "Partial: " + candidate.partialRecordedTotal : "—")) +
       " | " + (candidate.average ?? "—") + " | " + (candidate.rank ?? "—"));
   }
-  const renderedLines = lines.flatMap((line) => wrapText(line, 105));
+  const renderedLines = lines.flatMap((line) => wrapText(line, 140));
   const pageLines = 58;
   const pages: string[][] = [];
   for (let index = 0; index < renderedLines.length; index += pageLines) {
@@ -353,10 +353,10 @@ export function buildReportPdf(input: ReportExportInput): Uint8Array {
   objects[3] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>";
   pages.forEach((page, index) => {
     const pageObject = 4 + index * 2, contentObject = pageObject + 1;
-    const stream = "BT\n/F1 8 Tf\n36 756 Td\n11 TL\n" +
+    const stream = "BT\n/F1 7 Tf\n36 559 Td\n9 TL\n" +
       page.map((line) => "(" + pdfEscape(line.slice(0, 160)) + ") Tj T*").join("\n") +
       "\n(" + pdfEscape("Page " + (index + 1) + " of " + pages.length) + ") Tj\nET\n";
-    objects[pageObject] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents " + contentObject + " 0 R >>";
+    objects[pageObject] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /Font << /F1 3 0 R >> >> /Contents " + contentObject + " 0 R >>";
     objects[contentObject] = "<< /Length " + stream.length + " >>\nstream\n" + stream + "endstream";
   });
   let pdf = "%PDF-1.4\n";
