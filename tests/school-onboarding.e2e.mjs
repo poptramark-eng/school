@@ -127,7 +127,7 @@ try {
   const publicContext = await browser.newContext();
   const publicPage = await publicContext.newPage();
   await publicPage.goto(baseUrl);
-  await publicPage.getByRole("link", { name: "Sign in" }).waitFor();
+  await publicPage.getByRole("link", { name: "Sign in", exact: true }).waitFor();
   await publicPage.getByRole("link", { name: "Register school" }).waitFor();
   await publicPage.getByRole("img", { name: "Teacher reviewing learner assessment results at a school" }).waitFor();
   await publicPage.getByRole("img", { name: "Council team comparing school assessment results in a clear report" }).waitFor();
