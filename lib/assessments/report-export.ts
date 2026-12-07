@@ -497,6 +497,33 @@ function buildPdfPages(inputs: ReportExportInput[]): PdfPage[] {
       commands.push(pdfText("Page " + (pageIndex + 1) + " of " + analysisPageCount, width - margin, 26, 6.2, false, "right"));
       pages.push({ width, height, commands });
     }
+
+    if (input.narrative.trim()) {
+      const narrativeLines: string[] = [];
+      for (const paragraph of input.narrative.split(/\\r?\\n/)) {
+        let remaining = ascii(paragraph);
+        while (remaining.length > 145) {
+          let splitAt = remaining.lastIndexOf(" ", 145);
+          if (splitAt < 1) splitAt = 145;
+          narrativeLines.push(remaining.slice(0, splitAt));
+          remaining = remaining.slice(splitAt).trimStart();
+        }
+        narrativeLines.push(remaining);
+      }
+      const narrativePages = Math.max(1, Math.ceil(narrativeLines.length / 30));
+      for (let pageIndex = 0; pageIndex < narrativePages; pageIndex++) {
+        const commands: string[] = [];
+        commands.push(pdfText("COUNCIL REPORT NARRATIVE  ·  " + input.gradeLabel, width / 2, pageTop, wide ? 14 : 12, true, "center"));
+        commands.push(pdfText("Assessment: " + input.title + "    Period: " + input.periodLabel, margin, pageTop - 24, 7.2, true));
+        const chunk = narrativeLines.slice(pageIndex * 30, (pageIndex + 1) * 30);
+        chunk.forEach((line, index) => {
+          commands.push(pdfText(line, margin, pageTop - 58 - index * 14, 8));
+        });
+        commands.push(pdfText("Snapshot SHA-256: " + input.snapshotHash, margin, 26, 6.2));
+        commands.push(pdfText("Page " + (pageIndex + 1) + " of " + narrativePages, width - margin, 26, 6.2, false, "right"));
+        pages.push({ width, height, commands });
+      }
+    }
   }
   return pages;
 }
