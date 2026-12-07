@@ -32,7 +32,7 @@ export type SelectedCouncilReportRun = {
   id: string; status: string; requestedBy: string; startedAt: Date | null; sourceManifest: Record<string, unknown>;
   approvals: Array<{ id: string; decision: string; reason: string | null; approvedBy: string; approvedAt: Date; sourceManifestHash: string }>;
   narrative: { version: number; content: string; editedAt: Date } | null;
-  artifacts: Array<{ id: string; format: string; sha256: string; generatedAt: Date }>;
+  artifacts: Array<{ id: string; format: string; sha256: string; generatedAt: Date; gradeLabel: string | null }>;
   canReviewSelectedRun: boolean;
   snapshotHash: string; populationCount: number;
   candidates: CouncilReportCandidate[];
@@ -121,7 +121,7 @@ export async function getCouncilConsolidationWorkspace(
           id: true, status: true, requestedBy: true, startedAt: true, sourceManifest: true,
           publicationApprovals: { orderBy: { approvedAt: "desc" }, select: { id: true, decision: true, reason: true, approvedBy: true, approvedAt: true, sourceManifestHash: true } },
           narratives: { orderBy: { version: "desc" }, take: 1, select: { version: true, content: true, editedAt: true } },
-          artifacts: { orderBy: { generatedAt: "desc" }, take: 20, select: { id: true, format: true, sha256: true, generatedAt: true } },
+          artifacts: { orderBy: { generatedAt: "desc" }, take: 20, select: { id: true, format: true, sha256: true, generatedAt: true, storageKey: true } },
           snapshot: {
             select: {
               id: true, snapshotHash: true, populationCount: true,
@@ -194,7 +194,13 @@ export async function getCouncilConsolidationWorkspace(
         sourceManifest: asRecord(run.sourceManifest),
         approvals: run.publicationApprovals,
         narrative: run.narratives[0] ?? null,
-        artifacts: run.artifacts,
+        artifacts: run.artifacts.map((artifact) => {
+          const scope = artifact.storageKey.split("/")[3] ?? "";
+          const gradeLabel = scope && !UUID_PATTERN.test(scope)
+            ? scope.replace(/-/g, " ").replace(/\b\w/g, (character) => character.toUpperCase())
+            : null;
+          return { id: artifact.id, format: artifact.format, sha256: artifact.sha256, generatedAt: artifact.generatedAt, gradeLabel };
+        }),
         canReviewSelectedRun: canApprove,
         snapshotHash: run.snapshot.snapshotHash,
         populationCount: run.snapshot.populationCount,
