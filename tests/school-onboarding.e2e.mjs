@@ -771,7 +771,7 @@ try {
   await reviewerPage.getByRole("button", { name: "Sign in" }).click();
   await reviewerPage.waitForURL("**/workspace");
   await reviewerPage.goto(`${baseUrl}/workspace/councils/${councilId}/assessments/${assessmentId}/reports?run=${reportRunId}`);
-  await reviewerPage.getByText("published", { exact: true }).first().waitFor();
+  await reviewerPage.locator("#report-lifecycle-title").locator("xpath=..").locator(".status-pill").filter({ hasText: "published" }).waitFor();
   await reviewerPage.getByRole("row").filter({ hasText: "Current official version" }).getByText("v1", { exact: true }).waitFor();
   assert.equal(await reviewerPage.locator("#approve-council-report").count(), 0,
     "a second council administrator cannot approve an already published report again");
