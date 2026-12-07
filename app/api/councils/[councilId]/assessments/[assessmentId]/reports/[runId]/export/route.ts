@@ -116,6 +116,12 @@ export async function GET(
     const verifiedHash = await calculateSnapshotHash(manifest, rows, aggregatesForHash);
     if (verifiedHash !== run.snapshot.snapshotHash) return jsonError(409, "Report snapshot integrity verification failed.");
 
+    const narrative = await prisma.reportNarrativeRevision.findFirst({
+      where: { reportRunId: run.id },
+      orderBy: { version: "desc" },
+      select: { content: true }
+    });
+    const narrativeContent = narrative?.content ?? "";
     const gradeAggregates = run.snapshot.aggregates.filter((item) => {
       const key = asRecord(item.groupingKey);
       return key.scope === "GRADE" && item.measureCode === "candidate_count";
@@ -176,15 +182,10 @@ export async function GET(
         aggregates
       };
     };
-    const narrative = await prisma.reportNarrativeRevision.findFirst({
-      where: { reportRunId: run.id },
-      orderBy: { version: "desc" },
-      select: { content: true }
-    });
-    const narrativeContent = narrative?.content ?? "";
-    const selectedGradeInputs = gradeId === "all"
-      ? gradeAggregates.map((item) => buildGradeInput(String(asRecord(item.groupingKey).gradeId))).filter((item) => item !== null)
-      : [buildGradeInput(gradeId)].filter((item) => item !== null);
+    const gradeInputCandidates = gradeId === "all"
+      ? gradeAggregates.map((item) => buildGradeInput(String(asRecord(item.groupingKey).gradeId)))
+      : [buildGradeInput(gradeId)];
+    const selectedGradeInputs = gradeInputCandidates.filter((item) => item !== null);
     if (!selectedGradeInputs.length) return jsonError(404, "No grade-level results are available for this report.");
     const scopeLabel = gradeId === "all" ? "All Grades" : selectedGradeInputs[0].gradeLabel;
     const totalCandidates = selectedGradeInputs.reduce((sum, item) => sum + item.candidates.length, 0);
@@ -195,7 +196,7 @@ export async function GET(
       generatedAt: new Date(),
       grades: selectedGradeInputs
     };
-    const singleInput = selectedGradeInputs[0];
+    const singleInput = selectedGradeInputs[0]!;
     const bytes = gradeId === "all"
       ? format === "pdf" ? buildReportPdf(bundleInput)
         : format === "xlsx" ? buildReportWorkbookBundle(bundleInput)
