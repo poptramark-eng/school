@@ -62,6 +62,9 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           import { createClient } from "@supabase/supabase-js";
+          if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SECRET_KEY) {
+            throw new Error("Supabase URL and secret key are required to verify report storage.");
+          }
           const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SECRET_KEY, {
             auth: { persistSession: false, autoRefreshToken: false }
           });
