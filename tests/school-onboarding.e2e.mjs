@@ -823,7 +823,7 @@ try {
   assert.equal(allPdfResponse.status(), 200, "all-grade PDF export is available");
   assert.equal(allPdfResponse.headers()["x-report-grade"], "All Grades");
   const allPdfBytes = await allPdfResponse.body();
-  const allPdfText = [...allPdfBytes.toString("ascii").matchAll(/\\((.*?)\\) Tj/g)].map((match) => match[1]).join(" ");
+  const allPdfText = [...allPdfBytes.toString("ascii").matchAll(/\((.*?)\) Tj/g)].map((match) => match[1]).join(" ");
   assert.ok(allPdfText.includes("Grade: Grade 7"), "the all-grade PDF keeps the grade section heading");
   const allXlsxResponse = await reviewerContext.request.get(`${baseUrl}${reportPath}?format=xlsx&grade=all`);
   assert.equal(allXlsxResponse.status(), 200, "all-grade Excel export is available");
