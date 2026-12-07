@@ -123,6 +123,16 @@ try {
 
   browser = await chromium.launch({ headless: true });
 
+  // Public visitors see clear account actions and the two education-focused illustrations.
+  const publicContext = await browser.newContext();
+  const publicPage = await publicContext.newPage();
+  await publicPage.goto(baseUrl);
+  await publicPage.getByRole("link", { name: "Sign in" }).waitFor();
+  await publicPage.getByRole("link", { name: "Register school" }).waitFor();
+  await publicPage.getByRole("img", { name: "Teacher reviewing learner assessment results at a school" }).waitFor();
+  await publicPage.getByRole("img", { name: "Council team comparing school assessment results in a clear report" }).waitFor();
+  await publicContext.close();
+
   // Invitation verification and password setup must work with JavaScript disabled.
   const invitePageErrors = [];
   const inviteContext = await browser.newContext({ javaScriptEnabled: false });
@@ -182,6 +192,8 @@ try {
   await platformPage.locator("#email").fill(platformEmail);
   await platformPage.locator("#password").fill(platformPassword);
   await platformPage.getByRole("button", { name: "Sign in" }).click();
+  await platformPage.waitForURL("**/workspace");
+  await platformPage.goto(baseUrl);
   await platformPage.waitForURL("**/workspace");
   await platformPage.getByRole("link", { name: "Open platform workspace" }).click();
   await platformPage.getByRole("heading", { name: "Platform administration" }).waitFor();
