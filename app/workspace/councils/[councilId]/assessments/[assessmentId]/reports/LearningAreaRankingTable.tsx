@@ -16,7 +16,7 @@ export default function LearningAreaRankingTable({ rankings, gradeLabel }: { ran
   const entries = selected?.entries ?? [];
   const visible = (() => {
     if (limit === "all") return entries;
-    const count = Number(limit);
+    const count = Math.min(entries.length, Math.max(1, Number(limit) || 1));
     const rows = entries.slice(0, count);
     const cutoff = rows[rows.length - 1]?.score;
     if (cutoff !== undefined) {
@@ -33,12 +33,13 @@ export default function LearningAreaRankingTable({ rankings, gradeLabel }: { ran
           {rankings.map((area) => <option key={area.areaId} value={area.areaId}>{area.name}</option>)}
         </select>
       </label>
-      <label htmlFor="council-ranking-limit">Show
-        <select id="council-ranking-limit" value={limit} onChange={(event) => setLimit(event.target.value)}>
-          <option value="5">Top 5</option><option value="10">Top 10</option><option value="20">Top 20</option><option value="all">All learners</option>
-        </select>
+      <label htmlFor="council-ranking-limit">Show top
+        <input id="council-ranking-limit" type="number" inputMode="numeric" min="1" max={Math.max(1, entries.length)} step="1"
+          value={limit === "all" ? String(entries.length) : limit}
+          onChange={(event) => setLimit(event.target.value)} />
       </label>
-      <span className="grade-selector-status">{entries.length} ranked learners</span>
+      <button className="text-button" type="button" onClick={() => setLimit("all")}>Show all</button>
+      <span className="grade-selector-status" role="status" aria-live="polite">Showing {visible.length} of {entries.length} ranked learners</span>
     </div>
     {selected ? <div className="table-scroll"><table className="report-stat-table report-stat-table--schools">
       <thead><tr><th scope="col">Rank</th><th scope="col">Learner</th><th scope="col">Candidate no.</th><th scope="col">School</th><th scope="col">Mark</th></tr></thead>
