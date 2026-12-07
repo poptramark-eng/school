@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 type GradeOption = { id: string; label: string; candidateCount: number };
@@ -19,8 +19,6 @@ export default function ReportGradeSelector({
   const router = useRouter();
   const [gradeId, setGradeId] = useState(selectedGradeId);
   const [isPending, startTransition] = useTransition();
-
-  useEffect(() => setGradeId(selectedGradeId), [selectedGradeId]);
 
   function changeGrade(nextGradeId: string) {
     if (!nextGradeId || nextGradeId === gradeId) return;
