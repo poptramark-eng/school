@@ -741,6 +741,8 @@ try {
   await councilPage.waitForURL((url) => url.searchParams.get("notice") === "published_v1");
   const candidateDetails = councilPage.locator("#candidate-results-view");
   assert.equal(await candidateDetails.count(), 1, "candidate results are available as a user-controlled detail view");
+  assert.equal(await councilPage.locator("#candidate-grade-filter").inputValue(), gradeId,
+    "candidate results default to one selected grade rather than all assessment grades");
   assert.equal(await candidateDetails.evaluate((element) => element.open), false, "long result tables start collapsed");
   await candidateDetails.locator("summary").click();
   assert.equal(await candidateDetails.evaluate((element) => element.open), true, "users can expand the candidate results they need");
@@ -782,29 +784,31 @@ try {
   await reviewerPage.getByRole("link", { name: "Download Word" }).waitFor();
 
   const reportPath = `/api/councils/${councilId}/assessments/${assessmentId}/reports/${reportRunId}/export`;
-  const pdfResponse = await reviewerContext.request.get(`${baseUrl}${reportPath}?format=pdf`);
+  const pdfResponse = await reviewerContext.request.get(`${baseUrl}${reportPath}?format=pdf&grade=${gradeId}`);
   assert.equal(pdfResponse.status(), 200, "approved report PDF export is available to an authorised reviewer");
   assert.ok((pdfResponse.headers()["content-type"] ?? "").includes("application/pdf"));
   assert.equal(pdfResponse.headers()["x-report-snapshot-sha256"], snapshotHash);
+  assert.equal(pdfResponse.headers()["x-report-grade"], "Grade 6");
   const pdfBytes = await pdfResponse.body();
   assert.equal(pdfBytes.subarray(0, 8).toString("ascii"), "%PDF-1.4");
   const pdfTextRuns = [...pdfBytes.toString("ascii").matchAll(/\((.*?)\) Tj/g)].map((match) => match[1]);
   assert.ok(pdfTextRuns.join(" ").includes(reportNarrative), "the PDF preserves the complete narrative across wrapped text lines");
 
-  const xlsxResponse = await reviewerContext.request.get(`${baseUrl}${reportPath}?format=xlsx`);
+  const xlsxResponse = await reviewerContext.request.get(`${baseUrl}${reportPath}?format=xlsx&grade=${gradeId}`);
   assert.equal(xlsxResponse.status(), 200, "approved report Excel export is available to an authorised reviewer");
   assert.match(xlsxResponse.headers()["content-type"] ?? "", /spreadsheetml/);
   assert.equal(xlsxResponse.headers()["x-report-snapshot-sha256"], snapshotHash);
   const xlsxBytes = await xlsxResponse.body();
   assert.equal(xlsxBytes.subarray(0, 2).toString("ascii"), "PK");
 
-  const docxResponse = await reviewerContext.request.get(`${baseUrl}${reportPath}?format=docx`);
+  const docxResponse = await reviewerContext.request.get(`${baseUrl}${reportPath}?format=docx&grade=${gradeId}`);
   assert.equal(docxResponse.status(), 200, "approved report Word export is available to an authorised reviewer");
   assert.match(docxResponse.headers()["content-type"] ?? "", /wordprocessingml/);
   assert.equal(docxResponse.headers()["x-report-snapshot-sha256"], snapshotHash);
   const docxFiles = unzipSync(await docxResponse.body());
   assert.ok(docxFiles["word/document.xml"]);
   const docxDocument = strFromU8(docxFiles["word/document.xml"]);
+  assert.ok(docxDocument.includes("Grade: Grade 6"));
   assert.ok(docxDocument.includes(reportNarrative));
   assert.ok(docxDocument.includes("Disposable Assessment Candidate"));
 
