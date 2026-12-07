@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { buildSchoolGradeAnalytics } from "../lib/schools/results-analytics.ts";
 
-const area = (id, markState, numericMark) => ({
+const area = (id: string, markState: string, numericMark: number | null) => ({
   id, code: id.toUpperCase(), name: id, maxMark: 100, markState, numericMark
 });
 
