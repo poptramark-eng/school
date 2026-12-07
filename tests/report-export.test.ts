@@ -48,7 +48,8 @@ test("creates a valid XLSX package with candidate and analysis sheets", () => {
   assert.match(summary, /Grade 6/);
   assert.match(summary, /Mathematics/);
   assert.match(summary, /a{64}/);
-  assert.match(summary, /candidate_count/);
+  assert.match(summary, /Complete candidates/);
+  assert.match(summary, /Mean total/);
 });
 
 test("creates a PDF with the report title, snapshot and candidate results", () => {
