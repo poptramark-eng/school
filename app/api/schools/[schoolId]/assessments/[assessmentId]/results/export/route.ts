@@ -86,7 +86,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ scho
     "xl/worksheets/sheet2.xml": strToU8(worksheet(rows))
   };
   const bytes = zipSync(files, { level: 6 });
-  return new Response(bytes, { headers: {
+  const exportBuffer = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(exportBuffer).set(bytes);
+  return new Response(exportBuffer, { headers: {
     "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "Content-Disposition": 'attachment; filename="' + baseName + "-" + filename(gradeLabel) + ".xlsx\"",
     "Content-Length": String(bytes.byteLength),
