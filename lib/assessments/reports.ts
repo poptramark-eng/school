@@ -23,7 +23,7 @@ export type CouncilReportCandidate = {
 };
 
 export type CouncilReportAggregate = {
-  groupingKey: { scope?: string; gradeId?: string; gradeCode?: string; gradeLabel?: string; schoolId?: string; schoolName?: string; areaId?: string; areaCode?: string; areaName?: string; geographyNodeId?: string; geographyCode?: string; geographyName?: string; geographyStatus?: string; regionId?: string; regionName?: string; countyId?: string; countyName?: string; subcountyId?: string; subcountyName?: string; zoneId?: string; zoneCode?: string; zoneName?: string; clusterId?: string; clusterCode?: string; clusterName?: string };
+  groupingKey: { scope?: string; gradeId?: string; gradeCode?: string; gradeLabel?: string; schoolId?: string; schoolName?: string; areaId?: string; areaCode?: string; areaName?: string; genderCode?: string; genderLabel?: string; streamId?: string | null; streamCode?: string | null; streamName?: string; geographyNodeId?: string; geographyCode?: string; geographyName?: string; geographyStatus?: string; regionId?: string; regionName?: string; countyId?: string; countyName?: string; subcountyId?: string; subcountyName?: string; zoneId?: string; zoneCode?: string; zoneName?: string; clusterId?: string; clusterCode?: string; clusterName?: string };
   measureCode: string;
   denominator: number | null;
   value: string | null;
@@ -114,7 +114,6 @@ export async function getCouncilConsolidationWorkspace(
       select: { id: true, status: true, startedAt: true, snapshot: { select: { populationCount: true, snapshotHash: true } } }
     });
     const chosenId = selectedRunId ?? runs[0]?.id;
-    const candidatePage = parseReportCandidatePage(requestedCandidatePage);
     let selectedRun: SelectedCouncilReportRun | null = null;
     if (chosenId) {
       const run = await prisma.reportRun.findFirst({
