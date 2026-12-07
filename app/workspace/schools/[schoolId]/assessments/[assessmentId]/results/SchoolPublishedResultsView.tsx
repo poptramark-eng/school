@@ -21,6 +21,7 @@ type GradeResults = {
     candidateNumber: string | null;
     learnerName: string;
     total: number | null;
+    rank: number | null;
     marks: Record<string, number | null>;
   }>;
 };
@@ -77,7 +78,7 @@ export default function SchoolPublishedResultsView({
   const rankingEntries = selectedRanking?.entries ?? [];
   const visibleRankingEntries = (() => {
     if (rankingLimit === "all") return rankingEntries;
-    const limit = Number(rankingLimit);
+    const limit = Math.min(rankingEntries.length, Math.max(1, Number(rankingLimit) || 1));
     const visible = rankingEntries.slice(0, limit);
     const cutoff = visible[visible.length - 1]?.score;
     if (cutoff !== undefined) {
@@ -137,12 +138,13 @@ export default function SchoolPublishedResultsView({
               {selectedGrade.areaRankings.map((area) => <option key={area.areaId} value={area.areaId}>{area.name}</option>)}
             </select>
           </label>
-          <label htmlFor="school-ranking-limit">Show
-            <select id="school-ranking-limit" value={rankingLimit} onChange={(event) => setRankingLimit(event.target.value)}>
-              <option value="5">Top 5</option><option value="10">Top 10</option><option value="20">Top 20</option><option value="all">All learners</option>
-            </select>
+          <label htmlFor="school-ranking-limit">Show top
+            <input id="school-ranking-limit" type="number" inputMode="numeric" min="1" max={Math.max(1, rankingEntries.length)} step="1"
+              value={rankingLimit === "all" ? String(rankingEntries.length) : rankingLimit}
+              onChange={(event) => setRankingLimit(event.target.value)} />
           </label>
-          <span className="grade-selector-status">{rankingEntries.length} ranked learners</span>
+          <button className="text-button" type="button" onClick={() => setRankingLimit("all")}>Show all</button>
+          <span className="grade-selector-status" role="status" aria-live="polite">Showing {visibleRankingEntries.length} of {rankingEntries.length} ranked learners</span>
         </div>
         <div className="table-scroll"><table className="report-stat-table report-stat-table--schools">
           <thead><tr><th scope="col">Rank</th><th scope="col">Learner</th><th scope="col">Candidate no.</th><th scope="col">Score</th></tr></thead>
@@ -162,6 +164,7 @@ export default function SchoolPublishedResultsView({
           <tr>
             <th scope="col">Candidate</th>
             <th scope="col">Candidate no.</th>
+            {!teacherView ? <th scope="col">Rank</th> : null}
             {selectedGrade.areas.map((area) => <th scope="col" key={area.id}><abbr title={area.name}>{area.code.slice(0, 3).toUpperCase()}</abbr></th>)}
             {!teacherView ? <th scope="col">Total</th> : null}
           </tr>
@@ -171,6 +174,7 @@ export default function SchoolPublishedResultsView({
             <tr key={candidate.id}>
               <th scope="row">{candidate.learnerName}</th>
               <td>{candidate.candidateNumber ?? "—"}</td>
+              {!teacherView ? <td className="numeric">{candidate.rank ?? "—"}</td> : null}
               {selectedGrade.areas.map((area) => <td className="numeric" key={area.id}>{formatMark(candidate.marks[area.id] ?? null)}</td>)}
               {!teacherView ? <td className="numeric">{formatMark(candidate.total)}</td> : null}
             </tr>

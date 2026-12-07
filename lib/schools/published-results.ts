@@ -12,7 +12,7 @@ type GradeResults = {
   areas: Array<{ id: string; code: string; name: string; maxMark: number }>;
   analytics: ReturnType<typeof buildSchoolGradeAnalytics>;
   areaRankings: ReturnType<typeof buildLearningAreaRankings>;
-  candidates: Array<{ id: string; candidateNumber: string | null; learnerName: string; total: number | null; marks: Record<string, number | null> }>;
+  candidates: Array<{ id: string; candidateNumber: string | null; learnerName: string; total: number | null; rank: number | null; marks: Record<string, number | null> }>;
 };
 
 function numeric(value: unknown): number | null {
@@ -65,7 +65,7 @@ export type SchoolPublishedResults =
   | { kind: "not_found" }
   | { kind: "unavailable" }
   | { kind: "not_published" }
-  | { kind: "ready"; schoolName: string; assessmentTitle: string; periodLabel: string; publishedAt: Date | null; publicationVersion: number; teacherView: boolean; grades: GradeResults[] };
+  | { kind: "ready"; schoolName: string; schoolCode: string | null; assessmentTitle: string; periodLabel: string; publishedAt: Date | null; publicationVersion: number; teacherView: boolean; grades: GradeResults[] };
 
 export async function getSchoolPublishedResults(schoolId: string, assessmentId: string): Promise<SchoolPublishedResults> {
   let authUserId: string;
@@ -83,7 +83,7 @@ export async function getSchoolPublishedResults(schoolId: string, assessmentId: 
     const context = resolveAccessContext(toAccessUser(profile), { type: "SCHOOL", schoolId });
     if (!context || !hasPermission(context, "school.assessments.results.read")) return { kind: "forbidden" };
 
-    const school = await prisma.school.findFirst({ where: { id: schoolId, status: "ACTIVE" }, select: { id: true, name: true } });
+    const school = await prisma.school.findFirst({ where: { id: schoolId, status: "ACTIVE" }, select: { id: true, name: true, officialCode: true } });
     if (!school) return { kind: "not_found" };
     const participation = await prisma.assessmentSchool.findFirst({
       where: {
@@ -159,7 +159,7 @@ export async function getSchoolPublishedResults(schoolId: string, assessmentId: 
       const marks = Object.fromEntries(visibleAreas.map((area) => [area.id, area.markState === "RECORDED" ? area.numericMark : null]));
       group.candidates.push({
         id: row.candidateId, candidateNumber: row.candidateNumber, learnerName: row.learnerName,
-        total: schoolAdmin ? row.total : null, marks
+        total: schoolAdmin ? row.total : null, rank: schoolAdmin && row.rankEligible ? 0 : null, marks
       });
       group.rankingCandidates.push({
         candidateId: row.candidateId, candidateNumber: row.candidateNumber,
@@ -167,15 +167,28 @@ export async function getSchoolPublishedResults(schoolId: string, assessmentId: 
         areas: visibleAreas.map((area) => ({ id: area.id, code: area.code, name: area.name, markState: area.markState, numericMark: area.numericMark }))
       });
     }
-    const grades = [...byGrade.values()].map((group): GradeResults => ({
-      gradeId: group.gradeId, gradeCode: group.gradeCode, gradeLabel: group.gradeLabel,
-      areas: [...group.areas.values()],
-      analytics: buildSchoolGradeAnalytics(group.analyticsCandidates),
-      areaRankings: buildLearningAreaRankings(group.rankingCandidates),
-      candidates: group.candidates.sort((a,b) => a.learnerName.localeCompare(b.learnerName))
-    })).sort((a,b) => a.gradeCode.localeCompare(b.gradeCode));
+    const grades = [...byGrade.values()].map((group): GradeResults => {
+      const ranked = group.candidates.filter((candidate) => candidate.rank !== null)
+        .sort((a, b) => (b.total ?? 0) - (a.total ?? 0) || a.learnerName.localeCompare(b.learnerName, "en", { sensitivity: "base" }) || (a.candidateNumber ?? "").localeCompare(b.candidateNumber ?? "", "en", { numeric: true }));
+      let previousTotal: number | null = null;
+      let currentRank = 0;
+      ranked.forEach((candidate, index) => {
+        if (previousTotal === null || candidate.total !== previousTotal) currentRank = index + 1;
+        candidate.rank = currentRank;
+        previousTotal = candidate.total;
+      });
+      const rankById = new Map(ranked.map((candidate) => [candidate.id, candidate.rank]));
+      return {
+        gradeId: group.gradeId, gradeCode: group.gradeCode, gradeLabel: group.gradeLabel,
+        areas: [...group.areas.values()],
+        analytics: buildSchoolGradeAnalytics(group.analyticsCandidates),
+        areaRankings: buildLearningAreaRankings(group.rankingCandidates),
+        candidates: group.candidates.map((candidate) => ({ ...candidate, rank: rankById.get(candidate.id) ?? null }))
+          .sort((a, b) => a.learnerName.localeCompare(b.learnerName))
+      };
+    }).sort((a,b) => a.gradeCode.localeCompare(b.gradeCode));
     return {
-      kind: "ready", schoolName: school.name, assessmentTitle: participation.assessment.title,
+      kind: "ready", schoolName: school.name, schoolCode: school.officialCode, assessmentTitle: participation.assessment.title,
       periodLabel: participation.assessment.periodLabel, publishedAt: publication.publishedAt,
       publicationVersion: publication.version, teacherView: !schoolAdmin, grades
     };
