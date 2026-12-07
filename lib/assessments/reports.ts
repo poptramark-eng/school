@@ -155,7 +155,7 @@ export async function getCouncilConsolidationWorkspace(
         approvals: run.publicationApprovals,
         narrative: run.narratives[0] ?? null,
         artifacts: run.artifacts,
-        canReviewSelectedRun: canApprove && run.requestedBy !== profile.id,
+        canReviewSelectedRun: canApprove,
         snapshotHash: run.snapshot.snapshotHash,
         populationCount: run.snapshot.populationCount,
         candidates,
