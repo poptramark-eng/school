@@ -206,7 +206,7 @@ export default async function CouncilConsolidationPage({
                 <input type="hidden" name="councilId" value={councilId} />
                 <input type="hidden" name="assessmentId" value={assessmentId} />
                 <input type="hidden" name="reportRunId" value={run.id} />
-                <p className="form-help">Add the council&apos;s introduction, interpretation and recommendations. This text is versioned separately and cannot change marks, totals, averages, ranks or the snapshot hash. Narrative revisions are versioned separately. Editing locks after a review decision is recorded.</p>
+                <p className="form-help">Add the council&apos;s introduction, interpretation and recommendations. This text is versioned separately and cannot change marks, totals, averages or ranks. Narrative revisions are versioned separately. Editing locks after a review decision is recorded.</p>
                 <label className="form-label" htmlFor="report-narrative">Narrative</label>
                 <textarea id="report-narrative" name="content" rows={7} maxLength={5000} defaultValue={run.narrative?.content ?? ""} />
                 <p className="field-hint">{(run.narrative?.content ?? "").length.toLocaleString("en-KE")} / 5,000 characters in the saved version</p>

@@ -79,8 +79,7 @@ export default async function WorkspacePage() {
               <dl>
                 <div><dt>Account</dt><dd>{result.displayName}</dd></div>
                 <div><dt>Email</dt><dd>{result.email ?? "Not supplied"}</dd></div>
-                <div><dt>Identity provider</dt><dd>Supabase Auth</dd></div>
-              </dl>
+                              </dl>
             </div>
           </section>
 
