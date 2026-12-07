@@ -473,7 +473,7 @@ function buildPdfPages(inputs: ReportExportInput[]): PdfPage[] {
         const chunk = ranking.entries.slice(pageIndex * rowsPerPage, (pageIndex + 1) * rowsPerPage);
         chunk.forEach((entry, rowIndex) => {
           const y = headerY - (rowIndex + 1) * rowHeight;
-          const values = [String(entry.rank), entry.learnerName, entry.candidateNumber ?? "—", entry.schoolName ?? "—", String(entry.score)];
+          const values = [String(entry.rank), entry.learnerName, entry.candidateNumber ?? "—", entry.schoolName ?? "—", entry.score.toFixed(3)];
           let cellX = tableLeft;
           values.forEach((value, index) => {
             commands.push(...pdfCell(cellX, y, widths[index], rowHeight, value, {

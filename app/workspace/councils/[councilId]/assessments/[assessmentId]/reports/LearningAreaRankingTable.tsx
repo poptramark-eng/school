@@ -43,7 +43,7 @@ export default function LearningAreaRankingTable({ rankings, gradeLabel }: { ran
     {selected ? <div className="table-scroll"><table className="report-stat-table report-stat-table--schools">
       <thead><tr><th scope="col">Rank</th><th scope="col">Learner</th><th scope="col">Candidate no.</th><th scope="col">School</th><th scope="col">Mark</th></tr></thead>
       <tbody>{visible.map((entry) => <tr key={entry.candidateId}>
-        <td className="numeric">{entry.rank}</td><th scope="row">{entry.learnerName}</th><td>{entry.candidateNumber ?? "—"}</td><td>{entry.schoolName ?? "—"}</td><td className="numeric">{entry.score}</td>
+        <td className="numeric">{entry.rank}</td><th scope="row">{entry.learnerName}</th><td>{entry.candidateNumber ?? "—"}</td><td>{entry.schoolName ?? "—"}</td><td className="numeric">{entry.score.toFixed(3)}</td>
       </tr>)}</tbody>
     </table></div> : <p className="empty-state">No recorded learning-area marks are available for ranking.</p>}
   </details>;
