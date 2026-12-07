@@ -286,3 +286,71 @@ tbody tr:hover { background: #f8fafb; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
 }
+
+
+/* Quiet, document-like tables and user-controlled report detail views. */
+.workspace-section {
+  border-radius: 6px;
+  box-shadow: none;
+}
+.workspace-section--spaced { margin-top: 16px; }
+.section-heading {
+  min-height: 52px;
+  padding: 13px 16px;
+  background: #f7f8f9;
+}
+.section-heading:before { display: none; }
+table { font-size: 12.5px; }
+th, td {
+  padding: 10px 13px;
+  border-bottom: 1px solid #e2e6e9;
+  line-height: 1.45;
+}
+thead th {
+  background: #f4f5f6;
+  color: #34495a;
+  font-size: 10px;
+  letter-spacing: .07em;
+}
+tbody tr:hover { background: #fafbfc; }
+.status-pill {
+  min-height: 22px;
+  padding: 3px 8px;
+  border-radius: 3px;
+  background: #f2f5f7;
+  border-color: #d8e0e5;
+  color: #40586b;
+}
+.report-collapsible > summary {
+  display: flex;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+.report-collapsible > summary::-webkit-details-marker { display: none; }
+.report-collapsible > summary::after {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: #536777;
+  font-size: 18px;
+  font-weight: 400;
+  content: "+";
+}
+.report-collapsible[open] > summary::after { content: "−"; }
+.report-collapsible[open] > summary {
+  border-bottom: 1px solid var(--line);
+  background: #f7f8f9;
+}
+.report-collapsible > summary:focus-visible {
+  outline: 3px solid rgba(23, 97, 138, .28);
+  outline-offset: -3px;
+}
+.report-collapsible > summary h2,
+.report-collapsible > summary h3 { margin: 0; }
+.report-collapsible > summary p { margin: 0; }
+.report-collapsible > .table-scroll { border-radius: 0 0 6px 6px; }
+@media (max-width: 640px) {
+  .report-collapsible > summary { align-items: flex-start; }
+  .report-collapsible > summary::after { padding-left: 8px; }
+  th, td { padding: 9px 10px; }
+}
