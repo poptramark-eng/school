@@ -739,6 +739,11 @@ try {
   await councilPage.getByRole("button", { name: "Publish official report" }).waitFor();
   await councilPage.getByRole("button", { name: "Publish official report" }).click();
   await councilPage.waitForURL((url) => url.searchParams.get("notice") === "published_v1");
+  const candidateDetails = councilPage.locator("details.report-collapsible").filter({ hasText: "Candidate results" });
+  assert.equal(await candidateDetails.count(), 1, "candidate results are available as a user-controlled detail view");
+  assert.equal(await candidateDetails.evaluate((element) => element.open), false, "long result tables start collapsed");
+  await candidateDetails.locator("summary").click();
+  assert.equal(await candidateDetails.evaluate((element) => element.open), true, "users can expand the candidate results they need");
 
   const reviewerContext = await browser.newContext();
   const reviewerPage = await reviewerContext.newPage();
