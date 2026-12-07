@@ -455,10 +455,32 @@ try {
   await candidateRow.locator('select[name="streamId"]').selectOption(secondStream.rows[0].id);
   await candidateRow.getByRole("button", { name: "Select learner" }).click();
   await schoolPage.getByText("Learner selected for this assessment.", { exact: false }).waitFor();
+  const candidateSelectionParticipation = await database.query(
+    "SELECT id FROM public.assessment_school WHERE assessment_id = $1 AND council_school_id = $2",
+    [assessmentId, councilSchoolId]
+  );
+  assert.equal(candidateSelectionParticipation.rowCount, 1);
+  const secondLearnerEnrolment = await database.query(
+    "SELECT e.id FROM public.school_enrolment e JOIN public.learner l ON l.id = e.learner_id WHERE e.school_id = $1 AND e.status = 'ACTIVE' AND l.learner_identifier = $2",
+    [schoolId, secondLearnerIdentifier]
+  );
+  assert.equal(secondLearnerEnrolment.rowCount, 1, "the second learner remains actively enrolled after the first selection");
+  const selectedCandidateCount = await database.query(
+    "SELECT count(*)::int AS count FROM public.assessment_candidate WHERE assessment_school_id = $1",
+    [candidateSelectionParticipation.rows[0].id]
+  );
+  const submissionCount = await database.query(
+    "SELECT count(*)::int AS count FROM public.assessment_submission WHERE assessment_school_id = $1",
+    [candidateSelectionParticipation.rows[0].id]
+  );
+  assert.equal(selectedCandidateCount.rows[0].count, 1, "only the first learner should be selected at this point");
+  assert.equal(submissionCount.rows[0].count, 0, "selecting a learner must not start result intake");
   // Re-read the server-rendered candidate list after the first selection action.
   await schoolPage.reload();
+  await schoolPage.waitForLoadState("networkidle");
   const refreshedLearnerSelectionTable = schoolPage.locator('section[aria-labelledby="candidate-title"] table').first();
   const secondCandidateRow = refreshedLearnerSelectionTable.getByRole("row").filter({ hasText: secondLearnerIdentifier });
+  await secondCandidateRow.waitFor({ state: "visible" });
   await secondCandidateRow.locator('select[name="assessmentGradeId"]').selectOption(gradeId);
   await secondCandidateRow.locator('select[name="streamId"]').selectOption(stream.rows[0].id);
   await secondCandidateRow.getByRole("button", { name: "Select learner" }).click();
