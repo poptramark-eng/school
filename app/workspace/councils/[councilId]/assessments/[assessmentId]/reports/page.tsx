@@ -364,7 +364,7 @@ export default async function CouncilConsolidationPage({
             <summary className="section-heading"><h2 id="unclassified-geography-title">Unclassified candidate results</h2><p>Excluded from zone and cluster aggregates</p></summary>
             <p className="form-help">These accepted candidate records remain part of council-wide and school reporting. They are excluded only from geographic groupings, with the reason and grade shown here.</p>
             {unclassifiedGroups.length ? (
-              <div className="table-scroll"><table className="report-stat-table report-stat-table--grades" className="report-stat-table report-stat-table--unclassified"><thead><tr><th scope="col">Geography status</th><th scope="col">Grade</th><th scope="col">Candidates</th><th scope="col">Complete</th><th scope="col">Incomplete</th></tr></thead><tbody>
+              <div className="table-scroll"><table className="report-stat-table report-stat-table--unclassified"><thead><tr><th scope="col">Geography status</th><th scope="col">Grade</th><th scope="col">Candidates</th><th scope="col">Complete</th><th scope="col">Incomplete</th></tr></thead><tbody>
                 {unclassifiedGroups.map((item, index) => <tr key={index}><th scope="row">{String(item.groupingKey.geographyStatus ?? "unknown").replaceAll("_", " ").toLowerCase()}</th>
                   <td>{String(item.groupingKey.gradeLabel ?? item.groupingKey.gradeCode ?? "—")}</td><td>{item.value ?? "—"}</td>
                   <td>{geographyMeasure(run.aggregates, item, "GEOGRAPHY_UNCLASSIFIED_GRADE", "complete_candidate_count")}</td>
@@ -375,7 +375,7 @@ export default async function CouncilConsolidationPage({
 
           <section className="workspace-section workspace-section--spaced" aria-labelledby="grade-summary-title">
             <div className="section-heading"><h2 id="grade-summary-title">Grade summary</h2><p>Candidate and total measures</p></div>
-            <div className="table-scroll"><table><thead><tr><th scope="col">Grade</th><th scope="col">Candidates</th><th scope="col">Complete</th><th scope="col">Incomplete</th><th scope="col">Rank eligible</th><th scope="col">Mean total</th></tr></thead><tbody>
+            <div className="table-scroll"><table className="report-stat-table report-stat-table--grades"><thead><tr><th scope="col">Grade</th><th scope="col">Candidates</th><th scope="col">Complete</th><th scope="col">Incomplete</th><th scope="col">Rank eligible</th><th scope="col">Mean total</th></tr></thead><tbody>
               {grades.filter((item) => item.measureCode === "candidate_count").map((item) => <tr key={String(item.groupingKey.gradeId)}><th scope="row">{String(item.groupingKey.gradeLabel ?? item.groupingKey.gradeCode ?? "Grade")}</th><td>{item.value ?? "—"}</td><td>{measure(run.aggregates, "GRADE", String(item.groupingKey.gradeId), "complete_candidate_count")}</td><td>{measure(run.aggregates, "GRADE", String(item.groupingKey.gradeId), "incomplete_candidate_count")}</td><td>{measure(run.aggregates, "GRADE", String(item.groupingKey.gradeId), "rank_eligible_count")}</td><td>{measure(run.aggregates, "GRADE", String(item.groupingKey.gradeId), "total_mean")}</td></tr>)}
             </tbody></table></div>
           </section>
