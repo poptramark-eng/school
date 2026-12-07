@@ -180,3 +180,26 @@ test("keeps unassigned, invalid and legacy candidates visible instead of inferri
   assert.equal(groups.find((item) => item.groupingKey.geographyStatus === "INVALID")?.value, "2");
   assert.equal(result.aggregates.some((item) => item.groupingKey.scope === "ZONE_GRADE" || item.groupingKey.scope === "CLUSTER_GRADE"), false);
 });
+
+
+test("keeps grades 1–9 as independent cohorts for ranks and learning-area analytics", () => {
+  const result = buildConsolidationSnapshot({
+    candidates: [
+      candidate("g6-a", "90", { gradeId: "grade-6", gradeCode: "GRADE_6", gradeLabel: "Grade 6" }),
+      candidate("g6-b", "70", { gradeId: "grade-6", gradeCode: "GRADE_6", gradeLabel: "Grade 6" }),
+      candidate("g7-a", "95", { gradeId: "grade-7", gradeCode: "GRADE_7", gradeLabel: "Grade 7" }),
+      candidate("g7-b", "60", { gradeId: "grade-7", gradeCode: "GRADE_7", gradeLabel: "Grade 7" })
+    ],
+    requiredSchoolCount: 1,
+    acceptedRequiredSchoolCount: 1
+  });
+  assert.deepEqual(result.rows.map((row) => row.rankValues.rank), [1, 2, 1, 2]);
+  const gradeCount = (gradeId: string) => result.aggregates.find((item) =>
+    item.groupingKey.scope === "GRADE" && item.groupingKey.gradeId === gradeId && item.measureCode === "candidate_count")?.value;
+  assert.equal(gradeCount("grade-6"), "2");
+  assert.equal(gradeCount("grade-7"), "2");
+  const mean = (gradeId: string) => result.aggregates.find((item) =>
+    item.groupingKey.scope === "LEARNING_AREA" && item.groupingKey.gradeId === gradeId && item.measureCode === "learning_area_mean")?.value;
+  assert.equal(mean("grade-6"), "80.000");
+  assert.equal(mean("grade-7"), "77.500");
+});
