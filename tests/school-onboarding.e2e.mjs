@@ -812,7 +812,7 @@ try {
   const docxFiles = unzipSync(await docxResponse.body());
   assert.ok(docxFiles["word/document.xml"]);
   const docxDocument = strFromU8(docxFiles["word/document.xml"]);
-  assert.ok(docxDocument.includes("Grade: Grade 6"));
+  assert.ok(docxDocument.includes("Grade: Grade 7"));
   assert.ok(docxDocument.includes(reportNarrative));
   assert.ok(docxDocument.includes("Disposable Assessment Candidate"));
 
