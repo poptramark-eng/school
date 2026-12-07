@@ -840,7 +840,8 @@ try {
     [reportRunId]
   );
   assert.equal(artifacts.rowCount, 6, "single-grade and all-grade PDF, Excel and Word exports are persisted as report artifacts");
-  assert.deepEqual(artifacts.rows.map((item) => item.format).sort(), ["docx", "pdf", "xlsx"]);
+  assert.deepEqual(artifacts.rows.map((item) => item.format).sort(), ["docx", "docx", "pdf", "pdf", "xlsx", "xlsx"],
+    "each format persists both the selected-grade and all-grades artifact");
   const savedPdf = artifacts.rows.find((item) => item.format === "pdf");
   assert.ok(savedPdf.storage_key.startsWith(`${councilId}/${assessmentId}/${reportRunId}/`));
   const savedPdfResponse = await reviewerContext.request.get(`${baseUrl}${reportPath.slice(0, -7)}/artifacts/${savedPdf.id}`);
