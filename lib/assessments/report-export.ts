@@ -500,7 +500,7 @@ function buildPdfPages(inputs: ReportExportInput[]): PdfPage[] {
 
     if (input.narrative.trim()) {
       const narrativeLines: string[] = [];
-      for (const paragraph of input.narrative.split(/\\r?\\n/)) {
+      for (const paragraph of input.narrative.split(/\r?\n/)) {
         let remaining = ascii(paragraph);
         while (remaining.length > 145) {
           let splitAt = remaining.lastIndexOf(" ", 145);
