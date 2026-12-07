@@ -746,6 +746,10 @@ try {
   assert.equal(await candidateDetails.evaluate((element) => element.open), false, "long result tables start collapsed");
   await candidateDetails.locator("summary").click();
   assert.equal(await candidateDetails.evaluate((element) => element.open), true, "users can expand the candidate results they need");
+  const gradeCandidateRows = candidateDetails.locator("tbody tr");
+  assert.ok(await gradeCandidateRows.count() > 0, "the selected grade loads its own candidate rows");
+  const rowGradeIds = await gradeCandidateRows.evaluateAll((rows) => rows.map((row) => row.getAttribute("data-grade-id")));
+  assert.ok(rowGradeIds.every((rowGradeId) => rowGradeId === gradeId), "candidate results never contain learners from another grade");
 
   const selfPublication = await database.query(
     `SELECT rr.requested_by, approval.approved_by, publication.published_by,
