@@ -421,12 +421,12 @@ export default async function CouncilConsolidationPage({
             <p className="field-hint">One learner per row. Learning-area headings use three-letter codes; hover or focus a heading to see its full name. Scores are shown as recorded. EX = exempt, N/A = not assessed, M = missing, INV = invalid.</p>
             <div className="table-scroll candidate-sheet-scroll"><table className="report-candidate-sheet"><thead><tr>
               <th scope="col">Candidate no.</th><th scope="col">Learner</th><th scope="col">School</th>
-              {candidateAreas.map((area) => <th scope="col" key={area.id}><abbr title={area.name}>{(area.code.trim().slice(0, 3) || area.name.trim().slice(0, 3)).toUpperCase()}</abbr></th>)}
+              {candidateAreas.map((area) => <th scope="col" key={area.id}><abbr title={area.name} aria-label={area.name}>{(area.code.trim().slice(0, 3) || area.name.trim().slice(0, 3)).toUpperCase()}</abbr></th>)}
               <th scope="col" className="numeric">Total</th><th scope="col" className="numeric">Average</th><th scope="col" className="numeric">Rank</th>
             </tr></thead><tbody>
               {run.candidates.map((candidate) => <tr key={candidate.candidateNumber ?? `${candidate.gradeId}-${candidate.learnerName}`} data-grade-id={candidate.gradeId}>
                 <td title={candidate.candidateNumber ?? ""}>{candidate.candidateNumber ?? "—"}</td>
-                <th scope="row" title={candidate.learnerName}>{candidate.learnerName}</th>
+                <th scope="row" title={candidate.learnerName} aria-label={candidate.learnerName}>{candidate.learnerName}</th>
                 <td title={candidate.schoolName}>{candidate.schoolName}</td>
                 {candidateAreas.map((column) => {
                   const area = candidate.learningAreas.find((item) => item.id === column.id);
