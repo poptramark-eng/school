@@ -15,13 +15,15 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     redirect("/auth/callback?code=" + encodeURIComponent(params.code) + "&next=/reset-password");
   }
 
+  let authenticated = false;
   try {
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.auth.getUser();
-    if (!error && data.user) redirect("/workspace");
+    authenticated = !error && Boolean(data.user);
   } catch {
     // Public information remains available if the identity provider is temporarily unavailable.
   }
+  if (authenticated) redirect("/workspace");
 
   return (
     <main className="page-shell landing-shell">
