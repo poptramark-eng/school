@@ -186,7 +186,8 @@ export async function GET(
     const safeTitle = (run.assessment.title + "-" + gradeLabel).normalize("NFKD").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").slice(0, 80) || "assessment";
     const extension = format === "pdf" ? "pdf" : format === "xlsx" ? "xlsx" : "docx";
     const contentType = format === "pdf" ? "application/pdf" : format === "xlsx" ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-    const storageKey = `${councilId}/${assessmentId}/${run.id}/${crypto.randomUUID()}.${extension}`;
+    const gradeSlug = gradeLabel.normalize("NFKD").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase().slice(0, 32) || "grade";
+    const storageKey = `${councilId}/${assessmentId}/${run.id}/${gradeSlug}/${crypto.randomUUID()}.${extension}`;
     const storage = createSupabaseAdminClient();
     const uploaded = await storage.storage.from("council-report-artifacts").upload(storageKey, exportBuffer, { contentType, cacheControl: "31536000", upsert: false });
     if (uploaded.error) throw new Error("Report artifact storage upload failed.");
