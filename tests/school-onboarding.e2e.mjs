@@ -733,11 +733,11 @@ try {
   await councilPage.getByRole("button", { name: "Submit for council review" }).click();
   await councilPage.waitForURL((url) => url.searchParams.get("notice") === "submitted");
   await councilPage.getByText("The decision will be attributed to your council account and recorded against this exact snapshot.", { exact: false }).waitFor();
-  await councilPage.getByRole("button", { name: "Approve report" }).waitFor();
-  await councilPage.getByRole("button", { name: "Approve report" }).click();
+  await councilPage.locator("#approve-council-report").waitFor();
+  await councilPage.locator("#approve-council-report").click();
   await councilPage.waitForURL((url) => url.searchParams.get("notice") === "approved");
-  await councilPage.getByRole("button", { name: "Publish official report" }).waitFor();
-  await councilPage.getByRole("button", { name: "Publish official report" }).click();
+  await councilPage.locator("#publish-council-report").waitFor();
+  await councilPage.locator("#publish-council-report").click();
   await councilPage.waitForURL((url) => url.searchParams.get("notice") === "published_v1");
   const candidateDetails = councilPage.locator("#candidate-results-view");
   assert.equal(await candidateDetails.count(), 1, "candidate results are available as a user-controlled detail view");
