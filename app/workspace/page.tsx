@@ -28,8 +28,8 @@ export default async function WorkspacePage() {
 
       {result.kind === "profile_missing" ? (
         <section className="workspace-message" role="status">
-          <h2>Application profile not provisioned</h2>
-          <p>Your sign-in was successful, but this identity does not yet have an application profile. Signing in does not create an account or grant organisation access.</p>
+          <h2>Your account is not set up yet</h2>
+          <p>Your sign-in worked, but your account has not yet been added to this platform. Ask your school or council administrator for access.</p>
           <p>Ask an authorised platform administrator to provision your application account.</p>
           {result.email ? <p className="muted-line">Signed in as {result.email}</p> : null}
         </section>
@@ -38,7 +38,7 @@ export default async function WorkspacePage() {
       {result.kind === "account_inactive" ? (
         <section className="workspace-message workspace-message--error" role="alert">
           <h2>Application account unavailable</h2>
-          <p>Your application profile is currently inactive. Contact an authorised platform administrator if you believe this is incorrect.</p>
+          <p>Your account is currently inactive. Contact your platform administrator if you believe this is incorrect.</p>
         </section>
       ) : null}
 
@@ -57,14 +57,14 @@ export default async function WorkspacePage() {
       {result.kind === "no_active_memberships" ? (
         <section className="workspace-message" role="status">
           <h2>No active organisation memberships</h2>
-          <p>Your application profile is present, but it has no active membership available for this workspace. An authorised administrator must invite or activate the appropriate membership.</p>
+          <p>Your account is not yet connected to an active school or council workspace. Ask your administrator to invite or activate your access.</p>
         </section>
       ) : null}
 
       {result.kind === "unavailable" ? (
         <section className="workspace-message workspace-message--error" role="alert">
           <h2>Workspace data is temporarily unavailable</h2>
-          <p>We could not load your application profile and memberships. No organisation data has been displayed. Please try again later.</p>
+          <p>We could not load your workspace access. No organisation information has been shown. Please try again later.</p>
         </section>
       ) : null}
 
@@ -79,8 +79,7 @@ export default async function WorkspacePage() {
               <dl>
                 <div><dt>Account</dt><dd>{result.displayName}</dd></div>
                 <div><dt>Email</dt><dd>{result.email ?? "Not supplied"}</dd></div>
-                <div><dt>Identity provider</dt><dd>Supabase Auth</dd></div>
-              </dl>
+                              </dl>
             </div>
           </section>
 
