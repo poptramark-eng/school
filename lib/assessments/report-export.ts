@@ -94,6 +94,12 @@ function candidateTotal(candidate: ReportExportCandidate): number | string {
   return candidate.partialRecordedTotal !== null ? "Partial: " + candidate.partialRecordedTotal : "";
 }
 
+function aggregateGroupLabel(key: Record<string, unknown>): string {
+  const fields = ["gradeLabel", "schoolName", "areaName", "zoneName", "clusterName", "geographyName", "geographyStatus"];
+  const values = fields.map((field) => key[field]).filter((value) => typeof value === "string" && value.length > 0);
+  return values.length ? values.join(" / ") : String(key.scope ?? "Grade");
+}
+
 export function buildReportWorkbook(input: ReportExportInput): Uint8Array {
   const areaColumns = input.candidates[0]?.learningAreas ?? [];
   const candidateRows: unknown[][] = [
@@ -136,7 +142,17 @@ export function buildReportWorkbook(input: ReportExportInput): Uint8Array {
     ["Snapshot SHA-256", input.snapshotHash], ["Generated at", input.generatedAt.toISOString()],
     ["Narrative", input.narrative], [],
     ["Learning area", "Mean", "Recorded", "Exempt", "Not assessed", "Missing", "Invalid"],
-    ...areaAnalysis
+    ...areaAnalysis,
+    [],
+    ["All grade-scoped measures"],
+    ["Scope", "Group", "Measure", "Denominator", "Value"],
+    ...input.aggregates.map((item) => [
+      String(item.groupingKey.scope ?? ""),
+      aggregateGroupLabel(item.groupingKey),
+      item.measureCode,
+      item.denominator ?? "",
+      numericCell(item.value)
+    ])
   ];
   const files: Record<string, Uint8Array> = {
     "[Content_Types].xml": strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'),
@@ -224,6 +240,17 @@ export function buildReportWordDocument(input: ReportExportInput): Uint8Array {
           aggregateValue(input, "LEARNING_AREA", "invalid_count", id)];
       })
   ];
+  analysisRows.push(
+    [],
+    ["Scope", "Group", "Measure", "Denominator", "Value"],
+    ...input.aggregates.map((item) => [
+      String(item.groupingKey.scope ?? ""),
+      aggregateGroupLabel(item.groupingKey),
+      item.measureCode,
+      item.denominator ?? "",
+      item.value ?? ""
+    ])
+  );
   const candidateRows: unknown[][] = [
     ["Candidate no.", "Learner", "School", ...areaColumns.map((area) => area.code.slice(0, 3).toUpperCase()),
       "Total", "Average", "Rank", "Completeness"]
@@ -322,6 +349,11 @@ export function buildReportPdf(input: ReportExportInput): Uint8Array {
     ...input.aggregates.filter((item) => item.groupingKey.scope === "LEARNING_AREA" && item.measureCode === "learning_area_mean")
       .map((item) => String(item.groupingKey.areaCode ?? "").slice(0, 3).toUpperCase() + " " +
         String(item.groupingKey.areaName ?? "") + " | Mean " + (item.value ?? "—") + " | n=" + (item.denominator ?? "—")),
+    "",
+    "ALL GRADE-SCOPED MEASURES",
+    ...input.aggregates.map((item) => String(item.groupingKey.scope ?? "") + " | " +
+      aggregateGroupLabel(item.groupingKey) + " | " + item.measureCode + " | n=" +
+      (item.denominator ?? "—") + " | " + (item.value ?? "—")),
     "", "REPORT NARRATIVE",
     ...(input.narrative ? wrapText(input.narrative, 105) : ["No narrative supplied."]), "",
     "CANDIDATE RESULTS · " + input.gradeLabel,
