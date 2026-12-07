@@ -203,3 +203,21 @@ test("keeps grades 1–9 as independent cohorts for ranks and learning-area anal
   assert.equal(mean("grade-6"), "80.000");
   assert.equal(mean("grade-7"), "77.500");
 });
+
+
+test("immutable result snapshots retain gender and school stream dimensions", () => {
+  const result = buildConsolidationSnapshot({
+    candidates: [{
+      id: "candidate-1", learnerId: "learner-1", gradeId: "grade-1",
+      gradeCode: "7", gradeLabel: "Grade 7", schoolId: "school-1",
+      schoolName: "Test School", learnerName: "Test Learner", candidateNumber: "C-001",
+      genderCode: "FEMALE", schoolStream: { id: "stream-1", code: "E", name: "East" },
+      areas: [{ id: "area-1", code: "MAT", name: "Mathematics", required: true,
+        maxMark: "100", markState: "RECORDED", numericMark: "80" }]
+    }],
+    requiredSchoolCount: 1,
+    acceptedRequiredSchoolCount: 1
+  });
+  assert.equal(result.rows[0].resultSnapshot.genderCode, "FEMALE");
+  assert.deepEqual(result.rows[0].resultSnapshot.schoolStream, { id: "stream-1", code: "E", name: "East" });
+});

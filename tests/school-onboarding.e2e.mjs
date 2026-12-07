@@ -864,6 +864,21 @@ try {
   assert.equal(publication.rows[0].status, "PUBLISHED");
   assert.equal(publication.rows[0].version, 1);
   assert.equal(publication.rows[0].report_status, "PUBLISHED");
+  await schoolPage.goto(`${baseUrl}/workspace/schools/${schoolId}/assessments/${assessmentId}/results`);
+  await schoolPage.getByRole("heading", { name: assessmentTitle }).waitFor();
+  await schoolPage.getByRole("heading", { name: "School performance" }).waitFor();
+  await schoolPage.getByText("Learning-area analysis", { exact: true }).waitFor();
+  await schoolPage.getByText("Gender analysis", { exact: true }).waitFor();
+  await schoolPage.getByText("Stream analysis", { exact: true }).waitFor();
+
+  await teacherPage.goto(`${baseUrl}/workspace/schools/${schoolId}/assessments/${assessmentId}/results`);
+  await teacherPage.getByRole("heading", { name: assessmentTitle }).waitFor();
+  await teacherPage.getByText("Learning-area analysis", { exact: true }).waitFor();
+  assert.equal(await teacherPage.getByText("Gender analysis", { exact: true }).count(), 0,
+    "teachers do not receive school-wide demographic analysis");
+  assert.equal(await teacherPage.getByRole("heading", { name: "School performance" }).count(), 0,
+    "teachers do not receive school-wide total or ranking statistics");
+
   const exportAudit = await database.query(
     "SELECT count(*)::int AS count FROM public.audit_event WHERE resource_id = $1 AND action = 'COUNCIL_REPORT_EXPORTED'",
     [reportRunId]

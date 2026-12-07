@@ -59,6 +59,8 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
                           candidate: {
                             select: {
                               id: true, learnerId: true, assessmentGradeId: true, learnerNameSnapshot: true, schoolNameSnapshot: true, candidateNumber: true,
+                              learner: { select: { genderCode: true } },
+                              stream: { select: { id: true, code: true, name: true } },
                               grade: { select: { id: true, gradeCode: true, gradeLabel: true, areas: { where: { status: "ACTIVE" }, orderBy: { displayOrder: "asc" }, select: { id: true, code: true, name: true, required: true, maxMark: true } } } }
                             }
                           },
@@ -114,6 +116,8 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
             schoolName: candidate.schoolNameSnapshot || participation.councilSchool.school.name,
             learnerName: candidate.learnerNameSnapshot,
             candidateNumber: candidate.candidateNumber,
+            genderCode: candidate.learner.genderCode,
+            schoolStream: candidate.stream ? { id: candidate.stream.id, code: candidate.stream.code, name: candidate.stream.name } : null,
             geographySnapshot: participation.geographySnapshot as Record<string, unknown> | null,
             areas: candidate.grade.areas.map((area) => {
               const saved = result.learningAreaResults.find((item) => item.assessmentLearningAreaId === area.id);
@@ -217,7 +221,7 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
       const sourceManifest = {
         assessmentId, councilId, assessmentTitle: assessment.title, periodLabel: assessment.periodLabel,
         generatedAt: generatedAt.toISOString(),
-        snapshotHashVersion: 2,
+        snapshotHashVersion: 3,
         geographySnapshotSchemaVersion: 1,
         geographyCapturePoint: "ASSESSMENT_OPENED",
         reportDefinition: { id: reportDefinition.id, type: reportType, version: reportDefinition.version, templateVersion: reportDefinition.templateVersion },

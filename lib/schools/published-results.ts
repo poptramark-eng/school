@@ -2,10 +2,16 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
+import { buildSchoolGradeAnalytics } from "@/lib/schools/results-analytics";
 
-type SnapshotArea = { id: string; code: string; name: string; markState: string; numericMark: number | null; maxMark: number };
-type SnapshotRow = { candidateId: string; candidateNumber: string | null; learnerName: string; schoolId: string; gradeId: string; gradeCode: string; gradeLabel: string; total: number | null; learningAreas: SnapshotArea[] };
-type GradeResults = { gradeId: string; gradeCode: string; gradeLabel: string; areas: Array<{ id: string; code: string; name: string; maxMark: number }>; candidates: Array<{ id: string; candidateNumber: string | null; learnerName: string; total: number | null; marks: Record<string, number | null> }> };
+type SnapshotArea = { id: string; code: string; name: string; required: boolean; markState: string; numericMark: number | null; maxMark: number };
+type SnapshotRow = { candidateId: string; candidateNumber: string | null; learnerName: string; schoolId: string; gradeId: string; gradeCode: string; gradeLabel: string; total: number | null; completenessState: string; rankEligible: boolean; genderCode: string | null; genderCaptured: boolean; schoolStream: { id: string; code: string; name: string } | null; streamCaptured: boolean; learningAreas: SnapshotArea[] };
+type GradeResults = {
+  gradeId: string; gradeCode: string; gradeLabel: string;
+  areas: Array<{ id: string; code: string; name: string; maxMark: number }>;
+  analytics: ReturnType<typeof buildSchoolGradeAnalytics>;
+  candidates: Array<{ id: string; candidateNumber: string | null; learnerName: string; total: number | null; marks: Record<string, number | null> }>;
+};
 
 function numeric(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value)) return value;
@@ -23,6 +29,7 @@ function snapshotRow(value: unknown): SnapshotRow | null {
     if (!area || typeof area.id !== "string" || typeof area.code !== "string" || typeof area.name !== "string") return [];
     return [{
       id: area.id, code: area.code, name: area.name,
+      required: area.required === true,
       markState: typeof area.markState === "string" ? area.markState : "MISSING",
       numericMark: numeric(area.numericMark),
       maxMark: numeric(area.maxMark) ?? 0
@@ -35,6 +42,16 @@ function snapshotRow(value: unknown): SnapshotRow | null {
     gradeCode: typeof row.gradeCode === "string" ? row.gradeCode : "",
     gradeLabel: typeof row.gradeLabel === "string" ? row.gradeLabel : "Grade",
     total: numeric(row.total),
+    completenessState: typeof row.completenessState === "string" ? row.completenessState : "INCOMPLETE",
+    rankEligible: row.rankEligible === true,
+    genderCode: typeof row.genderCode === "string" ? row.genderCode : null,
+    genderCaptured: Object.prototype.hasOwnProperty.call(row, "genderCode"),
+    schoolStream: (() => {
+      const stream = object(row.schoolStream);
+      return stream && typeof stream.id === "string" && typeof stream.code === "string" && typeof stream.name === "string"
+        ? { id: stream.id, code: stream.code, name: stream.name } : null;
+    })(),
+    streamCaptured: Object.prototype.hasOwnProperty.call(row, "schoolStream"),
     learningAreas: areas
   };
 }
@@ -103,9 +120,19 @@ export async function getSchoolPublishedResults(schoolId: string, assessmentId: 
       select: { assessmentLearningAreaId: true, schoolStreamId: true, learningArea: { select: { assessmentGradeId: true } } }
     });
 
-    const byGrade = new Map<string, GradeResults>();
+    const byGrade = new Map<string, {
+      gradeId: string; gradeCode: string; gradeLabel: string;
+      areas: Map<string, { id: string; code: string; name: string; maxMark: number }>;
+      candidates: GradeResults["candidates"];
+      analyticsCandidates: Array<{
+        total: number | null; completenessState: string; rankEligible: boolean;
+        genderCode: string | null; genderCaptured: boolean;
+        schoolStream: { id: string; code: string; name: string } | null; streamCaptured: boolean;
+        areas: Array<{ id: string; code: string; name: string; maxMark: number; markState: string; numericMark: number | null }>;
+      }>;
+    }>();
     for (const row of rows) {
-      const streamId = candidateStreams.get(row.candidateId);
+      const streamId = row.schoolStream?.id ?? candidateStreams.get(row.candidateId) ?? null;
       if (!candidateStreams.has(row.candidateId)) continue;
       const visibleAreas = schoolAdmin ? row.learningAreas : row.learningAreas.filter((area) => assignments.some((assignment) =>
         assignment.assessmentLearningAreaId === area.id &&
@@ -115,17 +142,36 @@ export async function getSchoolPublishedResults(schoolId: string, assessmentId: 
       if (!visibleAreas.length) continue;
       let group = byGrade.get(row.gradeId);
       if (!group) {
-        group = { gradeId: row.gradeId, gradeCode: row.gradeCode, gradeLabel: row.gradeLabel, areas: visibleAreas.map(({ id, code, name, maxMark }) => ({ id, code, name, maxMark })), candidates: [] };
+        group = { gradeId: row.gradeId, gradeCode: row.gradeCode, gradeLabel: row.gradeLabel, areas: new Map(), candidates: [], analyticsCandidates: [] };
         byGrade.set(row.gradeId, group);
+      }
+      for (const area of visibleAreas) {
+        if (!group.areas.has(area.id)) group.areas.set(area.id, { id: area.id, code: area.code, name: area.name, maxMark: area.maxMark });
       }
       const marks = Object.fromEntries(visibleAreas.map((area) => [area.id, area.markState === "RECORDED" ? area.numericMark : null]));
       group.candidates.push({
         id: row.candidateId, candidateNumber: row.candidateNumber, learnerName: row.learnerName,
         total: schoolAdmin ? row.total : null, marks
       });
+      group.analyticsCandidates.push({
+        total: schoolAdmin ? row.total : null,
+        completenessState: row.completenessState,
+        rankEligible: row.rankEligible,
+        genderCode: row.genderCode,
+        genderCaptured: row.genderCaptured,
+        schoolStream: row.schoolStream,
+        streamCaptured: row.streamCaptured,
+        areas: visibleAreas
+      });
     }
-    const grades = [...byGrade.values()].sort((a,b) => a.gradeCode.localeCompare(b.gradeCode));
-    for (const grade of grades) grade.candidates.sort((a,b) => a.learnerName.localeCompare(b.learnerName));
+    const grades = [...byGrade.values()].map((group): GradeResults => ({
+      gradeId: group.gradeId,
+      gradeCode: group.gradeCode,
+      gradeLabel: group.gradeLabel,
+      areas: [...group.areas.values()],
+      analytics: buildSchoolGradeAnalytics(group.analyticsCandidates, !schoolAdmin),
+      candidates: group.candidates.sort((a,b) => a.learnerName.localeCompare(b.learnerName))
+    })).sort((a,b) => a.gradeCode.localeCompare(b.gradeCode));
     return {
       kind: "ready", schoolName: school.name, assessmentTitle: participation.assessment.title,
       periodLabel: participation.assessment.periodLabel, publishedAt: publication.publishedAt,
