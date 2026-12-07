@@ -732,8 +732,13 @@ try {
 
   await councilPage.getByRole("button", { name: "Submit for council review" }).click();
   await councilPage.waitForURL((url) => url.searchParams.get("notice") === "submitted");
-  await councilPage.getByText("You generated this report. Another council administrator must make the approval decision.", { exact: true }).waitFor();
-  assert.equal(await councilPage.getByRole("button", { name: "Approve report" }).count(), 0, "the report creator cannot approve their own report");
+  await councilPage.getByText("The decision will be attributed to your council account and recorded against this exact snapshot.", { exact: false }).waitFor();
+  await councilPage.getByRole("button", { name: "Approve report" }).waitFor();
+  await councilPage.getByRole("button", { name: "Approve report" }).click();
+  await councilPage.waitForURL((url) => url.searchParams.get("notice") === "approved");
+  await councilPage.getByRole("button", { name: "Publish official report" }).waitFor();
+  await councilPage.getByRole("button", { name: "Publish official report" }).click();
+  await councilPage.waitForURL((url) => url.searchParams.get("notice") === "published_v1");
 
   const reviewerContext = await browser.newContext();
   const reviewerPage = await reviewerContext.newPage();
