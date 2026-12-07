@@ -353,7 +353,7 @@ export default async function CouncilConsolidationPage({
 
           <details className="workspace-section workspace-section--spaced report-collapsible" aria-labelledby="geography-coverage-title">
             <summary className="section-heading"><h2 id="geography-coverage-title">Assessment-time geography coverage</h2><p>All accepted and active school participations</p></summary>
-            <p className="form-help">Coverage is based on each school's geography recorded when the assessment opened. Schools with incomplete or unavailable geography remain unclassified; current school locations are not substituted into an earlier assessment.</p>
+            <p className="form-help">Coverage is based on each school&apos;s geography recorded when the assessment opened. Schools with incomplete or unavailable geography remain unclassified; current school locations are not substituted into an earlier assessment.</p>
             {hasGeographyCoverageManifest ? (
               <div className="table-scroll"><table className="report-stat-table report-stat-table--coverage"><thead><tr><th scope="col">Geography recorded</th><th scope="col">Participating schools</th></tr></thead><tbody>
                 {["COMPLETE", "INCOMPLETE", "UNASSIGNED", "INVALID", "LEGACY_UNAVAILABLE"].map((status) => (

@@ -39,7 +39,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       <section className="landing-hero" aria-labelledby="page-title">
         <div className="landing-hero-copy">
           <p className="eyebrow">CLEAR RESULTS. BETTER DECISIONS.</p>
-          <h1 id="page-title">Every learner's effort deserves a clear result.</h1>
+          <h1 id="page-title">Every learner&apos;s effort deserves a clear result.</h1>
           <p className="intro">Bring school marks, council review and assessment reports together in one dependable workspace. Spend less time chasing spreadsheets and more time understanding performance.</p>
           <div className="landing-actions">
             <Link className="primary-link" href="/register-school">Register your school</Link>
