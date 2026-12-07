@@ -178,6 +178,9 @@ export async function decideCouncilReportReview(formData: FormData): Promise<voi
       if (checked.run.status !== "SUBMITTED_FOR_REVIEW") return { ok: false, error: "report_not_awaiting_review" };
 
       const savedDecision = decision as "APPROVED" | "RETURNED" | "REJECTED";
+      const decisionReason = reason || (checked.run.requestedBy === actor.id
+        ? "Self-approved the hash-verified report snapshot under the council self-approval policy."
+        : "Approved the hash-verified report snapshot.");
       const changed = await tx.reportRun.updateMany({
         where: { id: reportRunId, assessmentId, status: "SUBMITTED_FOR_REVIEW" },
         data: { status: savedDecision }
@@ -186,14 +189,14 @@ export async function decideCouncilReportReview(formData: FormData): Promise<voi
       await tx.publicationApproval.create({
         data: {
           assessmentId, reportRunId, sourceManifestHash: checked.snapshotHash,
-          approvedBy: actor.id, decision: savedDecision, reason: reason || null
+          approvedBy: actor.id, decision: savedDecision, reason: decisionReason
         }
       });
       await tx.auditEvent.create({
         data: {
           actorUserId: actor.id, scopeType: "COUNCIL", scopeId: councilId,
           action: "COUNCIL_REPORT_REVIEW_" + savedDecision, resourceType: "REPORT_RUN", resourceId: reportRunId,
-          reason: reason || "Approved the hash-verified report snapshot under the council self-approval policy.",
+          reason: decisionReason,
           afterRef: { assessmentId, reportRunId, snapshotHash: checked.snapshotHash, decision: savedDecision }
         }
       });
