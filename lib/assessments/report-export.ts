@@ -340,9 +340,12 @@ export function buildReportPdf(input: ReportExportInput): Uint8Array {
       " | " + marks.join(" | ") + " | " + (candidate.total ?? (candidate.partialRecordedTotal ? "Partial: " + candidate.partialRecordedTotal : "—")) +
       " | " + (candidate.average ?? "—") + " | " + (candidate.rank ?? "—"));
   }
-  const pageLines = 30;
+  const renderedLines = lines.flatMap((line) => wrapText(line, 105));
+  const pageLines = 58;
   const pages: string[][] = [];
-  for (let index = 0; index < lines.length; index += pageLines) pages.push(lines.slice(index, index + pageLines));
+  for (let index = 0; index < renderedLines.length; index += pageLines) {
+    pages.push(renderedLines.slice(index, index + pageLines));
+  }
   if (!pages.length) pages.push(["No report data."]);
   const objects: string[] = [];
   objects[1] = "<< /Type /Catalog /Pages 2 0 R >>";
@@ -351,7 +354,7 @@ export function buildReportPdf(input: ReportExportInput): Uint8Array {
   pages.forEach((page, index) => {
     const pageObject = 4 + index * 2, contentObject = pageObject + 1;
     const stream = "BT\n/F1 8 Tf\n36 756 Td\n11 TL\n" +
-      page.flatMap((line) => wrapText(line, 105)).map((line) => "(" + pdfEscape(line.slice(0, 160)) + ") Tj T*").join("\n") +
+      page.map((line) => "(" + pdfEscape(line.slice(0, 160)) + ") Tj T*").join("\n") +
       "\n(" + pdfEscape("Page " + (index + 1) + " of " + pages.length) + ") Tj\nET\n";
     objects[pageObject] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents " + contentObject + " 0 R >>";
     objects[contentObject] = "<< /Length " + stream.length + " >>\nstream\n" + stream + "endstream";
