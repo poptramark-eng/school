@@ -317,78 +317,203 @@ function pdfEscape(value: string): string {
   return ascii(value).replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
 }
 
-function wrapText(value: string, width: number): string[] {
-  const words = ascii(value).split(/\s+/).filter(Boolean);
-  const lines: string[] = [];
-  let current = "";
-  for (const word of words) {
-    if (current && current.length + word.length + 1 > width) {
-      lines.push(current);
-      current = word;
-    } else {
-      current = current ? current + " " + word : word;
-    }
-  }
-  if (current) lines.push(current);
-  return lines;
+type PdfPage = { width: number; height: number; commands: string[] };
+
+function pdfText(value: unknown, x: number, y: number, size: number, bold = false, align: "left" | "center" | "right" = "left"): string {
+  const text = ascii(String(value ?? ""));
+  const estimatedWidth = text.length * size * 0.49;
+  const position = align === "center" ? x - estimatedWidth / 2 : align === "right" ? x - estimatedWidth : x;
+  return "BT /" + (bold ? "F2" : "F1") + " " + size + " Tf 1 0 0 1 " +
+    position.toFixed(2) + " " + y.toFixed(2) + " Tm (" + pdfEscape(text) + ") Tj ET";
 }
 
-export function buildReportPdf(input: ReportExportInput): Uint8Array {
-  const areaColumns = input.candidates[0]?.learningAreas ?? [];
-  const lines = [
-    "SOFTFLIX ASSESSMENT PLATFORM", "COUNCIL ASSESSMENT REPORT",
-    "Assessment: " + input.title, "Period: " + input.periodLabel,
-    "Grade: " + input.gradeLabel, "Candidates: " + input.candidates.length,
-    "Snapshot SHA-256: " + input.snapshotHash, "Generated: " + input.generatedAt.toISOString(), "",
-    "GRADE ANALYSIS",
-    "Complete: " + aggregateValue(input, "GRADE", "complete_candidate_count") +
-      " | Incomplete: " + aggregateValue(input, "GRADE", "incomplete_candidate_count") +
-      " | Rank eligible: " + aggregateValue(input, "GRADE", "rank_eligible_count") +
-      " | Mean total: " + aggregateValue(input, "GRADE", "total_mean"), "",
-    "LEARNING AREA ANALYSIS",
-    ...input.aggregates.filter((item) => item.groupingKey.scope === "LEARNING_AREA" && item.measureCode === "learning_area_mean")
-      .map((item) => String(item.groupingKey.areaCode ?? "").slice(0, 3).toUpperCase() + " " +
-        String(item.groupingKey.areaName ?? "") + " | Mean " + (item.value ?? "—") + " | n=" + (item.denominator ?? "—")),
-    "",
-    "ALL GRADE-SCOPED MEASURES",
-    ...input.aggregates.map((item) => String(item.groupingKey.scope ?? "") + " | " +
-      aggregateGroupLabel(item.groupingKey) + " | " + item.measureCode + " | n=" +
-      (item.denominator ?? "—") + " | " + (item.value ?? "—")),
-    "", "REPORT NARRATIVE",
-    ...(input.narrative ? wrapText(input.narrative, 105) : ["No narrative supplied."]), "",
-    "CANDIDATE RESULTS · " + input.gradeLabel,
-    "Candidate no. | Learner | School | " + areaColumns.map((area) => area.code.slice(0, 3).toUpperCase()).join(" | ") + " | Total | Average | Rank"
+function pdfCell(x: number, y: number, width: number, height: number, value: unknown, options: {
+  size?: number; bold?: boolean; align?: "left" | "center" | "right"; padding?: number
+} = {}): string[] {
+  const padding = options.padding ?? 3;
+  const text = ascii(String(value ?? ""));
+  const maxChars = Math.max(1, Math.floor((width - padding * 2) / ((options.size ?? 7) * 0.49)));
+  const visible = text.length > maxChars ? text.slice(0, Math.max(1, maxChars - 1)) + "." : text;
+  const textX = options.align === "center" ? x + width / 2 :
+    options.align === "right" ? x + width - padding : x + padding;
+  const align = options.align ?? "left";
+  return [
+    "0.35 w 0.18 G " + x.toFixed(2) + " " + y.toFixed(2) + " " + width.toFixed(2) + " " + height.toFixed(2) + " re S",
+    pdfText(visible, textX, y + (height - (options.size ?? 7)) / 2 + 1.4, options.size ?? 7, options.bold ?? false, align)
   ];
-  for (const candidate of input.candidates) {
-    const marks = areaColumns.map((column) => {
-      const area = candidate.learningAreas.find((item) => item.id === column.id);
-      if (!area) return "—";
-      return area.markState === "RECORDED" ? area.numericMark ?? "—" :
-        area.markState === "EXEMPT" ? "EX" :
-        area.markState === "NOT_ASSESSED" ? "N/A" :
-        area.markState === "INVALID" ? "INV" : "M";
-    });
-    lines.push((candidate.candidateNumber ?? "—") + " | " + candidate.learnerName + " | " + candidate.schoolName +
-      " | " + marks.join(" | ") + " | " + (candidate.total ?? (candidate.partialRecordedTotal ? "Partial: " + candidate.partialRecordedTotal : "—")) +
-      " | " + (candidate.average ?? "—") + " | " + (candidate.rank ?? "—"));
+}
+
+function pdfMark(area: ReportExportArea | undefined): string {
+  if (!area) return "—";
+  if (area.markState === "RECORDED") return area.numericMark ?? "—";
+  if (area.markState === "EXEMPT") return "EX";
+  if (area.markState === "NOT_ASSESSED") return "N/A";
+  if (area.markState === "INVALID") return "INV";
+  return area.markState === "MISSING" ? "M" : "—";
+}
+
+function pdfGradeMetric(input: ReportExportInput, code: string): string {
+  return aggregateValue(input, "GRADE", code);
+}
+
+function pdfAreaMeans(input: ReportExportInput): string {
+  return input.aggregates
+    .filter((item) => item.groupingKey.scope === "LEARNING_AREA" && item.measureCode === "learning_area_mean")
+    .map((item) => String(item.groupingKey.areaCode ?? "").slice(0, 3).toUpperCase() + " " + (item.value ?? "—"))
+    .join("   ");
+}
+
+function buildPdfPages(inputs: ReportExportInput[]): PdfPage[] {
+  const pages: PdfPage[] = [];
+  for (const input of inputs) {
+    const areas = input.candidates[0]?.learningAreas ?? [];
+    const wide = areas.length > 12;
+    const width = wide ? 1191 : 842;
+    const height = wide ? 842 : 595;
+    const margin = wide ? 28 : 22;
+    const rowHeight = wide ? 15 : 12.5;
+    const headerHeight = wide ? 24 : 21;
+    const pageTop = height - (wide ? 35 : 29);
+    const tableTop = height - (wide ? 150 : 126);
+    const fixedWidths = [48, wide ? 205 : 160, wide ? 145 : 112, 48, 48, 36];
+    const fixedTotal = fixedWidths.reduce((sum, value) => sum + value, 0);
+    const available = width - margin * 2 - fixedTotal;
+    const areaWidth = areas.length ? Math.max(20, Math.min(wide ? 48 : 46, available / areas.length)) : 0;
+    const tableWidth = fixedTotal + areaWidth * areas.length;
+    const tableLeft = (width - tableWidth) / 2;
+    const columns: Array<{ label: string; width: number; kind: "text" | "number" }> = [
+      { label: "CAND. NO.", width: fixedWidths[0], kind: "text" },
+      { label: "LEARNER", width: fixedWidths[1], kind: "text" },
+      { label: "SCHOOL", width: fixedWidths[2], kind: "text" },
+      ...areas.map((area) => ({ label: area.code.trim().slice(0, 3).toUpperCase(), width: areaWidth, kind: "number" as const })),
+      { label: "TOTAL", width: fixedWidths[3], kind: "number" },
+      { label: "AVERAGE", width: fixedWidths[4], kind: "number" },
+      { label: "RANK", width: fixedWidths[5], kind: "number" }
+    ];
+    const availableRows = Math.max(1, Math.floor((tableTop - headerHeight - 42) / rowHeight));
+    const candidatePageCount = Math.max(1, Math.ceil(input.candidates.length / availableRows));
+    for (let pageIndex = 0; pageIndex < candidatePageCount; pageIndex++) {
+      const commands: string[] = [];
+      commands.push(pdfText("NAVAKHOLO ASSESSMENT COUNCIL", width / 2, pageTop, wide ? 15 : 13, true, "center"));
+      commands.push(pdfText("ASSESSMENT MARK LIST", width / 2, pageTop - 19, wide ? 10 : 9, true, "center"));
+      commands.push(pdfText("Assessment: " + input.title + "    Period: " + input.periodLabel + "    " + input.gradeLabel,
+        margin, pageTop - 35, wide ? 8 : 7.2, true));
+      commands.push(pdfText("Candidates: " + input.candidates.length +
+        "    Complete: " + pdfGradeMetric(input, "complete_candidate_count") +
+        "    Incomplete: " + pdfGradeMetric(input, "incomplete_candidate_count") +
+        "    Rank eligible: " + pdfGradeMetric(input, "rank_eligible_count") +
+        "    Mean total: " + pdfGradeMetric(input, "total_mean"),
+        margin, pageTop - 49, wide ? 7.5 : 6.7));
+      const areaLine = pdfAreaMeans(input);
+      if (areaLine) commands.push(pdfText("LEARNING AREA MEANS   " + areaLine, margin, pageTop - 63, wide ? 7 : 6.2));
+      commands.push(pdfText("Generated: " + input.generatedAt.toISOString().slice(0, 16).replace("T", " UTC  ") +
+        "    Snapshot: " + input.snapshotHash.slice(0, 16), margin, pageTop - 76, wide ? 6.8 : 6.1));
+      let x = tableLeft;
+      const headerY = tableTop - headerHeight;
+      for (const column of columns) {
+        commands.push(...pdfCell(x, headerY, column.width, headerHeight, column.label, {
+          size: wide ? 7.4 : 6.8, bold: true, align: column.kind === "number" ? "center" : "left", padding: 3
+        }));
+        x += column.width;
+      }
+      const chunk = input.candidates.slice(pageIndex * availableRows, (pageIndex + 1) * availableRows);
+      chunk.forEach((candidate, rowIndex) => {
+        const y = headerY - (rowIndex + 1) * rowHeight;
+        const values: string[] = [
+          candidate.candidateNumber ?? "—",
+          candidate.learnerName,
+          candidate.schoolName,
+          ...areas.map((area) => pdfMark(candidate.learningAreas.find((item) => item.id === area.id))),
+          candidate.total ?? (candidate.partialRecordedTotal ? "P " + candidate.partialRecordedTotal : "—"),
+          candidate.average ?? "—",
+          candidate.rank === null ? "—" : String(candidate.rank)
+        ];
+        let cellX = tableLeft;
+        values.forEach((value, index) => {
+          const column = columns[index];
+          commands.push(...pdfCell(cellX, y, column.width, rowHeight, value, {
+            size: wide ? 7 : 6.4,
+            align: index >= 3 ? "right" : "left",
+            padding: index >= 3 ? 3 : 4
+          }));
+          cellX += column.width;
+        });
+      });
+      commands.push(pdfText("Softflix Assessment Platform  |  " + input.gradeLabel + "  |  Page " +
+        (pageIndex + 1) + " of " + candidatePageCount, width / 2, 20, 6.4, false, "center"));
+      pages.push({ width, height, commands });
+    }
+
+    const analysisRows = input.aggregates;
+    const analysisRowsPerPage = wide ? 42 : 31;
+    const analysisPageCount = Math.max(1, Math.ceil(analysisRows.length / analysisRowsPerPage));
+    for (let pageIndex = 0; pageIndex < analysisPageCount; pageIndex++) {
+      const commands: string[] = [];
+      commands.push(pdfText("GRADE ANALYSIS  ·  " + input.gradeLabel, width / 2, pageTop, wide ? 14 : 12, true, "center"));
+      commands.push(pdfText("Assessment: " + input.title + "    Period: " + input.periodLabel +
+        "    Candidates: " + input.candidates.length, margin, pageTop - 22, 7, true));
+      const metrics = [
+        ["Complete", pdfGradeMetric(input, "complete_candidate_count")],
+        ["Incomplete", pdfGradeMetric(input, "incomplete_candidate_count")],
+        ["Rank eligible", pdfGradeMetric(input, "rank_eligible_count")],
+        ["Mean total", pdfGradeMetric(input, "total_mean")]
+      ];
+      let metricX = margin;
+      const metricWidth = (width - margin * 2) / metrics.length;
+      for (const metric of metrics) {
+        commands.push(...pdfCell(metricX, pageTop - 52, metricWidth, 22, metric[0] + ": " + metric[1], {
+          size: 7.2, bold: true, align: "center"
+        }));
+        metricX += metricWidth;
+      }
+      const startY = pageTop - 82;
+      const headerY = startY - 20;
+      const widths = [wide ? 150 : 122, wide ? 270 : 220, wide ? 245 : 205, 65, 70];
+      const labels = ["SCOPE", "GROUP", "MEASURE", "N", "VALUE"];
+      let x = margin;
+      labels.forEach((label, index) => {
+        commands.push(...pdfCell(x, headerY, widths[index], 20, label, { size: 7, bold: true }));
+        x += widths[index];
+      });
+      const chunk = analysisRows.slice(pageIndex * analysisRowsPerPage, (pageIndex + 1) * analysisRowsPerPage);
+      chunk.forEach((item, rowIndex) => {
+        const key = item.groupingKey;
+        const values = [
+          String(key.scope ?? ""),
+          aggregateGroupLabel(key),
+          item.measureCode,
+          item.denominator === null ? "—" : String(item.denominator),
+          item.value ?? "—"
+        ];
+        let cellX = margin;
+        values.forEach((value, index) => {
+          commands.push(...pdfCell(cellX, headerY - (rowIndex + 1) * 13, widths[index], 13, value, {
+            size: 6.2, align: index >= 3 ? "right" : "left"
+          }));
+          cellX += widths[index];
+        });
+      });
+      commands.push(pdfText("Snapshot SHA-256: " + input.snapshotHash, margin, 26, 6.2));
+      commands.push(pdfText("Page " + (pageIndex + 1) + " of " + analysisPageCount, width - margin, 26, 6.2, false, "right"));
+      pages.push({ width, height, commands });
+    }
   }
-  const renderedLines = lines.flatMap((line) => wrapText(line, 140));
-  const pageLines = 58;
-  const pages: string[][] = [];
-  for (let index = 0; index < renderedLines.length; index += pageLines) {
-    pages.push(renderedLines.slice(index, index + pageLines));
-  }
-  if (!pages.length) pages.push(["No report data."]);
+  return pages;
+}
+
+function encodePdf(pages: PdfPage[]): Uint8Array {
   const objects: string[] = [];
   objects[1] = "<< /Type /Catalog /Pages 2 0 R >>";
-  objects[2] = "<< /Type /Pages /Kids [" + pages.map((_, index) => (4 + index * 2) + " 0 R").join(" ") + "] /Count " + pages.length + " >>";
+  objects[2] = "<< /Type /Pages /Kids [" + pages.map((_, index) => (5 + index * 2) + " 0 R").join(" ") +
+    "] /Count " + pages.length + " >>";
   objects[3] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>";
+  objects[4] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>";
   pages.forEach((page, index) => {
-    const pageObject = 4 + index * 2, contentObject = pageObject + 1;
-    const stream = "BT\n/F1 7 Tf\n36 559 Td\n9 TL\n" +
-      page.map((line) => "(" + pdfEscape(line.slice(0, 160)) + ") Tj T*").join("\n") +
-      "\n(" + pdfEscape("Page " + (index + 1) + " of " + pages.length) + ") Tj\nET\n";
-    objects[pageObject] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /Font << /F1 3 0 R >> >> /Contents " + contentObject + " 0 R >>";
+    const pageObject = 5 + index * 2;
+    const contentObject = pageObject + 1;
+    const stream = page.commands.join("\n") + "\n";
+    objects[pageObject] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + page.width + " " + page.height +
+      "] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents " + contentObject + " 0 R >>";
     objects[contentObject] = "<< /Length " + stream.length + " >>\nstream\n" + stream + "endstream";
   });
   let pdf = "%PDF-1.4\n";
@@ -402,4 +527,120 @@ export function buildReportPdf(input: ReportExportInput): Uint8Array {
   for (let index = 1; index < objects.length; index++) pdf += String(offsets[index]).padStart(10, "0") + " 00000 n \n";
   pdf += "trailer\n<< /Size " + objects.length + " /Root 1 0 R >>\nstartxref\n" + xrefOffset + "\n%%EOF";
   return new TextEncoder().encode(pdf);
+}
+
+export type ReportExportBundleInput = {
+  title: string;
+  periodLabel: string;
+  snapshotHash: string;
+  generatedAt: Date;
+  grades: ReportExportInput[];
+};
+
+export function buildReportPdf(input: ReportExportInput | ReportExportBundleInput): Uint8Array {
+  const reports = "grades" in input ? input.grades : [input];
+  return encodePdf(buildPdfPages(reports));
+}
+
+export function buildReportWorkbookBundle(input: ReportExportBundleInput): Uint8Array {
+  const sheets: Array<{ name: string; rows: unknown[][] }> = [];
+  input.grades.forEach((grade, index) => {
+    const prefix = "G" + String(index + 1);
+    const areas = grade.candidates[0]?.learningAreas ?? [];
+    const candidates: unknown[][] = [
+      ["Candidate no.", "Learner", "School", ...areas.map((area) => area.code.slice(0, 3).toUpperCase()), "Total", "Average", "Rank", "Completeness"]
+    ];
+    grade.candidates.forEach((candidate) => candidates.push([
+      candidate.candidateNumber ?? "", candidate.learnerName, candidate.schoolName,
+      ...areas.map((area) => areaScore(candidate.learningAreas.find((item) => item.id === area.id))),
+      candidateTotal(candidate), numericCell(candidate.average), candidate.rank ?? "", candidate.completenessState
+    ]));
+    const analysis: unknown[][] = [
+      ["Assessment", input.title], ["Period", input.periodLabel], ["Grade", grade.gradeLabel],
+      ["Candidates", grade.candidates.length],
+      ["Complete candidates", aggregateValue(grade, "GRADE", "complete_candidate_count")],
+      ["Incomplete candidates", aggregateValue(grade, "GRADE", "incomplete_candidate_count")],
+      ["Rank eligible", aggregateValue(grade, "GRADE", "rank_eligible_count")],
+      ["Mean total", aggregateValue(grade, "GRADE", "total_mean")],
+      ["Snapshot SHA-256", input.snapshotHash],
+      [], ["Scope", "Group", "Measure", "Denominator", "Value"],
+      ...grade.aggregates.map((item) => [
+        String(item.groupingKey.scope ?? ""), aggregateGroupLabel(item.groupingKey),
+        item.measureCode, item.denominator ?? "", numericCell(item.value)
+      ])
+    ];
+    sheets.push({ name: (prefix + " Results").slice(0, 31), rows: candidates });
+    sheets.push({ name: (prefix + " Analysis").slice(0, 31), rows: analysis });
+  });
+  const contentOverrides = sheets.map((_, index) =>
+    '<Override PartName="/xl/worksheets/sheet' + (index + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+  ).join("");
+  const sheetNodes = sheets.map((sheet, index) =>
+    '<sheet name="' + xmlEscape(sheet.name) + '" sheetId="' + (index + 1) + '" r:id="rId' + (index + 1) + '"/>'
+  ).join("");
+  const relationships = sheets.map((_, index) =>
+    '<Relationship Id="rId' + (index + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (index + 1) + '.xml"/>'
+  ).join("");
+  const files: Record<string, Uint8Array> = {
+    "[Content_Types].xml": strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' + contentOverrides + "</Types>"),
+    "_rels/.rels": strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'),
+    "xl/workbook.xml": strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' + sheetNodes + "</sheets></workbook>"),
+    "xl/_rels/workbook.xml.rels": strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + relationships + "</Relationships>")
+  };
+  sheets.forEach((sheet, index) => {
+    files["xl/worksheets/sheet" + (index + 1) + ".xml"] = strToU8(worksheetXml(sheet.rows));
+  });
+  return zipSync(files, { level: 6 });
+}
+
+export function buildReportWordDocumentBundle(input: ReportExportBundleInput): Uint8Array {
+  const sections = input.grades.map((grade, index) => {
+    const areas = grade.candidates[0]?.learningAreas ?? [];
+    const candidateRows: unknown[][] = [
+      ["Candidate no.", "Learner", "School", ...areas.map((area) => area.code.slice(0, 3).toUpperCase()), "Total", "Average", "Rank", "Completeness"]
+    ];
+    grade.candidates.forEach((candidate) => candidateRows.push([
+      candidate.candidateNumber ?? "", candidate.learnerName, candidate.schoolName,
+      ...areas.map((area) => areaScore(candidate.learningAreas.find((item) => item.id === area.id))),
+      candidateTotal(candidate), candidate.average ?? "", candidate.rank ?? "", candidate.completenessState
+    ]));
+    const analysisRows: unknown[][] = [
+      ["Measure", "Value"],
+      ["Candidates", grade.candidates.length],
+      ["Complete candidates", aggregateValue(grade, "GRADE", "complete_candidate_count")],
+      ["Incomplete candidates", aggregateValue(grade, "GRADE", "incomplete_candidate_count")],
+      ["Rank eligible", aggregateValue(grade, "GRADE", "rank_eligible_count")],
+      ["Mean total", aggregateValue(grade, "GRADE", "total_mean")],
+      ...grade.aggregates.map((item) => [
+        String(item.groupingKey.scope ?? "") + " · " + aggregateGroupLabel(item.groupingKey) + " · " + item.measureCode,
+        item.value ?? ""
+      ])
+    ];
+    return [
+      index ? '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' : "",
+      wordParagraph("SOFTFLIX ASSESSMENT PLATFORM", { bold: true, size: 20, color: "01568D", after: 120 }),
+      wordParagraph("COUNCIL ASSESSMENT MARK LIST", { bold: true, size: 30, color: "012650", after: 160 }),
+      wordParagraph("Assessment: " + input.title + "    Period: " + input.periodLabel, { bold: true, size: 18, after: 100 }),
+      wordParagraph("GRADE: " + grade.gradeLabel + "    CANDIDATES: " + grade.candidates.length.toLocaleString("en-KE"), { bold: true, size: 18, after: 100 }),
+      wordParagraph("Generated: " + input.generatedAt.toISOString() + "    Snapshot: " + input.snapshotHash.slice(0, 16), { size: 14, color: "64748B", after: 180 }),
+      wordParagraph("Grade summary", { bold: true, size: 20, after: 80 }),
+      wordTable(analysisRows.slice(0, 6).map((row) => row), true),
+      wordParagraph("Candidate mark sheet", { bold: true, size: 20, after: 80 }),
+      wordTable(candidateRows, true),
+      wordParagraph("Grade analysis measures", { bold: true, size: 20, after: 80 }),
+      wordTable(analysisRows, true)
+    ].join("");
+  }).join("");
+  const documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+    "<w:body>" + sections +
+    '<w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="480" w:right="480" w:bottom="480" w:left="480" w:header="240" w:footer="240" w:gutter="0"/></w:sectPr>' +
+    "</w:body></w:document>";
+  const files: Record<string, Uint8Array> = {
+    "[Content_Types].xml": strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>'),
+    "_rels/.rels": strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>'),
+    "word/document.xml": strToU8(documentXml),
+    "docProps/core.xml": strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>' + wordEscape(input.title + " — All grades") + '</dc:title><dc:subject>All-grade council assessment report with independent grade sections</dc:subject><dc:creator>Softflix Assessment Platform</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">' + input.generatedAt.toISOString() + "</dcterms:created></cp:coreProperties>")
+  };
+  return zipSync(files, { level: 6 });
 }
