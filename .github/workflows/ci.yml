@@ -274,7 +274,7 @@ jobs:
               WHERE r.code = 'SCHOOL_TEACHER'
               ORDER BY p.code
             `);
-            assert.deepEqual(teacherPermissions.rows.map(row => row.code), ["school.assessments.results.enter", "school.workspace.read"]);
+            assert.deepEqual(teacherPermissions.rows.map(row => row.code), ["school.assessments.results.enter", "school.assessments.results.read", "school.workspace.read"]);
             const workbookPermission = await client.query(
               `SELECT r.code
                FROM public.role_permission rp
