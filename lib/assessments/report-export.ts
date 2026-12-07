@@ -426,7 +426,8 @@ function buildPdfPages(inputs: ReportExportInput[]): PdfPage[] {
         values.forEach((value, index) => {
           const column = columns[index];
           commands.push(...pdfCell(cellX, y, column.width, rowHeight, value, {
-            size: wide ? 7.2 : 6.5, align: index >= 3 ? "right" : "left", padding: index >= 3 ? 3 : 4
+            size: wide ? 7.2 : 6.5, align: index >= 3 ? "right" : "left", padding: index >= 3 ? 3 : 4,
+            fill: index >= 3 + areas.length ? "paleRed" : undefined
           }));
           cellX += column.width;
         });
@@ -476,7 +477,8 @@ function buildPdfPages(inputs: ReportExportInput[]): PdfPage[] {
           let cellX = tableLeft;
           values.forEach((value, index) => {
             commands.push(...pdfCell(cellX, y, widths[index], rowHeight, value, {
-              size: 7, align: index === 0 || index === 4 ? "right" : "left"
+              size: 7, align: index === 0 || index === 4 ? "right" : "left",
+              fill: index === 4 ? "paleRed" : undefined
             }));
             cellX += widths[index];
           });
@@ -519,7 +521,7 @@ function buildPdfPages(inputs: ReportExportInput[]): PdfPage[] {
         chunk.forEach((entry, rowIndex) => {
           const y = pageTop - 108 - rowIndex * 17;
           commands.push(...pdfCell(x, y, columnWidth * 0.7, 17, entry[0], { size: 6.6 }));
-          commands.push(...pdfCell(x + columnWidth * 0.7, y, columnWidth * 0.3, 17, entry[1], { size: 6.6, align: "right" }));
+          commands.push(...pdfCell(x + columnWidth * 0.7, y, columnWidth * 0.3, 17, entry[1], { size: 6.6, align: "right", fill: "paleRed" }));
         });
       }
       commands.push(pdfText("Averages are calculated from recorded results within this grade.", margin, 24, 6.5, false, "left", "muted"));
