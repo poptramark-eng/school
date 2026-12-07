@@ -397,7 +397,7 @@ export default async function CouncilConsolidationPage({
             </tbody></table></div>
           </details>
 
-          <details className="workspace-section workspace-section--spaced report-collapsible" aria-labelledby="candidate-title">
+          <details id="candidate-results-view" className="workspace-section workspace-section--spaced report-collapsible" aria-labelledby="candidate-title">
             <summary className="section-heading"><h2 id="candidate-title">Candidate results</h2><p>{run.candidates.length.toLocaleString("en-KE")} shown of {run.candidateRowsTotal.toLocaleString("en-KE")}</p></summary>
             <div className="table-scroll"><table className="report-stat-table report-stat-table--candidates"><thead><tr><th scope="col">Candidate no.</th><th scope="col">Learner</th><th scope="col">School</th><th scope="col">Grade</th><th scope="col">Required-area total</th><th scope="col">Learning-area marks</th><th scope="col">Rank</th><th scope="col">Completeness</th></tr></thead><tbody>
               {run.candidates.map((candidate, index) => <tr key={index}><td>{candidate.candidateNumber ?? "—"}</td><th scope="row">{candidate.learnerName}</th><td>{candidate.schoolName}</td><td>{candidate.gradeLabel}</td><td>{candidate.total ?? `Partial: ${candidate.partialRecordedTotal ?? "—"}`}</td><td>{candidate.learningAreas.map((area) => `${area.name}: ${area.numericMark ?? area.markState.toLowerCase()}`).join(" · ")}</td><td>{candidate.rank ?? "—"}</td><td>{candidate.completenessState.toLowerCase()}{!candidate.rankEligible && candidate.completenessState === "COMPLETE" ? " · not rank eligible" : ""}</td></tr>)}
