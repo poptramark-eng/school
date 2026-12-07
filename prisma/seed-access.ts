@@ -24,6 +24,7 @@ const permissions = [
   { code: "school.staff.manage", description: "Invite and manage teacher memberships for the assigned school." },
   { code: "school.assessments.candidates.manage", description: "Select actively enrolled learners for accepted grades in an open assessment." },
   { code: "school.assessments.results.enter", description: "Enter and correct draft learning-area results for selected candidates in an open assessment." },
+  { code: "school.assessments.results.read", description: "View published assessment results within the assigned school and teaching assignments." },
   { code: "school.assessments.results.import", description: "Upload, map, validate, correct and commit workbook results into an editable school draft revision." },
   { code: "school.assessments.submit", description: "Submit a complete draft assessment revision to the assigned council." },
   { code: "platform.workspace.read", description: "View the platform administration workspace." },
@@ -34,8 +35,8 @@ const permissions = [
 const roles = [
   { code: "COUNCIL_ADMIN", name: "Council Administrator", description: "Can administer council workspaces, create and configure draft assessments, and open assessments after readiness checks.", permissionCodes: ["council.workspace.read", "council.assessments.create", "council.assessments.configure", "council.assessments.open", "council.assessments.close", "council.reports.consolidate", "council.reports.approve", "council.reports.publish", "council.assessments.submissions.review", "council.assessments.workbooks.import"] },
   { code: "PLATFORM_ADMIN", name: "Platform Administrator", description: "Can access platform administration and provision organisation administrator memberships.", permissionCodes: ["platform.workspace.read", "platform.users.provision", "platform.geography.manage"] },
-  { code: "SCHOOL_ADMIN", name: "School Administrator", description: "Can manage school setup, staff, the learner register, assessment participation and submission.", permissionCodes: ["school.workspace.read", "school.assessments.respond", "school.learners.manage", "school.streams.manage", "school.staff.manage", "school.assessments.candidates.manage", "school.assessments.results.enter", "school.assessments.results.import", "school.assessments.submit"] },
-  { code: "SCHOOL_TEACHER", name: "School Teacher", description: "Can enter draft results only for assigned learning areas and class streams at each assigned school.", permissionCodes: ["school.workspace.read", "school.assessments.results.enter"] }
+  { code: "SCHOOL_ADMIN", name: "School Administrator", description: "Can manage school setup, staff, the learner register, assessment participation and submission.", permissionCodes: ["school.workspace.read", "school.assessments.respond", "school.learners.manage", "school.streams.manage", "school.staff.manage", "school.assessments.candidates.manage", "school.assessments.results.enter", "school.assessments.results.read", "school.assessments.results.import", "school.assessments.submit"] },
+  { code: "SCHOOL_TEACHER", name: "School Teacher", description: "Can enter draft results only for assigned learning areas and class streams at each assigned school.", permissionCodes: ["school.workspace.read", "school.assessments.results.enter", "school.assessments.results.read"] }
 ] as const;
 
 const client = new pg.Client({

@@ -16,6 +16,7 @@ export type SchoolWorkspace =
       canManageLearners: boolean;
       canManageStreams: boolean;
       canManageStaff: boolean;
+      publishedAssessmentIds: string[];
       school: { id: string; name: string; officialCode: string | null };
       invitations: Array<{
         id: string;
@@ -67,7 +68,7 @@ export async function getSchoolWorkspace(schoolId: string): Promise<SchoolWorksp
     const rows = await prisma.assessmentSchool.findMany({
       where: {
         councilSchool: { schoolId, status: "ACTIVE", school: { status: "ACTIVE" }, AND: [{ OR: [{ startsAt: null }, { startsAt: { lte: now } }] }, { OR: [{ endsAt: null }, { endsAt: { gt: now } }] }] },
-        assessment: { status: { in: ["CONFIGURED", "OPEN"] }, council: { status: "ACTIVE" } },
+        assessment: { status: { in: ["CONFIGURED", "OPEN", "CLOSED_TO_SUBMISSIONS", "UNDER_REVIEW", "APPROVED", "PUBLISHED", "ARCHIVED"] }, council: { status: "ACTIVE" } },
         status: { in: ["INVITED", "ACCEPTED", "DECLINED", "ACTIVE"] }
       },
       orderBy: [{ assessment: { startsAt: "asc" } }, { invitedAt: "desc" }],
@@ -85,6 +86,11 @@ export async function getSchoolWorkspace(schoolId: string): Promise<SchoolWorksp
     });
 
     const canRespond = hasPermission(context, "school.assessments.respond");
+    const published = rows.length ? await prisma.publication.findMany({
+      where: { status: "PUBLISHED", snapshot: { reportRun: { assessmentId: { in: rows.map((row) => row.assessment.id) } } } },
+      select: { snapshot: { select: { reportRun: { select: { assessmentId: true } } } } }
+    }) : [];
+    const publishedAssessmentIds = [...new Set(published.map((item) => item.snapshot.reportRun.assessmentId))];
     return {
       kind: "ready",
       actorName: profile.displayName,
@@ -92,6 +98,7 @@ export async function getSchoolWorkspace(schoolId: string): Promise<SchoolWorksp
       canManageLearners: hasPermission(context, "school.learners.manage"),
       canManageStreams: hasPermission(context, "school.streams.manage"),
       canManageStaff: hasPermission(context, "school.staff.manage"),
+      publishedAssessmentIds,
       school: { id: school.id, name: school.name, officialCode: school.officialCode },
       invitations: rows.map((row) => ({
         id: row.id,
