@@ -21,6 +21,7 @@ type GradeResults = {
     candidateNumber: string | null;
     learnerName: string;
     total: number | null;
+    rank: number | null;
     marks: Record<string, number | null>;
   }>;
 };
