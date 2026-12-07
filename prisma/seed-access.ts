@@ -92,7 +92,7 @@ try {
     throw error;
   }
 
-  process.stdout.write("Access reference data ready: 4 roles, 22 permissions and 24 role-permission links.\n");
+  process.stdout.write("Access reference data ready: 4 roles, 23 permissions and 26 role-permission links.\n");
 } finally {
   await client.end().catch(() => undefined);
 }

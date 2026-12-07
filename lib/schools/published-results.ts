@@ -7,6 +7,11 @@ type SnapshotArea = { id: string; code: string; name: string; markState: string;
 type SnapshotRow = { candidateId: string; candidateNumber: string | null; learnerName: string; schoolId: string; gradeId: string; gradeCode: string; gradeLabel: string; total: number | null; learningAreas: SnapshotArea[] };
 type GradeResults = { gradeId: string; gradeCode: string; gradeLabel: string; areas: Array<{ id: string; code: string; name: string; maxMark: number }>; candidates: Array<{ id: string; candidateNumber: string | null; learnerName: string; total: number | null; marks: Record<string, number | null> }> };
 
+function numeric(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value))) return Number(value);
+  return null;
+}
 function object(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
 }
@@ -19,8 +24,8 @@ function snapshotRow(value: unknown): SnapshotRow | null {
     return [{
       id: area.id, code: area.code, name: area.name,
       markState: typeof area.markState === "string" ? area.markState : "MISSING",
-      numericMark: typeof area.numericMark === "number" ? area.numericMark : null,
-      maxMark: typeof area.maxMark === "number" ? area.maxMark : Number(area.maxMark ?? 0)
+      numericMark: numeric(area.numericMark),
+      maxMark: numeric(area.maxMark) ?? 0
     }];
   }) : [];
   return {
@@ -29,7 +34,7 @@ function snapshotRow(value: unknown): SnapshotRow | null {
     learnerName: row.learnerName, schoolId: row.schoolId, gradeId: row.gradeId,
     gradeCode: typeof row.gradeCode === "string" ? row.gradeCode : "",
     gradeLabel: typeof row.gradeLabel === "string" ? row.gradeLabel : "Grade",
-    total: typeof row.total === "number" ? row.total : null,
+    total: numeric(row.total),
     learningAreas: areas
   };
 }
