@@ -90,8 +90,6 @@ function aggregateValue(input: ReportExportInput, scope: string, measureCode: st
 }
 
 
-function groupLabel
-
 function groupLabel(key: Record<string, unknown>): string {
   const fields = ["gradeLabel", "schoolName", "areaName", "zoneName", "clusterName", "geographyName"];
   const values = fields.map((field) => key[field]).filter((value) => typeof value === "string" && value.length > 0);
@@ -287,8 +285,6 @@ export function buildReportWordDocument(input: ReportExportInput): Uint8Array {
   return zipSync(files, { level: 6 });
 }
 
-
-function ascii
 
 function ascii(value: string): string {
   return value.replace(/\r/g, "").replace(/\n/g, " ").replace(/[^\x20-\x7E]/g, "?");
