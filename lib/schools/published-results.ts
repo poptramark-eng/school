@@ -40,7 +40,12 @@ function snapshotRow(value: unknown): SnapshotRow | null {
 }
 
 export type SchoolPublishedResults =
-  | { kind: "unauthenticated" | "profile_missing" | "forbidden" | "not_found" | "unavailable" | "not_published" }
+  | { kind: "unauthenticated" }
+  | { kind: "profile_missing" }
+  | { kind: "forbidden" }
+  | { kind: "not_found" }
+  | { kind: "unavailable" }
+  | { kind: "not_published" }
   | { kind: "ready"; schoolName: string; assessmentTitle: string; periodLabel: string; publishedAt: Date | null; publicationVersion: number; teacherView: boolean; grades: GradeResults[] };
 
 export async function getSchoolPublishedResults(schoolId: string, assessmentId: string): Promise<SchoolPublishedResults> {

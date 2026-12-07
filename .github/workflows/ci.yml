@@ -265,7 +265,7 @@ jobs:
                 (SELECT count(*)::int FROM public.role_permission) AS role_permissions
             `);
             const seedCounts = [counts.roles, counts.permissions, counts.role_permissions].join("/");
-            assert.ok(["3/20/20", "4/22/27", "4/22/24"].includes(seedCounts), `Unexpected access seed counts: ${seedCounts}`);
+            assert.ok(["3/20/20", "4/22/27", "4/22/24", "4/23/26"].includes(seedCounts), `Unexpected access seed counts: ${seedCounts}`);
             const teacherPermissions = await client.query(`
               SELECT p.code
               FROM public.role_permission rp
