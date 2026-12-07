@@ -35,7 +35,7 @@ const messages: Record<string, string> = {
   missing_learning_areas: "Every selected grade must have at least one active learning area.",
   incomplete_grade_coverage: "Every selected assessment grade must be covered by an accepted participating school.",
   open_failed: "The assessment could not be opened. No success was recorded; check the application logs.",
-  geography_snapshot_conflict: "A geography snapshot already exists for a participating school. Refresh the assessment; it was not opened.",
+  geography_snapshot_conflict: "Assessment geography has already been recorded for a participating school. Refresh the assessment; it was not opened.",
   not_open: "Only an open assessment can be closed.",
   missing_close_time: "The assessment has no configured closing time. It cannot be closed automatically.",
   before_close: "The scheduled closing time has not been reached. The assessment remains open.",
@@ -211,7 +211,7 @@ export default async function AssessmentConfigurationPage({
           )}
           {result.assessment.status !== "DRAFT" && result.assessment.status !== "CONFIGURED" ? (
             <section className="workspace-section workspace-section--spaced" aria-labelledby="geography-snapshot-title">
-              <div className="section-heading"><h2 id="geography-snapshot-title">School geography when the assessment opened</h2><p>Captured when the assessment opened</p></div>
+              <div className="section-heading"><h2 id="geography-snapshot-title">School geography when the assessment opened</h2><p>Used for this assessment's zone and cluster grouping</p></div>
               <p className="form-help">These records preserve the geography assigned to each participating school at assessment opening. Missing or inconsistent assignments remain explicit; historical reports will not substitute current school locations.</p>
               <div className="table-scroll">
                 <table>
@@ -228,7 +228,7 @@ export default async function AssessmentConfigurationPage({
               </div>
             </section>
           ) : null}
-          {result.canConsolidate && result.assessment.status === "CLOSED_TO_SUBMISSIONS" ? <section className="workspace-section workspace-section--spaced" aria-labelledby="consolidation-title"><div className="section-heading"><h2 id="consolidation-title">Council consolidation and reporting</h2><p>Accepted revisions only</p></div><div className="admin-form-wrap"><p className="form-help">Build an auditable, immutable preview from explicitly accepted school submissions. Outstanding required schools and incomplete candidates remain visible; preview creation does not approve or publish results.</p><Link className="primary-button" href={`/workspace/councils/${councilId}/assessments/${assessmentId}/reports`}>Open consolidation and reports</Link></div></section> : null}
+          {result.canConsolidate && result.assessment.status === "CLOSED_TO_SUBMISSIONS" ? <section className="workspace-section workspace-section--spaced" aria-labelledby="consolidation-title"><div className="section-heading"><h2 id="consolidation-title">Council consolidation and reporting</h2><p>Accepted revisions only</p></div><div className="admin-form-wrap"><p className="form-help">Prepare a reviewable preview from accepted school submissions. Outstanding required schools and incomplete candidates remain visible; creating a preview does not approve or publish results.</p><Link className="primary-button" href={`/workspace/councils/${councilId}/assessments/${assessmentId}/reports`}>Open consolidation and reports</Link></div></section> : null}
           <section className="workspace-section workspace-section--spaced" aria-labelledby="submissions-title">
             <div className="section-heading"><h2 id="submissions-title">School submissions</h2><p>Verification and acceptance</p></div>
             {result.canReviewSubmissions ? (

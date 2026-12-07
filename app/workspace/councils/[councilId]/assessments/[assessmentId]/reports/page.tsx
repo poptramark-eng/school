@@ -31,15 +31,15 @@ const messages: Record<string, string> = {
   valid_approval_missing: "A valid approval for this report was not found.",
   supersession_target_changed: "The current publication changed. Refresh the report history before publishing.",
   supersession_target_not_current: "The selected publication is no longer the current version.",
-  publication_history_conflict: "More than one current publication exists. Publication is blocked for data integrity.",
-  report_already_released: "This report run has already been published and cannot be published again.",
+  publication_history_conflict: "More than one current report is marked as official. Ask a council administrator to resolve the publication records before publishing again.",
+  report_already_released: "This report has already been published and cannot be published again.",
   supersession_conflict: "The current publication changed during this operation. Refresh the page and retry.",
   snapshot_integrity_failed: "The stored report could not be verified. Publication is blocked.",
   regenerate_preview: "This preview uses an older report format. Generate a fresh preview before submitting it for review.",
   assessment_not_found: "The assessment was not found in this council.",
   invalid_decision: "The requested review decision is invalid.",
   invalid_supersession_target: "The supersession reference is invalid.",
-  report_not_found: "The report run was not found.",
+  report_not_found: "The report preview was not found.",
   publication_failed: "The report could not be published. No publication was recorded.",
   review_decision_failed: "The review decision could not be recorded.",
   review_submission_failed: "The report could not be submitted for review.",
@@ -149,7 +149,7 @@ export default async function CouncilConsolidationPage({
 
       {result.runs.length ? (
         <details className="workspace-section workspace-section--spaced report-collapsible" aria-labelledby="history-title">
-          <summary className="section-heading"><h2 id="history-title">Preview history</h2><p>Immutable report runs</p></summary>
+          <summary className="section-heading"><h2 id="history-title">Preview history</h2><p>Earlier previews</p></summary>
           <div className="table-scroll"><table><thead><tr><th scope="col">Generated</th><th scope="col">Status</th><th scope="col">Learners</th></tr></thead><tbody>
             {result.runs.map((item) => <tr key={item.id}><th scope="row"><Link className="table-link" href={`?run=${item.id}`}>{displayDate(item.startedAt, result.council.timezone)}</Link></th><td>{item.status.replaceAll("_", " ").toLowerCase()}</td><td>{item.populationCount?.toLocaleString("en-KE") ?? "—"}</td></tr>)}
           </tbody></table></div>
@@ -214,7 +214,7 @@ export default async function CouncilConsolidationPage({
               </form>
             ) : (
               <div className="admin-form-wrap">
-                {run.narrative?.content ? <p className="report-narrative-content">{run.narrative.content}</p> : <p className="empty-state">No narrative has been saved for this report run.</p>}
+                {run.narrative?.content ? <p className="report-narrative-content">{run.narrative.content}</p> : <p className="empty-state">No introduction or commentary has been added to this report.</p>}
                 {run.narrative ? <p className="field-hint">Narrative revision {run.narrative.version} · {displayDate(run.narrative.editedAt, result.council.timezone)}</p> : null}
               </div>
             )}
@@ -266,7 +266,7 @@ export default async function CouncilConsolidationPage({
                 <input type="hidden" name="councilId" value={councilId} />
                 <input type="hidden" name="assessmentId" value={assessmentId} />
                 <input type="hidden" name="reportRunId" value={run.id} />
-                <p className="form-help">Submit this complete snapshot for council review. A council user with approval permission may approve it, including the user who generated it.</p>
+                <p className="form-help">Submit these consolidated results for council review. A council user with approval permission may approve it, including the user who generated it.</p>
                 <button className="primary-button" type="submit">Submit for council review</button>
               </form>
             ) : null}
@@ -320,7 +320,7 @@ export default async function CouncilConsolidationPage({
                   </>
                 ) : (
                   <>
-                    <p className="form-help">This will make the approved snapshot the official council report, version 1.</p>
+                    <p className="form-help">This will make the approved results the official council report, version 1.</p>
                     <label className="form-label" htmlFor="publication-reason">Publication note (optional)</label>
                     <textarea id="publication-reason" name="reason" maxLength={1000} rows={2} />
                   </>
@@ -353,15 +353,15 @@ export default async function CouncilConsolidationPage({
 
           <details className="workspace-section workspace-section--spaced report-collapsible" aria-labelledby="geography-coverage-title">
             <summary className="section-heading"><h2 id="geography-coverage-title">Assessment-time geography coverage</h2><p>All accepted and active school participations</p></summary>
-            <p className="form-help">Coverage uses the immutable geography captured when this assessment opened. Schools without a complete five-level snapshot are not assigned to a zone or cluster. Older assessments without a snapshot remain unclassified; current school geography is never substituted.</p>
+            <p className="form-help">Coverage is based on each school's geography recorded when the assessment opened. Schools with incomplete or unavailable geography remain unclassified; current school locations are not substituted into an earlier assessment.</p>
             {hasGeographyCoverageManifest ? (
-              <div className="table-scroll"><table className="report-stat-table report-stat-table--coverage"><thead><tr><th scope="col">Snapshot status</th><th scope="col">Participating schools</th></tr></thead><tbody>
+              <div className="table-scroll"><table className="report-stat-table report-stat-table--coverage"><thead><tr><th scope="col">Geography recorded</th><th scope="col">Participating schools</th></tr></thead><tbody>
                 {["COMPLETE", "INCOMPLETE", "UNASSIGNED", "INVALID", "LEGACY_UNAVAILABLE"].map((status) => (
                   <tr key={status}><th scope="row">{status.replaceAll("_", " ").toLowerCase()}</th><td>{(geographySchoolCounts[status] ?? 0).toLocaleString("en-KE")}</td></tr>
                 ))}
                 <tr><th scope="row">Total participations</th><td>{geographySources.length.toLocaleString("en-KE")}</td></tr>
               </tbody></table></div>
-            ) : <p className="empty-state">This historical report snapshot contains no assessment-time geography manifest. Its schools cannot be assigned to historical zones or clusters.</p>}
+            ) : <p className="empty-state">This older report does not include the geography details needed to group schools into historical zones or clusters.</p>}
           </details>
 
           <details className="workspace-section workspace-section--spaced report-collapsible" aria-labelledby="zone-summary-title">

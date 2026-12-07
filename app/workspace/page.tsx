@@ -29,7 +29,7 @@ export default async function WorkspacePage() {
       {result.kind === "profile_missing" ? (
         <section className="workspace-message" role="status">
           <h2>Application profile not provisioned</h2>
-          <p>Your sign-in was successful, but this identity does not yet have an application profile. Signing in does not create an account or grant organisation access.</p>
+          <p>Your sign-in worked, but your account has not yet been added to this platform. Ask your school or council administrator for access.</p>
           <p>Ask an authorised platform administrator to provision your application account.</p>
           {result.email ? <p className="muted-line">Signed in as {result.email}</p> : null}
         </section>
