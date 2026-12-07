@@ -190,6 +190,7 @@ export default async function CouncilConsolidationPage({
           <section className="workspace-section workspace-section--spaced" aria-labelledby="grade-summary-title">
             <div className="section-heading"><h2 id="grade-summary-title">Grade performance</h2><p>One independent cohort at a time</p></div>
             <ReportGradeSelector
+              key={run.selectedGradeId ?? ""}
               baseHref={`/workspace/councils/${councilId}/assessments/${assessmentId}/reports`}
               runId={run.id}
               selectedGradeId={run.selectedGradeId ?? ""}
