@@ -136,17 +136,17 @@ export default async function CouncilConsolidationPage({
       </section>
 
       {result.runs.length ? (
-        <section className="workspace-section workspace-section--spaced" aria-labelledby="history-title">
-          <div className="section-heading"><h2 id="history-title">Preview history</h2><p>Immutable report runs</p></div>
+        <details className="workspace-section workspace-section--spaced report-collapsible" aria-labelledby="history-title">
+          <summary className="section-heading"><h2 id="history-title">Preview history</h2><p>Immutable report runs</p></summary>
           <div className="table-scroll"><table><thead><tr><th scope="col">Generated</th><th scope="col">Status</th><th scope="col">Candidates</th><th scope="col">Snapshot</th></tr></thead><tbody>
             {result.runs.map((item) => <tr key={item.id}><th scope="row"><Link className="table-link" href={`?run=${item.id}`}>{displayDate(item.startedAt, result.council.timezone)}</Link></th><td>{item.status.replaceAll("_", " ").toLowerCase()}</td><td>{item.populationCount?.toLocaleString("en-KE") ?? "—"}</td><td><code>{item.snapshotHash?.slice(0, 12) ?? "—"}</code></td></tr>)}
           </tbody></table></div>
-        </section>
+        </details>
       ) : <p className="empty-state">No consolidation previews have been generated for this assessment.</p>}
 
       {result.publications.length ? (
-        <section className="workspace-section workspace-section--spaced" aria-labelledby="publication-history-title">
-          <div className="section-heading"><h2 id="publication-history-title">Publication history</h2><p>Official, versioned council reports</p></div>
+        <details className="workspace-section workspace-section--spaced report-collapsible" aria-labelledby="publication-history-title">
+          <summary className="section-heading"><h2 id="publication-history-title">Publication history</h2><p>Official, versioned council reports</p></summary>
           <div className="table-scroll"><table><thead><tr><th scope="col">Version</th><th scope="col">Status</th><th scope="col">Published</th><th scope="col">Report run</th><th scope="col">Supersedes</th><th scope="col">Reason</th><th scope="col">Snapshot</th></tr></thead><tbody>
             {result.publications.map((item) => <tr key={item.id}>
               <th scope="row">v{item.version}</th><td>{item.status.toLowerCase().replaceAll("_", " ")}</td>
@@ -156,7 +156,7 @@ export default async function CouncilConsolidationPage({
               <td>{item.reason ?? "—"}</td><td><code>{item.snapshotHash.slice(0, 12)}</code></td>
             </tr>)}
           </tbody></table></div>
-        </section>
+        </details>
       ) : null}
 
       {run ? (
@@ -311,16 +311,16 @@ export default async function CouncilConsolidationPage({
           </section>
 
           {outstanding.length ? (
-            <section className="workspace-section workspace-section--spaced" aria-labelledby="outstanding-title">
-              <div className="section-heading"><h2 id="outstanding-title">Outstanding required schools</h2><p>Not included in accepted candidate data</p></div>
+            <details className="workspace-section workspace-section--spaced report-collapsible" aria-labelledby="outstanding-title">
+              <summary className="section-heading"><h2 id="outstanding-title">Outstanding required schools</h2><p>Not included in accepted candidate data</p></summary>
               <div className="table-scroll"><table><thead><tr><th scope="col">School</th><th scope="col">Participation</th><th scope="col">Submission</th></tr></thead><tbody>
                 {outstanding.map((item, index) => <tr key={index}><th scope="row">{String(item.schoolName ?? "Unknown school")}</th><td>{String(item.participationStatus ?? "—").toLowerCase()}</td><td>{String(item.submissionStatus ?? "—").toLowerCase()}</td></tr>)}
               </tbody></table></div>
-            </section>
+            </details>
           ) : null}
 
-          <section className="workspace-section workspace-section--spaced" aria-labelledby="geography-coverage-title">
-            <div className="section-heading"><h2 id="geography-coverage-title">Assessment-time geography coverage</h2><p>All accepted and active school participations</p></div>
+          <details className="workspace-section workspace-section--spaced report-collapsible" aria-labelledby="geography-coverage-title">
+            <summary className="section-heading"><h2 id="geography-coverage-title">Assessment-time geography coverage</h2><p>All accepted and active school participations</p></summary>
             <p className="form-help">Coverage uses the immutable geography captured when this assessment opened. Schools without a complete five-level snapshot are not assigned to a zone or cluster. Older assessments without a snapshot remain unclassified; current school geography is never substituted.</p>
             {hasGeographyCoverageManifest ? (
               <div className="table-scroll"><table><thead><tr><th scope="col">Snapshot status</th><th scope="col">Participating schools</th></tr></thead><tbody>
@@ -330,10 +330,10 @@ export default async function CouncilConsolidationPage({
                 <tr><th scope="row">Total participations</th><td>{geographySources.length.toLocaleString("en-KE")}</td></tr>
               </tbody></table></div>
             ) : <p className="empty-state">This historical report snapshot contains no assessment-time geography manifest. Its schools cannot be assigned to historical zones or clusters.</p>}
-          </section>
+          </details>
 
-          <section className="workspace-section workspace-section--spaced" aria-labelledby="zone-summary-title">
-            <div className="section-heading"><h2 id="zone-summary-title">Zone results</h2><p>Grouped by assessment-time zone and grade</p></div>
+          <details className="workspace-section workspace-section--spaced report-collapsible" aria-labelledby="zone-summary-title">
+            <summary className="section-heading"><h2 id="zone-summary-title">Zone results</h2><p>Grouped by assessment-time zone and grade</p></summary>
             {zoneGroups.length ? (
               <div className="table-scroll"><table><thead><tr><th scope="col">Region</th><th scope="col">County</th><th scope="col">Subcounty</th><th scope="col">Zone</th><th scope="col">Grade</th><th scope="col">Candidates</th><th scope="col">Complete</th><th scope="col">Incomplete</th><th scope="col">Rank eligible</th><th scope="col">Mean total</th></tr></thead><tbody>
                 {zoneGroups.map((item, index) => <tr key={index}>
@@ -344,10 +344,10 @@ export default async function CouncilConsolidationPage({
                 </tr>)}
               </tbody></table></div>
             ) : <p className="empty-state">No candidates with complete assessment-time geography are available for zone reporting.</p>}
-          </section>
+          </details>
 
-          <section className="workspace-section workspace-section--spaced" aria-labelledby="cluster-summary-title">
-            <div className="section-heading"><h2 id="cluster-summary-title">Cluster results</h2><p>Grouped by assessment-time cluster and grade</p></div>
+          <details className="workspace-section workspace-section--spaced report-collapsible" aria-labelledby="cluster-summary-title">
+            <summary className="section-heading"><h2 id="cluster-summary-title">Cluster results</h2><p>Grouped by assessment-time cluster and grade</p></summary>
             {clusterGroups.length ? (
               <div className="table-scroll"><table><thead><tr><th scope="col">County</th><th scope="col">Subcounty</th><th scope="col">Zone</th><th scope="col">Cluster</th><th scope="col">Grade</th><th scope="col">Candidates</th><th scope="col">Complete</th><th scope="col">Incomplete</th><th scope="col">Rank eligible</th><th scope="col">Mean total</th></tr></thead><tbody>
                 {clusterGroups.map((item, index) => <tr key={index}>
@@ -358,10 +358,10 @@ export default async function CouncilConsolidationPage({
                 </tr>)}
               </tbody></table></div>
             ) : <p className="empty-state">No candidates with complete assessment-time geography are available for cluster reporting.</p>}
-          </section>
+          </details>
 
-          <section className="workspace-section workspace-section--spaced" aria-labelledby="unclassified-geography-title">
-            <div className="section-heading"><h2 id="unclassified-geography-title">Unclassified candidate results</h2><p>Excluded from zone and cluster aggregates</p></div>
+          <details className="workspace-section workspace-section--spaced report-collapsible" aria-labelledby="unclassified-geography-title">
+            <summary className="section-heading"><h2 id="unclassified-geography-title">Unclassified candidate results</h2><p>Excluded from zone and cluster aggregates</p></summary>
             <p className="form-help">These accepted candidate records remain part of council-wide and school reporting. They are excluded only from geographic groupings, with the reason and grade shown here.</p>
             {unclassifiedGroups.length ? (
               <div className="table-scroll"><table><thead><tr><th scope="col">Geography status</th><th scope="col">Grade</th><th scope="col">Candidates</th><th scope="col">Complete</th><th scope="col">Incomplete</th></tr></thead><tbody>
@@ -371,7 +371,7 @@ export default async function CouncilConsolidationPage({
                   <td>{geographyMeasure(run.aggregates, item, "GEOGRAPHY_UNCLASSIFIED_GRADE", "incomplete_candidate_count")}</td></tr>)}
               </tbody></table></div>
             ) : <p className="empty-state">All accepted candidates have complete assessment-time geography.</p>}
-          </section>
+          </details>
 
           <section className="workspace-section workspace-section--spaced" aria-labelledby="grade-summary-title">
             <div className="section-heading"><h2 id="grade-summary-title">Grade summary</h2><p>Candidate and total measures</p></div>
@@ -380,25 +380,25 @@ export default async function CouncilConsolidationPage({
             </tbody></table></div>
           </section>
 
-          <section className="workspace-section workspace-section--spaced" aria-labelledby="school-summary-title">
-            <div className="section-heading"><h2 id="school-summary-title">School results</h2><p>Grouped by grade</p></div>
+          <details className="workspace-section workspace-section--spaced report-collapsible" aria-labelledby="school-summary-title">
+            <summary className="section-heading"><h2 id="school-summary-title">School results</h2><p>Grouped by grade</p></summary>
             <div className="table-scroll"><table><thead><tr><th scope="col">School</th><th scope="col">Grade</th><th scope="col">Candidates</th><th scope="col">Complete</th><th scope="col">Incomplete</th><th scope="col">Mean total</th></tr></thead><tbody>
               {schoolGroups.map((item, index) => <tr key={index}><th scope="row">{String(item.groupingKey.schoolName ?? "Unknown school")}</th><td>{String(item.groupingKey.gradeLabel ?? item.groupingKey.gradeCode ?? "—")}</td><td>{item.value ?? "—"}</td><td>{run.aggregates.find((x) => x.groupingKey.scope === "SCHOOL_GRADE" && x.groupingKey.schoolId === item.groupingKey.schoolId && x.groupingKey.gradeId === item.groupingKey.gradeId && x.measureCode === "complete_candidate_count")?.value ?? "—"}</td><td>{run.aggregates.find((x) => x.groupingKey.scope === "SCHOOL_GRADE" && x.groupingKey.schoolId === item.groupingKey.schoolId && x.groupingKey.gradeId === item.groupingKey.gradeId && x.measureCode === "incomplete_candidate_count")?.value ?? "—"}</td><td>{run.aggregates.find((x) => x.groupingKey.scope === "SCHOOL_GRADE" && x.groupingKey.schoolId === item.groupingKey.schoolId && x.groupingKey.gradeId === item.groupingKey.gradeId && x.measureCode === "total_mean")?.value ?? "—"}</td></tr>)}
             </tbody></table></div>
-          </section>
+          </details>
 
-          <section className="workspace-section workspace-section--spaced" aria-labelledby="area-summary-title">
-            <div className="section-heading"><h2 id="area-summary-title">Learning-area analysis</h2><p>Recorded marks only in the mean denominator</p></div>
+          <details className="workspace-section workspace-section--spaced report-collapsible" aria-labelledby="area-summary-title">
+            <summary className="section-heading"><h2 id="area-summary-title">Learning-area analysis</h2><p>Recorded marks only in the mean denominator</p></summary>
             <div className="table-scroll"><table><thead><tr><th scope="col">Grade</th><th scope="col">Learning area</th><th scope="col">Mean</th><th scope="col">Recorded</th><th scope="col">Exempt</th><th scope="col">Not assessed</th><th scope="col">Missing</th><th scope="col">Invalid</th></tr></thead><tbody>
               {areaGroups.map((item, index) => {
                 const key = (code: string) => run.aggregates.find((x) => x.groupingKey.scope === "LEARNING_AREA" && x.groupingKey.areaId === item.groupingKey.areaId && x.groupingKey.gradeId === item.groupingKey.gradeId && x.measureCode === code)?.value ?? "—";
                 return <tr key={index}><th scope="row">{String(item.groupingKey.gradeCode ?? "—")}</th><td>{String(item.groupingKey.areaName ?? item.groupingKey.areaCode ?? "—")}</td><td>{item.value ?? "—"}</td><td>{key("recorded_count")}</td><td>{key("exempt_count")}</td><td>{key("not_assessed_count")}</td><td>{key("missing_count")}</td><td>{key("invalid_count")}</td></tr>;
               })}
             </tbody></table></div>
-          </section>
+          </details>
 
-          <section className="workspace-section workspace-section--spaced" aria-labelledby="candidate-title">
-            <div className="section-heading"><h2 id="candidate-title">Candidate results</h2><p>{run.candidates.length.toLocaleString("en-KE")} shown of {run.candidateRowsTotal.toLocaleString("en-KE")}</p></div>
+          <details className="workspace-section workspace-section--spaced report-collapsible" aria-labelledby="candidate-title">
+            <summary className="section-heading"><h2 id="candidate-title">Candidate results</h2><p>{run.candidates.length.toLocaleString("en-KE")} shown of {run.candidateRowsTotal.toLocaleString("en-KE")}</p></summary>
             <div className="table-scroll"><table><thead><tr><th scope="col">Candidate no.</th><th scope="col">Learner</th><th scope="col">School</th><th scope="col">Grade</th><th scope="col">Required-area total</th><th scope="col">Learning-area marks</th><th scope="col">Rank</th><th scope="col">Completeness</th></tr></thead><tbody>
               {run.candidates.map((candidate, index) => <tr key={index}><td>{candidate.candidateNumber ?? "—"}</td><th scope="row">{candidate.learnerName}</th><td>{candidate.schoolName}</td><td>{candidate.gradeLabel}</td><td>{candidate.total ?? `Partial: ${candidate.partialRecordedTotal ?? "—"}`}</td><td>{candidate.learningAreas.map((area) => `${area.name}: ${area.numericMark ?? area.markState.toLowerCase()}`).join(" · ")}</td><td>{candidate.rank ?? "—"}</td><td>{candidate.completenessState.toLowerCase()}{!candidate.rankEligible && candidate.completenessState === "COMPLETE" ? " · not rank eligible" : ""}</td></tr>)}
             </tbody></table></div>
@@ -407,7 +407,7 @@ export default async function CouncilConsolidationPage({
               {run.candidatePage > 1 ? <Link className="secondary-button" href={`?run=${run.id}&page=${run.candidatePage - 1}`} rel="prev">Previous page</Link> : null}
               {run.candidatePage < run.candidatePageCount ? <Link className="secondary-button" href={`?run=${run.id}&page=${run.candidatePage + 1}`} rel="next">Next page</Link> : null}
             </div>
-          </section>
+          </details>
         </>
       ) : null}
 
