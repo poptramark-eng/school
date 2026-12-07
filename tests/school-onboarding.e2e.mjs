@@ -788,7 +788,7 @@ try {
   assert.equal(pdfResponse.status(), 200, "approved report PDF export is available to an authorised reviewer");
   assert.ok((pdfResponse.headers()["content-type"] ?? "").includes("application/pdf"));
   assert.equal(pdfResponse.headers()["x-report-snapshot-sha256"], snapshotHash);
-  assert.equal(pdfResponse.headers()["x-report-grade"], "Grade 6");
+  assert.equal(pdfResponse.headers()["x-report-grade"], "Grade 7");
   const pdfBytes = await pdfResponse.body();
   assert.equal(pdfBytes.subarray(0, 8).toString("ascii"), "%PDF-1.4");
   const pdfTextRuns = [...pdfBytes.toString("ascii").matchAll(/\((.*?)\) Tj/g)].map((match) => match[1]);
