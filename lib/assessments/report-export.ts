@@ -589,7 +589,7 @@ export function buildReportWorkbookBundle(input: ReportExportBundleInput): Uint8
       ["Incomplete candidates", aggregateValue(grade, "GRADE", "incomplete_candidate_count")],
       ["Rank eligible", aggregateValue(grade, "GRADE", "rank_eligible_count")],
       ["Mean total", aggregateValue(grade, "GRADE", "total_mean")],
-      ["Snapshot SHA-256", input.snapshotHash],
+      ["Snapshot SHA-256", input.snapshotHash], ["Narrative", grade.narrative],
       [], ["Scope", "Group", "Measure", "Denominator", "Value"],
       ...grade.aggregates.map((item) => [
         String(item.groupingKey.scope ?? ""), aggregateGroupLabel(item.groupingKey),
@@ -643,13 +643,17 @@ export function buildReportWordDocumentBundle(input: ReportExportBundleInput): U
         item.value ?? ""
       ])
     ];
+    const narrativeParagraphs = (grade.narrative.trim() ? grade.narrative : "No narrative supplied.")
+      .split(/\\r?\\n/).map((line) => wordParagraph(line, { after: 120 })).join("");
     return [
       index ? '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' : "",
       wordParagraph("SOFTFLIX ASSESSMENT PLATFORM", { bold: true, size: 20, color: "01568D", after: 120 }),
       wordParagraph("COUNCIL ASSESSMENT MARK LIST", { bold: true, size: 30, color: "012650", after: 160 }),
       wordParagraph("Assessment: " + input.title + "    Period: " + input.periodLabel, { bold: true, size: 18, after: 100 }),
       wordParagraph("GRADE: " + grade.gradeLabel + "    CANDIDATES: " + grade.candidates.length.toLocaleString("en-KE"), { bold: true, size: 18, after: 100 }),
-      wordParagraph("Generated: " + input.generatedAt.toISOString() + "    Snapshot: " + input.snapshotHash.slice(0, 16), { size: 14, color: "64748B", after: 180 }),
+      wordParagraph("Generated: " + input.generatedAt.toISOString() + "    Snapshot SHA-256: " + input.snapshotHash, { size: 14, color: "64748B", after: 180 }),
+      wordParagraph("Report narrative", { bold: true, size: 20, after: 80 }),
+      narrativeParagraphs,
       wordParagraph("Grade summary", { bold: true, size: 20, after: 80 }),
       wordTable(analysisRows.slice(0, 6).map((row) => row), true),
       wordParagraph("Candidate mark sheet", { bold: true, size: 20, after: 80 }),
