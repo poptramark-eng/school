@@ -915,7 +915,7 @@ try {
     scopeMessage: schoolResultsScopeMessage,
     snapshotCandidateCount: schoolSnapshotCandidates.rows[0]?.candidate_count ?? 0
   });
-  assert.match(schoolResultsScopeMessage ?? "", /These published results belong to this school only/,
+  assert.match(schoolResultsScopeMessage ?? "", /These results belong to this school only/,
     "the registered school administrator receives the school-wide view");
   await schoolPage.getByRole("heading", { name: "School performance" }).waitFor();
   await schoolPage.getByText("Learning-area analysis", { exact: true }).waitFor();
