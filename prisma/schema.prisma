@@ -41,6 +41,17 @@ enum OverrideEffect {
   DENY
   @@map("override_effect")
 }
+enum RubricProvenance {
+  KICD_CURRICULUM
+  KNEC_ASSESSMENT
+  COUNCIL_OVERRIDE
+  @@map("rubric_provenance")
+}
+enum AssessmentRubricSource {
+  CURRICULUM_DEFAULT
+  ASSESSMENT_OVERRIDE
+  @@map("assessment_rubric_source")
+}
 enum SchoolType {
   PUBLIC
   PRIVATE
@@ -153,6 +164,7 @@ model AppUser {
   auditEvents AuditEvent[]
   sentInvitations IdentityInvitation[] @relation("InvitationIssuer")
   createdTeacherAssignments TeacherAssignment[] @relation("TeacherAssignmentCreator")
+  createdAssessmentRubricVersions AssessmentLearningAreaRubricVersion[] @relation("AssessmentRubricVersionCreator")
   @@map("app_user")
 }
 model Role {
@@ -453,6 +465,7 @@ model AssessmentLearningArea {
   results LearningAreaResult[]
   stagedResults StagedResult[]
   teacherAssignments TeacherAssignment[]
+  rubricVersions AssessmentLearningAreaRubricVersion[]
   @@unique([assessmentGradeId,code])
   @@unique([id,assessmentGradeId])
   @@map("assessment_learning_area")
@@ -933,4 +946,105 @@ model AuditEvent {
   @@index([scopeType,scopeId,occurredAt])
   @@index([resourceType,resourceId,occurredAt])
   @@map("audit_event")
+}
+
+
+model CurriculumRubricVersion {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  curriculumVersion String @map("curriculum_version")
+  gradeCode String @map("grade_code")
+  learningAreaCode String @map("learning_area_code")
+  version Int
+  provenance RubricProvenance
+  title String
+  sourceTitle String @map("source_title")
+  sourceUrl String @map("source_url")
+  sourcePage String? @map("source_page")
+  sourceChecksum String? @map("source_checksum")
+  effectiveFrom DateTime? @map("effective_from") @db.Timestamptz(6)
+  effectiveTo DateTime? @map("effective_to") @db.Timestamptz(6)
+  verified Boolean @default(false)
+  verifiedAt DateTime? @map("verified_at") @db.Timestamptz(6)
+  verifiedBy String? @map("verified_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  criteria CurriculumRubricCriterion[]
+  performanceLevels CurriculumRubricPerformanceLevel[]
+  numericBands CurriculumRubricNumericBand[]
+  assessmentSelections AssessmentLearningAreaRubricVersion[]
+  @@unique([curriculumVersion, gradeCode, learningAreaCode, version])
+  @@index([gradeCode, learningAreaCode, verified, effectiveFrom, effectiveTo])
+  @@map("curriculum_rubric_version")
+}
+
+model CurriculumRubricCriterion {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  curriculumRubricVersionId String @map("curriculum_rubric_version_id") @db.Uuid
+  code String
+  title String
+  description String
+  strand String?
+  subStrand String? @map("sub_strand")
+  learningOutcome String? @map("learning_outcome")
+  displayOrder Int @map("display_order")
+  rubricVersion CurriculumRubricVersion @relation(fields:[curriculumRubricVersionId], references:[id], onDelete:Restrict)
+  descriptors CurriculumRubricDescriptor[]
+  @@unique([curriculumRubricVersionId, code])
+  @@unique([curriculumRubricVersionId, displayOrder])
+  @@map("curriculum_rubric_criterion")
+}
+
+model CurriculumRubricPerformanceLevel {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  curriculumRubricVersionId String @map("curriculum_rubric_version_id") @db.Uuid
+  code String
+  label String
+  displayOrder Int @map("display_order")
+  rubricVersion CurriculumRubricVersion @relation(fields:[curriculumRubricVersionId], references:[id], onDelete:Restrict)
+  descriptors CurriculumRubricDescriptor[]
+  @@unique([curriculumRubricVersionId, code])
+  @@unique([curriculumRubricVersionId, displayOrder])
+  @@map("curriculum_rubric_performance_level")
+}
+
+model CurriculumRubricDescriptor {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  criterionId String @map("criterion_id") @db.Uuid
+  performanceLevelId String @map("performance_level_id") @db.Uuid
+  descriptor String
+  criterion CurriculumRubricCriterion @relation(fields:[criterionId], references:[id], onDelete:Restrict)
+  performanceLevel CurriculumRubricPerformanceLevel @relation(fields:[performanceLevelId], references:[id], onDelete:Restrict)
+  @@unique([criterionId, performanceLevelId])
+  @@map("curriculum_rubric_descriptor")
+}
+
+model CurriculumRubricNumericBand {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  curriculumRubricVersionId String @map("curriculum_rubric_version_id") @db.Uuid
+  code String
+  label String
+  lowerBound Decimal @map("lower_bound") @db.Decimal(8,3)
+  upperBound Decimal? @map("upper_bound") @db.Decimal(8,3)
+  displayOrder Int @map("display_order")
+  rubricVersion CurriculumRubricVersion @relation(fields:[curriculumRubricVersionId], references:[id], onDelete:Restrict)
+  @@unique([curriculumRubricVersionId, code])
+  @@unique([curriculumRubricVersionId, displayOrder])
+  @@map("curriculum_rubric_numeric_band")
+}
+
+model AssessmentLearningAreaRubricVersion {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assessmentLearningAreaId String @map("assessment_learning_area_id") @db.Uuid
+  version Int
+  source AssessmentRubricSource
+  curriculumRubricVersionId String? @map("curriculum_rubric_version_id") @db.Uuid
+  reason String?
+  definitionSnapshot Json @map("definition_snapshot")
+  createdBy String @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  learningArea AssessmentLearningArea @relation(fields:[assessmentLearningAreaId], references:[id], onDelete:Restrict)
+  curriculumRubricVersion CurriculumRubricVersion? @relation(fields:[curriculumRubricVersionId], references:[id], onDelete:Restrict)
+  creator AppUser @relation("AssessmentRubricVersionCreator", fields:[createdBy], references:[id], onDelete:Restrict)
+  @@unique([assessmentLearningAreaId, version])
+  @@index([assessmentLearningAreaId, createdAt])
+  @@map("assessment_learning_area_rubric_version")
 }
