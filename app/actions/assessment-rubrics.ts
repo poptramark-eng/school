@@ -138,6 +138,8 @@ function curriculumSnapshot(source: NonNullable<Awaited<ReturnType<typeof findVe
     schemaVersion: 2,
     provenance: source.provenance,
     curriculumVersion: source.curriculumVersion,
+    curriculumRubricVersionId: source.id,
+    catalogueVersion: source.version,
     gradeCode: source.gradeCode,
     learningAreaCode: source.learningAreaCode,
     title: source.title,
