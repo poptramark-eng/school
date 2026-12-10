@@ -94,6 +94,10 @@ export default async function CouncilConsolidationPage({
   const analyticsProfile = Array.isArray(manifest.analyticsProfiles)
     ? (manifest.analyticsProfiles as Array<Record<string, unknown>>).find((item) => item.gradeId === selectedGradeId) ?? null
     : null;
+  const analyticsGradeBands = Array.isArray(analyticsProfile?.gradeBands)
+    ? (analyticsProfile.gradeBands as Array<Record<string, unknown>>).filter((band) =>
+      typeof band.code === "string" && typeof band.label === "string")
+    : [];
   const analyticsMeasure = (code: string) => analyticsGradeGroups.find((item) => item.measureCode === code)?.value ?? "—";
   const zoneGroups = gradeAggregates.filter((item) => item.groupingKey.scope === "ZONE_GRADE" && item.measureCode === "candidate_count");
   const clusterGroups = gradeAggregates.filter((item) => item.groupingKey.scope === "CLUSTER_GRADE" && item.measureCode === "candidate_count");
@@ -263,6 +267,33 @@ export default async function CouncilConsolidationPage({
                   </tr>;
                 })}</tbody>
               </table></div> : null}
+              {analyticsGradeBands.length && analyticsAreaGroups.length ? (
+                <div className="table-scroll">
+                  <table className="report-stat-table">
+                    <thead><tr>
+                      <th scope="col">Learning area</th>
+                      {analyticsGradeBands.map((band) => <th scope="col" key={String(band.code)}>{String(band.label)}</th>)}
+                    </tr></thead>
+                    <tbody>{analyticsAreaGroups.map((area, index) => (
+                      <tr key={index}>
+                        <th scope="row">{String(area.groupingKey.areaName ?? area.groupingKey.areaCode ?? "—")}</th>
+                        {analyticsGradeBands.map((band) => {
+                          const code = String(band.code).toLowerCase();
+                          const count = gradeAggregates.find((item) =>
+                            item.groupingKey.scope === "ANALYTICS_LEARNING_AREA" &&
+                            item.groupingKey.areaId === area.groupingKey.areaId &&
+                            item.measureCode === "rubric_band_" + code + "_count")?.value ?? "—";
+                          const share = gradeAggregates.find((item) =>
+                            item.groupingKey.scope === "ANALYTICS_LEARNING_AREA" &&
+                            item.groupingKey.areaId === area.groupingKey.areaId &&
+                            item.measureCode === "rubric_band_" + code + "_percentage")?.value;
+                          return <td key={code}>{count}{share === null || share === undefined ? "" : ` (${Number(share).toFixed(1)}%)`}</td>;
+                        })}
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                </div>
+              ) : null}
             </section>
           ) : null}
 
