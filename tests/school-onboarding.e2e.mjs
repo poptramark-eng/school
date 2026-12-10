@@ -256,7 +256,7 @@ try {
   await platformPage.goto(`${baseUrl}/workspace/platform`);
   const pendingRow = platformPage.getByRole("row").filter({ hasText: schoolName });
   await pendingRow.getByText("Disposable School Administrator", { exact: true }).waitFor();
-  await pendingRow.getByText(adminEmail, { exact: true }).waitFor();
+  await pendingRow.getByRole("cell", { name: adminEmail, exact: true }).waitFor();
   await pendingRow.getByRole("button", { name: "Approve school" }).click();
   await platformPage.waitForURL("**/workspace/platform?schoolApproved=1");
 
