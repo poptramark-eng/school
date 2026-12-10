@@ -6,7 +6,7 @@ CREATE OR REPLACE FUNCTION pg_temp.expect_rejected(statement text, label text) R
 BEGIN
   BEGIN EXECUTE statement;
     RAISE EXCEPTION 'Expected rejection: %', label;
-  EXCEPTION WHEN foreign_key_violation OR check_violation OR exclusion_violation OR insufficient_privilege
+  EXCEPTION WHEN foreign_key_violation OR unique_violation OR check_violation OR exclusion_violation OR insufficient_privilege
     THEN RAISE NOTICE 'PASS: %', label;
   END;
 END $;
