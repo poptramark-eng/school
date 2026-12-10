@@ -44,6 +44,7 @@ const messages: Record<string, string> = {
   close_failed: "The assessment could not be closed. No success was recorded; check the application logs.",
   save_failed: "The change could not be saved. No success was recorded; check the application logs.",
   rubric_source_unavailable: "That curriculum rubric is no longer verified, effective or valid for this grade and learning area.",
+  rubric_source_invalid: "The verified curriculum rubric contains inconsistent criterion descriptors or numeric bands and cannot be selected.",
   invalid_rubric_definition: "The override is incomplete or invalid. Check criterion codes, performance levels, descriptor matrix and numeric bands.",
   rubric_save_failed: "The rubric could not be saved. No success was recorded; try again.",
   submission_unavailable: "This submission or revision is no longer available for the requested review action.",
