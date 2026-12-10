@@ -3,6 +3,24 @@ import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 
+function rubricSnapshotCriterionCodes(snapshot: unknown): string[] {
+  if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) return [];
+  const record = snapshot as Record<string, unknown>;
+  const scope = record.scope && typeof record.scope === "object" && !Array.isArray(record.scope)
+    ? record.scope as Record<string, unknown>
+    : null;
+  const scopedCodes = scope?.criterionCodes;
+  if (Array.isArray(scopedCodes)) return scopedCodes.filter((code): code is string => typeof code === "string");
+  const criteria = record.criteria;
+  return Array.isArray(criteria)
+    ? criteria.flatMap((criterion) =>
+        criterion && typeof criterion === "object" && !Array.isArray(criterion) &&
+        typeof (criterion as Record<string, unknown>).code === "string"
+          ? [(criterion as Record<string, unknown>).code as string]
+          : [])
+    : [];
+}
+
 export type CouncilAssessmentWorkspace =
   | { kind: "unauthenticated" }
   | { kind: "profile_missing" }
@@ -31,7 +49,7 @@ export type CouncilAssessmentWorkspace =
           performanceLevels: Array<{ code: string; label: string; displayOrder: number }>;
           descriptors: Array<{ criterionCode: string; performanceLevelCode: string; descriptor: string }>;
           numericBands: Array<{ code: string; label: string; lowerBound: string; upperBound: string | null; displayOrder: number }>;
-        }>; rubricHistory: Array<{ id: string; version: number; source: string; reason: string | null; createdAt: Date; curriculumTitle: string | null; curriculumVersion: number | null; provenance: string | null; creatorName: string }> }> }>;
+        }>; rubricHistory: Array<{ id: string; version: number; source: string; reason: string | null; createdAt: Date; curriculumTitle: string | null; curriculumVersion: number | null; provenance: string | null; creatorName: string; criterionCodes: string[] }> }> }>;
         participations: Array<{ id: string; councilSchoolId: string; schoolName: string; status: string; geographySnapshotStatus: string | null; geographyMissingLevels: string[]; geographySnapshotIssues: string[]; grades: Array<{ assessmentGradeId: string }>; submission: { id: string; status: string; revisionId: string | null; revisionNumber: number | null; revisionStatus: string | null; submittedAt: Date | null; candidateCount: number; incompleteCandidateCount: number } | null }>;
       };
       schools: Array<{ id: string; schoolName: string; officialCode: string | null }>;
@@ -71,7 +89,7 @@ export async function getCouncilAssessmentWorkspace(councilId: string, assessmen
             id: true, gradeCode: true, gradeLabel: true,
             areas: { where: { status: "ACTIVE" }, orderBy: { displayOrder: "asc" },
               select: { id: true, code: true, name: true, displayOrder: true, maxMark: true, required: true,
-                rubricVersions: { orderBy: { version: "desc" }, take: 5, select: { id: true, version: true, source: true, reason: true, createdAt: true, curriculumRubricVersion: { select: { title: true, version: true, provenance: true } }, creator: { select: { displayName: true } } } }
+                rubricVersions: { orderBy: { version: "desc" }, take: 5, select: { id: true, version: true, source: true, reason: true, createdAt: true, definitionSnapshot: true, curriculumRubricVersion: { select: { title: true, version: true, provenance: true } }, creator: { select: { displayName: true } } } }
               }
             }
           }
@@ -165,7 +183,7 @@ export async function getCouncilAssessmentWorkspace(councilId: string, assessmen
                 code: band.code, label: band.label, lowerBound: band.lowerBound.toString(),
                 upperBound: band.upperBound?.toString() ?? null, displayOrder: band.displayOrder
               }))
-            })), rubricHistory: area.rubricVersions.map((item) => ({ id: item.id, version: item.version, source: item.source, reason: item.reason, createdAt: item.createdAt, curriculumTitle: item.curriculumRubricVersion?.title ?? null, curriculumVersion: item.curriculumRubricVersion?.version ?? null, provenance: item.curriculumRubricVersion?.provenance ?? null, creatorName: item.creator.displayName })) }))
+            })), rubricHistory: area.rubricVersions.map((item) => ({ id: item.id, version: item.version, source: item.source, reason: item.reason, createdAt: item.createdAt, curriculumTitle: item.curriculumRubricVersion?.title ?? null, curriculumVersion: item.curriculumRubricVersion?.version ?? null, provenance: item.curriculumRubricVersion?.provenance ?? null, creatorName: item.creator.displayName, criterionCodes: rubricSnapshotCriterionCodes(item.definitionSnapshot) })) }))
         })),
         participations: assessment.participations.map((participation) => {
           const snapshot = participation.geographySnapshot && typeof participation.geographySnapshot === "object" && !Array.isArray(participation.geographySnapshot)

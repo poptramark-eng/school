@@ -44,6 +44,7 @@ const messages: Record<string, string> = {
   close_failed: "The assessment could not be closed. No success was recorded; check the application logs.",
   save_failed: "The change could not be saved. No success was recorded; check the application logs.",
   rubric_source_unavailable: "That curriculum rubric is no longer verified, effective or valid for this grade and learning area.",
+  invalid_rubric_scope: "Select at least one valid curriculum criterion. Duplicate or unknown criteria are not accepted.",
   rubric_source_invalid: "The verified curriculum rubric contains inconsistent criterion descriptors or numeric bands and cannot be selected.",
   invalid_rubric_definition: "The override is incomplete or invalid. Check criterion codes, performance levels, descriptor matrix and numeric bands.",
   rubric_area_unavailable: "This learning area is not part of the selected draft assessment.",
@@ -97,22 +98,48 @@ export default async function AssessmentConfigurationPage({
                     <thead><tr><th scope="col">Learning area</th><th scope="col">Verified curriculum default</th><th scope="col">Rubric structure</th><th scope="col">Assessment versions</th><th scope="col">Draft configuration</th></tr></thead>
                     <tbody>{grade.areas.map((area) => {
                       const rubric = area.rubricCatalogue[0];
+                      const criterionGroups = new Map<string, NonNullable<typeof rubric>["criteria"]>();
+                      for (const criterion of rubric?.criteria ?? []) {
+                        const groupLabel = [criterion.strand || "Uncategorised", criterion.subStrand].filter(Boolean).join(" · ");
+                        const group = criterionGroups.get(groupLabel) ?? [];
+                        group.push(criterion);
+                        criterionGroups.set(groupLabel, group);
+                      }
                       return <tr key={area.id}>
                         <th scope="row">{area.name}<span className="status-text"> · {area.code}</span></th>
                         <td>{rubric ? <><strong>{rubric.title}</strong><span className="status-text">Curriculum {rubric.curriculumVersion} · v{rubric.version}</span><a className="table-link" href={rubric.sourceUrl} target="_blank" rel="noreferrer">{rubric.sourceTitle}{rubric.sourcePage ? ` · page ${rubric.sourcePage}` : ""}</a><span className="status-text">Verified {rubric.verifiedAt ? new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeZone: result.council.timezone }).format(rubric.verifiedAt) : "date not recorded"}</span></> : <span className="status-text">No verified current default loaded</span>}</td>
                         <td>{rubric ? <span>{rubric.criteriaCount} criteria · {rubric.performanceLevelCount} performance levels · {rubric.numericBandCount} numeric bands</span> : "Not available"}</td>
-                        <td>{area.rubricHistory.length ? <div className="admin-form-wrap">{area.rubricHistory.map((entry) => <div key={entry.id}><strong>v{entry.version} · {entry.source === "CURRICULUM_DEFAULT" ? "Curriculum default" : "Council override"}</strong><span className="status-text">{entry.curriculumTitle ? `${entry.curriculumTitle} · curriculum v${entry.curriculumVersion}` : entry.reason ?? "No reason recorded"}</span><span className="status-text">{new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeStyle: "short", timeZone: result.council.timezone }).format(entry.createdAt)} · {entry.creatorName}</span></div>)}</div> : <span className="status-text">No rubric version selected</span>}</td>
+                        <td>{area.rubricHistory.length ? <div className="admin-form-wrap">{area.rubricHistory.map((entry) => <div key={entry.id}><strong>v{entry.version} · {entry.source === "CURRICULUM_DEFAULT" ? "Curriculum default" : "Council override"}</strong><span className="status-text">{entry.curriculumTitle ? `${entry.curriculumTitle} · curriculum v${entry.curriculumVersion}` : entry.reason ?? "No reason recorded"}</span>{entry.criterionCodes.length ? <span className="status-text">Criteria: {entry.criterionCodes.join(", ")}</span> : null}<span className="status-text">{new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeStyle: "short", timeZone: result.council.timezone }).format(entry.createdAt)} · {entry.creatorName}</span></div>)}</div> : <span className="status-text">No rubric version selected</span>}</td>
                         <td>{result.assessment.status === "DRAFT" && result.canConfigure ? (
                           <div className="admin-form-wrap">
-                            {rubric ? (
+                            {rubric && rubric.criteria.length > 0 ? (
                               <form className="admin-form" action={selectAssessmentCurriculumRubric}>
                                 <input type="hidden" name="councilId" value={councilId} />
                                 <input type="hidden" name="assessmentId" value={assessmentId} />
                                 <input type="hidden" name="assessmentLearningAreaId" value={area.id} />
                                 <input type="hidden" name="curriculumRubricVersionId" value={rubric.id} />
-                                <button className="secondary-button" type="submit">Select verified curriculum rubric</button>
+                                <fieldset className="rubric-criteria-selection">
+                                  <legend>Select curriculum criteria for this assessment</legend>
+                                  <p className="form-help">Choose one or more criteria. Only their descriptors will be copied into this immutable assessment version.</p>
+                                  {Array.from(criterionGroups.entries()).map(([groupLabel, criteria]) => (
+                                    <div className="rubric-criterion-group" key={groupLabel}>
+                                      <strong>{groupLabel}</strong>
+                                      {criteria.map((criterion) => (
+                                        <label className="rubric-criterion-option" key={criterion.code}>
+                                          <input type="checkbox" name="criterionCode" value={criterion.code} />
+                                          <span>
+                                            <strong>{criterion.title}</strong>
+                                            <span className="status-text">{criterion.code}</span>
+                                            {criterion.description ? <span className="status-text">{criterion.description}</span> : null}
+                                          </span>
+                                        </label>
+                                      ))}
+                                    </div>
+                                  ))}
+                                </fieldset>
+                                <button className="secondary-button" type="submit">Attach selected criteria</button>
                               </form>
-                            ) : <p className="status-text">No verified curriculum default to select.</p>}
+                            ) : rubric ? <p className="status-text">This verified catalogue entry has no selectable criteria yet.</p> : <p className="status-text">No verified curriculum default to select.</p>}
                             <RubricOverrideEditor
                               councilId={councilId}
                               assessmentId={assessmentId}
