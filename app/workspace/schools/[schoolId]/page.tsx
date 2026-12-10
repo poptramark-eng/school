@@ -79,6 +79,36 @@ export default async function SchoolWorkspacePage({
           {query.responded === "accepted" ? <p className="form-notice" role="status">The school accepted the assessment invitation. The decision has been recorded in the audit log.</p> : null}
           {query.responded === "declined" ? <p className="form-notice" role="status">The school declined the assessment invitation. The decision has been recorded in the audit log.</p> : null}
           {query.error && errorMessages[query.error] ? <p className="form-alert" role="alert">{errorMessages[query.error]}</p> : null}
+          {!result.canManageStaff ? (
+            <section className="workspace-section workspace-section--spaced" aria-labelledby="my-assignments-title">
+              <div className="section-heading">
+                <h2 id="my-assignments-title">My teaching assignments</h2>
+                <p>{result.teacherAssignments.length} active assignment{result.teacherAssignments.length === 1 ? "" : "s"}</p>
+              </div>
+              {result.teacherAssignments.length ? (
+                <div className="table-scroll">
+                  <table>
+                    <thead><tr><th scope="col">Assessment</th><th scope="col">Grade</th><th scope="col">Learning area</th><th scope="col">Class stream</th><th scope="col">Assessment status</th><th scope="col">Workspace</th></tr></thead>
+                    <tbody>{result.teacherAssignments.map((assignment) => (
+                      <tr key={assignment.id}>
+                        <th scope="row">{assignment.title}<span className="table-secondary">{assignment.periodLabel}</span></th>
+                        <td>{assignment.grade}</td>
+                        <td>{assignment.area}</td>
+                        <td>{assignment.stream ?? "All streams"}</td>
+                        <td><span className="status-text">{assignment.assessmentStatus.toLowerCase().replaceAll("_", " ")}</span>{assignment.closesAt ? <span className="table-secondary">Closes: {formatWindow(assignment.closesAt, "Africa/Nairobi")}</span> : null}</td>
+                        <td><Link className="text-button" href={"/workspace/schools/" + schoolId + "/assessments/" + assignment.assessmentId}>Open assessment</Link></td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="workspace-message workspace-message--subtle">
+                  <h3>No teaching assignments yet</h3>
+                  <p>Your school administrator needs to assign you to the relevant assessment learning areas and, where applicable, class streams. Once assigned, your assessments will appear here.</p>
+                </div>
+              )}
+            </section>
+          ) : null}
           <section className="workspace-section workspace-section--spaced" aria-labelledby="invitations-title">
             <div className="section-heading"><h2 id="invitations-title">Council assessment invitations</h2><p>{result.invitations.length} assessment record{result.invitations.length === 1 ? "" : "s"}</p></div>
             {result.invitations.length ? (
@@ -117,6 +147,11 @@ export default async function SchoolWorkspacePage({
                     ))}
                   </tbody>
                 </table>
+              </div>
+            ) : result.canManageStaff ? (
+              <div className="workspace-message workspace-message--subtle">
+                <h3>No assessment invitations yet</h3>
+                <p>Ask your affiliated council administrator to invite this school to an assessment. When an invitation appears here, review the participating grades and accept or decline it.</p>
               </div>
             ) : <p className="empty-state">There are no council assessment records available for this school.</p>}
           </section>

@@ -86,7 +86,7 @@ export default async function SchoolStaffPage({
           {query.result === "added" ? (
             <section className="workspace-message" role="status">
               <h2>Existing teacher account added</h2>
-              <p>The account is now linked to this school. Next, assign the teacher&apos;s grades, learning areas and (where applicable) class streams in <Link href={"/workspace/schools/" + schoolId + "/teaching-assignments"}>Teaching assignments</Link>. Without an assignment, the teacher cannot enter marks for an assessment.</p>
+              <p>The account is now linked to this school. No invitation email is sent for an existing account; ask the teacher to sign in with their existing email address and password. Next, assign the teacher&apos;s grades, learning areas and (where applicable) class streams in <Link href={"/workspace/schools/" + schoolId + "/teaching-assignments"}>Teaching assignments</Link>. Without an assignment, the teacher cannot enter marks for an assessment.</p>
             </section>
           ) : null}
           {query.error && errors[query.error] ? <p className="form-alert" role="alert">{errors[query.error]}</p> : null}

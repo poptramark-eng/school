@@ -255,6 +255,8 @@ try {
 
   await platformPage.goto(`${baseUrl}/workspace/platform`);
   const pendingRow = platformPage.getByRole("row").filter({ hasText: schoolName });
+  await pendingRow.getByText("Disposable School Administrator", { exact: true }).waitFor();
+  await pendingRow.getByRole("cell", { name: adminEmail, exact: true }).waitFor();
   await pendingRow.getByRole("button", { name: "Approve school" }).click();
   await platformPage.waitForURL("**/workspace/platform?schoolApproved=1");
 
@@ -738,6 +740,11 @@ try {
   await teacherPage.waitForURL("**/workspace");
   await teacherPage.goto(`${baseUrl}/workspace/schools/${schoolId}`);
   await teacherPage.getByText("Open accepted assessments to work with your assigned candidates and learning areas.", { exact: true }).waitFor();
+  await teacherPage.getByRole("heading", { name: "My teaching assignments" }).waitFor();
+  const assignmentRow = teacherPage.getByRole("row").filter({ hasText: assessmentTitle }).filter({ hasText: "Mathematics" });
+  await assignmentRow.getByText("Grade 7", { exact: true }).waitFor();
+  await assignmentRow.getByText("Grade 7 East", { exact: true }).waitFor();
+  await assignmentRow.getByRole("link", { name: "Open assessment" }).waitFor();
   await teacherPage.getByRole("rowheader", { name: "Signed-in member" }).waitFor();
   for (const label of ["Learner register", "Staff and teachers", "Class streams", "Teaching assignments"]) {
     assert.equal(await teacherPage.locator(".sidebar-nav").getByRole("link", { name: label, exact: true }).count(), 0,
