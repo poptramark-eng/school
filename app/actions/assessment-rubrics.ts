@@ -177,6 +177,24 @@ export async function selectAssessmentCurriculumRubric(formData: FormData): Prom
       if (target.kind !== "ready") return target.kind;
       const source = await findVerifiedCurriculumRubric(tx, rubricId, target.grade.gradeCode, target.area.code);
       if (!source) return "rubric_source_unavailable" as const;
+      const sourceDescriptors: RubricDescriptor[] = source.performanceLevels.flatMap((level) => level.descriptors.map((item) => ({
+        criterionCode: item.criterion.code, performanceLevelCode: level.code, descriptor: item.descriptor
+      })));
+      const sourceCriteria: RubricCriterion[] = source.criteria.map((item) => ({
+        code: item.code, title: item.title, description: item.description, strand: item.strand,
+        subStrand: item.subStrand, learningOutcome: item.learningOutcome, displayOrder: item.displayOrder
+      }));
+      const sourceLevels: RubricPerformanceLevel[] = source.performanceLevels.map((item) => ({
+        code: item.code, label: item.label, displayOrder: item.displayOrder
+      }));
+      const sourceBands: RubricNumericBand[] = source.numericBands.map((item) => ({
+        code: item.code, label: item.label, lowerBound: Number(item.lowerBound),
+        upperBound: item.upperBound === null ? null : Number(item.upperBound), displayOrder: item.displayOrder
+      }));
+      if (!validateRubricDescriptors(sourceCriteria, sourceLevels, sourceDescriptors).valid ||
+          (sourceBands.length > 0 && !validateNumericRubricBands(sourceBands, { scoreMin: 0, scoreMax: Number(target.area.maxMark) }).valid)) {
+        return "rubric_source_invalid" as const;
+      }
       const latest = await tx.assessmentLearningAreaRubricVersion.findFirst({
         where: { assessmentLearningAreaId: areaId }, orderBy: { version: "desc" }, select: { id: true, version: true, source: true, curriculumRubricVersionId: true }
       });
