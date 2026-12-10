@@ -114,6 +114,22 @@ export function buildCriterionScopedRubric(
   };
 }
 
+/**
+ * Treat an identical scope as an idempotent retry, but allow a council to
+ * create a new immutable version when it changes the selected criteria.
+ * Legacy snapshots without explicit scope are intentionally not considered
+ * equivalent to a newly requested criterion scope.
+ */
+export function hasSameCriterionScope(snapshot: unknown, selectedCodes: string[]): boolean {
+  if (!snapshot || typeof snapshot !== "object") return false;
+  const scope = (snapshot as { scope?: unknown }).scope;
+  if (!scope || typeof scope !== "object") return false;
+  const codes = (scope as { criterionCodes?: unknown }).criterionCodes;
+  return Array.isArray(codes) &&
+    codes.length === selectedCodes.length &&
+    codes.every((code, index) => typeof code === "string" && code === selectedCodes[index]);
+}
+
 export type AssessmentRubricSelection = {
   curriculumDefault: RubricDefinition | null;
   assessmentOverride: RubricDefinition | null;
