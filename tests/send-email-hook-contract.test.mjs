@@ -33,6 +33,12 @@ test("invitation and password recovery emails lead to explicit server-verified a
   assert.match(source, /invitationPage\.searchParams\.set\("next", safeNextPath\(target\.searchParams\.get\("next"\)\)\)/);
 });
 
+test("organisation-specific invitation IDs survive the email link rewrite", () => {
+  assert.match(source, /const invitationId = target\\.searchParams\\.get\\("invitation_id"\\)/);
+  assert.match(source, /invitationPage\\.searchParams\\.set\\("invitation_id", invitationId\\)/);
+  assert.match(source, /\[0-9a-f\]\\{8\\}-\[0-9a-f\]\\{4\\}-\[1-8\]\[0-9a-f\]\\{3\\}-\[89ab\]\[0-9a-f\]\\{3\\}-\[0-9a-f\]\\{12\\}/);
+});
+
 test("invitation redirect rejects unsafe next paths", () => {
   assert.match(source, /value\.startsWith\("\/\/"\)/);
   assert.match(source, /value\.includes\(/);
