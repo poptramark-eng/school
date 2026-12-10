@@ -9,6 +9,7 @@ import { getCouncilConsolidationWorkspace, type CouncilReportAggregate } from "@
 import { parseReportCandidatePage } from "@/lib/assessments/report-pagination";
 import ReportGradeSelector from "./ReportGradeSelector";
 import LearningAreaRankingTable from "./LearningAreaRankingTable";
+import AnalyticsTopPerformersTable from "./AnalyticsTopPerformersTable";
 
 export const metadata: Metadata = { title: "Council consolidation and reports" };
 
@@ -263,6 +264,13 @@ export default async function CouncilConsolidationPage({
                 })}</tbody>
               </table></div> : null}
             </section>
+          ) : null}
+
+          {selectedGrade ? (
+            <AnalyticsTopPerformersTable
+              entries={run.analyticsTopPerformers}
+              gradeLabel={selectedGrade.label}
+            />
           ) : null}
 
           <section className="workspace-section workspace-section--spaced" aria-labelledby="report-narrative-title">
