@@ -135,7 +135,8 @@ test("creates one Excel workbook with result, analysis and Top Performers sheets
   assert.match(workbook, /Grade 6 Top Performers/);
   assert.match(workbook, /Grade 7 Top Performers/);
   assert.match(strFromU8(files["xl/worksheets/sheet1.xml"]), /Learner One/);
-  assert.match(strFromU8(files["xl/worksheets/sheet4.xml"]), /Learner Two/);
+  assert.match(strFromU8(files["xl/worksheets/sheet5.xml"]), /Learner Two/);
+  assert.match(strFromU8(files["xl/worksheets/sheet4.xml"]), /Learner One/);
 });
 
 test("creates one Word document with distinct grade sections", () => {

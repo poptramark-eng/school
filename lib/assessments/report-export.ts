@@ -125,6 +125,49 @@ function analyticsTopPerformerRows(input: ReportExportInput): unknown[][] {
   ];
 }
 
+function learningAreaTopPerformerRows(input: ReportExportInput): unknown[][] {
+  const rankings = buildLearningAreaRankings(input.candidates.map((candidate) => ({
+    candidateId: candidate.candidateNumber ?? candidate.learnerName,
+    candidateNumber: candidate.candidateNumber,
+    learnerName: candidate.learnerName,
+    schoolName: candidate.schoolName,
+    areas: candidate.learningAreas.map((area) => ({
+      id: area.id, code: area.code, name: area.name, markState: area.markState,
+      numericMark: area.numericMark === null ? null : Number(area.numericMark)
+    }))
+  })));
+  const rows: unknown[][] = [["Learning area", "Rank", "Candidate no.", "Learner", "School", "Mark"]];
+  for (const ranking of rankings) {
+    const cutoffRank = ranking.entries[Math.min(5, ranking.entries.length) - 1]?.rank;
+    if (cutoffRank === undefined) continue;
+    for (const entry of ranking.entries.filter((item) => item.rank <= cutoffRank)) {
+      rows.push([ranking.name + " (" + ranking.code + ")", entry.rank, entry.candidateNumber ?? "",
+        entry.learnerName, entry.schoolName ?? "", entry.score]);
+    }
+  }
+  return rows;
+}
+
+function learningAreaTopPerformerSections(input: ReportExportInput): string {
+  const rankings = buildLearningAreaRankings(input.candidates.map((candidate) => ({
+    candidateId: candidate.candidateNumber ?? candidate.learnerName,
+    candidateNumber: candidate.candidateNumber,
+    learnerName: candidate.learnerName,
+    schoolName: candidate.schoolName,
+    areas: candidate.learningAreas.map((area) => ({
+      id: area.id, code: area.code, name: area.name, markState: area.markState,
+      numericMark: area.numericMark === null ? null : Number(area.numericMark)
+    }))
+  })));
+  return rankings.map((ranking) => {
+    const cutoffRank = ranking.entries[Math.min(5, ranking.entries.length) - 1]?.rank;
+    const entries = cutoffRank === undefined ? [] : ranking.entries.filter((item) => item.rank <= cutoffRank);
+    const rows: unknown[][] = [["Rank", "Candidate no.", "Learner", "School", "Mark"],
+      ...entries.map((entry) => [entry.rank, entry.candidateNumber ?? "", entry.learnerName, entry.schoolName ?? "", entry.score])];
+    return wordParagraph(ranking.name + " (" + ranking.code + ")", { bold: true, size: 17, after: 60 }) + wordTable(rows, true);
+  }).join("");
+}
+
 function aggregateGroupLabel(key: Record<string, unknown>): string {
   const fields = ["gradeLabel", "schoolName", "areaName", "zoneName", "clusterName", "geographyName", "geographyStatus"];
   const values = fields.map((field) => key[field]).filter((value) => typeof value === "string" && value.length > 0);
@@ -194,14 +237,16 @@ export function buildReportWorkbook(input: ReportExportInput): Uint8Array {
     ])
   ];
   const topRows = analyticsTopPerformerRows(input);
+  const areaTopRows = learningAreaTopPerformerRows(input);
   const files: Record<string, Uint8Array> = {
-    "[Content_Types].xml": strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'),
+    "[Content_Types].xml": strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet4.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'),
     "_rels/.rels": strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'),
-    "xl/workbook.xml": strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Candidate Results" sheetId="1" r:id="rId1"/><sheet name="Grade Analysis" sheetId="2" r:id="rId2"/><sheet name="Top Performers" sheetId="3" r:id="rId3"/></sheets></workbook>'),
-    "xl/_rels/workbook.xml.rels": strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/></Relationships>'),
+    "xl/workbook.xml": strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Candidate Results" sheetId="1" r:id="rId1"/><sheet name="Grade Analysis" sheetId="2" r:id="rId2"/><sheet name="Top Performers" sheetId="3" r:id="rId3"/><sheet name="Area Top Performers" sheetId="4" r:id="rId4"/></sheets></workbook>'),
+    "xl/_rels/workbook.xml.rels": strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/><Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet4.xml"/></Relationships>'),
     "xl/worksheets/sheet1.xml": strToU8(worksheetXml(candidateRows)),
     "xl/worksheets/sheet2.xml": strToU8(worksheetXml(summaryRows)),
-    "xl/worksheets/sheet3.xml": strToU8(worksheetXml(topRows))
+    "xl/worksheets/sheet3.xml": strToU8(worksheetXml(topRows)),
+    "xl/worksheets/sheet4.xml": strToU8(worksheetXml(areaTopRows))
   };
   return zipSync(files, { level: 6 });
 }
@@ -328,6 +373,8 @@ export function buildReportWordDocument(input: ReportExportInput): Uint8Array {
     wordTable(candidateRows),
     wordParagraph("Overall top performers · analytical average", { bold: true, size: 26, color: "012650", after: 120 }),
     wordTable(analyticsTopPerformerRows(input)),
+    wordParagraph("Learning-area top performers · Top 5 with ties", { bold: true, size: 26, color: "012650", after: 120 }),
+    learningAreaTopPerformerSections(input),
     '<w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="480" w:right="480" w:bottom="480" w:left="480" w:header="240" w:footer="240" w:gutter="0"/></w:sectPr>'
   ].join("");
   const documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
@@ -753,6 +800,7 @@ export function buildReportWorkbookBundle(input: ReportExportBundleInput): Uint8
     sheets.push({ name: (prefix + " Results").slice(0, 31), rows: candidates });
     sheets.push({ name: (prefix + " Analysis").slice(0, 31), rows: analysis });
     sheets.push({ name: (prefix + " Top Performers").slice(0, 31), rows: analyticsTopPerformerRows(topInput) });
+    sheets.push({ name: (prefix + " Area Top Performers").slice(0, 31), rows: learningAreaTopPerformerRows(topInput) });
   });
   const contentOverrides = sheets.map((_, index) =>
     '<Override PartName="/xl/worksheets/sheet' + (index + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
@@ -820,6 +868,8 @@ export function buildReportWordDocumentBundle(input: ReportExportBundleInput): U
       wordTable(candidateRows, true),
       wordParagraph("Overall top performers · analytical average", { bold: true, size: 20, after: 80 }),
       wordTable(analyticsTopPerformerRows(topInput), true),
+      wordParagraph("Learning-area top performers · Top 5 with ties", { bold: true, size: 20, after: 80 }),
+      learningAreaTopPerformerSections(topInput),
       wordParagraph("Grade analysis measures", { bold: true, size: 20, after: 80 }),
       wordTable(analysisRows, true)
     ].join("");
