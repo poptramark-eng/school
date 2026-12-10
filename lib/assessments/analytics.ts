@@ -64,7 +64,7 @@ type CandidateRow = {
 };
 export function buildAssessmentAnalytics(candidates: AnalyticsCandidate[], rules: AnalyticsRules) {
   validateRules(rules);
-  const rows: CandidateRow[] = candidates.map((candidate) => {
+  let rows: CandidateRow[] = candidates.map((candidate) => {
     const required = candidate.areas.filter((area) => area.required);
     const recorded = required.filter((area) => area.markState === "RECORDED" && area.numericMark !== null &&
       Number.isFinite(area.numericMark) && area.numericMark >= rules.scaleMin && area.numericMark <= (area.maxMark ?? rules.scaleMax));
@@ -76,7 +76,7 @@ export function buildAssessmentAnalytics(candidates: AnalyticsCandidate[], rules
     return { candidateId: candidate.candidateId, candidateNumber: candidate.candidateNumber,
       learnerName: candidate.learnerName, schoolName: candidate.schoolName, gradeId: candidate.gradeId,
       gradeLabel: candidate.gradeLabel, gender: genderOf(candidate.genderCode),
-      average: eligible ? total! / required.length : null, total,
+      average: eligible ? total! / required.length : null, total, rank: null,
       requiredAreaCount: required.length, recordedRequiredAreaCount: recorded.length };
   });
   const sortedEligible = rows.filter((row) => row.average !== null)
@@ -90,7 +90,7 @@ export function buildAssessmentAnalytics(candidates: AnalyticsCandidate[], rules
   });
   const rankedRows = rows.map((row) => ({ ...row, rank: row.average === null ? null : row.rank ?? null }));
   const eligible = rankedRows.filter((row) => row.average !== null), averages = eligible.map((row) => row.average!);
-  const rows = rankedRows;
+  rows = rankedRows;
   const areaGroups = new Map<string, { area: AnalyticsArea; candidates: Array<{ candidate: AnalyticsCandidate; area: AnalyticsArea }> }>();
   for (const candidate of candidates) for (const area of candidate.areas) {
     const group = areaGroups.get(area.id) ?? { area, candidates: [] };
