@@ -165,6 +165,7 @@ model AppUser {
   sentInvitations IdentityInvitation[] @relation("InvitationIssuer")
   createdTeacherAssignments TeacherAssignment[] @relation("TeacherAssignmentCreator")
   createdAssessmentRubricVersions AssessmentLearningAreaRubricVersion[] @relation("AssessmentRubricVersionCreator")
+  verifiedCurriculumRubricVersions CurriculumRubricVersion[] @relation("CurriculumRubricVerifier")
   @@map("app_user")
 }
 model Role {
@@ -966,6 +967,7 @@ model CurriculumRubricVersion {
   verified Boolean @default(false)
   verifiedAt DateTime? @map("verified_at") @db.Timestamptz(6)
   verifiedBy String? @map("verified_by") @db.Uuid
+  verifier AppUser? @relation("CurriculumRubricVerifier", fields:[verifiedBy], references:[id], onDelete:Restrict)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   criteria CurriculumRubricCriterion[]
   performanceLevels CurriculumRubricPerformanceLevel[]
