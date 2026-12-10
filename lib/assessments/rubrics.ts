@@ -67,6 +67,53 @@ export type RubricDefinition = {
   numericBands: RubricNumericBand[];
 };
 
+export type CriterionScopedRubric = {
+  criteria: RubricCriterion[];
+  descriptors: RubricDescriptor[];
+  scope: {
+    mode: "SELECTED_CRITERIA";
+    criterionCodes: string[];
+    strandReferences: Array<{ strand: string | null; subStrand: string | null }>;
+  };
+};
+
+/**
+ * Restrict a verified catalogue rubric to criteria explicitly selected by the
+ * council. Source content is resolved server-side; this helper only accepts
+ * codes and never accepts client-authored criterion or descriptor content.
+ */
+export function buildCriterionScopedRubric(
+  criteria: RubricCriterion[],
+  descriptors: RubricDescriptor[],
+  selectedCodes: string[]
+): CriterionScopedRubric | null {
+  const codes = selectedCodes.map((code) => code.trim());
+  if (codes.length === 0 || codes.length > 40 ||
+      codes.some((code) => !code) ||
+      new Set(codes).size !== codes.length) return null;
+
+  const selected = new Set(codes);
+  const chosenCriteria = criteria.filter((criterion) => selected.has(criterion.code));
+  if (chosenCriteria.length !== codes.length) return null;
+
+  const chosenDescriptors = descriptors.filter((descriptor) => selected.has(descriptor.criterionCode));
+  const references = new Map<string, { strand: string | null; subStrand: string | null }>();
+  for (const criterion of chosenCriteria) {
+    const reference = { strand: criterion.strand ?? null, subStrand: criterion.subStrand ?? null };
+    references.set(JSON.stringify(reference), reference);
+  }
+
+  return {
+    criteria: chosenCriteria,
+    descriptors: chosenDescriptors,
+    scope: {
+      mode: "SELECTED_CRITERIA",
+      criterionCodes: chosenCriteria.map((criterion) => criterion.code),
+      strandReferences: [...references.values()]
+    }
+  };
+}
+
 export type AssessmentRubricSelection = {
   curriculumDefault: RubricDefinition | null;
   assessmentOverride: RubricDefinition | null;
