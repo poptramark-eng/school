@@ -16,7 +16,7 @@ type GradeResults = {
   analyticalAvailable: boolean;
   analyticalSummary: AssessmentAnalytics["summary"] | null;
   performanceBands: AssessmentAnalytics["performanceBands"];
-  areaGradeDistributions: AssessmentAnalytics["areaStats"];
+  areaGradeDistributions: Array<{ id: string; code: string; name: string; gradeDistribution: AssessmentAnalytics["areaStats"][number]["gradeDistribution"] }>;
   topPerformers: Array<{ candidateId: string; candidateNumber: string | null; learnerName: string; schoolName: string; genderCode: string | null; average: number; rank: number }>;
   areaRankings: ReturnType<typeof buildLearningAreaRankings>;
   candidates: Array<{ id: string; candidateNumber: string | null; learnerName: string; total: number | null; rank: number | null; marks: Record<string, number | null> }>;
@@ -240,7 +240,7 @@ export async function getSchoolPublishedResults(schoolId: string, assessmentId: 
         analyticalAvailable: analytical !== null,
         analyticalSummary: analytical?.summary ?? null,
         performanceBands: analytical?.performanceBands ?? [],
-        areaGradeDistributions: analytical?.areaStats ?? [],
+        areaGradeDistributions: analytical?.areaStats.map(({ id, code, name, gradeDistribution }) => ({ id, code, name, gradeDistribution })) ?? [],
         topPerformers: schoolAdmin ? (analytical?.overallTopPerformers ?? []) : [],
         areaRankings: buildLearningAreaRankings(group.rankingCandidates),
         candidates: group.candidates.map((candidate) => ({ ...candidate, rank: rankById.get(candidate.id) ?? null }))
