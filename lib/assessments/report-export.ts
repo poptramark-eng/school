@@ -689,8 +689,14 @@ export function buildReportWorkbookBundle(input: ReportExportBundleInput): Uint8
         item.measureCode, item.denominator ?? "", numericCell(item.value)
       ])
     ];
+    const topInput: ReportExportInput = {
+      title: input.title, periodLabel: input.periodLabel, gradeLabel: grade.gradeLabel,
+      snapshotHash: input.snapshotHash, generatedAt: input.generatedAt,
+      narrative: grade.narrative, candidates: grade.candidates, aggregates: grade.aggregates
+    };
     sheets.push({ name: (prefix + " Results").slice(0, 31), rows: candidates });
     sheets.push({ name: (prefix + " Analysis").slice(0, 31), rows: analysis });
+    sheets.push({ name: (prefix + " Top Performers").slice(0, 31), rows: analyticsTopPerformerRows(topInput) });
   });
   const contentOverrides = sheets.map((_, index) =>
     '<Override PartName="/xl/worksheets/sheet' + (index + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
