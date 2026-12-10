@@ -87,6 +87,13 @@ export default async function CouncilConsolidationPage({
     : [];
   const schoolGroups = gradeAggregates.filter((item) => item.groupingKey.scope === "SCHOOL_GRADE" && item.measureCode === "candidate_count");
   const areaGroups = gradeAggregates.filter((item) => item.groupingKey.scope === "LEARNING_AREA" && item.measureCode === "learning_area_mean");
+  const analyticsGradeGroups = gradeAggregates.filter((item) => item.groupingKey.scope === "ANALYTICS_GRADE");
+  const analyticsAreaGroups = gradeAggregates.filter((item) => item.groupingKey.scope === "ANALYTICS_LEARNING_AREA" && item.measureCode === "analytics_learning_area_mean");
+  const analyticsGenderGroups = gradeAggregates.filter((item) => item.groupingKey.scope === "ANALYTICS_GENDER" && item.measureCode === "analytics_gender_mean_average");
+  const analyticsProfile = Array.isArray(manifest.analyticsProfiles)
+    ? (manifest.analyticsProfiles as Array<Record<string, unknown>>).find((item) => item.gradeId === selectedGradeId) ?? null
+    : null;
+  const analyticsMeasure = (code: string) => analyticsGradeGroups.find((item) => item.measureCode === code)?.value ?? "—";
   const zoneGroups = gradeAggregates.filter((item) => item.groupingKey.scope === "ZONE_GRADE" && item.measureCode === "candidate_count");
   const clusterGroups = gradeAggregates.filter((item) => item.groupingKey.scope === "CLUSTER_GRADE" && item.measureCode === "candidate_count");
   const unclassifiedGroups = gradeAggregates.filter((item) => item.groupingKey.scope === "GEOGRAPHY_UNCLASSIFIED_GRADE" && item.measureCode === "candidate_count");
@@ -201,6 +208,62 @@ export default async function CouncilConsolidationPage({
               <tr><th scope="row">{selectedGrade.label}</th><td>{selectedGrade.candidateCount.toLocaleString("en-KE")}</td><td>{measure(gradeAggregates, "GRADE", selectedGrade.id, "complete_candidate_count")}</td><td>{measure(gradeAggregates, "GRADE", selectedGrade.id, "incomplete_candidate_count")}</td><td>{measure(gradeAggregates, "GRADE", selectedGrade.id, "rank_eligible_count")}</td><td>{measure(gradeAggregates, "GRADE", selectedGrade.id, "total_mean")}</td></tr>
             </tbody></table></div> : null}
           </section>
+
+          {selectedGrade && analyticsGradeGroups.length ? (
+            <section className="workspace-section workspace-section--spaced" aria-labelledby="analytics-summary-title">
+              <div className="section-heading"><h2 id="analytics-summary-title">Analytical performance</h2><p>Versioned grade-level analysis</p></div>
+              <p className="form-help">
+                Candidate averages include only candidates with a valid recorded mark in every required learning area and comparable maximum marks across those areas. Learning-area means use recorded marks only. Existing official totals and ranks remain governed by the consolidation rules above.
+                {analyticsProfile && typeof analyticsProfile.rubricVersion === "number" ? ` Rubric version ${analyticsProfile.rubricVersion} supplies the learning-area grade bands.` : " No active rubric version was available when this preview was generated."}
+              </p>
+              <div className="table-scroll"><table className="report-stat-table">
+                <thead><tr><th scope="col">Eligible for average</th><th scope="col">Not eligible</th><th scope="col">Mean average</th><th scope="col">Median</th><th scope="col">Population SD</th><th scope="col">Highest</th><th scope="col">Lowest</th></tr></thead>
+                <tbody><tr>
+                  <td>{analyticsMeasure("analytics_eligible_candidate_count")}</td>
+                  <td>{analyticsMeasure("analytics_incomplete_candidate_count")}</td>
+                  <td>{analyticsMeasure("candidate_average_mean")}</td>
+                  <td>{analyticsMeasure("candidate_average_median")}</td>
+                  <td>{analyticsMeasure("candidate_average_population_sd")}</td>
+                  <td>{analyticsMeasure("candidate_average_highest")}</td>
+                  <td>{analyticsMeasure("candidate_average_lowest")}</td>
+                </tr></tbody>
+              </table></div>
+              {analyticsGradeGroups.some((item) => item.measureCode.startsWith("performance_band_") && item.measureCode.endsWith("_count")) ? (
+                <div className="table-scroll"><table className="report-stat-table">
+                  <thead><tr><th scope="col">Performance band</th><th scope="col">Candidates</th><th scope="col">Share of eligible cohort</th></tr></thead>
+                  <tbody>{(["HIGH", "UPPER_MID", "LOWER_MID", "LOW"] as const).map((code) => {
+                    const count = analyticsMeasure(`performance_band_${code.toLowerCase()}_count`);
+                    if (count === "—") return null;
+                    return <tr key={code}><th scope="row">{({ HIGH: "High", UPPER_MID: "Upper-Mid", LOWER_MID: "Lower-Mid", LOW: "Low" } as const)[code]}</th><td>{count}</td><td>{analyticsMeasure(`performance_band_${code.toLowerCase()}_percentage`)}%</td></tr>;
+                  })}</tbody>
+                </table></div>
+              ) : <p className="form-help">Performance bands are not applied because this grade does not use the verified eight-point LUTASO analytical profile.</p>}
+              {analyticsGenderGroups.length ? <div className="table-scroll"><table className="report-stat-table">
+                <thead><tr><th scope="col">Gender</th><th scope="col">Candidates</th><th scope="col">Eligible</th><th scope="col">Mean candidate average</th></tr></thead>
+                <tbody>{analyticsGenderGroups.map((item, index) => <tr key={index}>
+                  <th scope="row">{String(item.groupingKey.genderCode ?? "Not recorded").replaceAll("_", " ").toLowerCase()}</th>
+                  <td>{gradeAggregates.find((candidate) => candidate.groupingKey.scope === "ANALYTICS_GENDER" && candidate.groupingKey.genderCode === item.groupingKey.genderCode && candidate.measureCode === "analytics_gender_candidate_count")?.value ?? "—"}</td>
+                  <td>{gradeAggregates.find((candidate) => candidate.groupingKey.scope === "ANALYTICS_GENDER" && candidate.groupingKey.genderCode === item.groupingKey.genderCode && candidate.measureCode === "analytics_gender_eligible_count")?.value ?? "—"}</td>
+                  <td>{item.value ?? "—"}</td>
+                </tr>)}</tbody>
+              </table></div> : null}
+              {analyticsAreaGroups.length ? <div className="table-scroll"><table className="report-stat-table">
+                <thead><tr><th scope="col">Learning area</th><th scope="col">Recorded mean</th><th scope="col">Recorded denominator</th><th scope="col">Male mean</th><th scope="col">Female mean</th></tr></thead>
+                <tbody>{analyticsAreaGroups.map((item, index) => {
+                  const byGender = (gender: string) => gradeAggregates.find((candidate) =>
+                    candidate.groupingKey.scope === "ANALYTICS_LEARNING_AREA" &&
+                    candidate.groupingKey.areaId === item.groupingKey.areaId &&
+                    candidate.groupingKey.genderCode === gender &&
+                    candidate.measureCode === "analytics_area_gender_mean")?.value ?? "—";
+                  return <tr key={index}><th scope="row">{String(item.groupingKey.areaName ?? item.groupingKey.areaCode ?? "—")}</th>
+                    <td>{item.value ?? "—"}</td>
+                    <td>{gradeAggregates.find((candidate) => candidate.groupingKey.scope === "ANALYTICS_LEARNING_AREA" && candidate.groupingKey.areaId === item.groupingKey.areaId && candidate.measureCode === "analytics_learning_area_recorded_count")?.value ?? "—"}</td>
+                    <td>{byGender("MALE")}</td><td>{byGender("FEMALE")}</td>
+                  </tr>;
+                })}</tbody>
+              </table></div> : null}
+            </section>
+          ) : null}
 
           <section className="workspace-section workspace-section--spaced" aria-labelledby="report-narrative-title">
             <div className="section-heading"><h2 id="report-narrative-title">Report narrative</h2><p>Versioned commentary, separate from calculated results</p></div>
