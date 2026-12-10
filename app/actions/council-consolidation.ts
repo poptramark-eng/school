@@ -262,6 +262,7 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
           performanceProfile: usesEightPointScale ? "LUTASO_POINTS_ANALYTICAL_V1" : null,
           benchmark: usesEightPointScale ? 4.5 : null,
           supportThreshold: usesEightPointScale ? 3 : null,
+          gradeBands, performanceBands,
           summary: analytics.summary
         };
         analyticsProfiles.push(profile);
@@ -283,6 +284,14 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
           addAnalytics("performance_band_" + band.code.toLowerCase() + "_count", band.candidateCount, analytics.summary.eligibleCandidateCount);
           addAnalytics("performance_band_" + band.code.toLowerCase() + "_percentage", band.percentage, analytics.summary.eligibleCandidateCount);
         }
+        for (const gender of analytics.genderSummary) {
+          const genderKey = { ...groupingKey, scope: "ANALYTICS_GENDER", genderCode: gender.gender };
+          calculated.aggregates.push(
+            { groupingKey: genderKey, measureCode: "analytics_gender_candidate_count", numerator: null, denominator: null, value: String(gender.candidateCount) },
+            { groupingKey: genderKey, measureCode: "analytics_gender_eligible_count", numerator: null, denominator: null, value: String(gender.eligibleCount) },
+            { groupingKey: genderKey, measureCode: "analytics_gender_mean_average", numerator: null, denominator: gender.eligibleCount, value: gender.meanAverage === null ? null : gender.meanAverage.toFixed(6) }
+          );
+        }
         for (const area of analytics.areaStats) {
           const areaKey = { ...groupingKey, scope: "ANALYTICS_LEARNING_AREA", areaId: area.id, areaCode: area.code, areaName: area.name };
           const addArea = (measureCode: string, value: number | null, denominator: number | null = null) => {
@@ -299,6 +308,13 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
           for (const band of area.gradeDistribution) {
             addArea("rubric_band_" + band.code.toLowerCase() + "_count", band.count, area.recordedCount);
             addArea("rubric_band_" + band.code.toLowerCase() + "_percentage", band.percentage, area.recordedCount);
+          }
+          for (const gender of area.byGender) {
+            const genderAreaKey = { ...areaKey, genderCode: gender.gender };
+            calculated.aggregates.push(
+              { groupingKey: genderAreaKey, measureCode: "analytics_area_gender_count", numerator: null, denominator: null, value: String(gender.candidateCount) },
+              { groupingKey: genderAreaKey, measureCode: "analytics_area_gender_mean", numerator: null, denominator: gender.candidateCount, value: gender.mean === null ? null : gender.mean.toFixed(6) }
+            );
           }
         }
         const candidateAnalytics = new Map(analytics.candidateAverages.map((row) => [row.candidateId, row]));
