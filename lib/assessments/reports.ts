@@ -41,6 +41,8 @@ export type SelectedCouncilReportRun = {
   snapshotHash: string; populationCount: number;
   candidates: CouncilReportCandidate[];
   learningAreaRankings: ReturnType<typeof buildLearningAreaRankings>;
+  analyticsTopPerformers: Array<{ candidateId: string; candidateNumber: string | null; learnerName: string; schoolName: string; genderCode: string | null; average: number; rank: number }>;
+  analyticsAvailable: boolean;
   aggregates: CouncilReportAggregate[];
   gradeOptions: Array<{ id: string; code: string; label: string; candidateCount: number }>;
   selectedGradeId: string | null;
@@ -174,6 +176,21 @@ export async function getCouncilConsolidationWorkspace(
         }) : [];
         return { result, areas };
       });
+      const analyticsTopPerformers = parsedRows.map(({ result }) => {
+        const analytics = asRecord(result.analytics);
+        return {
+          candidateId: String(result.candidateId ?? ""),
+          candidateNumber: typeof result.candidateNumber === "string" ? result.candidateNumber : null,
+          learnerName: String(result.learnerName ?? "Unknown candidate"),
+          schoolName: String(result.schoolName ?? "Unknown school"),
+          genderCode: typeof result.genderCode === "string" ? result.genderCode : null,
+          average: typeof analytics.average === "number" ? analytics.average : Number.NaN,
+          rank: typeof analytics.rank === "number" ? analytics.rank : Number.NaN
+        };
+      }).filter((row) => row.candidateId.length > 0 && Number.isFinite(row.average) &&
+        Number.isSafeInteger(row.rank) && row.rank > 0)
+        .sort((a, b) => a.rank - b.rank || b.average - a.average ||
+          a.learnerName.localeCompare(b.learnerName, "en", { sensitivity: "base" }));
       const rankingCandidates: LearningAreaRankingCandidate[] = parsedRows.map(({ result, areas }) => ({
         candidateId: String(result.candidateId ?? ""),
         candidateNumber: typeof result.candidateNumber === "string" ? result.candidateNumber : null,
@@ -229,6 +246,8 @@ export async function getCouncilConsolidationWorkspace(
         populationCount: run.snapshot.populationCount,
         candidates,
         learningAreaRankings: buildLearningAreaRankings(rankingCandidates),
+        analyticsTopPerformers,
+        analyticsAvailable: Array.isArray(asRecord(run.sourceManifest).analyticsProfiles),
         aggregates,
         gradeOptions,
         selectedGradeId: selectedGrade?.id ?? null,
