@@ -69,3 +69,25 @@ test("returns empty rankings when no candidates are eligible", () => {
   assert.deepEqual(result.overallTopPerformers, []);
   assert.deepEqual(result.genderTopPerformers.map((group) => group.entries), [[], []]);
 });
+
+test("uses each learning area's configured maximum and refuses incomparable candidate averages", () => {
+  const mixed = candidate("a", "F", [80, 7]);
+  mixed.areas[0] = { ...mixed.areas[0], maxMark: 100 };
+  mixed.areas[1] = { ...mixed.areas[1], maxMark: 8 };
+  const result = buildAssessmentAnalytics([mixed], { ...rules, scaleMax: 100, cohortBenchmark: null, supportThreshold: null });
+  assert.equal(result.summary.eligibleCandidateCount, 0);
+  assert.equal(result.summary.meanAverage, null);
+  assert.equal(result.areaStats.find((area) => area.id === "a0")?.recordedCount, 1);
+  assert.equal(result.areaStats.find((area) => area.id === "a1")?.recordedCount, 1);
+});
+
+test("allows analytics without inventing a benchmark or support threshold", () => {
+  const result = buildAssessmentAnalytics([candidate("a", "F", [80, 60])], {
+    ...rules, scaleMin: 0, scaleMax: 100, gradeBands: [], performanceBands: [],
+    cohortBenchmark: null, supportThreshold: null
+  });
+  assert.equal(result.summary.eligibleCandidateCount, 1);
+  assert.equal(result.summary.atOrAboveBenchmarkCount, null);
+  assert.equal(result.summary.belowSupportThresholdCount, null);
+  assert.deepEqual(result.supportList, []);
+});
