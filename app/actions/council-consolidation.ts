@@ -324,7 +324,7 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
           const row = candidateAnalytics.get(snapshotRow.candidateId);
           snapshotRow.resultSnapshot = {
             ...result,
-            analytics: row ? { eligible: row.average !== null, average: row.average, total: row.total,
+            analytics: row ? { eligible: row.average !== null, average: row.average, total: row.total, rank: row.rank,
               requiredAreaCount: row.requiredAreaCount, recordedRequiredAreaCount: row.recordedRequiredAreaCount } : null
           };
         }
