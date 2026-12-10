@@ -163,6 +163,7 @@ export async function GET(
             return analytics.eligible === true && typeof analytics.average === "number" && Number.isFinite(analytics.average)
               ? analytics.average.toFixed(3) : null;
           })(),
+          analyticsRank: typeof asRecord(result.analytics).rank === "number" ? asRecord(result.analytics).rank as number : null,
           completenessState: String(result.completenessState ?? "INCOMPLETE"),
           rank: typeof result.rank === "number" ? result.rank : null,
           learningAreas
