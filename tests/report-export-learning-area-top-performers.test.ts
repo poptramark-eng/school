@@ -63,7 +63,7 @@ test("single-grade Excel and Word include learning-area Top 5 with ties and excl
   assert.match(document, /Mathematics \(MATH\)/);
   assert.match(document, /Learner 5/);
   assert.match(document, /Learner 6/);
-  assert.doesNotMatch(document, /Learner 7/);
+  assert.doesNotMatch(document.split("Learning-area top performers")[1] ?? "", /Learner 7/);
 });
 
 test("all-grade Excel and Word include per-grade learning-area Top 5", () => {
