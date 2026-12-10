@@ -1,10 +1,10 @@
 export type AnalyticsMarkState = "RECORDED" | "MISSING" | "EXEMPT" | "NOT_ASSESSED" | "INVALID";
-export type AnalyticsArea = { id: string; code: string; name: string; required: boolean; markState: AnalyticsMarkState; numericMark: number | null };
+export type AnalyticsArea = { id: string; code: string; name: string; required: boolean; markState: AnalyticsMarkState; numericMark: number | null; maxMark?: number };
 export type AnalyticsCandidate = { candidateId: string; candidateNumber: string | null; learnerName: string; schoolName: string; gradeId: string; gradeLabel: string; genderCode: string | null; areas: AnalyticsArea[] };
 export type AnalyticsBand = { code: string; label: string; min: number; max: number | null; maxExclusive?: boolean };
 export type AnalyticsRules = {
   scaleMin: number; scaleMax: number; gradeBands: AnalyticsBand[]; performanceBands: AnalyticsBand[];
-  supportThreshold: number; cohortBenchmark: number; topN: number;
+  supportThreshold: number | null; cohortBenchmark: number | null; topN: number;
 };
 const mean = (values: number[]) => values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
 const median = (values: number[]) => {
@@ -28,7 +28,8 @@ const matches = (value: number, band: AnalyticsBand) =>
 function validateRules(rules: AnalyticsRules) {
   if (!Number.isFinite(rules.scaleMin) || !Number.isFinite(rules.scaleMax) || rules.scaleMax <= rules.scaleMin)
     throw new Error("A valid assessment score scale is required.");
-  if (!Number.isFinite(rules.supportThreshold) || !Number.isFinite(rules.cohortBenchmark) ||
+  if ((rules.supportThreshold !== null && !Number.isFinite(rules.supportThreshold)) ||
+      (rules.cohortBenchmark !== null && !Number.isFinite(rules.cohortBenchmark)) ||
       !Number.isInteger(rules.topN) || rules.topN < 1) throw new Error("Invalid analytical thresholds or Top N value.");
   for (const band of [...rules.gradeBands, ...rules.performanceBands]) {
     if (!Number.isFinite(band.min) || (band.max !== null && (!Number.isFinite(band.max) || band.max < band.min)))
@@ -57,9 +58,11 @@ export function buildAssessmentAnalytics(candidates: AnalyticsCandidate[], rules
   const rows: CandidateRow[] = candidates.map((candidate) => {
     const required = candidate.areas.filter((area) => area.required);
     const recorded = required.filter((area) => area.markState === "RECORDED" && area.numericMark !== null &&
-      Number.isFinite(area.numericMark) && area.numericMark >= rules.scaleMin && area.numericMark <= rules.scaleMax);
+      Number.isFinite(area.numericMark) && area.numericMark >= rules.scaleMin && area.numericMark <= (area.maxMark ?? rules.scaleMax));
+    // Candidate averages compare like-for-like only when every required area shares a score scale.
+    const comparableScale = new Set(required.map((area) => area.maxMark ?? rules.scaleMax)).size === 1;
     // Cohort averages/ranks require every required area to have a valid recorded mark.
-    const eligible = required.length > 0 && recorded.length === required.length;
+    const eligible = required.length > 0 && comparableScale && recorded.length === required.length;
     const total = eligible ? recorded.reduce((sum, area) => sum + area.numericMark!, 0) : null;
     return { candidateId: candidate.candidateId, candidateNumber: candidate.candidateNumber,
       learnerName: candidate.learnerName, schoolName: candidate.schoolName, gradeId: candidate.gradeId,
@@ -75,15 +78,15 @@ export function buildAssessmentAnalytics(candidates: AnalyticsCandidate[], rules
   }
   const areaStats = [...areaGroups.values()].map(({ area, candidates: entries }) => {
     const recorded = entries.filter(({ area: item }) => item.markState === "RECORDED" && item.numericMark !== null &&
-      Number.isFinite(item.numericMark) && item.numericMark >= rules.scaleMin && item.numericMark <= rules.scaleMax);
+      Number.isFinite(item.numericMark) && item.numericMark >= rules.scaleMin && item.numericMark <= (item.maxMark ?? rules.scaleMax));
     const values = recorded.map(({ area: item }) => item.numericMark!);
-    const countAtBenchmark = values.filter((value) => value >= rules.cohortBenchmark).length;
+    const countAtBenchmark = rules.cohortBenchmark === null ? null : values.filter((value) => value >= rules.cohortBenchmark!).length;
     const byGender = ["MALE", "FEMALE", "OTHER", "NOT_RECORDED"].map((gender) => {
       const genderValues = recorded.filter(({ candidate }) => genderOf(candidate.genderCode) === gender)
         .map(({ area: item }) => item.numericMark!);
-      const count = genderValues.filter((value) => value >= rules.cohortBenchmark).length;
+      const count = rules.cohortBenchmark === null ? null : genderValues.filter((value) => value >= rules.cohortBenchmark!).length;
       return { gender, candidateCount: genderValues.length, mean: mean(genderValues), benchmarkCount: count,
-        benchmarkPercentage: genderValues.length ? count / genderValues.length * 100 : null };
+        benchmarkPercentage: rules.cohortBenchmark !== null && genderValues.length ? count! / genderValues.length * 100 : null };
     });
     const gradeDistribution = rules.gradeBands.map((band) => {
       const count = values.filter((value) => matches(value, band)).length;
@@ -99,8 +102,8 @@ export function buildAssessmentAnalytics(candidates: AnalyticsCandidate[], rules
       missingCount: entries.filter(({ area: item }) => item.markState === "MISSING").length,
       invalidCount: entries.filter(({ area: item }) => item.markState === "INVALID" ||
         (item.markState === "RECORDED" && (item.numericMark === null || !Number.isFinite(item.numericMark) ||
-          item.numericMark < rules.scaleMin || item.numericMark > rules.scaleMax))).length,
-      benchmarkCount: countAtBenchmark, benchmarkPercentage: values.length ? countAtBenchmark / values.length * 100 : null,
+          item.numericMark < rules.scaleMin || item.numericMark > (item.maxMark ?? rules.scaleMax)))).length,
+      benchmarkCount: countAtBenchmark, benchmarkPercentage: rules.cohortBenchmark !== null && values.length ? countAtBenchmark! / values.length * 100 : null,
       byGender, gradeDistribution, topperScore, toppers };
   }).sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
   const genderSummary = ["MALE", "FEMALE", "OTHER", "NOT_RECORDED"].map((gender) => {
@@ -122,14 +125,14 @@ export function buildAssessmentAnalytics(candidates: AnalyticsCandidate[], rules
   const areaMeans = areaStats.filter((area) => area.mean !== null);
   const strongest = [...areaMeans].sort((a, b) => b.mean! - a.mean!)[0] ?? null;
   const weakest = [...areaMeans].sort((a, b) => a.mean! - b.mean!)[0] ?? null;
-  const supportList = eligible.filter((row) => row.average! < rules.supportThreshold).sort((a, b) => a.average! - b.average!);
+  const supportList = rules.supportThreshold === null ? [] : eligible.filter((row) => row.average! < rules.supportThreshold!).sort((a, b) => a.average! - b.average!);
   return {
     summary: { candidateCount: candidates.length, eligibleCandidateCount: eligible.length,
       incompleteForAverageCount: candidates.length - eligible.length, meanAverage: mean(averages),
       medianAverage: median(averages), populationStandardDeviation: populationSd(averages),
       highestAverage: averages.length ? Math.max(...averages) : null, lowestAverage: averages.length ? Math.min(...averages) : null,
-      atOrAboveBenchmarkCount: averages.filter((value) => value >= rules.cohortBenchmark).length,
-      belowSupportThresholdCount: supportList.length,
+      atOrAboveBenchmarkCount: rules.cohortBenchmark === null ? null : averages.filter((value) => value >= rules.cohortBenchmark!).length,
+      belowSupportThresholdCount: rules.supportThreshold === null ? null : supportList.length,
       strongestArea: strongest ? { id: strongest.id, name: strongest.name, mean: strongest.mean } : null,
       weakestArea: weakest ? { id: weakest.id, name: weakest.name, mean: weakest.mean } : null },
     areaStats, genderSummary, performanceBands, overallTopPerformers: topEntries(rows, rules.topN),
