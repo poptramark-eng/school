@@ -106,9 +106,9 @@ async function getDraftArea(tx: Prisma.TransactionClient, councilId: string, ass
     where: { id: areaId, assessmentGradeId: { in: gradeIds }, status: "ACTIVE" },
     select: { id: true, code: true, maxMark: true, assessmentGradeId: true }
   });
-  if (!area) return { kind: "invalid_area" as const };
+  if (!area) return { kind: "rubric_area_unavailable" as const };
   const grade = assessment.grades.find((item) => item.id === area.assessmentGradeId);
-  if (!grade) return { kind: "invalid_area" as const };
+  if (!grade) return { kind: "rubric_area_unavailable" as const };
   return { kind: "ready" as const, assessment, grade, area };
 }
 
