@@ -16,6 +16,10 @@ export type SchoolWorkspace =
       canManageLearners: boolean;
       canManageStreams: boolean;
       canManageStaff: boolean;
+      teacherAssignments: Array<{
+        id: string; assessmentId: string; title: string; periodLabel: string;
+        assessmentStatus: string; grade: string; area: string; stream: string | null; closesAt: Date | null;
+      }>;
       publishedAssessmentIds: string[];
       school: { id: string; name: string; officialCode: string | null };
       invitations: Array<{
@@ -86,6 +90,38 @@ export async function getSchoolWorkspace(schoolId: string): Promise<SchoolWorksp
     });
 
     const canRespond = hasPermission(context, "school.assessments.respond");
+    const canManageStaff = hasPermission(context, "school.staff.manage");
+    const acceptedAssessmentIds = [...new Set(rows.filter((row) => row.status === "ACCEPTED" || row.status === "ACTIVE").map((row) => row.assessment.id))];
+    const teacherAssignmentRows = !canManageStaff && acceptedAssessmentIds.length
+      ? await prisma.teacherAssignment.findMany({
+          where: {
+            membershipId: context.membership.id,
+            status: "ACTIVE",
+            learningArea: {
+              is: {
+                status: "ACTIVE",
+                grade: { is: { status: "ACTIVE", assessmentId: { in: acceptedAssessmentIds } } }
+              }
+            }
+          },
+          orderBy: [{ learningArea: { grade: { assessment: { startsAt: "asc" } } } }, { learningArea: { name: "asc" } }],
+          select: {
+            id: true,
+            schoolStream: { select: { name: true } },
+            learningArea: {
+              select: {
+                name: true,
+                grade: {
+                  select: {
+                    gradeLabel: true,
+                    assessment: { select: { id: true, title: true, periodLabel: true, status: true, closesAt: true } }
+                  }
+                }
+              }
+            }
+          }
+        })
+      : [];
     const published = rows.length ? await prisma.publication.findMany({
       where: { status: "PUBLISHED", snapshot: { reportRun: { assessmentId: { in: rows.map((row) => row.assessment.id) } } } },
       select: { snapshot: { select: { reportRun: { select: { assessmentId: true } } } } }
@@ -97,7 +133,18 @@ export async function getSchoolWorkspace(schoolId: string): Promise<SchoolWorksp
       canRespond,
       canManageLearners: hasPermission(context, "school.learners.manage"),
       canManageStreams: hasPermission(context, "school.streams.manage"),
-      canManageStaff: hasPermission(context, "school.staff.manage"),
+      canManageStaff,
+      teacherAssignments: teacherAssignmentRows.map((item) => ({
+        id: item.id,
+        assessmentId: item.learningArea.grade.assessment.id,
+        title: item.learningArea.grade.assessment.title,
+        periodLabel: item.learningArea.grade.assessment.periodLabel,
+        assessmentStatus: item.learningArea.grade.assessment.status,
+        grade: item.learningArea.grade.gradeLabel,
+        area: item.learningArea.name,
+        stream: item.schoolStream?.name ?? null,
+        closesAt: item.learningArea.grade.assessment.closesAt
+      })),
       publishedAssessmentIds,
       school: { id: school.id, name: school.name, officialCode: school.officialCode },
       invitations: rows.map((row) => ({
