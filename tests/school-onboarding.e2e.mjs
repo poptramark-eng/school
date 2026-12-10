@@ -323,11 +323,11 @@ try {
   const councilInvitationId = randomUUID();
   await database.query(
     `INSERT INTO public.identity_invitation
-      (id, email, normalized_email, display_name, scope, school_id, role_id, membership_id,
+      (id, email, normalized_email, display_name, scope, council_id, school_id, role_id, membership_id,
        invited_by_app_user_id, auth_user_id, status, expires_at, updated_at)
      VALUES
-      ($1, $2, lower($2), $3, 'SCHOOL', $4, $5, $6, $7, $8, 'PENDING', now() + interval '1 hour', now()),
-      ($9, $2, lower($2), $3, 'COUNCIL', $10, $11, $12, $7, $8, 'PENDING', now() + interval '1 hour', now())`,
+      ($1, $2, lower($2), $3, 'SCHOOL', NULL, $4, $5, $6, $7, $8, 'PENDING', now() + interval '1 hour', now()),
+      ($9, $2, lower($2), $3, 'COUNCIL', $10, NULL, $11, $12, $7, $8, 'PENDING', now() + interval '1 hour', now())`,
     [
       schoolInvitationId, multiInviteEmail, multiInviteName, schoolId, schoolTeacherRoleId,
       pendingSchoolMembership.rows[0].id, platformProfile.rows[0].id, multiInviteAuthId,
