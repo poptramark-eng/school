@@ -18,7 +18,7 @@ export type ReportExportCandidate = {
   total: string | null;
   partialRecordedTotal: string | null;
   average: string | null;
-  analyticsAverage: string | null;
+  analyticsAverage?: string | null;
   completenessState: string;
   rank: number | null;
   learningAreas: ReportExportArea[];
@@ -116,7 +116,7 @@ export function buildReportWorkbook(input: ReportExportInput): Uint8Array {
       ...areaColumns.map((column) => areaScore(candidate.learningAreas.find((area) => area.id === column.id))),
       candidateTotal(candidate),
       numericCell(candidate.average),
-      numericCell(candidate.analyticsAverage),
+      numericCell(candidate.analyticsAverage ?? null),
       candidate.rank ?? "",
       candidate.completenessState
     ]);
@@ -237,7 +237,12 @@ export function buildReportWordDocument(input: ReportExportInput): Uint8Array {
     ["Complete candidates", aggregateValue(input, "GRADE", "complete_candidate_count")],
     ["Incomplete candidates", aggregateValue(input, "GRADE", "incomplete_candidate_count")],
     ["Rank eligible", aggregateValue(input, "GRADE", "rank_eligible_count")],
-    ["Mean total", aggregateValue(input, "GRADE", "total_mean")], [],
+    ["Mean total", aggregateValue(input, "GRADE", "total_mean")],
+    ["Eligible for analytical average", aggregateValue(input, "ANALYTICS_GRADE", "analytics_eligible_candidate_count")],
+    ["Not eligible for analytical average", aggregateValue(input, "ANALYTICS_GRADE", "analytics_incomplete_candidate_count")],
+    ["Mean candidate average", aggregateValue(input, "ANALYTICS_GRADE", "candidate_average_mean")],
+    ["Median candidate average", aggregateValue(input, "ANALYTICS_GRADE", "candidate_average_median")],
+    ["Candidate average population SD", aggregateValue(input, "ANALYTICS_GRADE", "candidate_average_population_sd")], [],
     ["Learning area", "Mean", "Recorded", "Exempt", "Not assessed", "Missing", "Invalid"],
     ...input.aggregates.filter((item) => item.groupingKey.scope === "LEARNING_AREA" && item.measureCode === "learning_area_mean")
       .map((item) => {
@@ -388,7 +393,7 @@ function buildPdfPages(inputs: ReportExportInput[]): PdfPage[] {
     const headerHeight = wide ? 25 : 22;
     const pageTop = height - (wide ? 38 : 32);
     const tableTop = height - (wide ? 140 : 122);
-    const fixedWidths = [48, wide ? 220 : 176, wide ? 155 : 120, 48, 48, 38];
+    const fixedWidths = [48, wide ? 220 : 176, wide ? 155 : 120, 48, 48, 48, 38];
     const fixedTotal = fixedWidths.reduce((sum, value) => sum + value, 0);
     const available = width - margin * 2 - fixedTotal;
     const areaWidth = areas.length ? Math.max(22, Math.min(wide ? 52 : 46, available / areas.length)) : 0;
@@ -401,7 +406,8 @@ function buildPdfPages(inputs: ReportExportInput[]): PdfPage[] {
       ...areas.map((area) => ({ label: area.code.trim().slice(0, 3).toUpperCase(), width: areaWidth, kind: "number" as const })),
       { label: "TOTAL", width: fixedWidths[3], kind: "number" },
       { label: "AVERAGE", width: fixedWidths[4], kind: "number" },
-      { label: "RANK", width: fixedWidths[5], kind: "number" }
+      { label: "ANALYTIC AVG.", width: fixedWidths[5], kind: "number" },
+      { label: "RANK", width: fixedWidths[6], kind: "number" }
     ];
     const availableRows = Math.max(1, Math.floor((tableTop - headerHeight - 40) / rowHeight));
     const candidatePageCount = Math.max(1, Math.ceil(sortedCandidates.length / availableRows));
@@ -428,7 +434,7 @@ function buildPdfPages(inputs: ReportExportInput[]): PdfPage[] {
         const values: string[] = [
           candidate.candidateNumber ?? "—", candidate.learnerName, candidate.schoolName,
           ...areas.map((area) => pdfMark(candidate.learningAreas.find((item) => item.id === area.id))),
-          candidate.total ?? "—", candidate.average ?? "—",
+          candidate.total ?? "—", candidate.average ?? "—", candidate.analyticsAverage ?? "—",
           candidate.rank === null ? "—" : String(candidate.rank)
         ];
         let cellX = tableLeft;
@@ -617,7 +623,7 @@ export function buildReportWorkbookBundle(input: ReportExportBundleInput): Uint8
     grade.candidates.forEach((candidate) => candidates.push([
       candidate.candidateNumber ?? "", candidate.learnerName, candidate.schoolName,
       ...areas.map((area) => areaScore(candidate.learningAreas.find((item) => item.id === area.id))),
-      candidateTotal(candidate), numericCell(candidate.average), candidate.rank ?? "", candidate.completenessState
+      candidateTotal(candidate), numericCell(candidate.average), numericCell(candidate.analyticsAverage ?? null), candidate.rank ?? "", candidate.completenessState
     ]));
     const analysis: unknown[][] = [
       ["Assessment", input.title], ["Period", input.periodLabel], ["Grade", grade.gradeLabel],
@@ -626,6 +632,11 @@ export function buildReportWorkbookBundle(input: ReportExportBundleInput): Uint8
       ["Incomplete candidates", aggregateValue(grade, "GRADE", "incomplete_candidate_count")],
       ["Rank eligible", aggregateValue(grade, "GRADE", "rank_eligible_count")],
       ["Mean total", aggregateValue(grade, "GRADE", "total_mean")],
+      ["Eligible for analytical average", aggregateValue(grade, "ANALYTICS_GRADE", "analytics_eligible_candidate_count")],
+      ["Not eligible for analytical average", aggregateValue(grade, "ANALYTICS_GRADE", "analytics_incomplete_candidate_count")],
+      ["Mean candidate average", aggregateValue(grade, "ANALYTICS_GRADE", "candidate_average_mean")],
+      ["Median candidate average", aggregateValue(grade, "ANALYTICS_GRADE", "candidate_average_median")],
+      ["Candidate average population SD", aggregateValue(grade, "ANALYTICS_GRADE", "candidate_average_population_sd")],
       ["Snapshot SHA-256", input.snapshotHash], ["Narrative", grade.narrative],
       [], ["Scope", "Group", "Measure", "Denominator", "Value"],
       ...grade.aggregates.map((item) => [
@@ -666,7 +677,7 @@ export function buildReportWordDocumentBundle(input: ReportExportBundleInput): U
     grade.candidates.forEach((candidate) => candidateRows.push([
       candidate.candidateNumber ?? "", candidate.learnerName, candidate.schoolName,
       ...areas.map((area) => areaScore(candidate.learningAreas.find((item) => item.id === area.id))),
-      candidateTotal(candidate), candidate.average ?? "", candidate.rank ?? "", candidate.completenessState
+      candidateTotal(candidate), candidate.average ?? "", candidate.analyticsAverage ?? "", candidate.rank ?? "", candidate.completenessState
     ]));
     const analysisRows: unknown[][] = [
       ["Measure", "Value"],
