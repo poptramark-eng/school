@@ -13,7 +13,7 @@ const rules: AnalyticsRules = {
     { code: "HIGH", label: "High", min: 6, max: null },
     { code: "UPPER_MID", label: "Upper-Mid", min: 4.5, max: 6, maxExclusive: true },
     { code: "LOWER_MID", label: "Lower-Mid", min: 3, max: 4.5, maxExclusive: true },
-    { code: "LOW", label: "Low", min: 0, max: 3, maxExclusive: true }
+    { code: "LOW", label: "Low", min: 1, max: 3, maxExclusive: true }
   ], supportThreshold: 3, cohortBenchmark: 4.5, topN: 2
 };
 function candidate(id: string, gender: string, scores: number[]): AnalyticsCandidate {
@@ -107,7 +107,7 @@ test("keeps adjacent half-open bands mutually exclusive at their boundary", () =
   const result = buildAssessmentAnalytics([candidate("a", "F", [6, 6])], {
     ...rules,
     performanceBands: [
-      { code: "LOW", label: "Low", min: 0, max: 6, maxExclusive: true },
+      { code: "LOW", label: "Low", min: 1, max: 6, maxExclusive: true },
       { code: "HIGH", label: "High", min: 6, max: 8 }
     ]
   });
