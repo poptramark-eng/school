@@ -91,3 +91,25 @@ test("allows analytics without inventing a benchmark or support threshold", () =
   assert.equal(result.summary.belowSupportThresholdCount, null);
   assert.deepEqual(result.supportList, []);
 });
+
+test("rejects overlapping grade or performance bands", () => {
+  assert.throws(() => buildAssessmentAnalytics([candidate("a", "F", [8, 7])], {
+    ...rules,
+    performanceBands: [
+      { code: "A", label: "A", min: 0, max: 5 },
+      { code: "B", label: "B", min: 4, max: 8 }
+    ]
+  }), /must not overlap/);
+});
+
+test("keeps adjacent half-open bands mutually exclusive at their boundary", () => {
+  const result = buildAssessmentAnalytics([candidate("a", "F", [6, 6])], {
+    ...rules,
+    performanceBands: [
+      { code: "LOW", label: "Low", min: 0, max: 6, maxExclusive: true },
+      { code: "HIGH", label: "High", min: 6, max: 8 }
+    ]
+  });
+  assert.equal(result.performanceBands.find((band) => band.code === "LOW")?.candidateCount, 0);
+  assert.equal(result.performanceBands.find((band) => band.code === "HIGH")?.candidateCount, 1);
+});
