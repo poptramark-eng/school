@@ -233,7 +233,7 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
           code: band.code, label: band.label, min: Number(band.lowerBound),
           max: band.upperBound === null ? null : Number(band.upperBound), maxExclusive: band.upperBound !== null
         }));
-        const usesEightPointScale = sameScale && scaleMax === 8;
+        const usesEightPointScale = sameScale && scaleMax === 8 && gradeBands.length > 0;
         const performanceBands: AnalyticsBand[] = usesEightPointScale ? [
           { code: "HIGH", label: "High", min: 6, max: 8 },
           { code: "UPPER_MID", label: "Upper-Mid", min: 4.5, max: 6, maxExclusive: true },
