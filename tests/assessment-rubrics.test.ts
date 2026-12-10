@@ -147,6 +147,7 @@ test("only treats an identical explicit criterion scope as an unchanged selectio
   const scope = ["C1", "C3"];
   assert.equal(hasSameCriterionScope({ schemaVersion: 2, scope: { mode: "SELECTED_CRITERIA", criterionCodes: scope } }, scope), true);
   assert.equal(hasSameCriterionScope({ schemaVersion: 2, scope: { mode: "SELECTED_CRITERIA", criterionCodes: ["C1"] } }, scope), false);
+  assert.equal(hasSameCriterionScope({ schemaVersion: 2, scope: { mode: "ALL_CRITERIA", criterionCodes: scope } }, scope), false);
   assert.equal(hasSameCriterionScope({ schemaVersion: 1, criteria: [] }, scope), false);
   assert.equal(hasSameCriterionScope(null, scope), false);
 });
