@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createApplicationPrisma } from "@/lib/db/prisma";
+import type { Prisma } from "@/generated/prisma/client";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 import { validateNumericRubricBands, validateRubricDescriptors, type RubricCriterion, type RubricPerformanceLevel, type RubricDescriptor, type RubricNumericBand } from "@/lib/assessments/rubrics";
@@ -93,7 +94,7 @@ function parseRubricDefinition(formData: FormData, maxMark: number) {
   return { title, reason, criteria, performanceLevels, descriptors, numericBands };
 }
 
-async function getDraftArea(tx: Parameters<Parameters<ReturnType<typeof createApplicationPrisma>["$transaction"]>[0]>[0], councilId: string, assessmentId: string, areaId: string) {
+async function getDraftArea(tx: Prisma.TransactionClient, councilId: string, assessmentId: string, areaId: string) {
   const assessment = await tx.assessment.findFirst({
     where: { id: assessmentId, councilId },
     select: { id: true, status: true, grades: { where: { status: "ACTIVE" }, select: { id: true, gradeCode: true } } }
