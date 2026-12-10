@@ -530,7 +530,7 @@ function buildPdfPages(inputs: ReportExportInput[]): PdfPage[] {
       commands.push(pdfText("PERFORMANCE ANALYSIS  ·  " + input.gradeLabel, width / 2, pageTop, wide ? 14 : 12, true, "center", "red"));
       commands.push(pdfText("Assessment: " + input.title + "    Period: " + input.periodLabel, margin, pageTop - 24, 7.4, false, "left", "muted"));
       const gap = 8;
-      const columnWidth = (width - margin * 2 - gap * 3) / 4;
+      const columnWidth = (width - margin * 2 - gap * 4) / 5;
       const headings = ["LEARNING AREA AVERAGES", "GENDER ANALYSIS", "STREAM ANALYSIS", "SCHOOL PERFORMANCE", "CANDIDATE AVERAGES"];
       const groups = [areaMeans, genderMeans, streamMeans, schoolMeans, analyticsSummary];
       for (let column = 0; column < 5; column++) {
