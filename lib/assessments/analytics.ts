@@ -45,7 +45,7 @@ function topEntries(rows: CandidateRow[], topN: number) {
     return { ...row, rank };
   });
   const cutoff = ranked[Math.min(topN, ranked.length) - 1]?.average;
-  return ranked.filter((row) => cutoff !== undefined && row.average! >= cutoff);
+  return ranked.filter((row) => cutoff !== undefined && cutoff !== null && row.average! >= cutoff);
 }
 type CandidateRow = {
   candidateId: string; candidateNumber: string | null; learnerName: string; schoolName: string;
