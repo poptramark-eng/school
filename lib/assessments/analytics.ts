@@ -35,7 +35,7 @@ function validateRules(rules: AnalyticsRules) {
     const ordered = [...bands].sort((a, b) => a.min - b.min);
     for (let index = 0; index < ordered.length; index++) {
       const band = ordered[index];
-      if (!Number.isFinite(band.min) || band.min < rules.scaleMin ||
+      if (!Number.isFinite(band.min) || band.min < rules.scaleMin || band.min > rules.scaleMax ||
           (band.max !== null && (!Number.isFinite(band.max) || band.max < band.min || band.max > rules.scaleMax)))
         throw new Error("Invalid analytical band boundary.");
       const next = ordered[index + 1];
