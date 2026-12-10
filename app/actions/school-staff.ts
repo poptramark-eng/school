@@ -1,9 +1,3 @@
-function invitationRedirectUrl(invitationId: string): string {
-  const url = new URL("/auth/accept-invite?next=/reset-password", getApplicationUrl());
-  url.searchParams.set("invitation_id", invitationId);
-  return url.toString();
-}
-
 "use server";
 
 import { redirect } from "next/navigation";
@@ -16,6 +10,12 @@ import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 import { parseSchoolTeacherInput } from "@/lib/schools/staff-validation";
 import { getApplicationUrl } from "@/lib/app-url";
 import { getInvitationFailureCode } from "@/lib/auth/invitation-errors";
+
+function invitationRedirectUrl(invitationId: string): string {
+  const url = new URL("/auth/accept-invite?next=/reset-password", getApplicationUrl());
+  url.searchParams.set("invitation_id", invitationId);
+  return url.toString();
+}
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -310,7 +310,7 @@ export async function reissueSchoolTeacherInvitation(formData: FormData): Promis
           organisation_name: invitation.schoolName,
           role_name: "School teacher"
         },
-        redirectTo: new URL("/auth/accept-invite?next=/reset-password", getApplicationUrl()).toString()
+        redirectTo: invitationRedirectUrl(invitation.id)
       });
       deliveryError = resent.error;
       if (!deliveryError && resent.data.user?.id === invitation.authUserId) {
