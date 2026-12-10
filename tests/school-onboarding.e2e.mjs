@@ -743,7 +743,7 @@ try {
   await teacherPage.getByRole("heading", { name: "My teaching assignments" }).waitFor();
   const assignmentRow = teacherPage.getByRole("row").filter({ hasText: assessmentTitle }).filter({ hasText: "Mathematics" });
   await assignmentRow.getByText("Grade 7", { exact: true }).waitFor();
-  await assignmentRow.getByText("East", { exact: true }).waitFor();
+  await assignmentRow.getByText("Grade 7 East", { exact: true }).waitFor();
   await assignmentRow.getByRole("link", { name: "Open assessment" }).waitFor();
   await teacherPage.getByRole("rowheader", { name: "Signed-in member" }).waitFor();
   for (const label of ["Learner register", "Staff and teachers", "Class streams", "Teaching assignments"]) {
