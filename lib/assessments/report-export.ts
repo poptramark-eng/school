@@ -269,7 +269,7 @@ export function buildReportWordDocument(input: ReportExportInput): Uint8Array {
   );
   const candidateRows: unknown[][] = [
     ["Candidate no.", "Learner", "School", ...areaColumns.map((area) => area.code.slice(0, 3).toUpperCase()),
-      "Total", "Average", "Rank", "Completeness"]
+      "Total", "Average", "Analytical average", "Analytical rank", "Rank", "Completeness"]
   ];
   for (const candidate of input.candidates) {
     candidateRows.push([
@@ -631,7 +631,7 @@ export function buildReportWorkbookBundle(input: ReportExportBundleInput): Uint8
     const prefix = grade.gradeLabel.replace(/[\\/?*\[\]:]/g, " ").trim().slice(0, 20) || "Grade " + String(index + 1);
     const areas = grade.candidates[0]?.learningAreas ?? [];
     const candidates: unknown[][] = [
-      ["Candidate no.", "Learner", "School", ...areas.map((area) => area.code.slice(0, 3).toUpperCase()), "Total", "Average", "Rank", "Completeness"]
+      ["Candidate no.", "Learner", "School", ...areas.map((area) => area.code.slice(0, 3).toUpperCase()), "Total", "Average", "Analytical average", "Analytical rank", "Rank", "Completeness"]
     ];
     grade.candidates.forEach((candidate) => candidates.push([
       candidate.candidateNumber ?? "", candidate.learnerName, candidate.schoolName,
@@ -685,12 +685,12 @@ export function buildReportWordDocumentBundle(input: ReportExportBundleInput): U
   const sections = input.grades.map((grade, index) => {
     const areas = grade.candidates[0]?.learningAreas ?? [];
     const candidateRows: unknown[][] = [
-      ["Candidate no.", "Learner", "School", ...areas.map((area) => area.code.slice(0, 3).toUpperCase()), "Total", "Average", "Rank", "Completeness"]
+      ["Candidate no.", "Learner", "School", ...areas.map((area) => area.code.slice(0, 3).toUpperCase()), "Total", "Average", "Analytical average", "Analytical rank", "Rank", "Completeness"]
     ];
     grade.candidates.forEach((candidate) => candidateRows.push([
       candidate.candidateNumber ?? "", candidate.learnerName, candidate.schoolName,
       ...areas.map((area) => areaScore(candidate.learningAreas.find((item) => item.id === area.id))),
-      candidateTotal(candidate), candidate.average ?? "", candidate.analyticsAverage ?? "", candidate.rank ?? "", candidate.completenessState
+      candidateTotal(candidate), candidate.average ?? "", candidate.analyticsAverage ?? "", candidate.analyticsRank ?? "", candidate.rank ?? "", candidate.completenessState
     ]));
     const analysisRows: unknown[][] = [
       ["Measure", "Value"],
