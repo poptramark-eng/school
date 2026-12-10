@@ -42,6 +42,7 @@ export type SelectedCouncilReportRun = {
   candidates: CouncilReportCandidate[];
   learningAreaRankings: ReturnType<typeof buildLearningAreaRankings>;
   analyticsTopPerformers: Array<{ candidateId: string; candidateNumber: string | null; learnerName: string; schoolName: string; genderCode: string | null; average: number; rank: number }>;
+  analyticsAvailable: boolean;
   aggregates: CouncilReportAggregate[];
   gradeOptions: Array<{ id: string; code: string; label: string; candidateCount: number }>;
   selectedGradeId: string | null;
@@ -246,6 +247,7 @@ export async function getCouncilConsolidationWorkspace(
         candidates,
         learningAreaRankings: buildLearningAreaRankings(rankingCandidates),
         analyticsTopPerformers,
+        analyticsAvailable: Array.isArray(asRecord(run.sourceManifest).analyticsProfiles),
         aggregates,
         gradeOptions,
         selectedGradeId: selectedGrade?.id ?? null,
