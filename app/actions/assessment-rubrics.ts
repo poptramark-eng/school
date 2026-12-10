@@ -7,7 +7,7 @@ import { createApplicationPrisma } from "@/lib/db/prisma";
 import type { Prisma } from "@/generated/prisma/client";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
-import { buildCriterionScopedRubric, validateNumericRubricBands, validateRubricDescriptors, type RubricCriterion, type RubricPerformanceLevel, type RubricDescriptor, type RubricNumericBand } from "@/lib/assessments/rubrics";
+import { buildCriterionScopedRubric, hasSameCriterionScope, validateNumericRubricBands, validateRubricDescriptors, type RubricCriterion, type RubricPerformanceLevel, type RubricDescriptor, type RubricNumericBand } from "@/lib/assessments/rubrics";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const CODE_PATTERN = /^[A-Z0-9][A-Z0-9_-]{0,31}$/;
@@ -203,9 +203,10 @@ export async function selectAssessmentCurriculumRubric(formData: FormData): Prom
         return "rubric_source_invalid" as const;
       }
       const latest = await tx.assessmentLearningAreaRubricVersion.findFirst({
-        where: { assessmentLearningAreaId: areaId }, orderBy: { version: "desc" }, select: { id: true, version: true, source: true, curriculumRubricVersionId: true }
+        where: { assessmentLearningAreaId: areaId }, orderBy: { version: "desc" }, select: { id: true, version: true, source: true, curriculumRubricVersionId: true, definitionSnapshot: true }
       });
-      if (latest?.source === "CURRICULUM_DEFAULT" && latest.curriculumRubricVersionId === source.id) return "already_selected" as const;
+      if (latest?.source === "CURRICULUM_DEFAULT" && latest.curriculumRubricVersionId === source.id &&
+          hasSameCriterionScope(latest.definitionSnapshot, selected.scope.criterionCodes)) return "already_selected" as const;
       await tx.assessmentLearningAreaRubricVersion.create({
         data: {
           assessmentLearningAreaId: areaId, version: (latest?.version ?? 0) + 1,
