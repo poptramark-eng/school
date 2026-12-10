@@ -286,6 +286,83 @@ try {
     school_status: "ACTIVE", membership_status: "ACTIVE", role_code: "SCHOOL_ADMIN", affiliation_status: "ACTIVE"
   });
 
+  // One person may receive invitations from multiple organisations. The link
+  // they accept must activate only the membership identified by that link.
+  const multiInviteEmail = `multi-invite-${suffix}@example.test`;
+  const multiInvitePassword = `E2e-${randomUUID()}-Ff6!`;
+  const multiInviteName = "Disposable Multi-Organisation Invitee";
+  const multiInviteAuthId = await createIdentity(multiInviteEmail, multiInvitePassword, multiInviteName);
+  const multiInviteProfile = await database.query(
+    `INSERT INTO public.app_user (auth_user_id, display_name, email_snapshot, status, updated_at)
+     VALUES ($1, $2, $3, 'ACTIVE', now()) RETURNING id`,
+    [multiInviteAuthId, multiInviteName, multiInviteEmail]
+  );
+  const multiInviteRoles = await database.query(
+    "SELECT id, code FROM public.role WHERE code IN ('SCHOOL_TEACHER', 'COUNCIL_ADMIN')"
+  );
+  const schoolTeacherRoleId = multiInviteRoles.rows.find((role) => role.code === "SCHOOL_TEACHER")?.id;
+  const councilAdminRoleId = multiInviteRoles.rows.find((role) => role.code === "COUNCIL_ADMIN")?.id;
+  assert.ok(schoolTeacherRoleId && councilAdminRoleId, "both organisation roles are seeded");
+
+  const pendingSchoolMembership = await database.query(
+    `INSERT INTO public.membership (app_user_id, scope, school_id, status)
+     VALUES ($1, 'SCHOOL', $2, 'INVITED') RETURNING id`,
+    [multiInviteProfile.rows[0].id, schoolId]
+  );
+  const pendingCouncilMembership = await database.query(
+    `INSERT INTO public.membership (app_user_id, scope, council_id, status)
+     VALUES ($1, 'COUNCIL', $2, 'INVITED') RETURNING id`,
+    [multiInviteProfile.rows[0].id, councilId]
+  );
+  await database.query(
+    "INSERT INTO public.membership_role (membership_id, role_id) VALUES ($1, $2), ($3, $4)",
+    [pendingSchoolMembership.rows[0].id, schoolTeacherRoleId, pendingCouncilMembership.rows[0].id, councilAdminRoleId]
+  );
+
+  const schoolInvitationId = randomUUID();
+  const councilInvitationId = randomUUID();
+  await database.query(
+    `INSERT INTO public.identity_invitation
+      (id, email, normalized_email, display_name, scope, school_id, role_id, membership_id,
+       invited_by_app_user_id, auth_user_id, status, expires_at)
+     VALUES
+      ($1, $2, lower($2), $3, 'SCHOOL', $4, $5, $6, $7, $8, 'PENDING', now() + interval '1 hour'),
+      ($9, $2, lower($2), $3, 'COUNCIL', $10, $11, $12, $7, $8, 'PENDING', now() + interval '1 hour')`,
+    [
+      schoolInvitationId, multiInviteEmail, multiInviteName, schoolId, schoolTeacherRoleId,
+      pendingSchoolMembership.rows[0].id, platformProfile.rows[0].id, multiInviteAuthId,
+      councilInvitationId, councilId, councilAdminRoleId, pendingCouncilMembership.rows[0].id
+    ]
+  );
+
+  const multiInviteLink = await supabaseAdmin.auth.admin.generateLink({
+    type: "recovery",
+    email: multiInviteEmail,
+    options: { redirectTo: `${baseUrl}/auth/accept-invite?next=/reset-password&invitation_id=${schoolInvitationId}` }
+  });
+  assert.ifError(multiInviteLink.error);
+  assert.ok(multiInviteLink.data.properties?.hashed_token);
+  const multiInviteContext = await browser.newContext();
+  const multiInvitePage = await multiInviteContext.newPage();
+  await multiInvitePage.goto(
+    `${baseUrl}/auth/accept-invite?token_hash=${encodeURIComponent(multiInviteLink.data.properties.hashed_token)}&type=recovery&next=%2Freset-password&invitation_id=${schoolInvitationId}`
+  );
+  await multiInvitePage.getByRole("button", { name: "Continue to password setup" }).click();
+  await multiInvitePage.waitForURL((url) => url.pathname === "/reset-password" && url.searchParams.get("invitation_id") === schoolInvitationId);
+  await multiInvitePage.locator("#password").fill(multiInvitePassword + "Changed");
+  await multiInvitePage.locator("#confirmation").fill(multiInvitePassword + "Changed");
+  await multiInvitePage.getByRole("button", { name: "Save password" }).click();
+  await multiInvitePage.waitForURL("**/workspace");
+  const multiInviteMemberships = await database.query(
+    "SELECT scope, status FROM public.membership WHERE app_user_id = $1 ORDER BY scope",
+    [multiInviteProfile.rows[0].id]
+  );
+  assert.deepEqual(multiInviteMemberships.rows, [
+    { scope: "COUNCIL", status: "INVITED" },
+    { scope: "SCHOOL", status: "ACTIVE" }
+  ], "accepting one organisation invitation must not activate another pending membership");
+  await multiInviteContext.close();
+
   await platformPage.locator("#schoolInviteOrganisationId").selectOption(schoolId);
   await platformPage.locator("#schoolInviteName").fill(reviewerName);
   await platformPage.locator("#schoolInviteEmail").fill(reviewerEmail);
