@@ -7,6 +7,7 @@ import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 import { buildConsolidationSnapshot, type ConsolidationCandidateInput, type ConsolidationMarkState } from "@/lib/assessments/consolidation";
+import { buildAssessmentAnalytics, type AnalyticsBand } from "@/lib/assessments/analytics";
 import type { Prisma } from "@/generated/prisma/client";
 import { calculateSnapshotHash } from "@/lib/assessments/snapshot-hash";
 
@@ -41,7 +42,7 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
           id: true, title: true, periodLabel: true, status: true,
           grades: {
             where: { status: "ACTIVE" }, orderBy: { gradeCode: "asc" },
-            select: { id: true, gradeCode: true, gradeLabel: true, areas: { where: { status: "ACTIVE" }, orderBy: { displayOrder: "asc" }, select: { id: true, code: true, name: true, required: true, maxMark: true } } }
+            select: { id: true, gradeCode: true, gradeLabel: true, areas: { where: { status: "ACTIVE" }, orderBy: { displayOrder: "asc" }, select: { id: true, code: true, name: true, required: true, maxMark: true } }, rubrics: { where: { status: "ACTIVE" }, orderBy: { version: "desc" }, take: 1, select: { id: true, version: true, bands: { orderBy: { displayOrder: "asc" }, select: { code: true, label: true, lowerBound: true, upperBound: true } } } } }
           },
           participations: {
             select: {
@@ -142,7 +143,7 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
 
       const reportType = "COUNCIL_CONSOLIDATION";
       const reportRules = {
-        code: "SOFTFLIX_COUNCIL_CONSOLIDATION_V1",
+        code: "SOFTFLIX_COUNCIL_CONSOLIDATION_V2_ANALYTICS",
         population: "CURRENT_ACCEPTED_SUBMISSION_REVISIONS",
         totals: "SUM_REQUIRED_RECORDED_MARKS_FOR_COMPLETE_CANDIDATES",
         completeness: "ALL_REQUIRED_AREAS_RECORDED_EXEMPT_OR_NOT_ASSESSED",
@@ -158,13 +159,13 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
         orderBy: { version: "desc" },
         select: { id: true, version: true, ruleDefinition: true, templateVersion: true }
       });
-      if (!reportDefinition) {
+      if ((reportDefinition?.ruleDefinition as { code?: unknown } | null)?.code !== reportRules.code) {
         reportDefinition = await tx.reportDefinition.create({
-          data: { assessmentId, reportType, version: 1, ruleDefinition: reportRules, templateVersion: "TABLES_V1" },
+          data: { assessmentId, reportType, version: (reportDefinition?.version ?? 0) + 1, ruleDefinition: reportRules, templateVersion: "TABLES_V2_ANALYTICS" },
           select: { id: true, version: true, ruleDefinition: true, templateVersion: true }
         });
       }
-      if ((reportDefinition.ruleDefinition as { code?: unknown } | null)?.code !== reportRules.code) throw new Error("report_definition_conflict");
+      if (!reportDefinition || (reportDefinition.ruleDefinition as { code?: unknown } | null)?.code !== reportRules.code) throw new Error("report_definition_conflict");
 
       const calculationVersions: Array<{ gradeId: string; version: number }> = [];
       for (const grade of assessment.grades) {
@@ -173,22 +174,24 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
           orderBy: { version: "desc" },
           select: { id: true, version: true, ruleDefinition: true }
         });
-        if (!calculation) {
+        const calculationCode = "SOFTFLIX_REQUIRED_RECORDED_SUM_V2_ANALYTICS";
+        if ((calculation?.ruleDefinition as { code?: unknown } | null)?.code !== calculationCode) {
           calculation = await tx.calculationVersion.create({
             data: {
               assessmentGradeId: grade.id,
-              version: 1,
+              version: (calculation?.version ?? 0) + 1,
               ruleDefinition: {
-                code: "SOFTFLIX_REQUIRED_RECORDED_SUM_V1",
+                code: calculationCode,
                 completeness: "REQUIRED_RECORDED_EXEMPT_NOT_ASSESSED",
                 partialTotal: "DISPLAY_ONLY",
-                precision: 3
+                precision: 3,
+                analytics: "RUBRIC_BANDS_AND_COMPARABLE_REQUIRED_AREA_AVERAGES_V1"
               }
             },
             select: { id: true, version: true, ruleDefinition: true }
           });
         }
-        if ((calculation.ruleDefinition as { code?: unknown } | null)?.code !== "SOFTFLIX_REQUIRED_RECORDED_SUM_V1") throw new Error("calculation_definition_conflict");
+        if (!calculation || (calculation.ruleDefinition as { code?: unknown } | null)?.code !== calculationCode) throw new Error("calculation_definition_conflict");
         calculationVersions.push({ gradeId: grade.id, version: calculation.version });
       }
 
@@ -216,6 +219,116 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
         requiredSchoolCount: requiredParticipations.length,
         acceptedRequiredSchoolCount
       });
+
+      // Analytics are grade-scoped and versioned separately from the legacy consolidation totals/ranks.
+      const analyticsProfiles: Array<Record<string, unknown>> = [];
+      for (const grade of assessment.grades) {
+        const gradeCandidates = candidateInputs.filter((candidate) => candidate.gradeId === grade.id);
+        if (!gradeCandidates.length) continue;
+        const maxMarks = grade.areas.filter((area) => area.required).map((area) => Number(area.maxMark));
+        const scaleMax = maxMarks.length ? Math.max(...maxMarks) : 100;
+        const sameScale = maxMarks.length > 0 && maxMarks.every((value) => value === maxMarks[0]);
+        const rubric = grade.rubrics[0] ?? null;
+        const gradeBands: AnalyticsBand[] = (sameScale ? rubric?.bands ?? [] : []).map((band) => ({
+          code: band.code, label: band.label, min: Number(band.lowerBound),
+          max: band.upperBound === null ? null : Number(band.upperBound), maxExclusive: band.upperBound !== null
+        }));
+        const usesEightPointScale = sameScale && scaleMax === 8 && gradeBands.length > 0;
+        const performanceBands: AnalyticsBand[] = usesEightPointScale ? [
+          { code: "HIGH", label: "High", min: 6, max: 8 },
+          { code: "UPPER_MID", label: "Upper-Mid", min: 4.5, max: 6, maxExclusive: true },
+          { code: "LOWER_MID", label: "Lower-Mid", min: 3, max: 4.5, maxExclusive: true },
+          { code: "LOW", label: "Low", min: 0, max: 3, maxExclusive: true }
+        ] : [];
+        const analytics = buildAssessmentAnalytics(gradeCandidates.map((candidate) => ({
+          candidateId: candidate.id, candidateNumber: candidate.candidateNumber,
+          learnerName: candidate.learnerName, schoolName: candidate.schoolName,
+          gradeId: candidate.gradeId, gradeLabel: candidate.gradeLabel, genderCode: candidate.genderCode ?? null,
+          areas: candidate.areas.map((area) => ({
+            id: area.id, code: area.code, name: area.name, required: area.required,
+            markState: area.markState, numericMark: area.numericMark === null ? null : Number(area.numericMark),
+            maxMark: Number(area.maxMark)
+          }))
+        })), {
+          scaleMin: 0, scaleMax, gradeBands, performanceBands,
+          supportThreshold: usesEightPointScale ? 3 : null,
+          cohortBenchmark: usesEightPointScale ? 4.5 : null,
+          topN: 10
+        });
+        const profile = {
+          gradeId: grade.id, gradeCode: grade.gradeCode, rubricVersionId: rubric?.id ?? null,
+          rubricVersion: rubric?.version ?? null, scaleMin: 0, scaleMax,
+          comparableRequiredAreaScale: sameScale,
+          performanceProfile: usesEightPointScale ? "LUTASO_POINTS_ANALYTICAL_V1" : null,
+          benchmark: usesEightPointScale ? 4.5 : null,
+          supportThreshold: usesEightPointScale ? 3 : null,
+          gradeBands, performanceBands,
+          summary: analytics.summary
+        };
+        analyticsProfiles.push(profile);
+        const groupingKey = { scope: "ANALYTICS_GRADE", gradeId: grade.id, gradeCode: grade.gradeCode, gradeLabel: grade.gradeLabel };
+        const addAnalytics = (measureCode: string, value: number | null, denominator: number | null = null) => {
+          calculated.aggregates.push({
+            groupingKey, measureCode, numerator: null, denominator,
+            value: value === null ? null : value.toFixed(6)
+          });
+        };
+        addAnalytics("analytics_eligible_candidate_count", analytics.summary.eligibleCandidateCount);
+        addAnalytics("analytics_incomplete_candidate_count", analytics.summary.incompleteForAverageCount);
+        addAnalytics("candidate_average_mean", analytics.summary.meanAverage, analytics.summary.eligibleCandidateCount);
+        addAnalytics("candidate_average_median", analytics.summary.medianAverage, analytics.summary.eligibleCandidateCount);
+        addAnalytics("candidate_average_population_sd", analytics.summary.populationStandardDeviation, analytics.summary.eligibleCandidateCount);
+        addAnalytics("candidate_average_highest", analytics.summary.highestAverage);
+        addAnalytics("candidate_average_lowest", analytics.summary.lowestAverage);
+        for (const band of analytics.performanceBands) {
+          addAnalytics("performance_band_" + band.code.toLowerCase() + "_count", band.candidateCount, analytics.summary.eligibleCandidateCount);
+          addAnalytics("performance_band_" + band.code.toLowerCase() + "_percentage", band.percentage, analytics.summary.eligibleCandidateCount);
+        }
+        for (const gender of analytics.genderSummary) {
+          const genderKey = { ...groupingKey, scope: "ANALYTICS_GENDER", genderCode: gender.gender };
+          calculated.aggregates.push(
+            { groupingKey: genderKey, measureCode: "analytics_gender_candidate_count", numerator: null, denominator: null, value: String(gender.candidateCount) },
+            { groupingKey: genderKey, measureCode: "analytics_gender_eligible_count", numerator: null, denominator: null, value: String(gender.eligibleCount) },
+            { groupingKey: genderKey, measureCode: "analytics_gender_mean_average", numerator: null, denominator: gender.eligibleCount, value: gender.meanAverage === null ? null : gender.meanAverage.toFixed(6) }
+          );
+        }
+        for (const area of analytics.areaStats) {
+          const areaKey = { ...groupingKey, scope: "ANALYTICS_LEARNING_AREA", areaId: area.id, areaCode: area.code, areaName: area.name };
+          const addArea = (measureCode: string, value: number | null, denominator: number | null = null) => {
+            calculated.aggregates.push({ groupingKey: areaKey, measureCode, numerator: null, denominator, value: value === null ? null : value.toFixed(6) });
+          };
+          addArea("analytics_learning_area_mean", area.mean, area.recordedCount);
+          addArea("analytics_learning_area_recorded_count", area.recordedCount);
+          addArea("analytics_learning_area_missing_count", area.missingCount);
+          addArea("analytics_learning_area_exempt_count", area.exemptCount);
+          addArea("analytics_learning_area_not_assessed_count", area.notAssessedCount);
+          addArea("analytics_learning_area_invalid_count", area.invalidCount);
+          addArea("analytics_learning_area_benchmark_count", area.benchmarkCount);
+          addArea("analytics_learning_area_benchmark_percentage", area.benchmarkPercentage, area.recordedCount);
+          for (const band of area.gradeDistribution) {
+            addArea("rubric_band_" + band.code.toLowerCase() + "_count", band.count, area.recordedCount);
+            addArea("rubric_band_" + band.code.toLowerCase() + "_percentage", band.percentage, area.recordedCount);
+          }
+          for (const gender of area.byGender) {
+            const genderAreaKey = { ...areaKey, genderCode: gender.gender };
+            calculated.aggregates.push(
+              { groupingKey: genderAreaKey, measureCode: "analytics_area_gender_count", numerator: null, denominator: null, value: String(gender.candidateCount) },
+              { groupingKey: genderAreaKey, measureCode: "analytics_area_gender_mean", numerator: null, denominator: gender.candidateCount, value: gender.mean === null ? null : gender.mean.toFixed(6) }
+            );
+          }
+        }
+        const candidateAnalytics = new Map(analytics.candidateAverages.map((row) => [row.candidateId, row]));
+        for (const snapshotRow of calculated.rows) {
+          const result = snapshotRow.resultSnapshot;
+          if (result.gradeId !== grade.id) continue;
+          const row = candidateAnalytics.get(snapshotRow.candidateId);
+          snapshotRow.resultSnapshot = {
+            ...result,
+            analytics: row ? { eligible: row.average !== null, average: row.average, total: row.total, rank: row.rank,
+              requiredAreaCount: row.requiredAreaCount, recordedRequiredAreaCount: row.recordedRequiredAreaCount } : null
+          };
+        }
+      }
       const generatedAt = new Date();
       sourceRevisions.sort((a, b) => a.schoolId.localeCompare(b.schoolId));
       const sourceManifest = {
@@ -252,7 +365,8 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
         incompleteCandidateCount: calculated.summary.incompleteCandidateCount,
         rankEligibleCount: calculated.summary.rankEligibleCount,
         provisional: calculated.summary.outstandingRequiredSchoolCount > 0,
-        rules: reportRules
+        rules: reportRules,
+        analyticsProfiles
       };
       const snapshotHash = await calculateSnapshotHash(
         sourceManifest,

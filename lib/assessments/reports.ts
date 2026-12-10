@@ -16,6 +16,9 @@ export type CouncilReportCandidate = {
   total: string | null;
   partialRecordedTotal: string | null;
   average: string | null;
+  analyticsAverage: string | null;
+  analyticsEligible: boolean;
+  analyticsRank: number | null;
   completenessState: string;
   rank: number | null;
   rankEligible: boolean;
@@ -126,7 +129,7 @@ export async function getCouncilConsolidationWorkspace(
           snapshot: {
             select: {
               id: true, snapshotHash: true, populationCount: true,
-              aggregates: { orderBy: [{ measureCode: "asc" }], take: 1000, select: { groupingKey: true, measureCode: true, denominator: true, value: true } }
+              aggregates: { orderBy: [{ measureCode: "asc" }], take: 5000, select: { groupingKey: true, measureCode: true, denominator: true, value: true } }
             }
           }
         }
@@ -190,6 +193,13 @@ export async function getCouncilConsolidationWorkspace(
         total: typeof result.total === "string" ? result.total : null,
         partialRecordedTotal: typeof result.partialRecordedTotal === "string" ? result.partialRecordedTotal : null,
         average: calculateCandidateAverage(areas),
+        analyticsAverage: (() => {
+          const analytics = asRecord(result.analytics);
+          return analytics.eligible === true && typeof analytics.average === "number" && Number.isFinite(analytics.average)
+            ? analytics.average.toFixed(3) : null;
+        })(),
+        analyticsEligible: asRecord(result.analytics).eligible === true,
+        analyticsRank: typeof asRecord(result.analytics).rank === "number" ? asRecord(result.analytics).rank as number : null,
         completenessState: String(result.completenessState ?? "INCOMPLETE"),
         rank: typeof result.rank === "number" ? result.rank : null,
         rankEligible: result.rankEligible === true,
