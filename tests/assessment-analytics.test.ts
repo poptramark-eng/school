@@ -60,3 +60,12 @@ test("retains ties at the Top N cutoff", () => {
   ], rules);
   assert.deepEqual(result.overallTopPerformers.map((row) => [row.candidateId, row.rank]), [["a", 1], ["b", 2], ["c", 2]]);
 });
+
+test("returns empty rankings when no candidates are eligible", () => {
+  const incomplete = candidate("a", "F", [8, 7]);
+  incomplete.areas[0] = { ...incomplete.areas[0], markState: "MISSING", numericMark: null };
+  const result = buildAssessmentAnalytics([incomplete], rules);
+  assert.equal(result.summary.eligibleCandidateCount, 0);
+  assert.deepEqual(result.overallTopPerformers, []);
+  assert.deepEqual(result.genderTopPerformers.map((group) => group.entries), [[], []]);
+});
