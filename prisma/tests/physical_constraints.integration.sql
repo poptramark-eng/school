@@ -81,6 +81,14 @@ INSERT INTO assessment_learning_area_rubric_version (
   '11000000-0000-0000-0000-000000000001'
 );
 
+SELECT pg_temp.expect_rejected(
+  $q$UPDATE assessment_learning_area_rubric_version SET reason='tampered' WHERE id='17400000-0000-0000-0000-000000000002'$q$,
+  'assessment rubric version is immutable'
+);
+SELECT pg_temp.expect_rejected(
+  $q$UPDATE curriculum_rubric_version SET title='tampered' WHERE id='17000000-0000-0000-0000-000000000001'$q$,
+  'curriculum catalogue version is immutable'
+);
 INSERT INTO learner (id,learner_identifier,normalized_identifier,display_name) VALUES
  ('80000000-0000-0000-0000-000000000001','L 001','L001','Learner One');
 INSERT INTO school_stream (id,school_id,code,name) VALUES
