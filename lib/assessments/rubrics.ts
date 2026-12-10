@@ -124,8 +124,9 @@ export function hasSameCriterionScope(snapshot: unknown, selectedCodes: string[]
   if (!snapshot || typeof snapshot !== "object") return false;
   const scope = (snapshot as { scope?: unknown }).scope;
   if (!scope || typeof scope !== "object") return false;
-  const codes = (scope as { criterionCodes?: unknown }).criterionCodes;
-  return Array.isArray(codes) &&
+  const scopeRecord = scope as { mode?: unknown; criterionCodes?: unknown };
+  const codes = scopeRecord.criterionCodes;
+  return scopeRecord.mode === "SELECTED_CRITERIA" && Array.isArray(codes) &&
     codes.length === selectedCodes.length &&
     codes.every((code, index) => typeof code === "string" && code === selectedCodes[index]);
 }
