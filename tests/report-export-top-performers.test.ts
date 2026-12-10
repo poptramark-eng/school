@@ -43,7 +43,12 @@ const input: ReportExportInput = {
       learningAreas: []
     }
   ],
-  aggregates: []
+  aggregates: [
+    { groupingKey: { scope: "ANALYTICS_LEARNING_AREA", areaId: "area-math", areaName: "Mathematics" },
+      measureCode: "rubric_band_ee1_count", denominator: 4, value: "2" },
+    { groupingKey: { scope: "ANALYTICS_LEARNING_AREA", areaId: "area-math", areaName: "Mathematics" },
+      measureCode: "rubric_band_ee1_percentage", denominator: 4, value: "50.000000" }
+  ]
 };
 
 function textFile(bytes: Uint8Array, path: string): string {
@@ -74,6 +79,8 @@ test("Excel and Word exports include a dedicated tie-aware Top Performers output
 test("PDF includes the dedicated overall Top Performers page", () => {
   const pdf = new TextDecoder().decode(buildReportPdf(input));
   assert.match(pdf, /OVERALL TOP PERFORMERS/);
+  assert.match(pdf, /RUBRIC DISTRIBUTION/);
+  assert.match(pdf, /EE1/);
   assert.match(pdf, /Top Learner One/);
   assert.match(pdf, /Top Learner Two/);
   assert.match(pdf, /Top Learner Three/);
