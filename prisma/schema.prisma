@@ -973,8 +973,8 @@ model CurriculumRubricVersion {
   performanceLevels CurriculumRubricPerformanceLevel[]
   numericBands CurriculumRubricNumericBand[]
   assessmentSelections AssessmentLearningAreaRubricVersion[]
-  @@unique([curriculumVersion, gradeCode, learningAreaCode, version])
-  @@index([gradeCode, learningAreaCode, verified, effectiveFrom, effectiveTo])
+  @@unique([curriculumVersion, gradeCode, learningAreaCode, version], map: "curriculum_rubric_version_unique")
+  @@index([gradeCode, learningAreaCode, verified, effectiveFrom, effectiveTo], map: "curriculum_rubric_lookup_idx")
   @@map("curriculum_rubric_version")
 }
 
@@ -1015,7 +1015,7 @@ model CurriculumRubricDescriptor {
   descriptor String
   criterion CurriculumRubricCriterion @relation(fields:[criterionId], references:[id], onDelete:Restrict)
   performanceLevel CurriculumRubricPerformanceLevel @relation(fields:[performanceLevelId], references:[id], onDelete:Restrict)
-  @@unique([criterionId, performanceLevelId])
+  @@unique([criterionId, performanceLevelId], map: "curriculum_rubric_descriptor_pair_uq")
   @@map("curriculum_rubric_descriptor")
 }
 
@@ -1046,7 +1046,7 @@ model AssessmentLearningAreaRubricVersion {
   learningArea AssessmentLearningArea @relation(fields:[assessmentLearningAreaId], references:[id], onDelete:Restrict)
   curriculumRubricVersion CurriculumRubricVersion? @relation(fields:[curriculumRubricVersionId], references:[id], onDelete:Restrict)
   creator AppUser @relation("AssessmentRubricVersionCreator", fields:[createdBy], references:[id], onDelete:Restrict)
-  @@unique([assessmentLearningAreaId, version])
-  @@index([assessmentLearningAreaId, createdAt])
+  @@unique([assessmentLearningAreaId, version], map: "assessment_learning_area_rubric_version_unique")
+  @@index([assessmentLearningAreaId, createdAt], map: "assessment_learning_area_rubric_version_idx")
   @@map("assessment_learning_area_rubric_version")
 }
