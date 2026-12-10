@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
 import { addAssessmentLearningArea, addAssessmentSchools, configureAssessment, saveAssessmentWindow } from "@/app/actions/assessment-configuration";
-import { createAssessmentRubricOverride, selectAssessmentCurriculumRubric } from "@/app/actions/assessment-rubrics";
+import { selectAssessmentCurriculumRubric } from "@/app/actions/assessment-rubrics";
 import { RubricOverrideEditor } from "./RubricOverrideEditor";
 import { getCouncilAssessmentWorkspace } from "@/lib/assessments/server";
 import { closeCouncilAssessment, openCouncilAssessment } from "@/app/actions/assessment-lifecycle";
@@ -43,6 +43,9 @@ const messages: Record<string, string> = {
   before_close: "The scheduled closing time has not been reached. The assessment remains open.",
   close_failed: "The assessment could not be closed. No success was recorded; check the application logs.",
   save_failed: "The change could not be saved. No success was recorded; check the application logs.",
+  rubric_source_unavailable: "That curriculum rubric is no longer verified, effective or valid for this grade and learning area.",
+  invalid_rubric_definition: "The override is incomplete or invalid. Check criterion codes, performance levels, descriptor matrix and numeric bands.",
+  rubric_save_failed: "The rubric could not be saved. No success was recorded; try again.",
   submission_unavailable: "This submission or revision is no longer available for the requested review action.",
   submission_not_verified: "Only a verified submission can be accepted.",
   assessment_not_returnable: "A submission can be returned for correction only while the assessment is OPEN and before its closing time.",
