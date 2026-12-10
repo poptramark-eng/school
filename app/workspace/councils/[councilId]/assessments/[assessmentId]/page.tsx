@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
 import { addAssessmentLearningArea, addAssessmentSchools, configureAssessment, saveAssessmentWindow } from "@/app/actions/assessment-configuration";
+import { selectAssessmentCurriculumRubric } from "@/app/actions/assessment-rubrics";
+import { RubricOverrideEditor } from "./RubricOverrideEditor";
 import { getCouncilAssessmentWorkspace } from "@/lib/assessments/server";
 import { closeCouncilAssessment, openCouncilAssessment } from "@/app/actions/assessment-lifecycle";
 import { acceptCouncilSubmission, returnCouncilSubmission, verifyCouncilSubmission } from "@/app/actions/council-submissions";
@@ -41,6 +43,11 @@ const messages: Record<string, string> = {
   before_close: "The scheduled closing time has not been reached. The assessment remains open.",
   close_failed: "The assessment could not be closed. No success was recorded; check the application logs.",
   save_failed: "The change could not be saved. No success was recorded; check the application logs.",
+  rubric_source_unavailable: "That curriculum rubric is no longer verified, effective or valid for this grade and learning area.",
+  rubric_source_invalid: "The verified curriculum rubric contains inconsistent criterion descriptors or numeric bands and cannot be selected.",
+  invalid_rubric_definition: "The override is incomplete or invalid. Check criterion codes, performance levels, descriptor matrix and numeric bands.",
+  rubric_area_unavailable: "This learning area is not part of the selected draft assessment.",
+  rubric_save_failed: "The rubric could not be saved. No success was recorded; try again.",
   submission_unavailable: "This submission or revision is no longer available for the requested review action.",
   submission_not_verified: "Only a verified submission can be accepted.",
   assessment_not_returnable: "A submission can be returned for correction only while the assessment is OPEN and before its closing time.",
@@ -87,7 +94,7 @@ export default async function AssessmentConfigurationPage({
                 <div className="grade-config-heading"><h3 id={`rubric-grade-${grade.id}`}>{grade.gradeLabel}</h3><span>{grade.areas.length} learning areas</span></div>
                 {grade.areas.length ? (
                   <div className="table-scroll"><table>
-                    <thead><tr><th scope="col">Learning area</th><th scope="col">Verified curriculum default</th><th scope="col">Rubric structure</th><th scope="col">Assessment versions</th></tr></thead>
+                    <thead><tr><th scope="col">Learning area</th><th scope="col">Verified curriculum default</th><th scope="col">Rubric structure</th><th scope="col">Assessment versions</th><th scope="col">Draft configuration</th></tr></thead>
                     <tbody>{grade.areas.map((area) => {
                       const rubric = area.rubricCatalogue[0];
                       return <tr key={area.id}>
@@ -95,6 +102,28 @@ export default async function AssessmentConfigurationPage({
                         <td>{rubric ? <><strong>{rubric.title}</strong><span className="status-text">Curriculum {rubric.curriculumVersion} · v{rubric.version}</span><a className="table-link" href={rubric.sourceUrl} target="_blank" rel="noreferrer">{rubric.sourceTitle}{rubric.sourcePage ? ` · page ${rubric.sourcePage}` : ""}</a><span className="status-text">Verified {rubric.verifiedAt ? new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeZone: result.council.timezone }).format(rubric.verifiedAt) : "date not recorded"}</span></> : <span className="status-text">No verified current default loaded</span>}</td>
                         <td>{rubric ? <span>{rubric.criteriaCount} criteria · {rubric.performanceLevelCount} performance levels · {rubric.numericBandCount} numeric bands</span> : "Not available"}</td>
                         <td>{area.rubricHistory.length ? <div className="admin-form-wrap">{area.rubricHistory.map((entry) => <div key={entry.id}><strong>v{entry.version} · {entry.source === "CURRICULUM_DEFAULT" ? "Curriculum default" : "Council override"}</strong><span className="status-text">{entry.curriculumTitle ? `${entry.curriculumTitle} · curriculum v${entry.curriculumVersion}` : entry.reason ?? "No reason recorded"}</span><span className="status-text">{new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeStyle: "short", timeZone: result.council.timezone }).format(entry.createdAt)} · {entry.creatorName}</span></div>)}</div> : <span className="status-text">No rubric version selected</span>}</td>
+                        <td>{result.assessment.status === "DRAFT" && result.canConfigure ? (
+                          <div className="admin-form-wrap">
+                            {rubric ? (
+                              <form className="admin-form" action={selectAssessmentCurriculumRubric}>
+                                <input type="hidden" name="councilId" value={councilId} />
+                                <input type="hidden" name="assessmentId" value={assessmentId} />
+                                <input type="hidden" name="assessmentLearningAreaId" value={area.id} />
+                                <input type="hidden" name="curriculumRubricVersionId" value={rubric.id} />
+                                <button className="secondary-button" type="submit">Select verified curriculum rubric</button>
+                              </form>
+                            ) : <p className="status-text">No verified curriculum default to select.</p>}
+                            <RubricOverrideEditor
+                              councilId={councilId}
+                              assessmentId={assessmentId}
+                              assessmentLearningAreaId={area.id}
+                              gradeLabel={grade.gradeLabel}
+                              learningAreaName={area.name}
+                              maxMark={area.maxMark}
+                              catalogue={area.rubricCatalogue}
+                            />
+                          </div>
+                        ) : <span className="status-text">{result.assessment.status === "DRAFT" ? "Configuration permission required" : "Locked after draft configuration"}</span>}</td>
                       </tr>;
                     })}</tbody>
                   </table></div>
@@ -106,7 +135,7 @@ export default async function AssessmentConfigurationPage({
           {query.opened === "1" ? <p className="form-notice" role="status">Assessment opened. The transition and readiness checks have been recorded in the council audit log.</p> : null}
           {query.closed === "1" ? <p className="form-notice" role="status">Assessment closed to further submissions. Existing school submission states were preserved and the closure was recorded in the council audit log.</p> : null}
           {query.review === "success" ? <p className="form-notice" role="status">Council submission review action saved and audited.</p> : null}
-          {query.saved ? <p className="form-notice" role="status">{query.saved === "area" ? "Learning area saved." : query.saved === "window" ? "Assessment window saved." : query.saved === "unchanged" ? "No new school-grade selections were needed; existing selections remain unchanged." : "Participating school-grade selections saved."}</p> : null}
+          {query.saved ? <p className="form-notice" role="status">{query.saved === "area" ? "Learning area saved." : query.saved === "window" ? "Assessment window saved." : query.saved === "unchanged" ? "No new school-grade selections were needed; existing selections remain unchanged." : query.saved === "rubric" ? "A new immutable rubric version was saved and audited." : query.saved === "rubric_unchanged" ? "This curriculum rubric version is already selected." : "Participating school-grade selections saved."}</p> : null}
           {query.error && messages[query.error] ? <p className="form-alert" role="alert">{messages[query.error]}</p> : null}
           {result.assessment.status === "DRAFT" && result.canConfigure ? (
             <>
