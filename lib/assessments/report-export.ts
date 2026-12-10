@@ -18,6 +18,7 @@ export type ReportExportCandidate = {
   total: string | null;
   partialRecordedTotal: string | null;
   average: string | null;
+  analyticsAverage: string | null;
   completenessState: string;
   rank: number | null;
   learningAreas: ReportExportArea[];
@@ -105,7 +106,7 @@ export function buildReportWorkbook(input: ReportExportInput): Uint8Array {
   const areaColumns = input.candidates[0]?.learningAreas ?? [];
   const candidateRows: unknown[][] = [
     ["Candidate no.", "Learner", "School", ...areaColumns.map((area) => area.code.slice(0, 3).toUpperCase()),
-      "Total", "Average", "Rank", "Completeness"]
+      "Total", "Average", "Analytical average", "Rank", "Completeness"]
   ];
   for (const candidate of input.candidates) {
     candidateRows.push([
@@ -115,6 +116,7 @@ export function buildReportWorkbook(input: ReportExportInput): Uint8Array {
       ...areaColumns.map((column) => areaScore(candidate.learningAreas.find((area) => area.id === column.id))),
       candidateTotal(candidate),
       numericCell(candidate.average),
+      numericCell(candidate.analyticsAverage),
       candidate.rank ?? "",
       candidate.completenessState
     ]);
@@ -140,6 +142,13 @@ export function buildReportWorkbook(input: ReportExportInput): Uint8Array {
     ["Incomplete candidates", aggregateValue(input, "GRADE", "incomplete_candidate_count")],
     ["Rank eligible", aggregateValue(input, "GRADE", "rank_eligible_count")],
     ["Mean total", aggregateValue(input, "GRADE", "total_mean")],
+    ["Eligible for analytical average", aggregateValue(input, "ANALYTICS_GRADE", "analytics_eligible_candidate_count")],
+    ["Not eligible for analytical average", aggregateValue(input, "ANALYTICS_GRADE", "analytics_incomplete_candidate_count")],
+    ["Mean candidate average", aggregateValue(input, "ANALYTICS_GRADE", "candidate_average_mean")],
+    ["Median candidate average", aggregateValue(input, "ANALYTICS_GRADE", "candidate_average_median")],
+    ["Candidate average population SD", aggregateValue(input, "ANALYTICS_GRADE", "candidate_average_population_sd")],
+    ["Highest candidate average", aggregateValue(input, "ANALYTICS_GRADE", "candidate_average_highest")],
+    ["Lowest candidate average", aggregateValue(input, "ANALYTICS_GRADE", "candidate_average_lowest")],
     ["Snapshot SHA-256", input.snapshotHash], ["Generated at", input.generatedAt.toISOString()],
     ["Narrative", input.narrative], [],
     ["Learning area", "Mean", "Recorded", "Exempt", "Not assessed", "Missing", "Invalid"],
@@ -261,7 +270,7 @@ export function buildReportWordDocument(input: ReportExportInput): Uint8Array {
       candidate.candidateNumber ?? "", candidate.learnerName, candidate.schoolName,
       ...areaColumns.map((column) => areaScore(candidate.learningAreas.find((area) => area.id === column.id))),
       candidate.total ?? (candidate.partialRecordedTotal ? "Partial: " + candidate.partialRecordedTotal : ""), candidate.average ?? "",
-      candidate.rank ?? "", candidate.completenessState
+      candidate.analyticsAverage ?? "", candidate.rank ?? "", candidate.completenessState
     ]);
   }
   const narrativeParagraphs = (input.narrative.trim() ? input.narrative : "No narrative supplied.")
