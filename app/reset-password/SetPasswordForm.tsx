@@ -24,7 +24,7 @@ function errorMessage(error?: string): string | null {
     case "activation_failed":
       return "Your password was saved, but your access could not be activated. Contact your platform administrator for help.";
     case "invitation_required":
-      return "Your account has more than one pending organisation invitation. Use the latest invitation email for this organisation, or ask its administrator to send a fresh link.";
+      return "Your password was saved, but we could not determine which organisation invitation this link belongs to. No membership was activated. Ask the administrator of the organisation you intend to join to send a fresh invitation link.";
     default:
       return null;
   }
