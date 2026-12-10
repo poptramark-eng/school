@@ -326,6 +326,8 @@ export function buildReportWordDocument(input: ReportExportInput): Uint8Array {
     wordTable(analysisRows, false),
     wordParagraph("Candidate results · " + input.gradeLabel, { bold: true, size: 26, color: "012650", after: 120 }),
     wordTable(candidateRows),
+    wordParagraph("Overall top performers · analytical average", { bold: true, size: 26, color: "012650", after: 120 }),
+    wordTable(analyticsTopPerformerRows(input)),
     '<w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="480" w:right="480" w:bottom="480" w:left="480" w:header="240" w:footer="240" w:gutter="0"/></w:sectPr>'
   ].join("");
   const documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
