@@ -2,14 +2,14 @@
 \set ON_ERROR_STOP on
 BEGIN;
 
-CREATE OR REPLACE FUNCTION pg_temp.expect_rejected(statement text, label text) RETURNS void LANGUAGE plpgsql AS $
+CREATE OR REPLACE FUNCTION pg_temp.expect_rejected(statement text, label text) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
   BEGIN EXECUTE statement;
     RAISE EXCEPTION 'Expected rejection: %', label;
   EXCEPTION WHEN foreign_key_violation OR unique_violation OR check_violation OR exclusion_violation OR insufficient_privilege
     THEN RAISE NOTICE 'PASS: %', label;
   END;
-END $;
+END $$;
 
 INSERT INTO council (id,name,slug) VALUES
  ('10000000-0000-0000-0000-000000000001','Council A','council-a'),
