@@ -97,6 +97,34 @@ function candidateTotal(candidate: ReportExportCandidate): number | string {
   return candidate.partialRecordedTotal !== null ? "Partial: " + candidate.partialRecordedTotal : "";
 }
 
+function analyticsTopPerformerCandidates(input: ReportExportInput): ReportExportCandidate[] {
+  const ranked = input.candidates.filter((candidate) =>
+    candidate.analyticsAverage !== null && candidate.analyticsAverage !== undefined &&
+    Number.isFinite(Number(candidate.analyticsAverage)) &&
+    candidate.analyticsRank !== null && candidate.analyticsRank !== undefined &&
+    Number.isSafeInteger(candidate.analyticsRank) && candidate.analyticsRank > 0
+  ).sort((a, b) =>
+    (a.analyticsRank ?? Number.MAX_SAFE_INTEGER) - (b.analyticsRank ?? Number.MAX_SAFE_INTEGER) ||
+    Number(b.analyticsAverage) - Number(a.analyticsAverage) ||
+    a.learnerName.localeCompare(b.learnerName, "en", { sensitivity: "base" })
+  );
+  const cutoffRank = ranked[Math.min(10, ranked.length) - 1]?.analyticsRank;
+  return cutoffRank === undefined || cutoffRank === null ? [] : ranked.filter((candidate) => (candidate.analyticsRank ?? Number.MAX_SAFE_INTEGER) <= cutoffRank);
+}
+
+function analyticsTopPerformerRows(input: ReportExportInput): unknown[][] {
+  return [
+    ["Rank", "Candidate no.", "Learner", "School", "Analytical average"],
+    ...analyticsTopPerformerCandidates(input).map((candidate) => [
+      candidate.analyticsRank ?? "",
+      candidate.candidateNumber ?? "",
+      candidate.learnerName,
+      candidate.schoolName,
+      numericCell(candidate.analyticsAverage ?? null)
+    ])
+  ];
+}
+
 function aggregateGroupLabel(key: Record<string, unknown>): string {
   const fields = ["gradeLabel", "schoolName", "areaName", "zoneName", "clusterName", "geographyName", "geographyStatus"];
   const values = fields.map((field) => key[field]).filter((value) => typeof value === "string" && value.length > 0);
@@ -165,13 +193,15 @@ export function buildReportWorkbook(input: ReportExportInput): Uint8Array {
       numericCell(item.value)
     ])
   ];
+  const topRows = analyticsTopPerformerRows(input);
   const files: Record<string, Uint8Array> = {
-    "[Content_Types].xml": strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'),
+    "[Content_Types].xml": strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'),
     "_rels/.rels": strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'),
-    "xl/workbook.xml": strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Candidate Results" sheetId="1" r:id="rId1"/><sheet name="Grade Analysis" sheetId="2" r:id="rId2"/></sheets></workbook>'),
-    "xl/_rels/workbook.xml.rels": strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/></Relationships>'),
+    "xl/workbook.xml": strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Candidate Results" sheetId="1" r:id="rId1"/><sheet name="Grade Analysis" sheetId="2" r:id="rId2"/><sheet name="Top Performers" sheetId="3" r:id="rId3"/></sheets></workbook>'),
+    "xl/_rels/workbook.xml.rels": strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/></Relationships>'),
     "xl/worksheets/sheet1.xml": strToU8(worksheetXml(candidateRows)),
-    "xl/worksheets/sheet2.xml": strToU8(worksheetXml(summaryRows))
+    "xl/worksheets/sheet2.xml": strToU8(worksheetXml(summaryRows)),
+    "xl/worksheets/sheet3.xml": strToU8(worksheetXml(topRows))
   };
   return zipSync(files, { level: 6 });
 }
@@ -296,6 +326,8 @@ export function buildReportWordDocument(input: ReportExportInput): Uint8Array {
     wordTable(analysisRows, false),
     wordParagraph("Candidate results · " + input.gradeLabel, { bold: true, size: 26, color: "012650", after: 120 }),
     wordTable(candidateRows),
+    wordParagraph("Overall top performers · analytical average", { bold: true, size: 26, color: "012650", after: 120 }),
+    wordTable(analyticsTopPerformerRows(input)),
     '<w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="480" w:right="480" w:bottom="480" w:left="480" w:header="240" w:footer="240" w:gutter="0"/></w:sectPr>'
   ].join("");
   const documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
@@ -526,25 +558,45 @@ function buildPdfPages(inputs: ReportExportInput[]): PdfPage[] {
       ["Lower-Mid", aggregateValue(input, "ANALYTICS_GRADE", "performance_band_lower_mid_count")],
       ["Low", aggregateValue(input, "ANALYTICS_GRADE", "performance_band_low_count")]
     ];
+    const rubricDistribution: string[][] = input.aggregates
+      .filter((item) => item.groupingKey.scope === "ANALYTICS_LEARNING_AREA" &&
+        item.measureCode.startsWith("rubric_band_") && item.measureCode.endsWith("_count"))
+      .map((item) => {
+        const areaId = String(item.groupingKey.areaId ?? "");
+        const bandCode = item.measureCode.slice("rubric_band_".length, -"_count".length);
+        const share = aggregateValue(input, "ANALYTICS_LEARNING_AREA", "rubric_band_" + bandCode + "_percentage", areaId);
+        const count = item.value ?? "—";
+        return [
+          String(item.groupingKey.areaName ?? item.groupingKey.areaCode ?? "Learning area") + " · " + bandCode.toUpperCase(),
+          share === "—" ? count : count + " (" + Number(share).toFixed(1) + "%)"
+        ];
+      });
+    const groups: string[][][] = [areaMeans, genderMeans, streamMeans, schoolMeans, analyticsSummary];
+    const headings = ["LEARNING AREA AVERAGES", "GENDER ANALYSIS", "STREAM ANALYSIS", "SCHOOL PERFORMANCE", "CANDIDATE AVERAGES"];
+    if (rubricDistribution.length) {
+      groups.push(rubricDistribution);
+      headings.push("RUBRIC DISTRIBUTION");
+    }
     const analysisRowsPerPage = 18;
-    const analysisPageCount = Math.max(1, Math.ceil(Math.max(areaMeans.length, genderMeans.length, streamMeans.length, schoolMeans.length, analyticsSummary.length) / analysisRowsPerPage));
+    const analysisPageCount = Math.max(1, Math.ceil(Math.max(...groups.map((group) => group.length)) / analysisRowsPerPage));
     for (let pageIndex = 0; pageIndex < analysisPageCount; pageIndex++) {
       const commands: string[] = [];
       commands.push(pdfText("PERFORMANCE ANALYSIS  ·  " + input.gradeLabel, width / 2, pageTop, wide ? 14 : 12, true, "center", "red"));
       commands.push(pdfText("Assessment: " + input.title + "    Period: " + input.periodLabel, margin, pageTop - 24, 7.4, false, "left", "muted"));
       const gap = 8;
-      const columnWidth = (width - margin * 2 - gap * 4) / 5;
-      const headings = ["LEARNING AREA AVERAGES", "GENDER ANALYSIS", "STREAM ANALYSIS", "SCHOOL PERFORMANCE", "CANDIDATE AVERAGES"];
-      const groups = [areaMeans, genderMeans, streamMeans, schoolMeans, analyticsSummary];
-      for (let column = 0; column < 5; column++) {
+      const columnCount = groups.length;
+      const columnWidth = (width - margin * 2 - gap * (columnCount - 1)) / columnCount;
+      for (let column = 0; column < columnCount; column++) {
         const x = margin + column * (columnWidth + gap);
         commands.push(pdfText(headings[column], x, pageTop - 62, 7.2, true, "left", "red"));
-        commands.push(...pdfCell(x, pageTop - 88, columnWidth * 0.7, 20, column === 0 ? "LEARNING AREA" : column === 1 ? "GENDER" : column === 2 ? "STREAM" : column === 3 ? "SCHOOL" : "STATISTIC", {
-          size: 6.5, bold: true, fill: "red", textColor: "white"
-        }));
-        commands.push(...pdfCell(x + columnWidth * 0.7, pageTop - 88, columnWidth * 0.3, 20, "AVERAGE", {
-          size: 6.5, bold: true, align: "center", fill: "red", textColor: "white"
-        }));
+        commands.push(...pdfCell(x, pageTop - 88, columnWidth * 0.7, 20,
+          column === 0 ? "LEARNING AREA" : column === 1 ? "GENDER" : column === 2 ? "STREAM" : column === 3 ? "SCHOOL" : column === 4 ? "STATISTIC" : "AREA · BAND", {
+            size: 6.5, bold: true, fill: "red", textColor: "white"
+          }));
+        commands.push(...pdfCell(x + columnWidth * 0.7, pageTop - 88, columnWidth * 0.3, 20,
+          column === 5 ? "COUNT / SHARE" : "AVERAGE", {
+            size: 6.5, bold: true, align: "center", fill: "red", textColor: "white"
+          }));
         const chunk = groups[column].slice(pageIndex * analysisRowsPerPage, (pageIndex + 1) * analysisRowsPerPage);
         chunk.forEach((entry, rowIndex) => {
           const y = pageTop - 108 - rowIndex * 17;
@@ -555,6 +607,42 @@ function buildPdfPages(inputs: ReportExportInput[]): PdfPage[] {
       commands.push(pdfText("Averages are calculated from recorded results within this grade.", margin, 24, 6.5, false, "left", "muted"));
       commands.push(pdfText("Page " + (pageIndex + 1) + " of " + analysisPageCount, width - margin, 24, 6.5, false, "right", "muted"));
       pages.push({ width, height, commands });
+    }
+
+    const topPerformers = analyticsTopPerformerCandidates(input);
+    if (topPerformers.length) {
+      const rowsPerPage = 20;
+      const pageCount = Math.ceil(topPerformers.length / rowsPerPage);
+      const tableWidth = width - margin * 2;
+      const columnWidths = [0.08, 0.18, 0.32, 0.28, 0.14].map((ratio) => tableWidth * ratio);
+      const headers = ["RANK", "CANDIDATE NO.", "LEARNER", "SCHOOL", "ANALYTICAL AVG."];
+      for (let pageIndex = 0; pageIndex < pageCount; pageIndex++) {
+        const commands: string[] = [];
+        commands.push(pdfText("OVERALL TOP PERFORMERS  ·  " + input.gradeLabel, width / 2, pageTop, wide ? 14 : 12, true, "center", "red"));
+        commands.push(pdfText("Ranked by analytical average · ties retained at the Top 10 cutoff", margin, pageTop - 24, 7.4, false, "left", "muted"));
+        const headerY = pageTop - 66;
+        let x = margin;
+        headers.forEach((header, index) => {
+          commands.push(...pdfCell(x, headerY, columnWidths[index], 22, header, {
+            size: 6.7, bold: true, fill: "red", textColor: "white",
+            align: index === 0 || index === 4 ? "center" : "left"
+          }));
+          x += columnWidths[index];
+        });
+        topPerformers.slice(pageIndex * rowsPerPage, (pageIndex + 1) * rowsPerPage).forEach((candidate, rowIndex) => {
+          const values = [candidate.analyticsRank ?? "", candidate.candidateNumber ?? "", candidate.learnerName,
+            candidate.schoolName, Number(candidate.analyticsAverage).toFixed(3)];
+          let cellX = margin;
+          values.forEach((value, index) => {
+            commands.push(...pdfCell(cellX, headerY - 22 - rowIndex * 20, columnWidths[index], 20, value, {
+              size: 7, align: index === 0 || index === 4 ? "right" : "left"
+            }));
+            cellX += columnWidths[index];
+          });
+        });
+        commands.push(pdfText("Page " + (pageIndex + 1) + " of " + pageCount, width - margin, 24, 6.5, false, "right", "muted"));
+        pages.push({ width, height, commands });
+      }
     }
 
     if (input.narrative.trim()) {
@@ -657,8 +745,14 @@ export function buildReportWorkbookBundle(input: ReportExportBundleInput): Uint8
         item.measureCode, item.denominator ?? "", numericCell(item.value)
       ])
     ];
+    const topInput: ReportExportInput = {
+      title: input.title, periodLabel: input.periodLabel, gradeLabel: grade.gradeLabel,
+      snapshotHash: input.snapshotHash, generatedAt: input.generatedAt,
+      narrative: grade.narrative, candidates: grade.candidates, aggregates: grade.aggregates
+    };
     sheets.push({ name: (prefix + " Results").slice(0, 31), rows: candidates });
     sheets.push({ name: (prefix + " Analysis").slice(0, 31), rows: analysis });
+    sheets.push({ name: (prefix + " Top Performers").slice(0, 31), rows: analyticsTopPerformerRows(topInput) });
   });
   const contentOverrides = sheets.map((_, index) =>
     '<Override PartName="/xl/worksheets/sheet' + (index + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
@@ -704,6 +798,11 @@ export function buildReportWordDocumentBundle(input: ReportExportBundleInput): U
         item.value ?? ""
       ])
     ];
+    const topInput: ReportExportInput = {
+      title: input.title, periodLabel: input.periodLabel, gradeLabel: grade.gradeLabel,
+      snapshotHash: input.snapshotHash, generatedAt: input.generatedAt,
+      narrative: grade.narrative, candidates: grade.candidates, aggregates: grade.aggregates
+    };
     const narrativeParagraphs = (grade.narrative.trim() ? grade.narrative : "No narrative supplied.")
       .split(/\\r?\\n/).map((line) => wordParagraph(line, { after: 120 })).join("");
     return [
@@ -719,6 +818,8 @@ export function buildReportWordDocumentBundle(input: ReportExportBundleInput): U
       wordTable(analysisRows.slice(0, 6).map((row) => row), true),
       wordParagraph("Candidate mark sheet", { bold: true, size: 20, after: 80 }),
       wordTable(candidateRows, true),
+      wordParagraph("Overall top performers · analytical average", { bold: true, size: 20, after: 80 }),
+      wordTable(analyticsTopPerformerRows(topInput), true),
       wordParagraph("Grade analysis measures", { bold: true, size: 20, after: 80 }),
       wordTable(analysisRows, true)
     ].join("");

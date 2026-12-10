@@ -125,15 +125,17 @@ test("creates one landscape mark-list PDF with separate sections for each grade"
   assert.match(content, /%%EOF$/);
 });
 
-test("creates one Excel workbook with separate result and analysis sheets per grade", () => {
+test("creates one Excel workbook with result, analysis and Top Performers sheets per grade", () => {
   const files = unzipSync(buildReportWorkbookBundle(allGrades));
   const workbook = strFromU8(files["xl/workbook.xml"]);
   assert.match(workbook, /Grade 6 Results/);
   assert.match(workbook, /Grade 6 Analysis/);
   assert.match(workbook, /Grade 7 Results/);
   assert.match(workbook, /Grade 7 Analysis/);
+  assert.match(workbook, /Grade 6 Top Performers/);
+  assert.match(workbook, /Grade 7 Top Performers/);
   assert.match(strFromU8(files["xl/worksheets/sheet1.xml"]), /Learner One/);
-  assert.match(strFromU8(files["xl/worksheets/sheet3.xml"]), /Learner Two/);
+  assert.match(strFromU8(files["xl/worksheets/sheet4.xml"]), /Learner Two/);
 });
 
 test("creates one Word document with distinct grade sections", () => {
