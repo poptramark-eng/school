@@ -1,0 +1,139 @@
+export type AnalyticsMarkState = "RECORDED" | "MISSING" | "EXEMPT" | "NOT_ASSESSED" | "INVALID";
+export type AnalyticsArea = { id: string; code: string; name: string; required: boolean; markState: AnalyticsMarkState; numericMark: number | null };
+export type AnalyticsCandidate = { candidateId: string; candidateNumber: string | null; learnerName: string; schoolName: string; gradeId: string; gradeLabel: string; genderCode: string | null; areas: AnalyticsArea[] };
+export type AnalyticsBand = { code: string; label: string; min: number; max: number | null; maxExclusive?: boolean };
+export type AnalyticsRules = {
+  scaleMin: number; scaleMax: number; gradeBands: AnalyticsBand[]; performanceBands: AnalyticsBand[];
+  supportThreshold: number; cohortBenchmark: number; topN: number;
+};
+const mean = (values: number[]) => values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+const median = (values: number[]) => {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b), middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+};
+const populationSd = (values: number[]) => {
+  if (!values.length) return null;
+  const average = mean(values)!;
+  return Math.sqrt(values.reduce((sum, value) => sum + (value - average) ** 2, 0) / values.length);
+};
+const genderOf = (value: string | null) => {
+  const code = (value ?? "").trim().toUpperCase();
+  if (code === "M" || code === "MALE") return "MALE";
+  if (code === "F" || code === "FEMALE") return "FEMALE";
+  return code === "OTHER" ? "OTHER" : "NOT_RECORDED";
+};
+const matches = (value: number, band: AnalyticsBand) =>
+  value >= band.min && (band.max === null || (band.maxExclusive ? value < band.max : value <= band.max));
+function validateRules(rules: AnalyticsRules) {
+  if (!Number.isFinite(rules.scaleMin) || !Number.isFinite(rules.scaleMax) || rules.scaleMax <= rules.scaleMin)
+    throw new Error("A valid assessment score scale is required.");
+  if (!Number.isFinite(rules.supportThreshold) || !Number.isFinite(rules.cohortBenchmark) ||
+      !Number.isInteger(rules.topN) || rules.topN < 1) throw new Error("Invalid analytical thresholds or Top N value.");
+  for (const band of [...rules.gradeBands, ...rules.performanceBands]) {
+    if (!Number.isFinite(band.min) || (band.max !== null && (!Number.isFinite(band.max) || band.max < band.min)))
+      throw new Error("Invalid analytical band boundary.");
+  }
+}
+function topEntries(rows: CandidateRow[], topN: number) {
+  const sorted = rows.filter((row) => row.average !== null)
+    .sort((a, b) => b.average! - a.average! || a.learnerName.localeCompare(b.learnerName, "en", { sensitivity: "base" }));
+  let rank = 0, previous: number | null = null;
+  const ranked = sorted.map((row, index) => {
+    if (previous === null || row.average !== previous) rank = index + 1;
+    previous = row.average;
+    return { ...row, rank };
+  });
+  const cutoff = ranked[Math.min(topN, ranked.length) - 1]?.average;
+  return ranked.filter((row) => cutoff !== undefined && row.average! >= cutoff);
+}
+type CandidateRow = {
+  candidateId: string; candidateNumber: string | null; learnerName: string; schoolName: string;
+  gradeId: string; gradeLabel: string; gender: string; average: number | null; total: number | null;
+  requiredAreaCount: number; recordedRequiredAreaCount: number;
+};
+export function buildAssessmentAnalytics(candidates: AnalyticsCandidate[], rules: AnalyticsRules) {
+  validateRules(rules);
+  const rows: CandidateRow[] = candidates.map((candidate) => {
+    const required = candidate.areas.filter((area) => area.required);
+    const recorded = required.filter((area) => area.markState === "RECORDED" && area.numericMark !== null &&
+      Number.isFinite(area.numericMark) && area.numericMark >= rules.scaleMin && area.numericMark <= rules.scaleMax);
+    // Cohort averages/ranks require every required area to have a valid recorded mark.
+    const eligible = required.length > 0 && recorded.length === required.length;
+    const total = eligible ? recorded.reduce((sum, area) => sum + area.numericMark!, 0) : null;
+    return { candidateId: candidate.candidateId, candidateNumber: candidate.candidateNumber,
+      learnerName: candidate.learnerName, schoolName: candidate.schoolName, gradeId: candidate.gradeId,
+      gradeLabel: candidate.gradeLabel, gender: genderOf(candidate.genderCode),
+      average: eligible ? total! / required.length : null, total,
+      requiredAreaCount: required.length, recordedRequiredAreaCount: recorded.length };
+  });
+  const eligible = rows.filter((row) => row.average !== null), averages = eligible.map((row) => row.average!);
+  const areaGroups = new Map<string, { area: AnalyticsArea; candidates: Array<{ candidate: AnalyticsCandidate; area: AnalyticsArea }> }>();
+  for (const candidate of candidates) for (const area of candidate.areas) {
+    const group = areaGroups.get(area.id) ?? { area, candidates: [] };
+    group.candidates.push({ candidate, area }); areaGroups.set(area.id, group);
+  }
+  const areaStats = [...areaGroups.values()].map(({ area, candidates: entries }) => {
+    const recorded = entries.filter(({ area: item }) => item.markState === "RECORDED" && item.numericMark !== null &&
+      Number.isFinite(item.numericMark) && item.numericMark >= rules.scaleMin && item.numericMark <= rules.scaleMax);
+    const values = recorded.map(({ area: item }) => item.numericMark!);
+    const countAtBenchmark = values.filter((value) => value >= rules.cohortBenchmark).length;
+    const byGender = ["MALE", "FEMALE", "OTHER", "NOT_RECORDED"].map((gender) => {
+      const genderValues = recorded.filter(({ candidate }) => genderOf(candidate.genderCode) === gender)
+        .map(({ area: item }) => item.numericMark!);
+      const count = genderValues.filter((value) => value >= rules.cohortBenchmark).length;
+      return { gender, candidateCount: genderValues.length, mean: mean(genderValues), benchmarkCount: count,
+        benchmarkPercentage: genderValues.length ? count / genderValues.length * 100 : null };
+    });
+    const gradeDistribution = rules.gradeBands.map((band) => {
+      const count = values.filter((value) => matches(value, band)).length;
+      return { code: band.code, label: band.label, count, percentage: values.length ? count / values.length * 100 : null };
+    });
+    const topperScore = values.length ? Math.max(...values) : null;
+    const toppers = topperScore === null ? [] : recorded.filter(({ area: item }) => item.numericMark === topperScore)
+      .map(({ candidate }) => ({ candidateId: candidate.candidateId, candidateNumber: candidate.candidateNumber,
+        learnerName: candidate.learnerName, schoolName: candidate.schoolName, score: topperScore }));
+    return { id: area.id, code: area.code, name: area.name, mean: mean(values), recordedCount: values.length,
+      exemptCount: entries.filter(({ area: item }) => item.markState === "EXEMPT").length,
+      notAssessedCount: entries.filter(({ area: item }) => item.markState === "NOT_ASSESSED").length,
+      missingCount: entries.filter(({ area: item }) => item.markState === "MISSING").length,
+      invalidCount: entries.filter(({ area: item }) => item.markState === "INVALID" ||
+        (item.markState === "RECORDED" && (item.numericMark === null || !Number.isFinite(item.numericMark) ||
+          item.numericMark < rules.scaleMin || item.numericMark > rules.scaleMax))).length,
+      benchmarkCount: countAtBenchmark, benchmarkPercentage: values.length ? countAtBenchmark / values.length * 100 : null,
+      byGender, gradeDistribution, topperScore, toppers };
+  }).sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
+  const genderSummary = ["MALE", "FEMALE", "OTHER", "NOT_RECORDED"].map((gender) => {
+    const group = eligible.filter((row) => row.gender === gender), values = group.map((row) => row.average!);
+    return { gender, candidateCount: rows.filter((row) => row.gender === gender).length,
+      eligibleCount: group.length, meanAverage: mean(values),
+      performanceBands: rules.performanceBands.map((band) => {
+        const count = values.filter((value) => matches(value, band)).length;
+        return { code: band.code, label: band.label, count, percentage: values.length ? count / values.length * 100 : null };
+      }) };
+  });
+  const performanceBands = rules.performanceBands.map((band) => {
+    const group = eligible.filter((row) => matches(row.average!, band));
+    return { code: band.code, label: band.label, min: band.min, max: band.max, candidateCount: group.length,
+      percentage: eligible.length ? group.length / eligible.length * 100 : null,
+      byGender: ["MALE", "FEMALE", "OTHER", "NOT_RECORDED"].map((gender) =>
+        ({ gender, candidateCount: group.filter((row) => row.gender === gender).length })) };
+  });
+  const areaMeans = areaStats.filter((area) => area.mean !== null);
+  const strongest = [...areaMeans].sort((a, b) => b.mean! - a.mean!)[0] ?? null;
+  const weakest = [...areaMeans].sort((a, b) => a.mean! - b.mean!)[0] ?? null;
+  const supportList = eligible.filter((row) => row.average! < rules.supportThreshold).sort((a, b) => a.average! - b.average!);
+  return {
+    summary: { candidateCount: candidates.length, eligibleCandidateCount: eligible.length,
+      incompleteForAverageCount: candidates.length - eligible.length, meanAverage: mean(averages),
+      medianAverage: median(averages), populationStandardDeviation: populationSd(averages),
+      highestAverage: averages.length ? Math.max(...averages) : null, lowestAverage: averages.length ? Math.min(...averages) : null,
+      atOrAboveBenchmarkCount: averages.filter((value) => value >= rules.cohortBenchmark).length,
+      belowSupportThresholdCount: supportList.length,
+      strongestArea: strongest ? { id: strongest.id, name: strongest.name, mean: strongest.mean } : null,
+      weakestArea: weakest ? { id: weakest.id, name: weakest.name, mean: weakest.mean } : null },
+    areaStats, genderSummary, performanceBands, overallTopPerformers: topEntries(rows, rules.topN),
+    genderTopPerformers: ["MALE", "FEMALE"].map((gender) => ({ gender, entries: topEntries(rows.filter((row) => row.gender === gender), rules.topN) })),
+    supportList, candidateAverages: rows
+  };
+}
