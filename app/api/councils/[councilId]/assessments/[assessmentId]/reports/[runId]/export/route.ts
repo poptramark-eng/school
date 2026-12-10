@@ -158,6 +158,11 @@ export async function GET(
           total: typeof result.total === "string" ? result.total : null,
           partialRecordedTotal: typeof result.partialRecordedTotal === "string" ? result.partialRecordedTotal : null,
           average: calculateCandidateAverage(learningAreas),
+          analyticsAverage: (() => {
+            const analytics = asRecord(result.analytics);
+            return analytics.eligible === true && typeof analytics.average === "number" && Number.isFinite(analytics.average)
+              ? analytics.average.toFixed(3) : null;
+          })(),
           completenessState: String(result.completenessState ?? "INCOMPLETE"),
           rank: typeof result.rank === "number" ? result.rank : null,
           learningAreas
