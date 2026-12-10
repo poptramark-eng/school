@@ -64,7 +64,7 @@ type CandidateRow = {
 };
 export function buildAssessmentAnalytics(candidates: AnalyticsCandidate[], rules: AnalyticsRules) {
   validateRules(rules);
-  let rows: CandidateRow[] = candidates.map((candidate) => {
+  const rows: CandidateRow[] = candidates.map((candidate) => {
     const required = candidate.areas.filter((area) => area.required);
     const recorded = required.filter((area) => area.markState === "RECORDED" && area.numericMark !== null &&
       Number.isFinite(area.numericMark) && area.numericMark >= rules.scaleMin && area.numericMark <= (area.maxMark ?? rules.scaleMax));
@@ -83,14 +83,15 @@ export function buildAssessmentAnalytics(candidates: AnalyticsCandidate[], rules
     .sort((a, b) => b.average! - a.average! || a.learnerName.localeCompare(b.learnerName, "en", { sensitivity: "base" }));
   let analyticalRank = 0;
   let previousAverage: number | null = null;
+  const rankByCandidate = new Map<string, number>();
   sortedEligible.forEach((row, index) => {
     if (previousAverage === null || row.average !== previousAverage) analyticalRank = index + 1;
-    row.rank = analyticalRank;
+    rankByCandidate.set(row.candidateId, analyticalRank);
     previousAverage = row.average;
   });
-  const rankedRows = rows.map((row) => ({ ...row, rank: row.average === null ? null : row.rank ?? null }));
+  const rankedRows = rows.map((row) => ({ ...row, rank: row.average === null ? null : rankByCandidate.get(row.candidateId) ?? null }));
   const eligible = rankedRows.filter((row) => row.average !== null), averages = eligible.map((row) => row.average!);
-  rows = rankedRows;
+  const rowsWithRanks = rankedRows;
   const areaGroups = new Map<string, { area: AnalyticsArea; candidates: Array<{ candidate: AnalyticsCandidate; area: AnalyticsArea }> }>();
   for (const candidate of candidates) for (const area of candidate.areas) {
     const group = areaGroups.get(area.id) ?? { area, candidates: [] };
@@ -128,7 +129,7 @@ export function buildAssessmentAnalytics(candidates: AnalyticsCandidate[], rules
   }).sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
   const genderSummary = ["MALE", "FEMALE", "OTHER", "NOT_RECORDED"].map((gender) => {
     const group = eligible.filter((row) => row.gender === gender), values = group.map((row) => row.average!);
-    return { gender, candidateCount: rows.filter((row) => row.gender === gender).length,
+    return { gender, candidateCount: rowsWithRanks.filter((row) => row.gender === gender).length,
       eligibleCount: group.length, meanAverage: mean(values),
       performanceBands: rules.performanceBands.map((band) => {
         const count = values.filter((value) => matches(value, band)).length;
@@ -155,8 +156,8 @@ export function buildAssessmentAnalytics(candidates: AnalyticsCandidate[], rules
       belowSupportThresholdCount: rules.supportThreshold === null ? null : supportList.length,
       strongestArea: strongest ? { id: strongest.id, name: strongest.name, mean: strongest.mean } : null,
       weakestArea: weakest ? { id: weakest.id, name: weakest.name, mean: weakest.mean } : null },
-    areaStats, genderSummary, performanceBands, overallTopPerformers: topEntries(rows, rules.topN),
-    genderTopPerformers: ["MALE", "FEMALE"].map((gender) => ({ gender, entries: topEntries(rows.filter((row) => row.gender === gender), rules.topN) })),
-    supportList, candidateAverages: rows
+    areaStats, genderSummary, performanceBands, overallTopPerformers: topEntries(rowsWithRanks, rules.topN),
+    genderTopPerformers: ["MALE", "FEMALE"].map((gender) => ({ gender, entries: topEntries(rowsWithRanks.filter((row) => row.gender === gender), rules.topN) })),
+    supportList, candidateAverages: rowsWithRanks
   };
 }
