@@ -558,25 +558,45 @@ function buildPdfPages(inputs: ReportExportInput[]): PdfPage[] {
       ["Lower-Mid", aggregateValue(input, "ANALYTICS_GRADE", "performance_band_lower_mid_count")],
       ["Low", aggregateValue(input, "ANALYTICS_GRADE", "performance_band_low_count")]
     ];
+    const rubricDistribution: string[][] = input.aggregates
+      .filter((item) => item.groupingKey.scope === "ANALYTICS_LEARNING_AREA" &&
+        item.measureCode.startsWith("rubric_band_") && item.measureCode.endsWith("_count"))
+      .map((item) => {
+        const areaId = String(item.groupingKey.areaId ?? "");
+        const bandCode = item.measureCode.slice("rubric_band_".length, -"_count".length);
+        const share = aggregateValue(input, "ANALYTICS_LEARNING_AREA", "rubric_band_" + bandCode + "_percentage", areaId);
+        const count = item.value ?? "—";
+        return [
+          String(item.groupingKey.areaName ?? item.groupingKey.areaCode ?? "Learning area") + " · " + bandCode.toUpperCase(),
+          share === "—" ? count : count + " (" + Number(share).toFixed(1) + "%)"
+        ];
+      });
+    const groups: string[][][] = [areaMeans, genderMeans, streamMeans, schoolMeans, analyticsSummary];
+    const headings = ["LEARNING AREA AVERAGES", "GENDER ANALYSIS", "STREAM ANALYSIS", "SCHOOL PERFORMANCE", "CANDIDATE AVERAGES"];
+    if (rubricDistribution.length) {
+      groups.push(rubricDistribution);
+      headings.push("RUBRIC DISTRIBUTION");
+    }
     const analysisRowsPerPage = 18;
-    const analysisPageCount = Math.max(1, Math.ceil(Math.max(areaMeans.length, genderMeans.length, streamMeans.length, schoolMeans.length, analyticsSummary.length) / analysisRowsPerPage));
+    const analysisPageCount = Math.max(1, Math.ceil(Math.max(...groups.map((group) => group.length)) / analysisRowsPerPage));
     for (let pageIndex = 0; pageIndex < analysisPageCount; pageIndex++) {
       const commands: string[] = [];
       commands.push(pdfText("PERFORMANCE ANALYSIS  ·  " + input.gradeLabel, width / 2, pageTop, wide ? 14 : 12, true, "center", "red"));
       commands.push(pdfText("Assessment: " + input.title + "    Period: " + input.periodLabel, margin, pageTop - 24, 7.4, false, "left", "muted"));
       const gap = 8;
-      const columnWidth = (width - margin * 2 - gap * 4) / 5;
-      const headings = ["LEARNING AREA AVERAGES", "GENDER ANALYSIS", "STREAM ANALYSIS", "SCHOOL PERFORMANCE", "CANDIDATE AVERAGES"];
-      const groups = [areaMeans, genderMeans, streamMeans, schoolMeans, analyticsSummary];
-      for (let column = 0; column < 5; column++) {
+      const columnCount = groups.length;
+      const columnWidth = (width - margin * 2 - gap * (columnCount - 1)) / columnCount;
+      for (let column = 0; column < columnCount; column++) {
         const x = margin + column * (columnWidth + gap);
         commands.push(pdfText(headings[column], x, pageTop - 62, 7.2, true, "left", "red"));
-        commands.push(...pdfCell(x, pageTop - 88, columnWidth * 0.7, 20, column === 0 ? "LEARNING AREA" : column === 1 ? "GENDER" : column === 2 ? "STREAM" : column === 3 ? "SCHOOL" : "STATISTIC", {
-          size: 6.5, bold: true, fill: "red", textColor: "white"
-        }));
-        commands.push(...pdfCell(x + columnWidth * 0.7, pageTop - 88, columnWidth * 0.3, 20, "AVERAGE", {
-          size: 6.5, bold: true, align: "center", fill: "red", textColor: "white"
-        }));
+        commands.push(...pdfCell(x, pageTop - 88, columnWidth * 0.7, 20,
+          column === 0 ? "LEARNING AREA" : column === 1 ? "GENDER" : column === 2 ? "STREAM" : column === 3 ? "SCHOOL" : column === 4 ? "STATISTIC" : "AREA · BAND", {
+            size: 6.5, bold: true, fill: "red", textColor: "white"
+          }));
+        commands.push(...pdfCell(x + columnWidth * 0.7, pageTop - 88, columnWidth * 0.3, 20,
+          column === 5 ? "COUNT / SHARE" : "AVERAGE", {
+            size: 6.5, bold: true, align: "center", fill: "red", textColor: "white"
+          }));
         const chunk = groups[column].slice(pageIndex * analysisRowsPerPage, (pageIndex + 1) * analysisRowsPerPage);
         chunk.forEach((entry, rowIndex) => {
           const y = pageTop - 108 - rowIndex * 17;
@@ -587,6 +607,42 @@ function buildPdfPages(inputs: ReportExportInput[]): PdfPage[] {
       commands.push(pdfText("Averages are calculated from recorded results within this grade.", margin, 24, 6.5, false, "left", "muted"));
       commands.push(pdfText("Page " + (pageIndex + 1) + " of " + analysisPageCount, width - margin, 24, 6.5, false, "right", "muted"));
       pages.push({ width, height, commands });
+    }
+
+    const topPerformers = analyticsTopPerformerCandidates(input);
+    if (topPerformers.length) {
+      const rowsPerPage = 20;
+      const pageCount = Math.ceil(topPerformers.length / rowsPerPage);
+      const tableWidth = width - margin * 2;
+      const columnWidths = [0.08, 0.18, 0.32, 0.28, 0.14].map((ratio) => tableWidth * ratio);
+      const headers = ["RANK", "CANDIDATE NO.", "LEARNER", "SCHOOL", "ANALYTICAL AVG."];
+      for (let pageIndex = 0; pageIndex < pageCount; pageIndex++) {
+        const commands: string[] = [];
+        commands.push(pdfText("OVERALL TOP PERFORMERS  ·  " + input.gradeLabel, width / 2, pageTop, wide ? 14 : 12, true, "center", "red"));
+        commands.push(pdfText("Ranked by analytical average · ties retained at the Top 10 cutoff", margin, pageTop - 24, 7.4, false, "left", "muted"));
+        const headerY = pageTop - 66;
+        let x = margin;
+        headers.forEach((header, index) => {
+          commands.push(...pdfCell(x, headerY, columnWidths[index], 22, header, {
+            size: 6.7, bold: true, fill: "red", textColor: "white",
+            align: index === 0 || index === 4 ? "center" : "left"
+          }));
+          x += columnWidths[index];
+        });
+        topPerformers.slice(pageIndex * rowsPerPage, (pageIndex + 1) * rowsPerPage).forEach((candidate, rowIndex) => {
+          const values = [candidate.analyticsRank ?? "", candidate.candidateNumber ?? "", candidate.learnerName,
+            candidate.schoolName, Number(candidate.analyticsAverage).toFixed(3)];
+          let cellX = margin;
+          values.forEach((value, index) => {
+            commands.push(...pdfCell(cellX, headerY - 22 - rowIndex * 20, columnWidths[index], 20, value, {
+              size: 7, align: index === 0 || index === 4 ? "right" : "left"
+            }));
+            cellX += columnWidths[index];
+          });
+        });
+        commands.push(pdfText("Page " + (pageIndex + 1) + " of " + pageCount, width - margin, 24, 6.5, false, "right", "muted"));
+        pages.push({ width, height, commands });
+      }
     }
 
     if (input.narrative.trim()) {
