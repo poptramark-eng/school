@@ -98,6 +98,13 @@ export default async function AssessmentConfigurationPage({
                     <thead><tr><th scope="col">Learning area</th><th scope="col">Verified curriculum default</th><th scope="col">Rubric structure</th><th scope="col">Assessment versions</th><th scope="col">Draft configuration</th></tr></thead>
                     <tbody>{grade.areas.map((area) => {
                       const rubric = area.rubricCatalogue[0];
+                      const criterionGroups = new Map<string, NonNullable<typeof rubric>["criteria"]>();
+                      for (const criterion of rubric?.criteria ?? []) {
+                        const groupLabel = [criterion.strand || "Uncategorised", criterion.subStrand].filter(Boolean).join(" · ");
+                        const group = criterionGroups.get(groupLabel) ?? [];
+                        group.push(criterion);
+                        criterionGroups.set(groupLabel, group);
+                      }
                       return <tr key={area.id}>
                         <th scope="row">{area.name}<span className="status-text"> · {area.code}</span></th>
                         <td>{rubric ? <><strong>{rubric.title}</strong><span className="status-text">Curriculum {rubric.curriculumVersion} · v{rubric.version}</span><a className="table-link" href={rubric.sourceUrl} target="_blank" rel="noreferrer">{rubric.sourceTitle}{rubric.sourcePage ? ` · page ${rubric.sourcePage}` : ""}</a><span className="status-text">Verified {rubric.verifiedAt ? new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeZone: result.council.timezone }).format(rubric.verifiedAt) : "date not recorded"}</span></> : <span className="status-text">No verified current default loaded</span>}</td>
@@ -114,15 +121,20 @@ export default async function AssessmentConfigurationPage({
                                 <fieldset className="rubric-criteria-selection">
                                   <legend>Select curriculum criteria for this assessment</legend>
                                   <p className="form-help">Choose one or more criteria. Only their descriptors will be copied into this immutable assessment version.</p>
-                                  {rubric.criteria.map((criterion) => (
-                                    <label className="rubric-criterion-option" key={criterion.code}>
-                                      <input type="checkbox" name="criterionCode" value={criterion.code} />
-                                      <span>
-                                        <strong>{criterion.title}</strong>
-                                        <span className="status-text">{criterion.strand ? criterion.strand : "Uncategorised"}{criterion.subStrand ? ` · ${criterion.subStrand}` : ""} · {criterion.code}</span>
-                                        {criterion.description ? <span className="status-text">{criterion.description}</span> : null}
-                                      </span>
-                                    </label>
+                                  {Array.from(criterionGroups.entries()).map(([groupLabel, criteria]) => (
+                                    <div className="rubric-criterion-group" key={groupLabel}>
+                                      <strong>{groupLabel}</strong>
+                                      {criteria.map((criterion) => (
+                                        <label className="rubric-criterion-option" key={criterion.code}>
+                                          <input type="checkbox" name="criterionCode" value={criterion.code} />
+                                          <span>
+                                            <strong>{criterion.title}</strong>
+                                            <span className="status-text">{criterion.code}</span>
+                                            {criterion.description ? <span className="status-text">{criterion.description}</span> : null}
+                                          </span>
+                                        </label>
+                                      ))}
+                                    </div>
                                   ))}
                                 </fieldset>
                                 <button className="secondary-button" type="submit">Attach selected criteria</button>
