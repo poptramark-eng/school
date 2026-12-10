@@ -16,7 +16,10 @@ export type PlatformWorkspace =
       actorName: string;
       councils: Array<{ id: string; name: string; slug: string }>;
       schools: Array<{ id: string; name: string; officialCode: string | null }>;
-      pendingSchools: Array<{ id: string; name: string; officialCode: string | null; schoolType: string }>;
+      pendingSchools: Array<{
+        id: string; name: string; officialCode: string | null; schoolType: string;
+        administrator: { name: string; email: string | null } | null;
+      }>;
       affiliations: Array<{ id: string; councilName: string; schoolName: string }>;
       users: Array<{
         id: string;
@@ -60,7 +63,18 @@ export async function getPlatformWorkspace(): Promise<PlatformWorkspace> {
         select: { id: true, name: true, slug: true }
       }),
       prisma.school.findMany({ where: { status: "ACTIVE" }, orderBy: { name: "asc" }, select: { id: true, name: true, officialCode: true } }),
-      prisma.school.findMany({ where: { status: "PENDING" }, orderBy: { name: "asc" }, select: { id: true, name: true, officialCode: true, schoolType: true } }),
+      prisma.school.findMany({
+        where: { status: "PENDING" },
+        orderBy: { name: "asc" },
+        select: {
+          id: true, name: true, officialCode: true, schoolType: true,
+          memberships: {
+            where: { scope: "SCHOOL", roles: { some: { role: { code: "SCHOOL_ADMIN" } } } },
+            take: 1,
+            select: { user: { select: { displayName: true, emailSnapshot: true } } }
+          }
+        }
+      }),
       prisma.councilSchool.findMany({ where: { status: "ACTIVE" }, orderBy: [{ council: { name: "asc" } }, { school: { name: "asc" } }], select: { id: true, council: { select: { name: true } }, school: { select: { name: true } } } }),
       prisma.appUser.findMany({
         orderBy: { createdAt: "desc" },
@@ -79,7 +93,15 @@ export async function getPlatformWorkspace(): Promise<PlatformWorkspace> {
       actorName: profile.displayName,
       councils,
       schools,
-      pendingSchools,
+      pendingSchools: pendingSchools.map((school) => ({
+        id: school.id,
+        name: school.name,
+        officialCode: school.officialCode,
+        schoolType: school.schoolType,
+        administrator: school.memberships[0]
+          ? { name: school.memberships[0].user.displayName, email: school.memberships[0].user.emailSnapshot }
+          : null
+      })),
       affiliations: affiliations.map((item) => ({ id: item.id, councilName: item.council.name, schoolName: item.school.name })),
       users: users.map((user) => ({
         id: user.id,
