@@ -78,7 +78,7 @@ export async function saveAccountPassword(formData: FormData): Promise<void> {
   const confirmation = String(formData.get("confirmation") ?? "");
   const invitationId = String(formData.get("invitationId") ?? "").trim() || null;
   if (invitationId && !INVITATION_ID_PATTERN.test(invitationId)) {
-    redirect("/reset-password?error=invalid_session" + invitationQuery);
+    redirect("/reset-password?error=invalid_session");
   }
   const invitationQuery = invitationId ? "&invitation_id=" + encodeURIComponent(invitationId) : "";
   if (password.length < 12 || password.length > 1024 || password !== confirmation) {
@@ -86,10 +86,10 @@ export async function saveAccountPassword(formData: FormData): Promise<void> {
   }
 
   const supabase = await createSupabaseServerClient().catch(() => null);
-  if (!supabase) redirect("/reset-password?error=invalid_session");
+  if (!supabase) redirect("/reset-password?error=invalid_session" + invitationQuery);
   const { data: { user }, error } = await supabase.auth.getUser();
   if (error || !user?.email || !user.email_confirmed_at) {
-    redirect("/reset-password?error=invalid_session");
+    redirect("/reset-password?error=invalid_session" + invitationQuery);
   }
 
   const { error: updateError } = await supabase.auth.updateUser({ password });
@@ -108,7 +108,7 @@ export async function saveAccountPassword(formData: FormData): Promise<void> {
     redirect("/reset-password?error=membership_unavailable" + invitationQuery);
   }
   if (activation !== "accepted" && activation !== "not_invited") {
-    redirect("/reset-password?error=activation_failed");
+    redirect("/reset-password?error=activation_failed" + invitationQuery);
   }
   revalidatePath("/workspace");
   redirect("/workspace");
