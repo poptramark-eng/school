@@ -97,6 +97,34 @@ function candidateTotal(candidate: ReportExportCandidate): number | string {
   return candidate.partialRecordedTotal !== null ? "Partial: " + candidate.partialRecordedTotal : "";
 }
 
+function analyticsTopPerformerCandidates(input: ReportExportInput): ReportExportCandidate[] {
+  const ranked = input.candidates.filter((candidate) =>
+    candidate.analyticsAverage !== null && candidate.analyticsAverage !== undefined &&
+    Number.isFinite(Number(candidate.analyticsAverage)) &&
+    candidate.analyticsRank !== null && candidate.analyticsRank !== undefined &&
+    Number.isSafeInteger(candidate.analyticsRank) && candidate.analyticsRank > 0
+  ).sort((a, b) =>
+    (a.analyticsRank ?? Number.MAX_SAFE_INTEGER) - (b.analyticsRank ?? Number.MAX_SAFE_INTEGER) ||
+    Number(b.analyticsAverage) - Number(a.analyticsAverage) ||
+    a.learnerName.localeCompare(b.learnerName, "en", { sensitivity: "base" })
+  );
+  const cutoffRank = ranked[Math.min(10, ranked.length) - 1]?.analyticsRank;
+  return cutoffRank === undefined ? [] : ranked.filter((candidate) => (candidate.analyticsRank ?? Number.MAX_SAFE_INTEGER) <= cutoffRank);
+}
+
+function analyticsTopPerformerRows(input: ReportExportInput): unknown[][] {
+  return [
+    ["Rank", "Candidate no.", "Learner", "School", "Analytical average"],
+    ...analyticsTopPerformerCandidates(input).map((candidate) => [
+      candidate.analyticsRank ?? "",
+      candidate.candidateNumber ?? "",
+      candidate.learnerName,
+      candidate.schoolName,
+      numericCell(candidate.analyticsAverage ?? null)
+    ])
+  ];
+}
+
 function aggregateGroupLabel(key: Record<string, unknown>): string {
   const fields = ["gradeLabel", "schoolName", "areaName", "zoneName", "clusterName", "geographyName", "geographyStatus"];
   const values = fields.map((field) => key[field]).filter((value) => typeof value === "string" && value.length > 0);
