@@ -662,6 +662,10 @@ try {
   await teacherPage.goto(`${baseUrl}/workspace/schools/${schoolId}`);
   await teacherPage.getByText("Open accepted assessments to work with your assigned candidates and learning areas.", { exact: true }).waitFor();
   await teacherPage.getByRole("rowheader", { name: "Signed-in member" }).waitFor();
+  for (const label of ["Learner register", "Staff and teachers", "Class streams", "Teaching assignments"]) {
+    assert.equal(await teacherPage.locator(".sidebar-nav").getByRole("link", { name: label, exact: true }).count(), 0,
+      "teachers do not see role-restricted sidebar navigation: " + label);
+  }
   for (const label of ["Manage learner register", "Manage class streams", "Manage staff and teachers", "Manage teaching assignments"]) {
     assert.equal(await teacherPage.getByRole("link", { name: label }).count(), 0, "teachers do not see the " + label + " administration shortcut");
   }
