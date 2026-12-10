@@ -85,6 +85,12 @@ export default async function CouncilWorkspacePage({
             </div>
           </section>
 
+          {result.council.schoolCount === 0 ? (
+            <section className="workspace-message workspace-message--subtle" aria-labelledby="council-setup-title">
+              <h2 id="council-setup-title">Complete your council setup</h2>
+              <p>No schools are currently affiliated with this council. A platform administrator must link participating schools before you can configure school participation or receive assessment submissions. Contact the platform administrator and provide the schools that should be affiliated.</p>
+            </section>
+          ) : null}
           {query.created === "1" ? <p className="form-notice" role="status">Draft assessment created and recorded in the council audit log.</p> : null}
           {query.error === "duplicate_assessment" ? <p className="form-alert" role="alert">An assessment with the same title and period already exists in this council.</p> : null}
           {query.error === "forbidden" ? <p className="form-alert" role="alert">Your assessment creation permission is no longer active.</p> : null}
