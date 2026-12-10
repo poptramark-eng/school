@@ -742,6 +742,11 @@ export function buildReportWordDocumentBundle(input: ReportExportBundleInput): U
         item.value ?? ""
       ])
     ];
+    const topInput: ReportExportInput = {
+      title: input.title, periodLabel: input.periodLabel, gradeLabel: grade.gradeLabel,
+      snapshotHash: input.snapshotHash, generatedAt: input.generatedAt,
+      narrative: grade.narrative, candidates: grade.candidates, aggregates: grade.aggregates
+    };
     const narrativeParagraphs = (grade.narrative.trim() ? grade.narrative : "No narrative supplied.")
       .split(/\\r?\\n/).map((line) => wordParagraph(line, { after: 120 })).join("");
     return [
@@ -757,6 +762,8 @@ export function buildReportWordDocumentBundle(input: ReportExportBundleInput): U
       wordTable(analysisRows.slice(0, 6).map((row) => row), true),
       wordParagraph("Candidate mark sheet", { bold: true, size: 20, after: 80 }),
       wordTable(candidateRows, true),
+      wordParagraph("Overall top performers · analytical average", { bold: true, size: 20, after: 80 }),
+      wordTable(analyticsTopPerformerRows(topInput), true),
       wordParagraph("Grade analysis measures", { bold: true, size: 20, after: 80 }),
       wordTable(analysisRows, true)
     ].join("");
