@@ -25,8 +25,18 @@ export type RubricCriterion = {
 export type RubricPerformanceLevel = {
   code: string;
   label: string;
-  descriptor: string;
   displayOrder: number;
+};
+
+export type RubricDescriptor = {
+  criterionCode: string;
+  performanceLevelCode: string;
+  descriptor: string;
+};
+
+export type RubricDescriptorValidationResult = {
+  valid: boolean;
+  errors: string[];
 };
 
 export type RubricNumericBand = {
@@ -53,6 +63,7 @@ export type RubricDefinition = {
   effectiveTo: string | null;
   criteria: RubricCriterion[];
   performanceLevels: RubricPerformanceLevel[];
+  descriptors: RubricDescriptor[];
   numericBands: RubricNumericBand[];
 };
 
@@ -77,6 +88,32 @@ export type NumericBandValidationResult = {
   valid: boolean;
   errors: string[];
 };
+
+export function validateRubricDescriptors(
+  criteria: RubricCriterion[],
+  performanceLevels: RubricPerformanceLevel[],
+  descriptors: RubricDescriptor[],
+  requireCompleteGrid = false
+): RubricDescriptorValidationResult {
+  const errors: string[] = [];
+  const criterionCodes = new Set(criteria.map((item) => item.code));
+  const levelCodes = new Set(performanceLevels.map((item) => item.code));
+  const pairs = new Set<string>();
+  for (const item of descriptors) {
+    if (!criterionCodes.has(item.criterionCode)) errors.push(`Descriptor references unknown criterion: ${item.criterionCode}.`);
+    if (!levelCodes.has(item.performanceLevelCode)) errors.push(`Descriptor references unknown performance level: ${item.performanceLevelCode}.`);
+    if (!item.descriptor.trim()) errors.push("Every criterion/performance-level pair needs a descriptor.");
+    const pair = `${item.criterionCode}::${item.performanceLevelCode}`;
+    if (pairs.has(pair)) errors.push(`Duplicate descriptor for ${item.criterionCode} at ${item.performanceLevelCode}.`);
+    pairs.add(pair);
+  }
+  if (requireCompleteGrid) {
+    for (const criterion of criteria) for (const level of performanceLevels) {
+      if (!pairs.has(`${criterion.code}::${level.code}`)) errors.push(`Missing descriptor for ${criterion.code} at ${level.code}.`);
+    }
+  }
+  return { valid: errors.length === 0, errors: [...new Set(errors)] };
+}
 
 const isFiniteNumber = (value: number) => Number.isFinite(value);
 
@@ -172,7 +209,7 @@ export function resolveAssessmentRubric(
  */
 export function createAssessmentRubricOverride(
   source: RubricDefinition,
-  changes: Partial<Pick<RubricDefinition, "title" | "criteria" | "performanceLevels" | "numericBands">>,
+  changes: Partial<Pick<RubricDefinition, "title" | "criteria" | "performanceLevels" | "descriptors" | "numericBands">>,
   metadata: { id: string; version: number; reason: string }
 ): RubricDefinition {
   if (!metadata.reason.trim()) throw new Error("An override reason is required.");
@@ -193,6 +230,7 @@ export function createAssessmentRubricOverride(
     sourceChecksum: source.sourceChecksum,
     criteria: (changes.criteria ?? source.criteria).map((criterion) => ({ ...criterion })),
     performanceLevels: (changes.performanceLevels ?? source.performanceLevels).map((level) => ({ ...level })),
+    descriptors: (changes.descriptors ?? source.descriptors).map((descriptor) => ({ ...descriptor })),
     numericBands: (changes.numericBands ?? source.numericBands).map((band) => ({ ...band }))
   };
 }
