@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  buildCriterionScopedRubric,
   createAssessmentRubricOverride,
   KJSEA_2026_NUMERIC_BANDS,
   resolveAssessmentRubric,
@@ -107,4 +108,36 @@ test("rejects overlaps, gaps and out-of-scale numeric bands", () => {
     { code: "A", label: "A", lowerBound: -1, upperBound: 100, displayOrder: 1 }
   ], { scoreMin: 0, scoreMax: 100 });
   assert.equal(outside.valid, false);
+});
+
+test("scopes a curriculum rubric to selected criteria and their descriptors", () => {
+  const criteria = [
+    { code: "C1", title: "Interpretation", description: "Interprets evidence.", strand: "A", subStrand: "A1", displayOrder: 1 },
+    { code: "C2", title: "Application", description: "Applies learning.", strand: "A", subStrand: "A2", displayOrder: 2 },
+    { code: "C3", title: "Reflection", description: "Reflects on learning.", strand: "B", subStrand: "B1", displayOrder: 3 }
+  ];
+  const descriptors = [
+    { criterionCode: "C1", performanceLevelCode: "ME", descriptor: "C1 descriptor" },
+    { criterionCode: "C2", performanceLevelCode: "ME", descriptor: "C2 descriptor" },
+    { criterionCode: "C3", performanceLevelCode: "ME", descriptor: "C3 descriptor" }
+  ];
+  const scoped = buildCriterionScopedRubric(criteria, descriptors, ["C1", "C3"]);
+  assert.deepEqual(scoped?.criteria.map((item) => item.code), ["C1", "C3"]);
+  assert.deepEqual(scoped?.descriptors.map((item) => item.criterionCode), ["C1", "C3"]);
+  assert.deepEqual(scoped?.scope, {
+    mode: "SELECTED_CRITERIA",
+    criterionCodes: ["C1", "C3"],
+    strandReferences: [
+      { strand: "A", subStrand: "A1" },
+      { strand: "B", subStrand: "B1" }
+    ]
+  });
+});
+
+test("rejects empty, duplicate, unknown and excessive criterion selections", () => {
+  const criteria = [{ code: "C1", title: "Interpretation", description: "Interprets evidence.", displayOrder: 1 }];
+  assert.equal(buildCriterionScopedRubric(criteria, [], []) , null);
+  assert.equal(buildCriterionScopedRubric(criteria, [], ["C1", "C1"]), null);
+  assert.equal(buildCriterionScopedRubric(criteria, [], ["UNKNOWN"]), null);
+  assert.equal(buildCriterionScopedRubric(criteria, [], Array.from({ length: 41 }, (_, index) => `C${index}`)), null);
 });
