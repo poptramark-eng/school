@@ -241,7 +241,16 @@ export async function getSchoolPublishedResults(schoolId: string, assessmentId: 
         analyticalSummary: analytical?.summary ?? null,
         performanceBands: analytical?.performanceBands ?? [],
         areaGradeDistributions: analytical?.areaStats.map(({ id, code, name, gradeDistribution }) => ({ id, code, name, gradeDistribution })) ?? [],
-        topPerformers: schoolAdmin ? (analytical?.overallTopPerformers ?? []) : [],
+        topPerformers: schoolAdmin ? (analytical?.candidateAverages
+          .filter((row) => row.average !== null && row.rank !== null)
+          .map((row) => ({
+            candidateId: row.candidateId, candidateNumber: row.candidateNumber,
+            learnerName: row.learnerName, schoolName: row.schoolName,
+            genderCode: group.analyticsRows.find((candidate) => candidate.candidateId === row.candidateId)?.genderCode ?? null,
+            average: row.average!, rank: row.rank!
+          }))
+          .sort((a, b) => a.rank - b.rank || b.average - a.average ||
+            a.learnerName.localeCompare(b.learnerName, "en", { sensitivity: "base" })) ?? []) : [],
         areaRankings: buildLearningAreaRankings(group.rankingCandidates),
         candidates: group.candidates.map((candidate) => ({ ...candidate, rank: rankById.get(candidate.id) ?? null }))
           .sort((a, b) => a.learnerName.localeCompare(b.learnerName))
