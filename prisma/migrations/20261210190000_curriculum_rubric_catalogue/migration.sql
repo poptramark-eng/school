@@ -18,8 +18,9 @@ CREATE TABLE curriculum_rubric_version (
   effective_to timestamptz(6),
   verified boolean NOT NULL DEFAULT false,
   verified_at timestamptz(6),
-  verified_by uuid,
+  verified_by uuid REFERENCES app_user(id) ON DELETE RESTRICT ON UPDATE CASCADE,
   created_at timestamptz(6) NOT NULL DEFAULT now(),
+  CONSTRAINT curriculum_rubric_version_provenance_ck CHECK (provenance <> 'COUNCIL_OVERRIDE'),
   CONSTRAINT curriculum_rubric_version_effective_period_ck
     CHECK (effective_to IS NULL OR effective_from IS NULL OR effective_to > effective_from),
   CONSTRAINT curriculum_rubric_version_verification_ck
@@ -159,6 +160,23 @@ BEGIN
   IF assessment_state IS DISTINCT FROM 'DRAFT'::assessment_status THEN
     RAISE EXCEPTION 'Rubric selection is locked after assessment configuration'
       USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF NEW.curriculum_rubric_version_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1
+    FROM curriculum_rubric_version source
+    JOIN assessment_learning_area la ON la.id = NEW.assessment_learning_area_id
+    JOIN assessment_grade grade ON grade.id = la.assessment_grade_id
+    WHERE source.id = NEW.curriculum_rubric_version_id
+      AND source.verified = true
+      AND source.grade_code = grade.grade_code
+      AND source.learning_area_code = la.code
+  ) THEN
+    RAISE EXCEPTION 'Selected curriculum rubric must be verified and match the assessment grade and learning area'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  IF NEW.source = 'CURRICULUM_DEFAULT' AND NEW.curriculum_rubric_version_id IS NULL THEN
+    RAISE EXCEPTION 'Curriculum default selection requires a verified curriculum rubric'
+      USING ERRCODE = 'check_violation';
   END IF;
   RETURN NEW;
 END;
