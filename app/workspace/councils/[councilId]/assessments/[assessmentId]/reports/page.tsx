@@ -297,7 +297,7 @@ export default async function CouncilConsolidationPage({
             </section>
           ) : null}
 
-          {selectedGrade ? (
+          {selectedGrade && run.analyticsAvailable ? (
             <AnalyticsTopPerformersTable
               entries={run.analyticsTopPerformers}
               gradeLabel={selectedGrade.label}
