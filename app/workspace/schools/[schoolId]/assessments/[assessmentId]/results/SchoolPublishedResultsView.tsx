@@ -119,6 +119,7 @@ export default function SchoolPublishedResultsView({
             const nextGrade = grades.find((grade) => grade.gradeId === event.target.value);
             setSelectedGradeId(event.target.value);
             setRankingAreaId(nextGrade?.areaRankings[0]?.areaId ?? "");
+            setTopPerformerLimit("10");
             setPage(1);
           }}
         >
