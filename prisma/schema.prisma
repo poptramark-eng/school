@@ -990,8 +990,8 @@ model CurriculumRubricCriterion {
   displayOrder Int @map("display_order")
   rubricVersion CurriculumRubricVersion @relation(fields:[curriculumRubricVersionId], references:[id], onDelete:Restrict)
   descriptors CurriculumRubricDescriptor[]
-  @@unique([curriculumRubricVersionId, code])
-  @@unique([curriculumRubricVersionId, displayOrder])
+  @@unique([curriculumRubricVersionId, code], map: "curriculum_rubric_criterion_code_uq")
+  @@unique([curriculumRubricVersionId, displayOrder], map: "curriculum_rubric_criterion_order_uq")
   @@map("curriculum_rubric_criterion")
 }
 
@@ -1003,8 +1003,8 @@ model CurriculumRubricPerformanceLevel {
   displayOrder Int @map("display_order")
   rubricVersion CurriculumRubricVersion @relation(fields:[curriculumRubricVersionId], references:[id], onDelete:Restrict)
   descriptors CurriculumRubricDescriptor[]
-  @@unique([curriculumRubricVersionId, code])
-  @@unique([curriculumRubricVersionId, displayOrder])
+  @@unique([curriculumRubricVersionId, code], map: "curriculum_rubric_level_code_uq")
+  @@unique([curriculumRubricVersionId, displayOrder], map: "curriculum_rubric_level_order_uq")
   @@map("curriculum_rubric_performance_level")
 }
 
@@ -1028,8 +1028,8 @@ model CurriculumRubricNumericBand {
   upperBound Decimal? @map("upper_bound") @db.Decimal(8,3)
   displayOrder Int @map("display_order")
   rubricVersion CurriculumRubricVersion @relation(fields:[curriculumRubricVersionId], references:[id], onDelete:Restrict)
-  @@unique([curriculumRubricVersionId, code])
-  @@unique([curriculumRubricVersionId, displayOrder])
+  @@unique([curriculumRubricVersionId, code], map: "curriculum_rubric_numeric_band_code_uq")
+  @@unique([curriculumRubricVersionId, displayOrder], map: "curriculum_rubric_numeric_band_order_uq")
   @@map("curriculum_rubric_numeric_band")
 }
 
