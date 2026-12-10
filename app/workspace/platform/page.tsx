@@ -93,10 +93,12 @@ export default async function PlatformWorkspacePage({
             <div className="section-heading"><h2 id="pending-schools-title">School registrations awaiting approval</h2><p>{result.pendingSchools.length} pending</p></div>
             {result.pendingSchools.length ? (
               <div className="table-scroll"><table>
-                <thead><tr><th scope="col">School</th><th scope="col">Type</th><th scope="col">Official code</th><th scope="col">Action</th></tr></thead>
+                <thead><tr><th scope="col">School</th><th scope="col">Registering administrator</th><th scope="col">Email</th><th scope="col">Type</th><th scope="col">Official code</th><th scope="col">Action</th></tr></thead>
                 <tbody>{result.pendingSchools.map((school) => (
                   <tr key={school.id}>
                     <th scope="row">{school.name}</th>
+                    <td>{school.administrator?.name ?? "Administrator not linked"}</td>
+                    <td>{school.administrator?.email ?? "Not available"}</td>
                     <td>{school.schoolType.toLowerCase()}</td>
                     <td>{school.officialCode ?? "Not supplied"}</td>
                     <td><form action={approveSchoolRegistration}><input type="hidden" name="schoolId" value={school.id} /><button className="primary-button" type="submit">Approve school</button></form></td>
