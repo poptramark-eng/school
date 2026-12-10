@@ -1,3 +1,9 @@
+function invitationRedirectUrl(invitationId: string): string {
+  const url = new URL("/auth/accept-invite?next=/reset-password", getApplicationUrl());
+  url.searchParams.set("invitation_id", invitationId);
+  return url.toString();
+}
+
 "use server";
 
 import { redirect } from "next/navigation";
@@ -25,6 +31,7 @@ export async function inviteSchoolTeacher(formData: FormData): Promise<void> {
 
   const prisma = createApplicationPrisma();
   let invitedAuthUserId: string | null = null;
+  let identityInvitationId: string | null = null;
   try {
     const actor = await findAccessProfile(prisma, user.id);
     if (!actor || actor.status !== "ACTIVE") redirect("/workspace/schools/" + schoolId + "/staff?error=forbidden");
@@ -49,13 +56,14 @@ export async function inviteSchoolTeacher(formData: FormData): Promise<void> {
 
     if (!profile) {
       const admin = createSupabaseAdminClient();
+      identityInvitationId = crypto.randomUUID();
       const invited = await admin.auth.admin.inviteUserByEmail(parsed.email, {
         data: {
           display_name: parsed.displayName,
           organisation_name: school.name,
           role_name: "Teacher"
         },
-        redirectTo: new URL("/auth/accept-invite?next=/reset-password", getApplicationUrl()).toString()
+        redirectTo: invitationRedirectUrl(identityInvitationId)
       });
       if (invited.error || !invited.data.user) {
         if (invited.data.user?.id) {
@@ -116,6 +124,7 @@ export async function inviteSchoolTeacher(formData: FormData): Promise<void> {
       if (createdAuthIdentity && invitedAuthUserId) {
         await tx.identityInvitation.create({
           data: {
+            id: identityInvitationId!,
             email: parsed.email,
             normalizedEmail: parsed.email.toLowerCase(),
             displayName: parsed.displayName,
@@ -290,7 +299,7 @@ export async function reissueSchoolTeacherInvitation(formData: FormData): Promis
     let deliveryError: unknown = null;
     if (existingAuthUser.data.user.email_confirmed_at) {
       const recovery = await admin.auth.resetPasswordForEmail(invitation.email, {
-        redirectTo: new URL("/auth/accept-invite?next=/reset-password", getApplicationUrl()).toString()
+        redirectTo: invitationRedirectUrl(invitation.id)
       });
       deliveryError = recovery.error;
       if (!deliveryError) providerAccepted = true;
