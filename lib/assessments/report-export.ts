@@ -109,7 +109,7 @@ function analyticsTopPerformerCandidates(input: ReportExportInput): ReportExport
     a.learnerName.localeCompare(b.learnerName, "en", { sensitivity: "base" })
   );
   const cutoffRank = ranked[Math.min(10, ranked.length) - 1]?.analyticsRank;
-  return cutoffRank === undefined ? [] : ranked.filter((candidate) => (candidate.analyticsRank ?? Number.MAX_SAFE_INTEGER) <= cutoffRank);
+  return cutoffRank === undefined || cutoffRank === null ? [] : ranked.filter((candidate) => (candidate.analyticsRank ?? Number.MAX_SAFE_INTEGER) <= cutoffRank);
 }
 
 function analyticsTopPerformerRows(input: ReportExportInput): unknown[][] {
