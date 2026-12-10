@@ -512,7 +512,7 @@ export default async function CouncilConsolidationPage({
             <div className="table-scroll candidate-sheet-scroll"><table className="report-candidate-sheet"><thead><tr>
               <th scope="col">Candidate no.</th><th scope="col">Learner</th><th scope="col">School</th>
               {candidateAreas.map((area) => <th scope="col" key={area.id}><abbr title={area.name} aria-label={area.name}>{(area.code.trim().slice(0, 3) || area.name.trim().slice(0, 3)).toUpperCase()}</abbr></th>)}
-              <th scope="col" className="numeric">Total</th><th scope="col" className="numeric">Average</th><th scope="col" className="numeric">Analytical avg.</th><th scope="col" className="numeric">Rank</th>
+              <th scope="col" className="numeric">Total</th><th scope="col" className="numeric">Average</th><th scope="col" className="numeric">Analytical avg.</th><th scope="col" className="numeric">Analytical rank</th><th scope="col" className="numeric">Rank</th>
             </tr></thead><tbody>
               {run.candidates.map((candidate) => <tr key={candidate.candidateNumber ?? `${candidate.gradeId}-${candidate.learnerName}`} data-grade-id={candidate.gradeId}>
                 <td title={candidate.candidateNumber ?? ""}>{candidate.candidateNumber ?? "—"}</td>
@@ -530,6 +530,7 @@ export default async function CouncilConsolidationPage({
                 <td className="numeric">{candidate.total ?? (candidate.partialRecordedTotal ? `Partial: ${candidate.partialRecordedTotal}` : "—")}</td>
                 <td className="numeric">{candidate.average ?? "—"}</td>
                 <td className="numeric" title={candidate.analyticsEligible ? "Calculated from all required learning areas on a comparable score scale" : "Not eligible for analytical average"}>{candidate.analyticsAverage ?? "—"}</td>
+                <td className="numeric">{candidate.analyticsRank ?? "—"}</td>
                 <td className="numeric">{candidate.rankEligible ? candidate.rank ?? "—" : "—"}</td>
               </tr>)}
             </tbody></table></div>
