@@ -487,12 +487,32 @@ try {
   );
   assert.equal(selectedCandidateCount.rows[0].count, 1, "only the first learner should be selected at this point");
   assert.equal(submissionCount.rows[0].count, 0, "selecting a learner must not start result intake");
+  const selectedLearner = await database.query(
+    "SELECT l.learner_identifier FROM public.assessment_candidate c JOIN public.learner l ON l.id = c.learner_id WHERE c.assessment_school_id = $1",
+    [candidateSelectionParticipation.rows[0].id]
+  );
+  assert.deepEqual(selectedLearner.rows.map((row) => row.learner_identifier), [learnerIdentifier], "the first learner selection must not consume the second learner");
+  const secondEnrolmentState = await database.query(
+    "SELECT e.starts_on, e.ends_on, e.status, (e.starts_on <= (now() AT TIME ZONE 'Africa/Nairobi')::date AND (e.ends_on IS NULL OR e.ends_on > (now() AT TIME ZONE 'Africa/Nairobi')::date)) AS active_on_nairobi_date FROM public.school_enrolment e JOIN public.learner l ON l.id = e.learner_id WHERE e.school_id = $1 AND l.learner_identifier = $2",
+    [schoolId, secondLearnerIdentifier]
+  );
+  assert.equal(secondEnrolmentState.rowCount, 1, "the second learner has one school enrolment");
+  assert.equal(secondEnrolmentState.rows[0].active_on_nairobi_date, true, "the second learner's enrolment is active on the Nairobi date used by the workspace");
   // Re-read the server-rendered candidate list after the first selection action.
   await schoolPage.reload();
   await schoolPage.waitForLoadState("networkidle");
   const refreshedLearnerSelectionTable = schoolPage.locator('section[aria-labelledby="candidate-title"] table').first();
   const secondCandidateRow = refreshedLearnerSelectionTable.getByRole("row").filter({ hasText: secondLearnerIdentifier });
-  await secondCandidateRow.waitFor({ state: "visible" });
+  try {
+    await secondCandidateRow.waitFor({ state: "visible", timeout: 30_000 });
+  } catch (error) {
+    const visibleRows = await refreshedLearnerSelectionTable.getByRole("row").allTextContents().catch(() => []);
+    const selectedRows = await database.query(
+      "SELECT l.learner_identifier FROM public.assessment_candidate c JOIN public.learner l ON l.id = c.learner_id WHERE c.assessment_school_id = $1",
+      [candidateSelectionParticipation.rows[0].id]
+    );
+    throw new Error(`Second learner disappeared from refreshed candidate list. Visible rows: ${JSON.stringify(visibleRows)}. Selected learners: ${JSON.stringify(selectedRows.rows)}. Second enrolment: ${JSON.stringify(secondEnrolmentState.rows[0])}. Original error: ${error instanceof Error ? error.message : String(error)}`);
+  }
   await secondCandidateRow.locator('select[name="assessmentGradeId"]').selectOption(gradeId);
   await secondCandidateRow.locator('select[name="streamId"]').selectOption(stream.rows[0].id);
   await secondCandidateRow.getByRole("button", { name: "Select learner" }).click();

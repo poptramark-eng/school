@@ -22,7 +22,7 @@ export type CouncilAssessmentWorkspace =
       assessment: {
         id: string; title: string; periodLabel: string; status: string;
         startsAt: Date | null; closesAt: Date | null;
-        grades: Array<{ id: string; gradeCode: string; gradeLabel: string; areas: Array<{ id: string; code: string; name: string; displayOrder: number; maxMark: string; required: boolean }> }>;
+        grades: Array<{ id: string; gradeCode: string; gradeLabel: string; areas: Array<{ id: string; code: string; name: string; displayOrder: number; maxMark: string; required: boolean; rubricCatalogue: Array<{ id: string; curriculumVersion: string; gradeCode: string; learningAreaCode: string; version: number; provenance: string; title: string; sourceTitle: string; sourceUrl: string; sourcePage: string | null; verifiedAt: Date | null; effectiveFrom: Date | null; effectiveTo: Date | null; criteriaCount: number; performanceLevelCount: number; numericBandCount: number }>; rubricHistory: Array<{ id: string; version: number; source: string; reason: string | null; createdAt: Date; curriculumTitle: string | null; curriculumVersion: number | null; provenance: string | null; creatorName: string }> }> }>;
         participations: Array<{ id: string; councilSchoolId: string; schoolName: string; status: string; geographySnapshotStatus: string | null; geographyMissingLevels: string[]; geographySnapshotIssues: string[]; grades: Array<{ assessmentGradeId: string }>; submission: { id: string; status: string; revisionId: string | null; revisionNumber: number | null; revisionStatus: string | null; submittedAt: Date | null; candidateCount: number; incompleteCandidateCount: number } | null }>;
       };
       schools: Array<{ id: string; schoolName: string; officialCode: string | null }>;
@@ -61,7 +61,9 @@ export async function getCouncilAssessmentWorkspace(councilId: string, assessmen
           select: {
             id: true, gradeCode: true, gradeLabel: true,
             areas: { where: { status: "ACTIVE" }, orderBy: { displayOrder: "asc" },
-              select: { id: true, code: true, name: true, displayOrder: true, maxMark: true, required: true }
+              select: { id: true, code: true, name: true, displayOrder: true, maxMark: true, required: true,
+                rubricVersions: { orderBy: { version: "desc" }, take: 5, select: { id: true, version: true, source: true, reason: true, createdAt: true, curriculumRubricVersion: { select: { title: true, version: true, provenance: true } }, creator: { select: { displayName: true } } } }
+              }
             }
           }
         },
@@ -81,6 +83,25 @@ export async function getCouncilAssessmentWorkspace(councilId: string, assessmen
       }
     });
     if (!assessment) return { kind: "not_found" };
+
+    const rubricPairs = assessment.grades.flatMap((grade) => grade.areas.map((area) => ({ gradeCode: grade.gradeCode, learningAreaCode: area.code })));
+    const curriculumRubrics = rubricPairs.length ? await prisma.curriculumRubricVersion.findMany({
+      where: {
+        verified: true,
+        OR: rubricPairs,
+        AND: [
+          { OR: [{ effectiveFrom: null }, { effectiveFrom: { lte: new Date() } }] },
+          { OR: [{ effectiveTo: null }, { effectiveTo: { gt: new Date() } }] }
+        ]
+      },
+      orderBy: [{ gradeCode: "asc" }, { learningAreaCode: "asc" }, { version: "desc" }],
+      select: {
+        id: true, curriculumVersion: true, gradeCode: true, learningAreaCode: true, version: true,
+        provenance: true, title: true, sourceTitle: true, sourceUrl: true, sourcePage: true,
+        verifiedAt: true, effectiveFrom: true, effectiveTo: true,
+        _count: { select: { criteria: true, performanceLevels: true, numericBands: true } }
+      }
+    }) : [];
 
     const now = new Date();
     const schools = await prisma.councilSchool.findMany({
@@ -106,7 +127,7 @@ export async function getCouncilAssessmentWorkspace(councilId: string, assessmen
         startsAt: assessment.startsAt, closesAt: assessment.closesAt,
         grades: assessment.grades.map((grade) => ({
           id: grade.id, gradeCode: grade.gradeCode, gradeLabel: grade.gradeLabel,
-          areas: grade.areas.map((area) => ({ ...area, maxMark: area.maxMark.toString() }))
+          areas: grade.areas.map((area) => ({ ...area, maxMark: area.maxMark.toString(), rubricCatalogue: curriculumRubrics.filter((rubric) => rubric.gradeCode === grade.gradeCode && rubric.learningAreaCode === area.code).map((rubric) => ({ ...rubric, criteriaCount: rubric._count.criteria, performanceLevelCount: rubric._count.performanceLevels, numericBandCount: rubric._count.numericBands })), rubricHistory: area.rubricVersions.map((item) => ({ id: item.id, version: item.version, source: item.source, reason: item.reason, createdAt: item.createdAt, curriculumTitle: item.curriculumRubricVersion?.title ?? null, curriculumVersion: item.curriculumRubricVersion?.version ?? null, provenance: item.curriculumRubricVersion?.provenance ?? null, creatorName: item.creator.displayName })) }))
         })),
         participations: assessment.participations.map((participation) => {
           const snapshot = participation.geographySnapshot && typeof participation.geographySnapshot === "object" && !Array.isArray(participation.geographySnapshot)

@@ -5,6 +5,7 @@ import {
   KJSEA_2026_NUMERIC_BANDS,
   resolveAssessmentRubric,
   validateNumericRubricBands,
+  validateRubricDescriptors,
   type RubricDefinition
 } from "../lib/assessments/rubrics.ts";
 
@@ -23,9 +24,30 @@ const curriculum: RubricDefinition = {
   effectiveFrom: "2024-01-01",
   effectiveTo: null,
   criteria: [{ code: "C1", title: "Problem solving", description: "Applies mathematical reasoning.", displayOrder: 1 }],
-  performanceLevels: [{ code: "ME", label: "Meeting expectation", descriptor: "Demonstrates the expected competency.", displayOrder: 1 }],
+  performanceLevels: [{ code: "ME", label: "Meeting expectation", displayOrder: 1 }],
+  descriptors: [{ criterionCode: "C1", performanceLevelCode: "ME", descriptor: "Demonstrates the expected competency." }],
   numericBands: []
 };
+
+test("keeps criterion-specific descriptors attached to each performance level", () => {
+  const criteria = [
+    { code: "C1", title: "Reasoning", description: "Reasoning", displayOrder: 1 },
+    { code: "C2", title: "Communication", description: "Communication", displayOrder: 2 }
+  ];
+  const levels = [
+    { code: "ME", label: "Meeting expectation", displayOrder: 1 },
+    { code: "AE", label: "Approaching expectation", displayOrder: 2 }
+  ];
+  const descriptors = [
+    { criterionCode: "C1", performanceLevelCode: "ME", descriptor: "Explains the method." },
+    { criterionCode: "C1", performanceLevelCode: "AE", descriptor: "Explains part of the method." },
+    { criterionCode: "C2", performanceLevelCode: "ME", descriptor: "Communicates clearly." },
+    { criterionCode: "C2", performanceLevelCode: "AE", descriptor: "Communicates with support." }
+  ];
+  assert.deepEqual(validateRubricDescriptors(criteria, levels, descriptors, true), { valid: true, errors: [] });
+  assert.equal(validateRubricDescriptors(criteria, levels, descriptors.slice(0, 3), true).valid, false);
+  assert.equal(validateRubricDescriptors(criteria, levels, [...descriptors, descriptors[0]]).valid, false);
+});
 
 test("uses a curriculum rubric by default and does not invent a numeric conversion", () => {
   const resolved = resolveAssessmentRubric({ curriculumDefault: curriculum, assessmentOverride: null });
