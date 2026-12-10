@@ -229,7 +229,7 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
         const scaleMax = maxMarks.length ? Math.max(...maxMarks) : 100;
         const sameScale = maxMarks.length > 0 && maxMarks.every((value) => value === maxMarks[0]);
         const rubric = grade.rubrics[0] ?? null;
-        const gradeBands: AnalyticsBand[] = (rubric?.bands ?? []).map((band) => ({
+        const gradeBands: AnalyticsBand[] = (sameScale ? rubric?.bands ?? [] : []).map((band) => ({
           code: band.code, label: band.label, min: Number(band.lowerBound),
           max: band.upperBound === null ? null : Number(band.upperBound), maxExclusive: band.upperBound !== null
         }));
