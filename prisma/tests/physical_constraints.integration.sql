@@ -2,6 +2,15 @@
 \set ON_ERROR_STOP on
 BEGIN;
 
+CREATE OR REPLACE FUNCTION pg_temp.expect_rejected(statement text, label text) RETURNS void LANGUAGE plpgsql AS $
+BEGIN
+  BEGIN EXECUTE statement;
+    RAISE EXCEPTION 'Expected rejection: %', label;
+  EXCEPTION WHEN foreign_key_violation OR check_violation OR exclusion_violation OR insufficient_privilege
+    THEN RAISE NOTICE 'PASS: %', label;
+  END;
+END $;
+
 INSERT INTO council (id,name,slug) VALUES
  ('10000000-0000-0000-0000-000000000001','Council A','council-a'),
  ('10000000-0000-0000-0000-000000000002','Council B','council-b');
@@ -61,7 +70,7 @@ INSERT INTO curriculum_rubric_descriptor(id,criterion_id,performance_level_id,de
 VALUES ('17300000-0000-0000-0000-000000000001','17100000-0000-0000-0000-000000000001','17200000-0000-0000-0000-000000000001','Fixture descriptor');
 SELECT pg_temp.expect_rejected(
   $q$INSERT INTO curriculum_rubric_descriptor(id,criterion_id,performance_level_id,descriptor)
-     VALUES ('17300000-0000-0000-0000-000000000002','17100000-0000-0000-0000-000000000001','17200000-0000-0000-0000-000000000002','Duplicate criterion-level pair')$q$,
+     VALUES ('17300000-0000-0000-0000-000000000002','17100000-0000-0000-0000-000000000001','17200000-0000-0000-0000-000000000001','Duplicate criterion-level pair')$q$,
   'duplicate criterion and performance-level descriptor'
 );
 INSERT INTO assessment_learning_area_rubric_version (
@@ -97,14 +106,6 @@ INSERT INTO school_stream (id,school_id,code,name) VALUES
 INSERT INTO assessment_candidate (id,assessment_id,assessment_school_id,assessment_grade_id,learner_id,school_stream_id,learner_name_snapshot,school_name_snapshot)
 VALUES ('a0000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001','80000000-0000-0000-0000-000000000001','90000000-0000-0000-0000-000000000001','Learner One','School A');
 
-CREATE OR REPLACE FUNCTION pg_temp.expect_rejected(statement text, label text) RETURNS void LANGUAGE plpgsql AS $$
-BEGIN
-  BEGIN EXECUTE statement;
-    RAISE EXCEPTION 'Expected rejection: %', label;
-  EXCEPTION WHEN foreign_key_violation OR check_violation OR exclusion_violation OR insufficient_privilege
-    THEN RAISE NOTICE 'PASS: %', label;
-  END;
-END $$;
 SELECT pg_temp.expect_rejected($q$INSERT INTO import_batch (id,source_file_id,assessment_id,assessment_school_id,batch_kind,parent_batch_id,idempotency_key,initiated_by,status)
 VALUES ('14000000-0000-0000-0000-000000000003','13000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000002','COUNCIL_CHILD','14000000-0000-0000-0000-000000000001','wrong-school-assessment','11000000-0000-0000-0000-000000000001','PARSING')$q$,'council child participation must belong to its assessment');
 SELECT pg_temp.expect_rejected($q$INSERT INTO import_batch (id,source_file_id,assessment_id,assessment_school_id,batch_kind,idempotency_key,initiated_by,status)
