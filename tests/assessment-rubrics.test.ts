@@ -1,0 +1,88 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  createAssessmentRubricOverride,
+  KJSEA_2026_NUMERIC_BANDS,
+  resolveAssessmentRubric,
+  validateNumericRubricBands,
+  type RubricDefinition
+} from "../lib/assessments/rubrics.ts";
+
+const curriculum: RubricDefinition = {
+  id: "kicd-g8-math-v1",
+  version: 1,
+  provenance: "KICD_CURRICULUM",
+  curriculumVersion: "2024-rationalised",
+  gradeCode: "G8",
+  learningAreaCode: "MAT",
+  title: "Grade 8 Mathematics",
+  sourceTitle: "KICD Grade 8 Mathematics Curriculum Design",
+  sourceUrl: "https://kicd.ac.ke/cbc-materials/curriculum-designs/",
+  sourcePage: "assessment rubric section",
+  sourceChecksum: "a".repeat(64),
+  effectiveFrom: "2024-01-01",
+  effectiveTo: null,
+  criteria: [{ code: "C1", title: "Problem solving", description: "Applies mathematical reasoning.", displayOrder: 1 }],
+  performanceLevels: [{ code: "ME", label: "Meeting expectation", descriptor: "Demonstrates the expected competency.", displayOrder: 1 }],
+  numericBands: []
+};
+
+test("uses a curriculum rubric by default and does not invent a numeric conversion", () => {
+  const resolved = resolveAssessmentRubric({ curriculumDefault: curriculum, assessmentOverride: null });
+  assert.equal(resolved?.source, "CURRICULUM_DEFAULT");
+  assert.equal(resolved?.isOfficial, true);
+  assert.deepEqual(resolved?.rubric.numericBands, []);
+});
+
+test("returns no rubric when no verified curriculum default exists", () => {
+  assert.equal(resolveAssessmentRubric({ curriculumDefault: null, assessmentOverride: null }), null);
+});
+
+test("assessment override takes precedence but remains labelled as council-defined", () => {
+  const override = createAssessmentRubricOverride(curriculum, { title: "Council assessment rubric" }, {
+    id: "override-1", version: 2, reason: "Align with this council's common assessment"
+  });
+  const resolved = resolveAssessmentRubric({ curriculumDefault: curriculum, assessmentOverride: override });
+  assert.equal(resolved?.source, "ASSESSMENT_OVERRIDE");
+  assert.equal(resolved?.isOfficial, false);
+  assert.equal(resolved?.rubric.provenance, "COUNCIL_OVERRIDE");
+  assert.equal(curriculum.title, "Grade 8 Mathematics");
+  assert.equal(curriculum.provenance, "KICD_CURRICULUM");
+});
+
+test("override requires a reason and a valid new version", () => {
+  assert.throws(() => createAssessmentRubricOverride(curriculum, {}, {
+    id: "override-1", version: 2, reason: " "
+  }), /reason is required/);
+  assert.throws(() => createAssessmentRubricOverride(curriculum, {}, {
+    id: "override-1", version: 0, reason: "A reason"
+  }), /identifier and version/);
+});
+
+test("validates the KNEC KJSEA scale against a 0-100 assessment", () => {
+  const result = validateNumericRubricBands([...KJSEA_2026_NUMERIC_BANDS], {
+    scoreMin: 0, scoreMax: 100, requireFullCoverage: true
+  });
+  assert.deepEqual(result, { valid: true, errors: [] });
+});
+
+test("rejects overlaps, gaps and out-of-scale numeric bands", () => {
+  const overlap = validateNumericRubricBands([
+    { code: "A", label: "A", lowerBound: 0, upperBound: 60, displayOrder: 1 },
+    { code: "B", label: "B", lowerBound: 50, upperBound: 100, displayOrder: 2 }
+  ], { scoreMin: 0, scoreMax: 100, requireFullCoverage: true });
+  assert.equal(overlap.valid, false);
+  assert.ok(overlap.errors.some((error) => error.includes("overlap")));
+
+  const gap = validateNumericRubricBands([
+    { code: "A", label: "A", lowerBound: 0, upperBound: 40, displayOrder: 1 },
+    { code: "B", label: "B", lowerBound: 42, upperBound: 100, displayOrder: 2 }
+  ], { scoreMin: 0, scoreMax: 100, requireFullCoverage: true });
+  assert.equal(gap.valid, false);
+  assert.ok(gap.errors.some((error) => error.includes("gap")));
+
+  const outside = validateNumericRubricBands([
+    { code: "A", label: "A", lowerBound: -1, upperBound: 100, displayOrder: 1 }
+  ], { scoreMin: 0, scoreMax: 100 });
+  assert.equal(outside.valid, false);
+});
