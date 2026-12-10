@@ -78,7 +78,7 @@ export async function saveAccountPassword(formData: FormData): Promise<void> {
   const confirmation = String(formData.get("confirmation") ?? "");
   const invitationId = String(formData.get("invitationId") ?? "").trim() || null;
   if (invitationId && !INVITATION_ID_PATTERN.test(invitationId)) {
-    redirect("/reset-password?error=invalid_session");
+    redirect("/reset-password?error=invalid_session" + invitationQuery);
   }
   const invitationQuery = invitationId ? "&invitation_id=" + encodeURIComponent(invitationId) : "";
   if (password.length < 12 || password.length > 1024 || password !== confirmation) {
@@ -93,19 +93,19 @@ export async function saveAccountPassword(formData: FormData): Promise<void> {
   }
 
   const { error: updateError } = await supabase.auth.updateUser({ password });
-  if (updateError) redirect("/reset-password?error=password_update_failed");
+  if (updateError) redirect("/reset-password?error=password_update_failed" + invitationQuery);
 
   let activation: Awaited<ReturnType<typeof acceptPendingIdentityInvitation>>;
   try {
     activation = await acceptPendingIdentityInvitation(user.id, user.email, invitationId);
   } catch {
-    redirect("/reset-password?error=activation_failed");
+    redirect("/reset-password?error=activation_failed" + invitationQuery);
   }
-  if (activation === "expired") redirect("/reset-password?error=invitation_expired");
-  if (activation === "organisation_unavailable") redirect("/reset-password?error=organisation_unavailable");
+  if (activation === "expired") redirect("/reset-password?error=invitation_expired" + invitationQuery);
+  if (activation === "organisation_unavailable") redirect("/reset-password?error=organisation_unavailable" + invitationQuery);
   if (activation === "invitation_required") redirect("/reset-password?error=invitation_required");
   if (activation === "membership_unavailable" || activation === "invalid_invitation") {
-    redirect("/reset-password?error=membership_unavailable");
+    redirect("/reset-password?error=membership_unavailable" + invitationQuery);
   }
   if (activation !== "accepted" && activation !== "not_invited") {
     redirect("/reset-password?error=activation_failed");
