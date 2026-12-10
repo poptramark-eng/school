@@ -6,6 +6,8 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { acceptPendingIdentityInvitation } from "@/lib/auth/accept-identity-invitation";
 import { getApplicationUrl } from "@/lib/app-url";
 
+const INVITATION_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 export async function signIn(formData: FormData) {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
@@ -74,33 +76,39 @@ export async function signOut() {
 export async function saveAccountPassword(formData: FormData): Promise<void> {
   const password = String(formData.get("password") ?? "");
   const confirmation = String(formData.get("confirmation") ?? "");
+  const invitationId = String(formData.get("invitationId") ?? "").trim() || null;
+  if (invitationId && !INVITATION_ID_PATTERN.test(invitationId)) {
+    redirect("/reset-password?error=invalid_session");
+  }
+  const invitationQuery = invitationId ? "&invitation_id=" + encodeURIComponent(invitationId) : "";
   if (password.length < 12 || password.length > 1024 || password !== confirmation) {
-    redirect("/reset-password?error=password_mismatch");
+    redirect("/reset-password?error=password_mismatch" + invitationQuery);
   }
 
   const supabase = await createSupabaseServerClient().catch(() => null);
-  if (!supabase) redirect("/reset-password?error=invalid_session");
+  if (!supabase) redirect("/reset-password?error=invalid_session" + invitationQuery);
   const { data: { user }, error } = await supabase.auth.getUser();
   if (error || !user?.email || !user.email_confirmed_at) {
-    redirect("/reset-password?error=invalid_session");
+    redirect("/reset-password?error=invalid_session" + invitationQuery);
   }
 
   const { error: updateError } = await supabase.auth.updateUser({ password });
-  if (updateError) redirect("/reset-password?error=password_update_failed");
+  if (updateError) redirect("/reset-password?error=password_update_failed" + invitationQuery);
 
   let activation: Awaited<ReturnType<typeof acceptPendingIdentityInvitation>>;
   try {
-    activation = await acceptPendingIdentityInvitation(user.id, user.email);
+    activation = await acceptPendingIdentityInvitation(user.id, user.email, invitationId);
   } catch {
-    redirect("/reset-password?error=activation_failed");
+    redirect("/reset-password?error=activation_failed" + invitationQuery);
   }
-  if (activation === "expired") redirect("/reset-password?error=invitation_expired");
-  if (activation === "organisation_unavailable") redirect("/reset-password?error=organisation_unavailable");
+  if (activation === "expired") redirect("/reset-password?error=invitation_expired" + invitationQuery);
+  if (activation === "organisation_unavailable") redirect("/reset-password?error=organisation_unavailable" + invitationQuery);
+  if (activation === "invitation_required") redirect("/reset-password?error=invitation_required");
   if (activation === "membership_unavailable" || activation === "invalid_invitation") {
-    redirect("/reset-password?error=membership_unavailable");
+    redirect("/reset-password?error=membership_unavailable" + invitationQuery);
   }
   if (activation !== "accepted" && activation !== "not_invited") {
-    redirect("/reset-password?error=activation_failed");
+    redirect("/reset-password?error=activation_failed" + invitationQuery);
   }
   revalidatePath("/workspace");
   redirect("/workspace");
@@ -135,7 +143,9 @@ export async function acceptInvitationToken(formData: FormData): Promise<void> {
   const rawType = String(formData.get("type") ?? "invite");
   const tokenType = rawType === "recovery" ? "recovery" : rawType === "invite" ? "invite" : null;
   const next = safeInvitationNextPath(String(formData.get("next") ?? ""));
-  if (!tokenType || tokenHash.length < 16 || tokenHash.length > 512 || !/^[A-Za-z0-9_-]+$/.test(tokenHash)) {
+  const invitationId = String(formData.get("invitationId") ?? "").trim() || null;
+  if ((invitationId && !INVITATION_ID_PATTERN.test(invitationId)) ||
+      !tokenType || tokenHash.length < 16 || tokenHash.length > 512 || !/^[A-Za-z0-9_-]+$/.test(tokenHash)) {
     redirect("/auth/accept-invite?error=invalid_invitation");
   }
 
@@ -143,7 +153,8 @@ export async function acceptInvitationToken(formData: FormData): Promise<void> {
     error: "verification_unavailable",
     token_hash: tokenHash,
     type: tokenType,
-    next
+    next,
+    ...(invitationId ? { invitation_id: invitationId } : {})
   });
   const supabase = await createSupabaseServerClient().catch(() => null);
   if (!supabase) redirect("/auth/accept-invite?" + retry.toString());
@@ -158,5 +169,7 @@ export async function acceptInvitationToken(formData: FormData): Promise<void> {
     redirect("/auth/accept-invite?error=invalid_invitation");
   }
 
-  redirect(next);
+  const destination = new URL(next, "https://softflix.invalid");
+  if (invitationId) destination.searchParams.set("invitation_id", invitationId);
+  redirect(destination.pathname + destination.search + destination.hash);
 }

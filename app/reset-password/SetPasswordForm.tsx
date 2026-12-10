@@ -4,6 +4,7 @@ import { saveAccountPassword } from "@/app/actions/auth";
 type Props = {
   isAuthenticated: boolean;
   error?: string;
+  invitationId?: string;
 };
 
 function errorMessage(error?: string): string | null {
@@ -22,12 +23,14 @@ function errorMessage(error?: string): string | null {
       return "Your password was saved, but this organisation is currently unavailable. Contact your platform administrator for help.";
     case "activation_failed":
       return "Your password was saved, but your access could not be activated. Contact your platform administrator for help.";
+    case "invitation_required":
+      return "Your password was saved, but we could not determine which organisation invitation this link belongs to. No membership was activated. Ask the administrator of the organisation you intend to join to send a fresh invitation link.";
     default:
       return null;
   }
 }
 
-export function SetPasswordForm({ isAuthenticated, error }: Props) {
+export function SetPasswordForm({ isAuthenticated, error, invitationId }: Props) {
   const message = errorMessage(error);
 
   return (
@@ -47,6 +50,7 @@ export function SetPasswordForm({ isAuthenticated, error }: Props) {
           {message ? <p className="form-alert" role="alert">{message}</p> : null}
           <p className="auth-intro">Choose a strong password with at least 12 characters.</p>
           <form className="auth-form" action={saveAccountPassword}>
+            {invitationId ? <input type="hidden" name="invitationId" value={invitationId} /> : null}
             <label htmlFor="password">New password</label>
             <input
               id="password"

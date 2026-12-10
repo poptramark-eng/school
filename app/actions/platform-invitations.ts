@@ -10,6 +10,12 @@ import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 import { getApplicationUrl } from "@/lib/app-url";
 import { getInvitationFailureCode } from "@/lib/auth/invitation-errors";
 
+function invitationRedirectUrl(invitationId: string): string {
+  const url = new URL("/auth/accept-invite?next=/reset-password", getApplicationUrl());
+  url.searchParams.set("invitation_id", invitationId);
+  return url.toString();
+}
+
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNCIL" | "SCHOOL") {
@@ -192,7 +198,7 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
       let deliveryError: unknown = null;
       if (existingAuthUser.data.user.email_confirmed_at) {
         const recovery = await admin.auth.resetPasswordForEmail(reissue.email, {
-          redirectTo: new URL("/auth/accept-invite?next=/reset-password", getApplicationUrl()).toString()
+          redirectTo: invitationRedirectUrl(reissue.invitationId)
         });
         deliveryError = recovery.error;
         if (!deliveryError) reissueProviderAccepted = true;
@@ -203,7 +209,7 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
             organisation_name: preflight.organisationName,
             role_name: scope === "SCHOOL" ? "School administrator" : "Council administrator"
           },
-          redirectTo: new URL("/auth/accept-invite?next=/reset-password", getApplicationUrl()).toString()
+          redirectTo: invitationRedirectUrl(reissue.invitationId)
         });
         deliveryError = resent.error;
         if (!deliveryError && resent.data.user?.id === reissue.authUserId) {
@@ -324,13 +330,14 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
     }
 
     const admin = createSupabaseAdminClient();
+    const invitationId = crypto.randomUUID();
     const invited = await admin.auth.admin.inviteUserByEmail(email, {
       data: {
         display_name: displayName,
         organisation_name: preflight.organisationName,
         role_name: scope === "SCHOOL" ? "School administrator" : "Council administrator"
       },
-      redirectTo: new URL("/auth/accept-invite?next=/reset-password", getApplicationUrl()).toString()
+      redirectTo: invitationRedirectUrl(invitationId)
     });
     if (invited.error || !invited.data.user) {
       if (invited.data.user?.id) {
@@ -375,6 +382,7 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
       await tx.membershipRole.create({ data: { membershipId: membership.id, roleId: preflight.roleId } });
       const invitation = await tx.identityInvitation.create({
         data: {
+          id: invitationId,
           email, normalizedEmail: email, displayName, scope,
           councilId: scope === "COUNCIL" ? organisationId : null,
           schoolId: scope === "SCHOOL" ? organisationId : null,

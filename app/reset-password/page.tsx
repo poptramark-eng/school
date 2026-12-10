@@ -6,7 +6,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 export const metadata: Metadata = { title: "Set password" };
 
 type Props = {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; invitation_id?: string }>;
 };
 
 export default async function ResetPasswordPage({ searchParams }: Props) {
@@ -25,7 +25,7 @@ export default async function ResetPasswordPage({ searchParams }: Props) {
         <Link className="wordmark" href="/">SOFTFLIX</Link>
         <span className="product-label">Assessment Platform</span>
       </header>
-      <SetPasswordForm isAuthenticated={isAuthenticated} error={query.error} />
+      <SetPasswordForm isAuthenticated={isAuthenticated} error={query.error} invitationId={query.invitation_id} />
       <footer className="page-footer">
         <span>Softflix Assessment Platform</span>
         <span>Secure account setup</span>

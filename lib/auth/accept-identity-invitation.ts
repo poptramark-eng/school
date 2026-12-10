@@ -1,20 +1,31 @@
 import { createApplicationPrisma } from "@/lib/db/prisma";
+import { selectIdentityInvitation } from "@/lib/auth/identity-invitation-selection";
 
-export async function acceptPendingIdentityInvitation(authUserId: string, email: string) {
+export async function acceptPendingIdentityInvitation(authUserId: string, email: string, invitationId?: string | null) {
   const normalizedEmail = email.trim().toLowerCase();
   if (!normalizedEmail) return "not_invited" as const;
   const prisma = createApplicationPrisma();
   try {
     return await prisma.$transaction(async (tx) => {
-      const invitation = await tx.identityInvitation.findFirst({
-        where: { authUserId, normalizedEmail, status: "PENDING" },
+      const candidates = await tx.identityInvitation.findMany({
+        where: {
+          ...(invitationId ? { id: invitationId } : {}),
+          authUserId,
+          normalizedEmail,
+          status: "PENDING"
+        },
         orderBy: { createdAt: "desc" },
+        take: invitationId ? 1 : 2,
         select: {
           id: true, scope: true, councilId: true, schoolId: true, expiresAt: true,
           membershipId: true, invitedByAppUserId: true
         }
       });
-      if (!invitation) return "not_invited" as const;
+      const selection = selectIdentityInvitation(candidates, invitationId);
+      if (selection.kind === "none") return "not_invited" as const;
+      if (selection.kind === "ambiguous") return "invitation_required" as const;
+      if (selection.kind === "mismatch") return "invalid_invitation" as const;
+      const invitation = selection.invitation;
       if (invitation.expiresAt <= new Date()) {
         await tx.identityInvitation.update({ where: { id: invitation.id }, data: { status: "EXPIRED" } });
         return "expired" as const;

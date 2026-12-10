@@ -9,6 +9,7 @@ type InvitationSearchParams = {
   type?: string;
   next?: string;
   error?: string;
+  invitation_id?: string;
 };
 
 function safeNextPath(value: string | undefined): string {
@@ -25,7 +26,9 @@ export default async function AcceptInvitationPage({
 }) {
   const query = await searchParams;
   const tokenHash = query.token_hash?.trim() ?? "";
-  const validToken = (query.type === "invite" || query.type === "recovery") &&
+  const invitationId = query.invitation_id?.trim() ?? "";
+  const validInvitationId = !invitationId || /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(invitationId);
+  const validToken = validInvitationId && (query.type === "invite" || query.type === "recovery") &&
     tokenHash.length >= 16 &&
     tokenHash.length <= 512 &&
     /^[A-Za-z0-9_-]+$/.test(tokenHash);
@@ -53,6 +56,7 @@ export default async function AcceptInvitationPage({
             <input type="hidden" name="tokenHash" value={tokenHash} />
             <input type="hidden" name="next" value={next} />
             <input type="hidden" name="type" value={query.type} />
+            {invitationId ? <input type="hidden" name="invitationId" value={invitationId} /> : null}
             <button className="primary-button" type="submit">{isRecovery ? "Continue to password setup" : "Accept invitation"}</button>
           </form>
         ) : null}
