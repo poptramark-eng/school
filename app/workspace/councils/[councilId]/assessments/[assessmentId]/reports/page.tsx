@@ -214,7 +214,7 @@ export default async function CouncilConsolidationPage({
               <div className="section-heading"><h2 id="analytics-summary-title">Analytical performance</h2><p>Versioned grade-level analysis</p></div>
               <p className="form-help">
                 Candidate averages include only candidates with a valid recorded mark in every required learning area and comparable maximum marks across those areas. Learning-area means use recorded marks only. Existing official totals and ranks remain governed by the consolidation rules above.
-                {analyticsProfile && typeof analyticsProfile.rubricVersion === "number" ? ` Rubric version ${analyticsProfile.rubricVersion} supplies the learning-area grade bands.` : " No active rubric version was available when this preview was generated."}
+                {analyticsProfile && typeof analyticsProfile.rubricVersion === "number" && Array.isArray(analyticsProfile.gradeBands) && analyticsProfile.gradeBands.length > 0 ? ` Rubric version ${analyticsProfile.rubricVersion} supplies the learning-area grade bands.` : " No applicable active rubric bands were available for this score scale when the preview was generated."}
               </p>
               <div className="table-scroll"><table className="report-stat-table">
                 <thead><tr><th scope="col">Eligible for average</th><th scope="col">Not eligible</th><th scope="col">Mean average</th><th scope="col">Median</th><th scope="col">Population SD</th><th scope="col">Highest</th><th scope="col">Lowest</th></tr></thead>
