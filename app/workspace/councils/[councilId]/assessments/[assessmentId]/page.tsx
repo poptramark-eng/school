@@ -114,9 +114,9 @@ export default async function AssessmentConfigurationPage({
                                 <fieldset className="rubric-criteria-selection">
                                   <legend>Select curriculum criteria for this assessment</legend>
                                   <p className="form-help">Choose one or more criteria. Only their descriptors will be copied into this immutable assessment version.</p>
-                                  {rubric.criteria.map((criterion, index) => (
+                                  {rubric.criteria.map((criterion) => (
                                     <label className="rubric-criterion-option" key={criterion.code}>
-                                      <input type="checkbox" name="criterionCode" value={criterion.code} required={index === 0} />
+                                      <input type="checkbox" name="criterionCode" value={criterion.code} />
                                       <span>
                                         <strong>{criterion.title}</strong>
                                         <span className="status-text">{criterion.strand ? criterion.strand : "Uncategorised"}{criterion.subStrand ? ` · ${criterion.subStrand}` : ""} · {criterion.code}</span>
