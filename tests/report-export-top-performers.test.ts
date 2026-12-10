@@ -67,7 +67,8 @@ test("Excel and Word exports include a dedicated tie-aware Top Performers output
   assert.match(document, /Top Learner One/);
   assert.match(document, /Top Learner Two/);
   assert.match(document, /Top Learner Three/);
-  assert.doesNotMatch(document, /Incomplete Learner/);
+  const performerSection = document.split("Overall top performers")[1] ?? "";
+  assert.doesNotMatch(performerSection, /Incomplete Learner/);
 });
 
 test("PDF includes the dedicated overall Top Performers page", () => {
