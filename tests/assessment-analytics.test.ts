@@ -97,7 +97,7 @@ test("rejects overlapping grade or performance bands", () => {
   assert.throws(() => buildAssessmentAnalytics([candidate("a", "F", [8, 7])], {
     ...rules,
     performanceBands: [
-      { code: "A", label: "A", min: 0, max: 5 },
+      { code: "A", label: "A", min: 1, max: 5 },
       { code: "B", label: "B", min: 4, max: 8 }
     ]
   }), /must not overlap/);
