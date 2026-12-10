@@ -128,7 +128,7 @@ export async function getCouncilConsolidationWorkspace(
           snapshot: {
             select: {
               id: true, snapshotHash: true, populationCount: true,
-              aggregates: { orderBy: [{ measureCode: "asc" }], take: 1000, select: { groupingKey: true, measureCode: true, denominator: true, value: true } }
+              aggregates: { orderBy: [{ measureCode: "asc" }], take: 5000, select: { groupingKey: true, measureCode: true, denominator: true, value: true } }
             }
           }
         }
