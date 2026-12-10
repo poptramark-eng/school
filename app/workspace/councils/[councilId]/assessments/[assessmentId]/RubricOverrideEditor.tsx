@@ -131,12 +131,12 @@ export function RubricOverrideEditor(props: Props) {
           {criteria.map((item, index) => (
             <fieldset className="admin-form-wrap" key={index}>
               <legend>Criterion {index + 1}</legend>
-              <label>Code</label><input name="criterionCode" value={item.code} onChange={(event) => updateCriterion(index, "code", event.target.value.toUpperCase())} maxLength={32} required />
-              <label>Title</label><input name="criterionTitle" value={item.title} onChange={(event) => updateCriterion(index, "title", event.target.value)} maxLength={120} required />
-              <label>Description</label><textarea name="criterionDescription" value={item.description} onChange={(event) => updateCriterion(index, "description", event.target.value)} maxLength={2000} rows={2} required />
-              <label>Strand (optional)</label><input name="criterionStrand" value={item.strand} onChange={(event) => updateCriterion(index, "strand", event.target.value)} maxLength={160} />
-              <label>Sub-strand (optional)</label><input name="criterionSubStrand" value={item.subStrand} onChange={(event) => updateCriterion(index, "subStrand", event.target.value)} maxLength={160} />
-              <label>Learning outcome (optional)</label><textarea name="criterionLearningOutcome" value={item.learningOutcome} onChange={(event) => updateCriterion(index, "learningOutcome", event.target.value)} maxLength={1000} rows={2} />
+              <label htmlFor={`criterion-code-${index}`}>Code</label><input id={`criterion-code-${index}`} name="criterionCode" value={item.code} onChange={(event) => updateCriterion(index, "code", event.target.value.toUpperCase())} maxLength={32} required />
+              <label htmlFor={`criterion-title-${index}`}>Title</label><input id={`criterion-title-${index}`} name="criterionTitle" value={item.title} onChange={(event) => updateCriterion(index, "title", event.target.value)} maxLength={120} required />
+              <label htmlFor={`criterion-description-${index}`}>Description</label><textarea id={`criterion-description-${index}`} name="criterionDescription" value={item.description} onChange={(event) => updateCriterion(index, "description", event.target.value)} maxLength={2000} rows={2} required />
+              <label htmlFor={`criterion-strand-${index}`}>Strand (optional)</label><input id={`criterion-strand-${index}`} name="criterionStrand" value={item.strand} onChange={(event) => updateCriterion(index, "strand", event.target.value)} maxLength={160} />
+              <label htmlFor={`criterion-substrand-${index}`}>Sub-strand (optional)</label><input id={`criterion-substrand-${index}`} name="criterionSubStrand" value={item.subStrand} onChange={(event) => updateCriterion(index, "subStrand", event.target.value)} maxLength={160} />
+              <label htmlFor={`criterion-outcome-${index}`}>Learning outcome (optional)</label><textarea id={`criterion-outcome-${index}`} name="criterionLearningOutcome" value={item.learningOutcome} onChange={(event) => updateCriterion(index, "learningOutcome", event.target.value)} maxLength={1000} rows={2} />
               <button className="text-button" type="button" disabled={criteria.length <= 1} onClick={() => setCriteria((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Remove criterion</button>
             </fieldset>
           ))}
@@ -146,8 +146,8 @@ export function RubricOverrideEditor(props: Props) {
           {levels.map((item, index) => (
             <fieldset className="admin-form-wrap" key={index}>
               <legend>Performance level {index + 1}</legend>
-              <label>Code</label><input name="performanceLevelCode" value={item.code} onChange={(event) => updateLevel(index, "code", event.target.value.toUpperCase())} maxLength={32} required />
-              <label>Label</label><input name="performanceLevelLabel" value={item.label} onChange={(event) => updateLevel(index, "label", event.target.value)} maxLength={100} required />
+              <label htmlFor={`level-code-${index}`}>Code</label><input id={`level-code-${index}`} name="performanceLevelCode" value={item.code} onChange={(event) => updateLevel(index, "code", event.target.value.toUpperCase())} maxLength={32} required />
+              <label htmlFor={`level-label-${index}`}>Label</label><input id={`level-label-${index}`} name="performanceLevelLabel" value={item.label} onChange={(event) => updateLevel(index, "label", event.target.value)} maxLength={100} required />
               <button className="text-button" type="button" disabled={levels.length <= 1} onClick={() => setLevels((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Remove performance level</button>
             </fieldset>
           ))}
@@ -159,10 +159,10 @@ export function RubricOverrideEditor(props: Props) {
               <legend>{criterion.title || `Criterion ${criterionIndex + 1}`}</legend>
               {levels.map((level, levelIndex) => (
                 <div key={levelIndex}>
-                  <label>{level.label || `Level ${levelIndex + 1}`}</label>
+                  <label htmlFor={`descriptor-${criterionIndex}-${levelIndex}`}>{level.label || `Level ${levelIndex + 1}`}</label>
                   <input type="hidden" name="descriptorCriterionCode" value={criterion.code} />
                   <input type="hidden" name="descriptorPerformanceLevelCode" value={level.code} />
-                  <textarea name="descriptorText" value={descriptors[`${criterionIndex}:${levelIndex}`] ?? ""} onChange={(event) => setDescriptors((current) => ({ ...current, [`${criterionIndex}:${levelIndex}`]: event.target.value }))} rows={2} maxLength={2000} required />
+                  <textarea id={`descriptor-${criterionIndex}-${levelIndex}`} name="descriptorText" value={descriptors[`${criterionIndex}:${levelIndex}`] ?? ""} onChange={(event) => setDescriptors((current) => ({ ...current, [`${criterionIndex}:${levelIndex}`]: event.target.value }))} rows={2} maxLength={2000} required />
                 </div>
               ))}
             </fieldset>
@@ -172,10 +172,10 @@ export function RubricOverrideEditor(props: Props) {
           {bands.map((item, index) => (
             <fieldset className="admin-form-wrap" key={index}>
               <legend>Numeric band {index + 1}</legend>
-              <label>Code</label><input name="numericBandCode" value={item.code} onChange={(event) => updateBand(index, "code", event.target.value.toUpperCase())} maxLength={32} required />
-              <label>Label</label><input name="numericBandLabel" value={item.label} onChange={(event) => updateBand(index, "label", event.target.value)} maxLength={100} required />
-              <label>Lower bound</label><input name="numericBandLower" type="number" step="0.001" min="0" max={props.maxMark} value={item.lowerBound} onChange={(event) => updateBand(index, "lowerBound", event.target.value)} required />
-              <label>Upper bound (leave blank for open-ended)</label><input name="numericBandUpper" type="number" step="0.001" min="0" max={props.maxMark} value={item.upperBound} onChange={(event) => updateBand(index, "upperBound", event.target.value)} />
+              <label htmlFor={`band-code-${index}`}>Code</label><input id={`band-code-${index}`} name="numericBandCode" value={item.code} onChange={(event) => updateBand(index, "code", event.target.value.toUpperCase())} maxLength={32} required />
+              <label htmlFor={`band-label-${index}`}>Label</label><input id={`band-label-${index}`} name="numericBandLabel" value={item.label} onChange={(event) => updateBand(index, "label", event.target.value)} maxLength={100} required />
+              <label htmlFor={`band-lower-${index}`}>Lower bound</label><input id={`band-lower-${index}`} name="numericBandLower" type="number" step="0.001" min="0" max={props.maxMark} value={item.lowerBound} onChange={(event) => updateBand(index, "lowerBound", event.target.value)} required />
+              <label htmlFor={`band-upper-${index}`}>Upper bound (leave blank for open-ended)</label><input id={`band-upper-${index}`} name="numericBandUpper" type="number" step="0.001" min="0" max={props.maxMark} value={item.upperBound} onChange={(event) => updateBand(index, "upperBound", event.target.value)} />
               <button className="text-button" type="button" onClick={() => setBands((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Remove numeric band</button>
             </fieldset>
           ))}
