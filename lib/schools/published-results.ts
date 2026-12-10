@@ -4,13 +4,20 @@ import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 import { buildSchoolGradeAnalytics, type SchoolAnalyticsCandidateInput } from "@/lib/schools/results-analytics";
 import { buildLearningAreaRankings, type LearningAreaRankingCandidate } from "@/lib/assessments/learning-area-rankings";
+import { buildAssessmentAnalytics, type AnalyticsBand, type AnalyticsMarkState } from "@/lib/assessments/analytics";
 
 type SnapshotArea = { id: string; code: string; name: string; required: boolean; markState: string; numericMark: number | null; maxMark: number };
 type SnapshotRow = { candidateId: string; candidateNumber: string | null; learnerName: string; schoolId: string; gradeId: string; gradeCode: string; gradeLabel: string; total: number | null; completenessState: string; rankEligible: boolean; genderCode: string | null; genderCaptured: boolean; schoolStream: { id: string; code: string; name: string } | null; streamCaptured: boolean; learningAreas: SnapshotArea[] };
+type AssessmentAnalytics = ReturnType<typeof buildAssessmentAnalytics>;
 type GradeResults = {
   gradeId: string; gradeCode: string; gradeLabel: string;
   areas: Array<{ id: string; code: string; name: string; maxMark: number }>;
   analytics: ReturnType<typeof buildSchoolGradeAnalytics>;
+  analyticalAvailable: boolean;
+  analyticalSummary: AssessmentAnalytics["summary"] | null;
+  performanceBands: AssessmentAnalytics["performanceBands"];
+  areaGradeDistributions: Array<{ id: string; code: string; name: string; gradeDistribution: AssessmentAnalytics["areaStats"][number]["gradeDistribution"] }>;
+  topPerformers: Array<{ candidateId: string; candidateNumber: string | null; learnerName: string; schoolName: string; genderCode: string | null; average: number; rank: number }>;
   areaRankings: ReturnType<typeof buildLearningAreaRankings>;
   candidates: Array<{ id: string; candidateNumber: string | null; learnerName: string; total: number | null; rank: number | null; marks: Record<string, number | null> }>;
 };
@@ -23,6 +30,20 @@ function numeric(value: unknown): number | null {
 function object(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
 }
+function analyticsBands(value: unknown): AnalyticsBand[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item): AnalyticsBand[] => {
+    const band = object(item);
+    if (!band || typeof band.code !== "string" || typeof band.label !== "string" ||
+        numeric(band.min) === null || (band.max !== null && numeric(band.max) === null)) return [];
+    return [{
+      code: band.code, label: band.label, min: numeric(band.min)!,
+      max: band.max === null ? null : numeric(band.max),
+      ...(band.maxExclusive === true ? { maxExclusive: true } : {})
+    }];
+  });
+}
+
 function snapshotRow(value: unknown): SnapshotRow | null {
   const row = object(value);
   if (!row || typeof row.candidateId !== "string" || typeof row.schoolId !== "string" || typeof row.gradeId !== "string" || typeof row.learnerName !== "string") return null;
@@ -103,11 +124,18 @@ export async function getSchoolPublishedResults(schoolId: string, assessmentId: 
       orderBy: [{ publishedAt: "desc" }, { version: "desc" }],
       select: {
         version: true, publishedAt: true,
-        snapshot: { select: { candidateRows: { select: { resultSnapshot: true } } } }
+        snapshot: { select: {
+          candidateRows: { select: { resultSnapshot: true } },
+          reportRun: { select: { sourceManifest: true } }
+        } }
       }
     });
     if (!publication) return { kind: "not_published" };
 
+    const sourceManifest = object(publication.snapshot.reportRun.sourceManifest) ?? {};
+    const analyticsProfiles = Array.isArray(sourceManifest.analyticsProfiles)
+      ? sourceManifest.analyticsProfiles.map(object).filter((item): item is Record<string, unknown> => item !== null)
+      : [];
     const rows = publication.snapshot.candidateRows.map((item) => snapshotRow(item.resultSnapshot))
       .filter((row): row is SnapshotRow => !!row && row.schoolId === schoolId);
     const candidateIds = rows.map((row) => row.candidateId);
@@ -129,12 +157,13 @@ export async function getSchoolPublishedResults(schoolId: string, assessmentId: 
       areas: Map<string, { id: string; code: string; name: string; maxMark: number }>;
       candidates: GradeResults["candidates"];
       analyticsCandidates: SchoolAnalyticsCandidateInput[];
+      analyticsRows: SnapshotRow[];
       rankingCandidates: LearningAreaRankingCandidate[];
     }>();
     for (const row of rows) {
       let group = byGrade.get(row.gradeId);
       if (!group) {
-        group = { gradeId: row.gradeId, gradeCode: row.gradeCode, gradeLabel: row.gradeLabel, areas: new Map(), candidates: [], analyticsCandidates: [], rankingCandidates: [] };
+        group = { gradeId: row.gradeId, gradeCode: row.gradeCode, gradeLabel: row.gradeLabel, areas: new Map(), candidates: [], analyticsCandidates: [], analyticsRows: [], rankingCandidates: [] };
         byGrade.set(row.gradeId, group);
       }
       // Whole-school aggregates use the immutable published cohort for both roles.
@@ -145,6 +174,7 @@ export async function getSchoolPublishedResults(schoolId: string, assessmentId: 
         schoolStream: row.schoolStream, streamCaptured: row.streamCaptured,
         areas: row.learningAreas
       });
+      group.analyticsRows.push(row);
       const streamId = candidateStreams.get(row.candidateId) ?? null;
       if (!schoolAdmin && !candidateStreams.has(row.candidateId)) continue;
       const visibleAreas = schoolAdmin ? row.learningAreas : row.learningAreas.filter((area) => assignments.some((assignment) =>
@@ -168,6 +198,31 @@ export async function getSchoolPublishedResults(schoolId: string, assessmentId: 
       });
     }
     const grades = [...byGrade.values()].map((group): GradeResults => {
+      const analyticsProfile = analyticsProfiles.find((item) => item.gradeId === group.gradeId) ?? null;
+      const requiredMaxMarks = group.analyticsRows.flatMap((row) => row.learningAreas
+        .filter((area) => area.required).map((area) => area.maxMark));
+      const scaleMax = numeric(analyticsProfile?.scaleMax) ?? (requiredMaxMarks.length ? Math.max(...requiredMaxMarks) : 100);
+      const scaleMin = numeric(analyticsProfile?.scaleMin) ?? 0;
+      const analytical = analyticsProfile && scaleMax > scaleMin
+        ? buildAssessmentAnalytics(group.analyticsRows.map((row) => ({
+          candidateId: row.candidateId, candidateNumber: row.candidateNumber,
+          learnerName: row.learnerName, schoolName: school.name,
+          gradeId: row.gradeId, gradeLabel: row.gradeLabel, genderCode: row.genderCode,
+          areas: row.learningAreas.map((area) => ({
+            id: area.id, code: area.code, name: area.name, required: area.required,
+            markState: (["RECORDED", "MISSING", "EXEMPT", "NOT_ASSESSED", "INVALID"].includes(area.markState)
+              ? area.markState : "INVALID") as AnalyticsMarkState,
+            numericMark: area.numericMark, maxMark: area.maxMark
+          }))
+        })), {
+          scaleMin, scaleMax,
+          gradeBands: analyticsBands(analyticsProfile.gradeBands),
+          performanceBands: analyticsBands(analyticsProfile.performanceBands),
+          cohortBenchmark: numeric(analyticsProfile.benchmark),
+          supportThreshold: numeric(analyticsProfile.supportThreshold),
+          topN: 10
+        })
+        : null;
       const ranked = group.candidates.filter((candidate) => candidate.rank !== null)
         .sort((a, b) => (b.total ?? 0) - (a.total ?? 0) || a.learnerName.localeCompare(b.learnerName, "en", { sensitivity: "base" }) || (a.candidateNumber ?? "").localeCompare(b.candidateNumber ?? "", "en", { numeric: true }));
       let previousTotal: number | null = null;
@@ -182,6 +237,20 @@ export async function getSchoolPublishedResults(schoolId: string, assessmentId: 
         gradeId: group.gradeId, gradeCode: group.gradeCode, gradeLabel: group.gradeLabel,
         areas: [...group.areas.values()],
         analytics: buildSchoolGradeAnalytics(group.analyticsCandidates),
+        analyticalAvailable: analytical !== null,
+        analyticalSummary: analytical?.summary ?? null,
+        performanceBands: analytical?.performanceBands ?? [],
+        areaGradeDistributions: analytical?.areaStats.map(({ id, code, name, gradeDistribution }) => ({ id, code, name, gradeDistribution })) ?? [],
+        topPerformers: schoolAdmin ? (analytical?.candidateAverages
+          .filter((row) => row.average !== null && row.rank !== null)
+          .map((row) => ({
+            candidateId: row.candidateId, candidateNumber: row.candidateNumber,
+            learnerName: row.learnerName, schoolName: row.schoolName,
+            genderCode: group.analyticsRows.find((candidate) => candidate.candidateId === row.candidateId)?.genderCode ?? null,
+            average: row.average!, rank: row.rank!
+          }))
+          .sort((a, b) => a.rank - b.rank || b.average - a.average ||
+            a.learnerName.localeCompare(b.learnerName, "en", { sensitivity: "base" })) ?? []) : [],
         areaRankings: buildLearningAreaRankings(group.rankingCandidates),
         candidates: group.candidates.map((candidate) => ({ ...candidate, rank: rankById.get(candidate.id) ?? null }))
           .sort((a, b) => a.learnerName.localeCompare(b.learnerName))

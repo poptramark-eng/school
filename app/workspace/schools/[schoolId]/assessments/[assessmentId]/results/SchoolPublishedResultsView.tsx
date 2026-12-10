@@ -15,6 +15,11 @@ type GradeResults = {
     genderGroups: Array<{ label: string; candidateCount: number; completeCount: number; incompleteCount: number; meanTotal: number | null }>;
     streamGroups: Array<{ label: string; candidateCount: number; completeCount: number; incompleteCount: number; meanTotal: number | null }>;
   };
+  analyticalAvailable: boolean;
+  analyticalSummary: { candidateCount: number; eligibleCandidateCount: number; incompleteForAverageCount: number; meanAverage: number | null; medianAverage: number | null; populationStandardDeviation: number | null; highestAverage: number | null; lowestAverage: number | null } | null;
+  performanceBands: Array<{ code: string; label: string; candidateCount: number; percentage: number | null }>;
+  areaGradeDistributions: Array<{ id: string; name: string; gradeDistribution: Array<{ code: string; label: string; count: number; percentage: number | null }> }>;
+  topPerformers: Array<{ candidateId: string; candidateNumber: string | null; learnerName: string; schoolName: string; genderCode: string | null; average: number; rank: number }>;
   areaRankings: Array<{ areaId: string; code: string; name: string; entries: Array<{ candidateId: string; candidateNumber: string | null; learnerName: string; schoolName: string | null; score: number; rank: number }> }>;
   candidates: Array<{
     id: string;
@@ -35,6 +40,14 @@ function formatMark(value: number | null): string {
 
 function formatCount(value: number): string {
   return value.toLocaleString("en-KE");
+}
+
+function formatGender(value: string | null): string {
+  const code = (value ?? "").trim().toUpperCase();
+  if (code === "M" || code === "MALE") return "Male";
+  if (code === "F" || code === "FEMALE") return "Female";
+  if (code === "OTHER") return "Other";
+  return "Not recorded";
 }
 
 function PerformanceBreakdown({ title, groups }: {
@@ -65,6 +78,7 @@ export default function SchoolPublishedResultsView({
   const [page, setPage] = useState(1);
   const [rankingAreaId, setRankingAreaId] = useState(grades[0]?.areaRankings[0]?.areaId ?? "");
   const [rankingLimit, setRankingLimit] = useState("10");
+  const [topPerformerLimit, setTopPerformerLimit] = useState("10");
   const selectedGrade = grades.find((grade) => grade.gradeId === selectedGradeId) ?? grades[0];
   if (!selectedGrade) return null;
 
@@ -86,6 +100,14 @@ export default function SchoolPublishedResultsView({
     }
     return visible;
   })();
+  const topPerformers = selectedGrade.topPerformers;
+  const requestedTopCount = topPerformerLimit === "all"
+    ? topPerformers.length
+    : Math.min(topPerformers.length, Math.max(1, Number(topPerformerLimit) || 1));
+  const topCutoffRank = topPerformers[requestedTopCount - 1]?.rank;
+  const visibleTopPerformers = topPerformerLimit === "all"
+    ? topPerformers
+    : topPerformers.filter((entry) => topCutoffRank !== undefined && entry.rank <= topCutoffRank);
 
   return <section className="workspace-section workspace-section--spaced" aria-labelledby="school-results-grade-title">
     <div className="candidate-grade-filter">
@@ -97,6 +119,7 @@ export default function SchoolPublishedResultsView({
             const nextGrade = grades.find((grade) => grade.gradeId === event.target.value);
             setSelectedGradeId(event.target.value);
             setRankingAreaId(nextGrade?.areaRankings[0]?.areaId ?? "");
+            setTopPerformerLimit("10");
             setPage(1);
           }}
         >
@@ -118,6 +141,67 @@ export default function SchoolPublishedResultsView({
         </tr></tbody>
       </table></div>
     </details> : null}
+    {selectedGrade.analyticalAvailable && selectedGrade.analyticalSummary ? (
+      <details className="workspace-section workspace-section--spaced report-collapsible">
+        <summary className="section-heading"><h2>Analytical performance</h2><p>{selectedGrade.gradeLabel} · school cohort only</p></summary>
+        <p className="form-help">Analytical averages require valid recorded marks in every required learning area and the same maximum mark across those areas. They are separate from the official total and rank.</p>
+        <div className="table-scroll"><table className="report-stat-table report-stat-table--grades">
+          <thead><tr><th scope="col">Eligible</th><th scope="col">Not eligible</th><th scope="col">Mean average</th><th scope="col">Median</th><th scope="col">Population SD</th><th scope="col">Highest</th><th scope="col">Lowest</th></tr></thead>
+          <tbody><tr>
+            <td>{formatCount(selectedGrade.analyticalSummary.eligibleCandidateCount)}</td>
+            <td>{formatCount(selectedGrade.analyticalSummary.incompleteForAverageCount)}</td>
+            <td>{formatMark(selectedGrade.analyticalSummary.meanAverage)}</td>
+            <td>{formatMark(selectedGrade.analyticalSummary.medianAverage)}</td>
+            <td>{formatMark(selectedGrade.analyticalSummary.populationStandardDeviation)}</td>
+            <td>{formatMark(selectedGrade.analyticalSummary.highestAverage)}</td>
+            <td>{formatMark(selectedGrade.analyticalSummary.lowestAverage)}</td>
+          </tr></tbody>
+        </table></div>
+        {selectedGrade.performanceBands.length ? <div className="table-scroll"><table className="report-stat-table">
+          <thead><tr><th scope="col">Performance band</th><th scope="col">Candidates</th><th scope="col">Share</th></tr></thead>
+          <tbody>{selectedGrade.performanceBands.map((band) => <tr key={band.code}>
+            <th scope="row">{band.label}</th><td>{formatCount(band.candidateCount)}</td><td>{band.percentage === null ? "—" : band.percentage.toFixed(1) + "%"}</td>
+          </tr>)}</tbody>
+        </table></div> : null}
+      </details>
+    ) : null}
+    {selectedGrade.analyticalAvailable && selectedGrade.areaGradeDistributions.some((area) => area.gradeDistribution.length) ? (
+      <details className="workspace-section workspace-section--spaced report-collapsible">
+        <summary className="section-heading"><h2>Learning-area grade distribution</h2><p>Rubric bands · selected grade only</p></summary>
+        <div className="table-scroll"><table className="report-stat-table">
+          <thead><tr><th scope="col">Learning area</th>{(selectedGrade.areaGradeDistributions.find((area) => area.gradeDistribution.length)?.gradeDistribution ?? []).map((band) => <th scope="col" key={band.code}>{band.label}</th>)}</tr></thead>
+          <tbody>{selectedGrade.areaGradeDistributions.map((area) => area.gradeDistribution.length ? <tr key={area.id}>
+            <th scope="row">{area.name}</th>
+            {area.gradeDistribution.map((band) => <td key={band.code}>{formatCount(band.count)}{band.percentage === null ? "" : " (" + band.percentage.toFixed(1) + "%)"}</td>)}
+          </tr> : null)}</tbody>
+        </table></div>
+      </details>
+    ) : null}
+    {!teacherView && selectedGrade.analyticalAvailable ? (
+      <details className="workspace-section workspace-section--spaced report-collapsible">
+        <summary className="section-heading"><h2>Overall top performers</h2><p>{selectedGrade.gradeLabel} · school cohort only</p></summary>
+        <p className="form-help">Ranked by analytical average, not official total. Ties are retained at the selected cutoff.</p>
+        {topPerformers.length ? <>
+          <div className="candidate-grade-filter">
+            <label htmlFor="school-analytics-top-limit">Show top
+              <input id="school-analytics-top-limit" type="number" inputMode="numeric" min="1" max={topPerformers.length} step="1"
+                value={topPerformerLimit === "all" ? String(topPerformers.length) : topPerformerLimit}
+                onChange={(event) => setTopPerformerLimit(event.target.value)} />
+            </label>
+            <button className="text-button" type="button" onClick={() => setTopPerformerLimit("all")}>Show all</button>
+            <span className="grade-selector-status" role="status" aria-live="polite">Showing {visibleTopPerformers.length} of {topPerformers.length} eligible learners</span>
+          </div>
+          <div className="table-scroll"><table className="report-stat-table report-stat-table--schools">
+            <thead><tr><th scope="col">Rank</th><th scope="col">Learner</th><th scope="col">Candidate no.</th><th scope="col">Gender</th><th scope="col">Average</th></tr></thead>
+            <tbody>{visibleTopPerformers.map((entry) => <tr key={entry.candidateId}>
+              <td className="numeric">{entry.rank}</td><th scope="row">{entry.learnerName}</th><td>{entry.candidateNumber ?? "—"}</td>
+              <td>{formatGender(entry.genderCode)}</td>
+              <td className="numeric">{entry.average.toFixed(3)}</td>
+            </tr>)}</tbody>
+          </table></div>
+        </> : <p className="empty-state">No candidates qualify for an analytical average in this grade.</p>}
+      </details>
+    ) : null}
     <details className="workspace-section workspace-section--spaced report-collapsible">
       <summary className="section-heading"><h2>Learning-area analysis</h2><p>{selectedGrade.gradeLabel} only · recorded marks in the mean denominator</p></summary>
       <div className="table-scroll"><table className="report-stat-table report-stat-table--areas">
