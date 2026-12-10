@@ -423,6 +423,42 @@ try {
   await councilPage.locator(`#area-${gradeId}`).locator("xpath=following-sibling::button").click();
   await councilPage.getByText("Mathematics", { exact: true }).waitFor();
 
+  // A council-defined rubric can be created for a draft area even when no verified curriculum source has been loaded.
+  const rubricArea = await database.query(
+    "SELECT id FROM public.assessment_learning_area WHERE assessment_grade_id = $1 AND code = 'MAT'",
+    [gradeId]
+  );
+  assert.equal(rubricArea.rowCount, 1);
+  const rubricAreaId = rubricArea.rows[0].id;
+  const rubricRow = councilPage.getByRole("row").filter({ hasText: "Mathematics" });
+  await rubricRow.getByText("Create council override", { exact: true }).click();
+  await councilPage.locator(`#rubric-title-${rubricAreaId}`).fill("Council Mathematics Rubric");
+  await councilPage.locator("#criterion-code-0").fill("REASONING");
+  await councilPage.locator("#criterion-title-0").fill("Mathematical reasoning");
+  await councilPage.locator("#criterion-description-0").fill("Explains the method and reasoning used to solve a problem.");
+  await councilPage.locator("#level-code-0").fill("MEETS");
+  await councilPage.locator("#level-label-0").fill("Meets expectation");
+  await councilPage.locator("#descriptor-0-0").fill("Explains the solution accurately and consistently.");
+  await councilPage.locator(`#rubric-reason-${rubricAreaId}`).fill("Council alignment for this assessment");
+  await rubricRow.getByRole("button", { name: "Save immutable rubric override" }).click();
+  await councilPage.getByText("A new immutable rubric version was saved and audited.", { exact: true }).waitFor();
+  const savedRubric = await database.query(
+    "SELECT version, source, reason, definition_snapshot FROM public.assessment_learning_area_rubric_version WHERE assessment_learning_area_id = $1 ORDER BY version DESC LIMIT 1",
+    [rubricAreaId]
+  );
+  assert.equal(savedRubric.rowCount, 1);
+  assert.equal(savedRubric.rows[0].version, 1);
+  assert.equal(savedRubric.rows[0].source, "ASSESSMENT_OVERRIDE");
+  assert.equal(savedRubric.rows[0].reason, "Council alignment for this assessment");
+  assert.equal(savedRubric.rows[0].definition_snapshot.provenance, "COUNCIL_OVERRIDE");
+  assert.equal(savedRubric.rows[0].definition_snapshot.criteria[0].code, "REASONING");
+  assert.equal(savedRubric.rows[0].definition_snapshot.descriptors[0].performanceLevelCode, "MEETS");
+  const rubricAudit = await database.query(
+    "SELECT id FROM public.audit_event WHERE resource_type = 'ASSESSMENT_LEARNING_AREA' AND resource_id = $1 AND action = 'ASSESSMENT_RUBRIC_OVERRIDDEN'",
+    [rubricAreaId]
+  );
+  assert.equal(rubricAudit.rowCount, 1, "creating an override records a council audit event");
+
   const opensAt = new Date(Date.now() - 120_000);
   // Keep the assessment open throughout the long browser workflow; close it explicitly near the end.
   const closesAt = new Date(Date.now() + 1_800_000);
