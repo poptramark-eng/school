@@ -42,6 +42,14 @@ function formatCount(value: number): string {
   return value.toLocaleString("en-KE");
 }
 
+function formatGender(value: string | null): string {
+  const code = (value ?? "").trim().toUpperCase();
+  if (code === "M" || code === "MALE") return "Male";
+  if (code === "F" || code === "FEMALE") return "Female";
+  if (code === "OTHER") return "Other";
+  return "Not recorded";
+}
+
 function PerformanceBreakdown({ title, groups }: {
   title: string;
   groups: Array<{ label: string; candidateCount: number; completeCount: number; incompleteCount: number; meanTotal: number | null }>;
@@ -186,7 +194,7 @@ export default function SchoolPublishedResultsView({
             <thead><tr><th scope="col">Rank</th><th scope="col">Learner</th><th scope="col">Candidate no.</th><th scope="col">Gender</th><th scope="col">Average</th></tr></thead>
             <tbody>{visibleTopPerformers.map((entry) => <tr key={entry.candidateId}>
               <td className="numeric">{entry.rank}</td><th scope="row">{entry.learnerName}</th><td>{entry.candidateNumber ?? "—"}</td>
-              <td>{entry.genderCode === "M" ? "Male" : entry.genderCode === "F" ? "Female" : entry.genderCode ?? "Not recorded"}</td>
+              <td>{formatGender(entry.genderCode)}</td>
               <td className="numeric">{entry.average.toFixed(3)}</td>
             </tr>)}</tbody>
           </table></div>
