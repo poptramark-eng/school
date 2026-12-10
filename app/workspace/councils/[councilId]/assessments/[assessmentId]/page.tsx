@@ -79,6 +79,29 @@ export default async function AssessmentConfigurationPage({
               <tr><th scope="row">Participating grades</th><td>{result.assessment.grades.map((grade) => grade.gradeLabel).join(", ") || "None"}</td></tr>
             </tbody></table></div>
           </section>
+          <section className="workspace-section workspace-section--spaced" aria-labelledby="rubric-catalogue-title">
+            <div className="section-heading"><h2 id="rubric-catalogue-title">Curriculum rubrics</h2><p>Verified source catalogue and assessment history</p></div>
+            <p className="form-help">A curriculum rubric is available only when its official source has been verified for the exact grade and learning-area code and is within its effective dates. No generic scale is substituted when a source is missing. Rubric versions already attached to an assessment are immutable.</p>
+            {result.assessment.grades.map((grade) => (
+              <section className="grade-config" key={grade.id} aria-labelledby={`rubric-grade-${grade.id}`}>
+                <div className="grade-config-heading"><h3 id={`rubric-grade-${grade.id}`}>{grade.gradeLabel}</h3><span>{grade.areas.length} learning areas</span></div>
+                {grade.areas.length ? (
+                  <div className="table-scroll"><table>
+                    <thead><tr><th scope="col">Learning area</th><th scope="col">Verified curriculum default</th><th scope="col">Rubric structure</th><th scope="col">Assessment versions</th></tr></thead>
+                    <tbody>{grade.areas.map((area) => {
+                      const rubric = area.rubricCatalogue[0];
+                      return <tr key={area.id}>
+                        <th scope="row">{area.name}<span className="status-text"> · {area.code}</span></th>
+                        <td>{rubric ? <><strong>{rubric.title}</strong><span className="status-text">Curriculum {rubric.curriculumVersion} · v{rubric.version}</span><a className="table-link" href={rubric.sourceUrl} target="_blank" rel="noreferrer">{rubric.sourceTitle}{rubric.sourcePage ? ` · page ${rubric.sourcePage}` : ""}</a><span className="status-text">Verified {rubric.verifiedAt ? new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeZone: result.council.timezone }).format(rubric.verifiedAt) : "date not recorded"}</span></> : <span className="status-text">No verified current default loaded</span>}</td>
+                        <td>{rubric ? <span>{rubric.criteriaCount} criteria · {rubric.performanceLevelCount} performance levels · {rubric.numericBandCount} numeric bands</span> : "Not available"}</td>
+                        <td>{area.rubricHistory.length ? <div className="admin-form-wrap">{area.rubricHistory.map((entry) => <div key={entry.id}><strong>v{entry.version} · {entry.source === "CURRICULUM_DEFAULT" ? "Curriculum default" : "Council override"}</strong><span className="status-text">{entry.curriculumTitle ? `${entry.curriculumTitle} · curriculum v${entry.curriculumVersion}` : entry.reason ?? "No reason recorded"}</span><span className="status-text">{new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeStyle: "short", timeZone: result.council.timezone }).format(entry.createdAt)} · {entry.creatorName}</span></div>)}</div> : <span className="status-text">No rubric version selected</span>}</td>
+                      </tr>;
+                    })}</tbody>
+                  </table></div>
+                ) : <p className="empty-state">Add learning areas to inspect their curriculum rubric availability.</p>}
+              </section>
+            ))}
+          </section>
           {query.configured === "1" ? <p className="form-notice" role="status">Assessment configuration is complete. The assessment remains closed and has not been opened.</p> : null}
           {query.opened === "1" ? <p className="form-notice" role="status">Assessment opened. The transition and readiness checks have been recorded in the council audit log.</p> : null}
           {query.closed === "1" ? <p className="form-notice" role="status">Assessment closed to further submissions. Existing school submission states were preserved and the closure was recorded in the council audit log.</p> : null}
