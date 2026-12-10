@@ -59,6 +59,7 @@ test("retains ties at the Top N cutoff", () => {
     candidate("c", "F", [7, 7]), candidate("d", "M", [6, 6])
   ], rules);
   assert.deepEqual(result.overallTopPerformers.map((row) => [row.candidateId, row.rank]), [["a", 1], ["b", 2], ["c", 2]]);
+  assert.deepEqual(result.candidateAverages.map((row) => [row.candidateId, row.rank]), [["a", 1], ["b", 2], ["c", 2], ["d", 4]]);
 });
 
 test("returns empty rankings when no candidates are eligible", () => {
