@@ -7,7 +7,7 @@ import { createApplicationPrisma } from "@/lib/db/prisma";
 import type { Prisma } from "@/generated/prisma/client";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
-import { validateNumericRubricBands, validateRubricDescriptors, type RubricCriterion, type RubricPerformanceLevel, type RubricDescriptor, type RubricNumericBand } from "@/lib/assessments/rubrics";
+import { buildCriterionScopedRubric, validateNumericRubricBands, validateRubricDescriptors, type RubricCriterion, type RubricPerformanceLevel, type RubricDescriptor, type RubricNumericBand } from "@/lib/assessments/rubrics";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const CODE_PATTERN = /^[A-Z0-9][A-Z0-9_-]{0,31}$/;
@@ -133,23 +133,22 @@ async function findVerifiedCurriculumRubric(tx: Parameters<Parameters<ReturnType
   });
 }
 
-function curriculumSnapshot(source: NonNullable<Awaited<ReturnType<typeof findVerifiedCurriculumRubric>>>) {
+function curriculumSnapshot(source: NonNullable<Awaited<ReturnType<typeof findVerifiedCurriculumRubric>>>, selected: NonNullable<ReturnType<typeof buildCriterionScopedRubric>>) {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     provenance: source.provenance,
     curriculumVersion: source.curriculumVersion,
     gradeCode: source.gradeCode,
     learningAreaCode: source.learningAreaCode,
     title: source.title,
     source: { title: source.sourceTitle, url: source.sourceUrl, page: source.sourcePage, checksum: source.sourceChecksum },
-    criteria: source.criteria.map((item) => ({
+    scope: selected.scope,
+    criteria: selected.criteria.map((item) => ({
       code: item.code, title: item.title, description: item.description, strand: item.strand,
       subStrand: item.subStrand, learningOutcome: item.learningOutcome, displayOrder: item.displayOrder
     })),
     performanceLevels: source.performanceLevels.map((item) => ({ code: item.code, label: item.label, displayOrder: item.displayOrder })),
-    descriptors: source.performanceLevels.flatMap((level) => level.descriptors.map((item) => ({
-      criterionCode: item.criterion.code, performanceLevelCode: level.code, descriptor: item.descriptor
-    }))),
+    descriptors: selected.descriptors,
     numericBands: source.numericBands.map((item) => ({
       code: item.code, label: item.label, lowerBound: item.lowerBound.toString(),
       upperBound: item.upperBound?.toString() ?? null, displayOrder: item.displayOrder
@@ -162,6 +161,7 @@ export async function selectAssessmentCurriculumRubric(formData: FormData): Prom
   const assessmentId = String(formData.get("assessmentId") ?? "");
   const areaId = String(formData.get("assessmentLearningAreaId") ?? "");
   const rubricId = String(formData.get("curriculumRubricVersionId") ?? "");
+  const selectedCriterionCodes = formStrings(formData, "criterionCode");
   if (![councilId, assessmentId, areaId, rubricId].every((id) => UUID_PATTERN.test(id))) redirect("/workspace?error=invalid_rubric");
   const userId = await authenticatedUserId();
   if (!userId) redirect("/login");
@@ -195,6 +195,11 @@ export async function selectAssessmentCurriculumRubric(formData: FormData): Prom
           (sourceBands.length > 0 && !validateNumericRubricBands(sourceBands, { scoreMin: 0, scoreMax: Number(target.area.maxMark) }).valid)) {
         return "rubric_source_invalid" as const;
       }
+      const selected = buildCriterionScopedRubric(sourceCriteria, sourceDescriptors, selectedCriterionCodes);
+      if (!selected) return "invalid_rubric_scope" as const;
+      if (!validateRubricDescriptors(selected.criteria, sourceLevels, selected.descriptors).valid) {
+        return "rubric_source_invalid" as const;
+      }
       const latest = await tx.assessmentLearningAreaRubricVersion.findFirst({
         where: { assessmentLearningAreaId: areaId }, orderBy: { version: "desc" }, select: { id: true, version: true, source: true, curriculumRubricVersionId: true }
       });
@@ -203,7 +208,7 @@ export async function selectAssessmentCurriculumRubric(formData: FormData): Prom
         data: {
           assessmentLearningAreaId: areaId, version: (latest?.version ?? 0) + 1,
           source: "CURRICULUM_DEFAULT", curriculumRubricVersionId: source.id,
-          reason: null, definitionSnapshot: curriculumSnapshot(source), createdBy: actor.id
+          reason: null, definitionSnapshot: curriculumSnapshot(source, selected), createdBy: actor.id
         }
       });
       await tx.auditEvent.create({
@@ -211,7 +216,7 @@ export async function selectAssessmentCurriculumRubric(formData: FormData): Prom
           actorUserId: actor.id, scopeType: "COUNCIL", scopeId: councilId,
           action: "ASSESSMENT_CURRICULUM_RUBRIC_SELECTED", resourceType: "ASSESSMENT_LEARNING_AREA",
           resourceId: areaId, reason: "Verified curriculum rubric selected for a draft assessment learning area.",
-          afterRef: { assessmentId, gradeCode: target.grade.gradeCode, learningAreaCode: target.area.code, curriculumRubricVersionId: source.id, version: (latest?.version ?? 0) + 1 }
+          afterRef: { assessmentId, gradeCode: target.grade.gradeCode, learningAreaCode: target.area.code, curriculumRubricVersionId: source.id, version: (latest?.version ?? 0) + 1, criterionCodes: selected.scope.criterionCodes }
         }
       });
       return "success" as const;
