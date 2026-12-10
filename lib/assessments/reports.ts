@@ -16,6 +16,8 @@ export type CouncilReportCandidate = {
   total: string | null;
   partialRecordedTotal: string | null;
   average: string | null;
+  analyticsAverage: string | null;
+  analyticsEligible: boolean;
   completenessState: string;
   rank: number | null;
   rankEligible: boolean;
@@ -190,6 +192,12 @@ export async function getCouncilConsolidationWorkspace(
         total: typeof result.total === "string" ? result.total : null,
         partialRecordedTotal: typeof result.partialRecordedTotal === "string" ? result.partialRecordedTotal : null,
         average: calculateCandidateAverage(areas),
+        analyticsAverage: (() => {
+          const analytics = asRecord(result.analytics);
+          return analytics.eligible === true && typeof analytics.average === "number" && Number.isFinite(analytics.average)
+            ? analytics.average.toFixed(3) : null;
+        })(),
+        analyticsEligible: asRecord(result.analytics).eligible === true,
         completenessState: String(result.completenessState ?? "INCOMPLETE"),
         rank: typeof result.rank === "number" ? result.rank : null,
         rankEligible: result.rankEligible === true,
