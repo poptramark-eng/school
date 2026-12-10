@@ -2,6 +2,15 @@
 \set ON_ERROR_STOP on
 BEGIN;
 
+CREATE OR REPLACE FUNCTION pg_temp.expect_rejected(statement text, label text) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  BEGIN EXECUTE statement;
+    RAISE EXCEPTION 'Expected rejection: %', label;
+  EXCEPTION WHEN foreign_key_violation OR unique_violation OR check_violation OR exclusion_violation OR insufficient_privilege
+    THEN RAISE NOTICE 'PASS: %', label;
+  END;
+END $$;
+
 INSERT INTO council (id,name,slug) VALUES
  ('10000000-0000-0000-0000-000000000001','Council A','council-a'),
  ('10000000-0000-0000-0000-000000000002','Council B','council-b');
@@ -37,6 +46,58 @@ INSERT INTO assessment_school_grade (assessment_school_id,assessment_id,assessme
  ('60000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001');
 INSERT INTO assessment_learning_area (id,assessment_grade_id,code,name,display_order,max_mark) VALUES
  ('70000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001','ENG','English',1,100);
+-- Curriculum rubric catalogue provenance, descriptor scope and immutable assessment selection.
+INSERT INTO curriculum_rubric_version (
+  id,curriculum_version,grade_code,learning_area_code,version,provenance,title,
+  source_title,source_url,source_page,source_checksum,verified,verified_at,verified_by
+) VALUES (
+  '17000000-0000-0000-0000-000000000001','CBC-2026','G6','ENG',1,'KICD_CURRICULUM',
+  'English Grade 6 rubric','KICD English Grade 6 curriculum design','https://kicd.ac.ke/cbc-materials/curriculum-designs/',
+  'p. 42',repeat('a',64),true,now(),'11000000-0000-0000-0000-000000000001'
+);
+INSERT INTO curriculum_rubric_criterion (
+  id,curriculum_rubric_version_id,code,title,description,display_order
+) VALUES (
+  '17100000-0000-0000-0000-000000000001','17000000-0000-0000-0000-000000000001',
+  'ORAL','Oral communication','Criterion fixture',1
+);
+INSERT INTO curriculum_rubric_performance_level (
+  id,curriculum_rubric_version_id,code,label,display_order
+) VALUES
+ ('17200000-0000-0000-0000-000000000001','17000000-0000-0000-0000-000000000001','EE','Exceeding expectation',1),
+ ('17200000-0000-0000-0000-000000000002','17000000-0000-0000-0000-000000000001','ME','Meeting expectation',2);
+INSERT INTO curriculum_rubric_descriptor(id,criterion_id,performance_level_id,descriptor)
+VALUES ('17300000-0000-0000-0000-000000000001','17100000-0000-0000-0000-000000000001','17200000-0000-0000-0000-000000000001','Fixture descriptor');
+SELECT pg_temp.expect_rejected(
+  $q$INSERT INTO curriculum_rubric_descriptor(id,criterion_id,performance_level_id,descriptor)
+     VALUES ('17300000-0000-0000-0000-000000000002','17100000-0000-0000-0000-000000000001','17200000-0000-0000-0000-000000000001','Duplicate criterion-level pair')$q$,
+  'duplicate criterion and performance-level descriptor'
+);
+INSERT INTO assessment_learning_area_rubric_version (
+  id,assessment_learning_area_id,version,source,curriculum_rubric_version_id,definition_snapshot,created_by
+) VALUES (
+  '17400000-0000-0000-0000-000000000001','70000000-0000-0000-0000-000000000001',1,'CURRICULUM_DEFAULT',
+  '17000000-0000-0000-0000-000000000001',
+  '{"schemaVersion":1,"title":"English Grade 6 rubric","criteria":[],"performanceLevels":[],"numericBands":[]}'::jsonb,
+  '11000000-0000-0000-0000-000000000001'
+);
+INSERT INTO assessment_learning_area_rubric_version (
+  id,assessment_learning_area_id,version,source,curriculum_rubric_version_id,reason,definition_snapshot,created_by
+) VALUES (
+  '17400000-0000-0000-0000-000000000002','70000000-0000-0000-0000-000000000001',2,'ASSESSMENT_OVERRIDE',
+  '17000000-0000-0000-0000-000000000001','Council agreed descriptor adjustment',
+  '{"schemaVersion":1,"title":"Council override","criteria":[],"performanceLevels":[],"numericBands":[]}'::jsonb,
+  '11000000-0000-0000-0000-000000000001'
+);
+
+SELECT pg_temp.expect_rejected(
+  $q$UPDATE assessment_learning_area_rubric_version SET reason='tampered' WHERE id='17400000-0000-0000-0000-000000000002'$q$,
+  'assessment rubric version is immutable'
+);
+SELECT pg_temp.expect_rejected(
+  $q$UPDATE curriculum_rubric_version SET title='tampered' WHERE id='17000000-0000-0000-0000-000000000001'$q$,
+  'curriculum catalogue version is immutable'
+);
 INSERT INTO learner (id,learner_identifier,normalized_identifier,display_name) VALUES
  ('80000000-0000-0000-0000-000000000001','L 001','L001','Learner One');
 INSERT INTO school_stream (id,school_id,code,name) VALUES
@@ -45,14 +106,6 @@ INSERT INTO school_stream (id,school_id,code,name) VALUES
 INSERT INTO assessment_candidate (id,assessment_id,assessment_school_id,assessment_grade_id,learner_id,school_stream_id,learner_name_snapshot,school_name_snapshot)
 VALUES ('a0000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001','80000000-0000-0000-0000-000000000001','90000000-0000-0000-0000-000000000001','Learner One','School A');
 
-CREATE OR REPLACE FUNCTION pg_temp.expect_rejected(statement text, label text) RETURNS void LANGUAGE plpgsql AS $$
-BEGIN
-  BEGIN EXECUTE statement;
-    RAISE EXCEPTION 'Expected rejection: %', label;
-  EXCEPTION WHEN foreign_key_violation OR check_violation OR exclusion_violation OR insufficient_privilege
-    THEN RAISE NOTICE 'PASS: %', label;
-  END;
-END $$;
 SELECT pg_temp.expect_rejected($q$INSERT INTO import_batch (id,source_file_id,assessment_id,assessment_school_id,batch_kind,parent_batch_id,idempotency_key,initiated_by,status)
 VALUES ('14000000-0000-0000-0000-000000000003','13000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000002','COUNCIL_CHILD','14000000-0000-0000-0000-000000000001','wrong-school-assessment','11000000-0000-0000-0000-000000000001','PARSING')$q$,'council child participation must belong to its assessment');
 SELECT pg_temp.expect_rejected($q$INSERT INTO import_batch (id,source_file_id,assessment_id,assessment_school_id,batch_kind,idempotency_key,initiated_by,status)
@@ -230,6 +283,19 @@ SELECT pg_temp.expect_rejected(
 SELECT pg_temp.expect_rejected(
   $q$INSERT INTO import_batch(id,source_file_id,assessment_id,assessment_school_id,batch_kind,idempotency_key,initiated_by) VALUES ('16000000-0000-0000-0000-000000000007','15000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001',NULL,'SCHOOL_WORKBOOK','bad-school-scope','14000000-0000-0000-0000-000000000001')$q$,
   'school workbook must be school scoped'
+);
+
+
+
+-- Assessment rubric selections cannot be added after the assessment leaves DRAFT.
+SELECT pg_temp.expect_rejected(
+  $q$INSERT INTO assessment_learning_area_rubric_version (
+       id,assessment_learning_area_id,version,source,curriculum_rubric_version_id,definition_snapshot,created_by
+     ) VALUES (
+       '17400000-0000-0000-0000-000000000003','70000000-0000-0000-0000-000000000001',3,'CURRICULUM_DEFAULT',
+       '17000000-0000-0000-0000-000000000001','{"schemaVersion":1}'::jsonb,'11000000-0000-0000-0000-000000000001'
+     )$q$,
+  'assessment rubric selection is frozen after configuration'
 );
 
 COMMIT;
