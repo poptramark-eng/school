@@ -148,6 +148,11 @@ export default async function SchoolWorkspacePage({
                   </tbody>
                 </table>
               </div>
+            ) : result.canManageStaff ? (
+              <div className="workspace-message workspace-message--subtle">
+                <h3>No assessment invitations yet</h3>
+                <p>Ask your affiliated council administrator to invite this school to an assessment. When an invitation appears here, review the participating grades and accept or decline it.</p>
+              </div>
             ) : <p className="empty-state">There are no council assessment records available for this school.</p>}
           </section>
           {result.canManageStaff || result.canManageLearners || result.canManageStreams ? (
