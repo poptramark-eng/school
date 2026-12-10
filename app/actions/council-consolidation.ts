@@ -165,7 +165,7 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
           select: { id: true, version: true, ruleDefinition: true, templateVersion: true }
         });
       }
-      if ((reportDefinition.ruleDefinition as { code?: unknown } | null)?.code !== reportRules.code) throw new Error("report_definition_conflict");
+      if (!reportDefinition || (reportDefinition.ruleDefinition as { code?: unknown } | null)?.code !== reportRules.code) throw new Error("report_definition_conflict");
 
       const calculationVersions: Array<{ gradeId: string; version: number }> = [];
       for (const grade of assessment.grades) {
@@ -191,7 +191,7 @@ export async function createCouncilConsolidationPreview(formData: FormData): Pro
             select: { id: true, version: true, ruleDefinition: true }
           });
         }
-        if ((calculation.ruleDefinition as { code?: unknown } | null)?.code !== calculationCode) throw new Error("calculation_definition_conflict");
+        if (!calculation || (calculation.ruleDefinition as { code?: unknown } | null)?.code !== calculationCode) throw new Error("calculation_definition_conflict");
         calculationVersions.push({ gradeId: grade.id, version: calculation.version });
       }
 
