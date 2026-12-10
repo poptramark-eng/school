@@ -105,7 +105,6 @@ export default async function SchoolWorkspacePage({
                 <div className="workspace-message workspace-message--subtle">
                   <h3>No teaching assignments yet</h3>
                   <p>Your school administrator needs to assign you to the relevant assessment learning areas and, where applicable, class streams. Once assigned, your assessments will appear here.</p>
-                  <p><Link className="text-button" href={"/workspace/schools/" + schoolId + "/staff"}>View school staff contacts</Link></p>
                 </div>
               )}
             </section>
