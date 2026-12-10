@@ -539,7 +539,7 @@ function buildPdfPages(inputs: ReportExportInput[]): PdfPage[] {
       for (let column = 0; column < 5; column++) {
         const x = margin + column * (columnWidth + gap);
         commands.push(pdfText(headings[column], x, pageTop - 62, 7.2, true, "left", "red"));
-        commands.push(...pdfCell(x, pageTop - 88, columnWidth * 0.7, 20, column === 0 ? "LEARNING AREA" : column === 1 ? "GENDER" : column === 2 ? "STREAM" : column === 3 ? "SCHOOL" : "MEASURE", {
+        commands.push(...pdfCell(x, pageTop - 88, columnWidth * 0.7, 20, column === 0 ? "LEARNING AREA" : column === 1 ? "GENDER" : column === 2 ? "STREAM" : column === 3 ? "SCHOOL" : "STATISTIC", {
           size: 6.5, bold: true, fill: "red", textColor: "white"
         }));
         commands.push(...pdfCell(x + columnWidth * 0.7, pageTop - 88, columnWidth * 0.3, 20, "AVERAGE", {
