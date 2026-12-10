@@ -425,7 +425,7 @@ try {
 
   // A council-defined rubric can be created for a draft area even when no verified curriculum source has been loaded.
   const rubricArea = await database.query(
-    "SELECT id FROM public.assessment_learning_area WHERE assessment_grade_id = $1 AND code = 'MAT'",
+    "SELECT id FROM public.assessment_learning_area WHERE assessment_grade_id = $1 AND name = 'Mathematics'",
     [gradeId]
   );
   assert.equal(rubricArea.rowCount, 1);
