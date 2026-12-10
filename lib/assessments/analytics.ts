@@ -31,9 +31,18 @@ function validateRules(rules: AnalyticsRules) {
   if ((rules.supportThreshold !== null && !Number.isFinite(rules.supportThreshold)) ||
       (rules.cohortBenchmark !== null && !Number.isFinite(rules.cohortBenchmark)) ||
       !Number.isInteger(rules.topN) || rules.topN < 1) throw new Error("Invalid analytical thresholds or Top N value.");
-  for (const band of [...rules.gradeBands, ...rules.performanceBands]) {
-    if (!Number.isFinite(band.min) || (band.max !== null && (!Number.isFinite(band.max) || band.max < band.min)))
-      throw new Error("Invalid analytical band boundary.");
+  for (const bands of [rules.gradeBands, rules.performanceBands]) {
+    const ordered = [...bands].sort((a, b) => a.min - b.min);
+    for (let index = 0; index < ordered.length; index++) {
+      const band = ordered[index];
+      if (!Number.isFinite(band.min) || band.min < rules.scaleMin ||
+          (band.max !== null && (!Number.isFinite(band.max) || band.max < band.min || band.max > rules.scaleMax)))
+        throw new Error("Invalid analytical band boundary.");
+      const next = ordered[index + 1];
+      if (next && (band.max === null || next.min < band.max ||
+          (next.min === band.max && !band.maxExclusive)))
+        throw new Error("Analytical bands must not overlap.");
+    }
   }
 }
 function topEntries(rows: CandidateRow[], topN: number) {
