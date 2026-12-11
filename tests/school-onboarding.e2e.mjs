@@ -923,6 +923,13 @@ try {
   await schoolPage.locator("#schoolStreamId").selectOption(stream.rows[0].id);
   await schoolPage.getByRole("button", { name: "Save teaching assignment" }).click();
   await schoolPage.getByText("Teaching assignment saved.", { exact: false }).waitFor();
+  const assignmentSearchForm = schoolPage.getByRole("search", { name: "Search teaching assignments" });
+  await assignmentSearchForm.locator("#teachingAssignmentSearch").fill(teacherName);
+  await assignmentSearchForm.locator('button[type="submit"]').click();
+  await schoolPage.waitForURL(url => url.searchParams.get("assignmentSearch") === teacherName);
+  await schoolPage.getByRole("row").filter({ hasText: teacherName }).filter({ hasText: "Mathematics" }).waitFor({ state: "visible" });
+  await assignmentSearchForm.getByRole("link", { name: "Clear search" }).click();
+  await schoolPage.waitForURL(url => !url.searchParams.has("assignmentSearch"));
 
   const persistedAssignment = await database.query(
     `SELECT count(*)::int AS count FROM public.teacher_assignment
