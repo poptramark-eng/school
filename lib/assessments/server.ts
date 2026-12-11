@@ -2,6 +2,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
+import { getSchoolLearnerPageCount, parseSchoolLearnerPage, SCHOOL_LEARNER_PAGE_SIZE } from "@/lib/schools/learner-pagination";
 
 function rubricSnapshotCriterionCodes(snapshot: unknown): string[] {
   if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) return [];
@@ -55,9 +56,15 @@ export type CouncilAssessmentWorkspace =
         participations: Array<{ id: string; councilSchoolId: string; schoolName: string; status: string; geographySnapshotStatus: string | null; geographyMissingLevels: string[]; geographySnapshotIssues: string[]; grades: Array<{ assessmentGradeId: string }>; submission: { id: string; status: string; revisionId: string | null; revisionNumber: number | null; revisionStatus: string | null; submittedAt: Date | null; candidateCount: number; incompleteCandidateCount: number } | null }>;
       };
       schools: Array<{ id: string; schoolName: string; officialCode: string | null }>;
+      schoolSearch: string;
+      schoolsTotal: number;
+      schoolsPage: number;
+      schoolsPageCount: number;
+      schoolsPageSize: number;
+      preservedSchoolGradePairs: Array<{ councilSchoolId: string; assessmentGradeId: string }>;
     };
 
-export async function getCouncilAssessmentWorkspace(councilId: string, assessmentId: string): Promise<CouncilAssessmentWorkspace> {
+export async function getCouncilAssessmentWorkspace(councilId: string, assessmentId: string, options: { schoolPage?: unknown; schoolSearch?: unknown } = {}): Promise<CouncilAssessmentWorkspace> {
   let identity;
   try {
     const supabase = await createSupabaseServerClient();
@@ -147,14 +154,35 @@ export async function getCouncilAssessmentWorkspace(councilId: string, assessmen
     }) : [];
 
     const now = new Date();
+    const schoolSearch = String(options.schoolSearch ?? "").trim().replace(/\s+/g, " ").slice(0, 100);
+    const activeCouncilSchoolWhere = {
+      councilId, status: "ACTIVE" as const, school: { status: "ACTIVE" as const },
+      AND: [{ OR: [{ startsAt: null }, { startsAt: { lte: now } }] }, { OR: [{ endsAt: null }, { endsAt: { gt: now } }] }]
+    };
+    const schoolWhere = {
+      ...activeCouncilSchoolWhere,
+      ...(schoolSearch ? { school: { status: "ACTIVE" as const, OR: [
+        { name: { contains: schoolSearch, mode: "insensitive" as const } },
+        { officialCode: { contains: schoolSearch, mode: "insensitive" as const } }
+      ] } } : {})
+    };
+    const [schoolsTotal, activeCouncilSchools] = await Promise.all([
+      prisma.councilSchool.count({ where: schoolWhere }),
+      prisma.councilSchool.findMany({ where: activeCouncilSchoolWhere, select: { id: true } })
+    ]);
+    const schoolsPageCount = getSchoolLearnerPageCount(schoolsTotal);
+    const schoolsPage = Math.min(parseSchoolLearnerPage(options.schoolPage), schoolsPageCount);
     const schools = await prisma.councilSchool.findMany({
-      where: {
-        councilId, status: "ACTIVE", school: { status: "ACTIVE" },
-        AND: [{ OR: [{ startsAt: null }, { startsAt: { lte: now } }] }, { OR: [{ endsAt: null }, { endsAt: { gt: now } }] }]
-      },
-      orderBy: { school: { name: "asc" } },
+      where: schoolWhere,
+      orderBy: [{ school: { name: "asc" } }, { id: "asc" }],
+      skip: (schoolsPage - 1) * SCHOOL_LEARNER_PAGE_SIZE,
+      take: SCHOOL_LEARNER_PAGE_SIZE,
       select: { id: true, school: { select: { name: true, officialCode: true } } }
     });
+    const activeCouncilSchoolIds = new Set(activeCouncilSchools.map((item) => item.id));
+    const preservedSchoolGradePairs = assessment.participations
+      .filter((item) => ["INVITED", "ACCEPTED", "ACTIVE"].includes(item.status) && activeCouncilSchoolIds.has(item.councilSchoolId))
+      .flatMap((item) => item.grades.map((grade) => ({ councilSchoolId: item.councilSchoolId, assessmentGradeId: grade.assessmentGradeId })));
 
     return {
       kind: "ready", actorName: profile.displayName,
@@ -218,7 +246,13 @@ export async function getCouncilAssessmentWorkspace(councilId: string, assessmen
         };
         })
       },
-      schools: schools.map((item) => ({ id: item.id, schoolName: item.school.name, officialCode: item.school.officialCode }))
+      schools: schools.map((item) => ({ id: item.id, schoolName: item.school.name, officialCode: item.school.officialCode })),
+      schoolSearch,
+      schoolsTotal,
+      schoolsPage,
+      schoolsPageCount,
+      schoolsPageSize: SCHOOL_LEARNER_PAGE_SIZE,
+      preservedSchoolGradePairs
     };
   } catch (error) {
     const value = error && typeof error === "object" ? error as { name?: unknown; code?: unknown } : {};
