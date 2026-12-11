@@ -11,10 +11,7 @@ export type SchoolRegistrationState =
   | { kind: "idle" }
   | { kind: "error"; code: "invalid_input" | "setup_unavailable" | "school_code_exists" | "registration_failed" };
 
-export async function registerSchool(
-  _previousState: SchoolRegistrationState,
-  formData: FormData
-): Promise<SchoolRegistrationState> {
+export async function registerSchool(formData: FormData): Promise<SchoolRegistrationState> {
   const parsed = parseSchoolRegistrationInput({
     schoolName: formData.get("schoolName"),
     schoolType: formData.get("schoolType"),
