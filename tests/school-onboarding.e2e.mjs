@@ -490,6 +490,15 @@ try {
   assert.equal(teacherMembership.rowCount, 1, "existing teacher account receives one membership in this school");
   assert.equal(teacherMembership.rows[0].status, "ACTIVE");
 
+  await schoolPage.goto(`${baseUrl}/workspace/schools/${schoolId}/staff`);
+  await schoolPage.getByRole("heading", { name: "School staff" }).waitFor();
+  await schoolPage.locator("#schoolStaffSearch").fill(teacherEmail);
+  await schoolPage.getByRole("button", { name: "Search" }).click();
+  await schoolPage.waitForURL(url => url.searchParams.get("staffSearch") === teacherEmail);
+  await schoolPage.getByRole("row").filter({ hasText: teacherEmail }).waitFor({ state: "visible" });
+  await schoolPage.getByRole("link", { name: "Clear search" }).click();
+  await schoolPage.waitForURL(url => !url.searchParams.has("staffSearch"));
+  await schoolPage.goto(`${baseUrl}/workspace/schools/${schoolId}`);
 
   // Complete a representative assessment journey through the actual school and council pages.
   const learnerIdentifier = `LEARNER-${suffix.slice(0, 10)}`.toUpperCase();
