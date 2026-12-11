@@ -813,6 +813,16 @@ try {
   const secondMathRow = batchForm.locator("tbody tr").filter({ hasText: secondLearnerIdentifier });
   const firstMathMark = firstMathRow.getByLabel("Numeric mark for Mathematics");
   const secondMathMark = secondMathRow.getByLabel("Numeric mark for Mathematics");
+  await firstMathMark.focus();
+  await teacherPage.keyboard.press("Tab");
+  assert.equal(
+    await secondMathRow.getByLabel("Mark state for Mathematics").evaluate((element) => element === document.activeElement),
+    true,
+    "Tab moves from one learner's mark input to the next learner's mark-state control"
+  );
+  await teacherPage.keyboard.press("Shift+Tab");
+  assert.equal(await firstMathMark.evaluate((element) => element === document.activeElement), true,
+    "Shift+Tab returns to the preceding mark input");
   await firstMathMark.fill("0");
   await batchForm.evaluate((form) => { form.noValidate = true; });
   await secondMathMark.fill("101");
