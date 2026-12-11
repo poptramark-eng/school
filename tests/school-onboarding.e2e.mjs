@@ -512,12 +512,49 @@ try {
   const rubricRow = councilPage.getByRole("row").filter({ hasText: "Mathematics" });
   await rubricRow.getByText("Create council override", { exact: true }).click();
   await councilPage.locator(`#rubric-title-${rubricAreaId}`).fill("Council Mathematics Rubric");
-  await councilPage.locator("#criterion-code-0").fill("REASONING");
-  await councilPage.locator("#criterion-title-0").fill("Mathematical reasoning");
-  await councilPage.locator("#criterion-description-0").fill("Explains the method and reasoning used to solve a problem.");
-  await councilPage.locator("#level-code-0").fill("MEETS");
-  await councilPage.locator("#level-label-0").fill("Meets expectation");
-  await councilPage.locator("#descriptor-0-0").fill("Explains the solution accurately and consistently.");
+  const criterionCodes = rubricRow.locator('input[name="criterionCode"]');
+  const criterionTitles = rubricRow.locator('input[name="criterionTitle"]');
+  const criterionDescriptions = rubricRow.locator('textarea[name="criterionDescription"]');
+  await criterionCodes.nth(0).fill("REASONING");
+  await criterionTitles.nth(0).fill("Mathematical reasoning");
+  await criterionDescriptions.nth(0).fill("Explains the method and reasoning used to solve a problem.");
+  await rubricRow.getByRole("button", { name: "Add criterion", exact: true }).click();
+  await rubricRow.getByRole("button", { name: "Add criterion", exact: true }).click();
+  await criterionCodes.nth(1).fill("FLUENCY");
+  await criterionTitles.nth(1).fill("Mathematical fluency");
+  await criterionDescriptions.nth(1).fill("Uses mathematical procedures accurately.");
+  await criterionCodes.nth(2).fill("APPLICATION");
+  await criterionTitles.nth(2).fill("Application");
+  await criterionDescriptions.nth(2).fill("Applies mathematical ideas to unfamiliar problems.");
+
+  const levelCodes = rubricRow.locator('input[name="performanceLevelCode"]');
+  const levelLabels = rubricRow.locator('input[name="performanceLevelLabel"]');
+  await levelCodes.nth(0).fill("MEETS");
+  await levelLabels.nth(0).fill("Meets expectation");
+  await rubricRow.getByRole("button", { name: "Add performance level", exact: true }).click();
+  await rubricRow.getByRole("button", { name: "Add performance level", exact: true }).click();
+  await levelCodes.nth(1).fill("APPROACHING");
+  await levelLabels.nth(1).fill("Approaching expectation");
+  await levelCodes.nth(2).fill("EXCEEDS");
+  await levelLabels.nth(2).fill("Exceeds expectation");
+
+  const descriptorFields = rubricRow.locator('textarea[name="descriptorText"]');
+  const originalDescriptors = [
+    "Reasoning meets", "Reasoning approaching", "Reasoning exceeds",
+    "Fluency meets", "Fluency approaching", "Fluency exceeds",
+    "Application meets", "Application approaching", "Application exceeds"
+  ];
+  for (let index = 0; index < originalDescriptors.length; index += 1) {
+    await descriptorFields.nth(index).fill(originalDescriptors[index]);
+  }
+
+  await rubricRow.getByRole("button", { name: "Remove criterion", exact: true }).nth(1).click();
+  await rubricRow.getByRole("button", { name: "Remove performance level", exact: true }).nth(1).click();
+  assert.deepEqual(
+    await descriptorFields.evaluateAll((fields) => fields.map((field) => field.value)),
+    ["Reasoning meets", "Reasoning exceeds", "Application meets", "Application exceeds"],
+    "removing middle criteria and performance levels must not reassign descriptors to neighbouring rows"
+  );
   await councilPage.locator(`#rubric-reason-${rubricAreaId}`).fill("Council alignment for this assessment");
   await rubricRow.getByRole("button", { name: "Save immutable rubric override" }).click();
   await councilPage.getByText("A new immutable rubric version was saved and audited.", { exact: true }).waitFor();
