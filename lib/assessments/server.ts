@@ -34,6 +34,8 @@ export type CouncilAssessmentWorkspace =
       canOpen: boolean;
       canClose: boolean;
       canConsolidate: boolean;
+      canApproveReports: boolean;
+      canPublishReports: boolean;
       canReviewSubmissions: boolean;
       canImportWorkbooks: boolean;
       council: { id: string; name: string; timezone: string };
@@ -160,6 +162,8 @@ export async function getCouncilAssessmentWorkspace(councilId: string, assessmen
       canOpen: hasPermission(context, "council.assessments.open"),
       canClose: hasPermission(context, "council.assessments.close"),
       canConsolidate: hasPermission(context, "council.reports.consolidate"),
+      canApproveReports: hasPermission(context, "council.reports.approve"),
+      canPublishReports: hasPermission(context, "council.reports.publish"),
       canReviewSubmissions: hasPermission(context, "council.assessments.submissions.review"),
       canImportWorkbooks: hasPermission(context, "council.assessments.workbooks.import"),
       council: { id: council.id, name: council.name, timezone: council.timezone },
