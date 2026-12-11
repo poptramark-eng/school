@@ -11,8 +11,9 @@ const levels = [
   ["REGION", "Region"], ["COUNTY", "County"], ["SUBCOUNTY", "Subcounty"], ["ZONE", "Zone"], ["CLUSTER", "Cluster"]
 ] as const;
 
-export default async function PlatformGeographyPage() {
-  const result = await getPlatformGeographyWorkspace();
+export default async function PlatformGeographyPage({ searchParams }: { searchParams: Promise<{ page?: string; search?: string }> }) {
+  const query = await searchParams;
+  const result = await getPlatformGeographyWorkspace({ page: query.page, search: query.search });
   if (result.kind === "unauthenticated") redirect("/login");
   if (result.kind === "forbidden") notFound();
 
@@ -53,7 +54,14 @@ export default async function PlatformGeographyPage() {
           </section>
 
           <section className="workspace-section workspace-section--spaced" aria-labelledby="assignments-title">
-            <div className="section-heading"><h2 id="assignments-title">Current school assignments</h2><p>First {result.schools.length} active schools, ordered by name</p></div>
+            <div className="section-heading"><h2 id="assignments-title">Current school assignments</h2><p>{result.matchedSchoolCount.toLocaleString("en-KE")} matching active schools</p></div>
+            <form className="inline-admin-form" method="get" role="search" aria-label="Search school geography assignments">
+              <label htmlFor="geographySchoolSearch">Search by school name or official code</label>
+              <input id="geographySchoolSearch" name="search" maxLength={80} defaultValue={result.schoolSearch} placeholder="Enter a school name or code" autoComplete="off" />
+              <button className="secondary-button" type="submit">Search</button>
+              {result.schoolSearch ? <Link className="text-button" href="/workspace/platform/geography">Clear search</Link> : null}
+            </form>
+            <p className="field-hint">Showing {result.matchedSchoolCount === 0 ? 0 : (result.schoolPage - 1) * result.schoolPageSize + 1}–{Math.min(result.schoolPage * result.schoolPageSize, result.matchedSchoolCount)} of {result.matchedSchoolCount} matching active schools.</p>
             {result.schools.length ? (
               <div className="table-scroll"><table><thead><tr><th scope="col">School</th><th scope="col">Official code</th><th scope="col">Region</th><th scope="col">County</th><th scope="col">Subcounty</th><th scope="col">Zone</th><th scope="col">Cluster</th></tr></thead><tbody>
                 {result.schools.map((school) => <tr key={school.id}>
@@ -61,7 +69,14 @@ export default async function PlatformGeographyPage() {
                   {levels.map(([key]) => <td key={key}>{school.levels[key]?.name ?? "—"}</td>)}
                 </tr>)}
               </tbody></table></div>
-            ) : <p className="empty-state">No active schools are registered.</p>}
+            ) : <p className="empty-state">{result.schoolSearch ? "No active schools match that search." : "No active schools are registered."}</p>}
+            {result.schoolPageCount > 1 ? (
+              <nav className="inline-admin-form" aria-label="School geography pages">
+                {result.schoolPage > 1 ? <Link className="secondary-button" href={"/workspace/platform/geography?" + new URLSearchParams({ ...(result.schoolSearch ? { search: result.schoolSearch } : {}), page: String(result.schoolPage - 1) }).toString()}>Previous</Link> : <span className="muted-line">Previous</span>}
+                <span aria-current="page">Page {result.schoolPage} of {result.schoolPageCount}</span>
+                {result.schoolPage < result.schoolPageCount ? <Link className="secondary-button" href={"/workspace/platform/geography?" + new URLSearchParams({ ...(result.schoolSearch ? { search: result.schoolSearch } : {}), page: String(result.schoolPage + 1) }).toString()}>Next</Link> : <span className="muted-line">Next</span>}
+              </nav>
+            ) : null}
           </section>
           <section className="workspace-message workspace-message--subtle"><h2>Import safeguards</h2><p>School codes must match active registered schools. All five hierarchy levels and parent relationships are required. Geography codes and names are immutable within a source version; use a new source_version for a changed hierarchy. Effective-date ranges are start-inclusive and end-exclusive. A later assignment automatically closes the prior overlapping assignment at the new start date. Invalid or conflicting rows roll back the entire import.</p><p className="muted-line">Signed in as {result.actorName}</p></section>
         </>
