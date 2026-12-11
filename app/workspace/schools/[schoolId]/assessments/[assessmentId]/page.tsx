@@ -137,10 +137,7 @@ export default async function SchoolAssessmentPage({
               <>
                 <p className="field-hint">Select learners from this school&apos;s active register and assign each to one of the grades accepted for this assessment. Already-selected learners are excluded. Selection closes when draft result intake begins.</p>
                 {result.learners.length ? (
-                  <form className="admin-form" action={selectLearnersForAssessment}>
-                    <input type="hidden" name="schoolId" value={schoolId} />
-                    <input type="hidden" name="assessmentId" value={assessmentId} />
-                    <p className="field-hint">Select learners on this page, assign each a grade and optional class stream, then save this batch. You can move through the register in pages of 50 and repeat. The whole batch is checked before anything is added.</p>
+                  <>
                     <form className="inline-admin-form" method="get" role="search" aria-label="Search available assessment learners">
                       <label htmlFor="assessmentLearnerIdentifier">Search by learner identifier</label>
                       <input id="assessmentLearnerIdentifier" name="learnerIdentifier" maxLength={64} defaultValue={result.learnerIdentifier} placeholder="Enter all or part of an identifier" autoComplete="off" />
@@ -148,6 +145,10 @@ export default async function SchoolAssessmentPage({
                       {result.learnerIdentifier ? <Link className="text-button" href={"/workspace/schools/" + schoolId + "/assessments/" + assessmentId}>Clear search</Link> : null}
                     </form>
                     <p className="field-hint">Showing {result.learnerTotal === 0 ? 0 : (result.learnerPage - 1) * result.learnerPageSize + 1}–{Math.min(result.learnerPage * result.learnerPageSize, result.learnerTotal)} of {result.learnerTotal} available learners. Search matches the beginning of the learner identifier.</p>
+                    <form className="admin-form" action={selectLearnersForAssessment}>
+                      <input type="hidden" name="schoolId" value={schoolId} />
+                      <input type="hidden" name="assessmentId" value={assessmentId} />
+                      <p className="field-hint">Select learners on this page, assign each a grade and optional class stream, then save this batch. You can move through the register in pages of 50 and repeat. The whole batch is checked before anything is added.</p>
                     <div className="table-scroll">
                       <table>
                         <thead><tr><th scope="col">Select</th><th scope="col">Learner identifier</th><th scope="col">Learner name</th><th scope="col">Assessment grade</th><th scope="col">Class stream</th></tr></thead>
@@ -179,7 +180,8 @@ export default async function SchoolAssessmentPage({
                       </nav>
                     ) : null}
                     <button className="primary-button" type="submit">Select chosen learners</button>
-                  </form>
+                    </form>
+                  </>
                 ) : (
                   <p className="empty-state">{result.learnerIdentifier ? "No available learners match that identifier." : "No available learners remain to select. The register may be empty or all active learners may already be selected."} <Link href={"/workspace/schools/" + schoolId + "/learners"}>Review the school register</Link>.</p>
                 )}
