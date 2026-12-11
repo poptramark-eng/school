@@ -57,7 +57,7 @@ export default async function SchoolLearnersPage({
           <section className="workspace-section" aria-labelledby="add-learner-title">
             <div className="section-heading"><h2 id="add-learner-title">Add or complete learner details</h2><p>New enrolment or missing gender</p></div>
             <p className="field-hint">Enter the learner identifier and exact registered name. If the learner is already enrolled here, this form can record gender only when it is currently missing; it will not create a duplicate enrolment or change an existing value.</p>
-            <SchoolLearnerRegistrationForm schoolId={schoolId} />     </form>
+            <SchoolLearnerRegistrationForm schoolId={schoolId} />
           </section>
           <section className="workspace-section workspace-section--spaced" aria-labelledby="register-title">
             <div className="section-heading"><h2 id="register-title">Active learners</h2><p>{result.total} learner record{result.total === 1 ? "" : "s"}</p></div>
