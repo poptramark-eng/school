@@ -65,7 +65,7 @@ export async function createSchoolStream(formData: FormData): Promise<void> {
       return "success" as const;
     }, { isolationLevel: "Serializable" });
 
-    revalidatePath("/workspace/schools/" + schoolId, "layout");
+    revalidatePath("/workspace/schools/" + schoolId);
     revalidatePath("/workspace/schools/" + schoolId + "/streams");
     if (outcome === "success") redirect("/workspace/schools/" + schoolId + "/streams?result=created");
     redirect("/workspace/schools/" + schoolId + "/streams?error=" + outcome);
