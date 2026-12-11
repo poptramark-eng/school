@@ -59,14 +59,23 @@ export default async function SchoolAssessmentPage({
     notFound();
   }
 
-  const marksGroups = result.kind === "ready" ? (() => {
+  type ReadyWorkspace = Extract<typeof result, { kind: "ready" }>;
+  const marksGroups: Array<{
+    key: string;
+    gradeId: string;
+    gradeLabel: string;
+    streamId: string | null;
+    streamLabel: string;
+    candidates: ReadyWorkspace["candidates"];
+  }> = [];
+  if (result.kind === "ready") {
     const groups = new Map<string, {
       key: string;
       gradeId: string;
       gradeLabel: string;
       streamId: string | null;
       streamLabel: string;
-      candidates: typeof result.candidates;
+      candidates: ReadyWorkspace["candidates"];
     }>();
     for (const candidate of result.candidates) {
       const key = candidate.gradeId + ":" + (candidate.streamId ?? "no-stream");
@@ -81,8 +90,8 @@ export default async function SchoolAssessmentPage({
       group.candidates.push(candidate);
       groups.set(key, group);
     }
-    return [...groups.values()];
-  })() : [];
+    marksGroups.push(...groups.values());
+  }
 
   return (
     <main className="page-shell">
