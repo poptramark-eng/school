@@ -174,20 +174,26 @@ export async function saveSchoolMarksGrid(
           where: { assessmentSchoolId: participationId },
           select: { id: true, assessmentGradeId: true, grade: { select: { areas: { where: { status: "ACTIVE" }, select: { id: true } } } } }
         });
-        for (const selected of selectedCandidates) {
-          await tx.candidateResult.create({
-            data: {
-              revision: { connect: { id: revision.id } },
-              candidate: { connect: { id_assessmentGradeId: { id: selected.id, assessmentGradeId: selected.assessmentGradeId } } },
-              completenessState: "NOT_STARTED",
-              learningAreaResults: {
-                create: selected.grade.areas.map((learningArea) => ({
-                  learningArea: { connect: { id_assessmentGradeId: { id: learningArea.id, assessmentGradeId: selected.assessmentGradeId } } },
-                  markState: "MISSING"
-                }))
-              }
-            }
-          });
+        const candidateResultRows = selectedCandidates.map((selected) => ({
+          id: crypto.randomUUID(),
+          submissionRevisionId: revision.id,
+          assessmentCandidateId: selected.id,
+          assessmentGradeId: selected.assessmentGradeId,
+          completenessState: "NOT_STARTED"
+        }));
+        await tx.candidateResult.createMany({ data: candidateResultRows });
+        const resultIdByCandidate = new Map(candidateResultRows.map((row) => [row.assessmentCandidateId, row.id]));
+        const initialResultRows = selectedCandidates.flatMap((selected) =>
+          selected.grade.areas.map((learningArea) => ({
+            id: crypto.randomUUID(),
+            candidateResultId: resultIdByCandidate.get(selected.id)!,
+            assessmentGradeId: selected.assessmentGradeId,
+            assessmentLearningAreaId: learningArea.id,
+            markState: "MISSING" as const
+          }))
+        );
+        for (let offset = 0; offset < initialResultRows.length; offset += 500) {
+          await tx.learningAreaResult.createMany({ data: initialResultRows.slice(offset, offset + 500) });
         }
         await tx.auditEvent.create({
           data: {
