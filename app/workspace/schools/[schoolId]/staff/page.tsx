@@ -39,10 +39,10 @@ export default async function SchoolStaffPage({
   searchParams
 }: {
   params: Promise<{ schoolId: string }>;
-  searchParams: Promise<{ error?: string; result?: string }>;
+  searchParams: Promise<{ error?: string; result?: string; staffPage?: string; staffSearch?: string; invitationPage?: string; invitationSearch?: string }>;
 }) {
   const [{ schoolId }, query] = await Promise.all([params, searchParams]);
-  const result = await getSchoolStaffWorkspace(schoolId);
+  const result = await getSchoolStaffWorkspace(schoolId, { staffPage: query.staffPage, staffSearch: query.staffSearch, invitationPage: query.invitationPage, invitationSearch: query.invitationSearch });
   if (result.kind !== "ready" && result.kind !== "unavailable") {
     if (result.kind === "unauthenticated") redirect("/login");
     if (result.kind === "profile_missing") redirect("/workspace");
@@ -109,13 +109,19 @@ export default async function SchoolStaffPage({
               <div className="section-heading">
                 <h2 id="teacher-invitations-title">Teacher invitations</h2>
                 <p>
-                  {result.invitations.filter((invitation) => invitation.status === "PENDING").length} awaiting acceptance ·{" "}
-                  {result.invitations.filter((invitation) => invitation.status === "EXPIRED").length} expired
+                  {result.pendingInvitationCount} awaiting acceptance · {result.expiredInvitationCount} expired
                 </p>
               </div>
               <p className="field-hint">
                 This list tracks invitation acceptance, not email delivery. A pending invitation does not confirm that the email reached the teacher&apos;s inbox. If the invitation email did not arrive or the link cannot be used, send a fresh invitation. Access stays inactive until the teacher completes account setup.
               </p>
+              <form className="inline-admin-form" method="get" role="search" aria-label="Search teacher invitations">
+                <label htmlFor="teacherInvitationSearch">Search by teacher name or email</label>
+                <input id="teacherInvitationSearch" name="invitationSearch" maxLength={100} defaultValue={result.invitationSearch} placeholder="Enter a teacher name or email" autoComplete="off" />
+                <button className="secondary-button" type="submit">Search</button>
+                {result.invitationSearch ? <Link className="text-button" href={"/workspace/schools/" + schoolId + "/staff"}>Clear search</Link> : null}
+              </form>
+              <p className="field-hint">Showing {result.invitationsTotal === 0 ? 0 : (result.invitationPage - 1) * result.invitationPageSize + 1}–{Math.min(result.invitationPage * result.invitationPageSize, result.invitationsTotal)} of {result.invitationsTotal} matching invitations.</p>
               {result.invitations.length ? (
                 <div className="table-scroll">
                   <table>
@@ -138,11 +144,25 @@ export default async function SchoolStaffPage({
                     ))}</tbody>
                   </table>
                 </div>
-              ) : <p className="empty-state">No pending or expired teacher invitations.</p>}
+              ) : <p className="empty-state">{result.invitationSearch ? "No teacher invitations match that name or email." : "No pending or expired teacher invitations."}</p>}
+              {result.invitationPageCount > 1 ? (
+                <nav className="inline-admin-form" aria-label="Teacher invitation pages">
+                  {result.invitationPage > 1 ? <Link className="secondary-button" href={"/workspace/schools/" + schoolId + "/staff?" + new URLSearchParams({ ...(result.invitationSearch ? { invitationSearch: result.invitationSearch } : {}), invitationPage: String(result.invitationPage - 1) }).toString()}>Previous</Link> : <span className="muted-line">Previous</span>}
+                  <span aria-current="page">Page {result.invitationPage} of {result.invitationPageCount}</span>
+                  {result.invitationPage < result.invitationPageCount ? <Link className="secondary-button" href={"/workspace/schools/" + schoolId + "/staff?" + new URLSearchParams({ ...(result.invitationSearch ? { invitationSearch: result.invitationSearch } : {}), invitationPage: String(result.invitationPage + 1) }).toString()}>Next</Link> : <span className="muted-line">Next</span>}
+                </nav>
+              ) : null}
             </section>
           ) : null}
           <section className="workspace-section workspace-section--spaced" aria-labelledby="staff-list-title">
-            <div className="section-heading"><h2 id="staff-list-title">School staff</h2><p>{result.staff.length} active member{result.staff.length === 1 ? "" : "s"}</p></div>
+            <div className="section-heading"><h2 id="staff-list-title">School staff</h2><p>{result.staffTotal} matching active member{result.staffTotal === 1 ? "" : "s"}</p></div>
+            <form className="inline-admin-form" method="get" role="search" aria-label="Search school staff">
+              <label htmlFor="schoolStaffSearch">Search by staff name or email</label>
+              <input id="schoolStaffSearch" name="staffSearch" maxLength={100} defaultValue={result.staffSearch} placeholder="Enter a staff name or email" autoComplete="off" />
+              <button className="secondary-button" type="submit">Search</button>
+              {result.staffSearch ? <Link className="text-button" href={"/workspace/schools/" + schoolId + "/staff"}>Clear search</Link> : null}
+            </form>
+            <p className="field-hint">Showing {result.staffTotal === 0 ? 0 : (result.staffPage - 1) * result.staffPageSize + 1}–{Math.min(result.staffPage * result.staffPageSize, result.staffTotal)} of {result.staffTotal} matching active members.</p>
             {result.staff.length ? (
               <div className="table-scroll">
                 <table>
@@ -152,7 +172,14 @@ export default async function SchoolStaffPage({
                   ))}</tbody>
                 </table>
               </div>
-            ) : <p className="empty-state">No active school staff memberships have been added yet.</p>}
+            ) : <p className="empty-state">{result.staffSearch ? "No active school staff match that name or email." : "No active school staff memberships have been added yet."}</p>}
+            {result.staffPageCount > 1 ? (
+              <nav className="inline-admin-form" aria-label="School staff pages">
+                {result.staffPage > 1 ? <Link className="secondary-button" href={"/workspace/schools/" + schoolId + "/staff?" + new URLSearchParams({ ...(result.staffSearch ? { staffSearch: result.staffSearch } : {}), staffPage: String(result.staffPage - 1) }).toString()}>Previous</Link> : <span className="muted-line">Previous</span>}
+                <span aria-current="page">Page {result.staffPage} of {result.staffPageCount}</span>
+                {result.staffPage < result.staffPageCount ? <Link className="secondary-button" href={"/workspace/schools/" + schoolId + "/staff?" + new URLSearchParams({ ...(result.staffSearch ? { staffSearch: result.staffSearch } : {}), staffPage: String(result.staffPage + 1) }).toString()}>Next</Link> : <span className="muted-line">Next</span>}
+              </nav>
+            ) : null}
           </section>
         </>
       )}
