@@ -197,6 +197,14 @@ try {
   await platformPage.waitForURL("**/workspace");
   await platformPage.getByRole("link", { name: "Open platform workspace" }).click();
   await platformPage.getByRole("heading", { name: "Platform administration" }).waitFor();
+  await platformPage.locator("#applicationProfileSearch").fill(platformEmail);
+  await platformPage.getByRole("button", { name: "Search" }).click();
+  await platformPage.waitForURL(url => url.searchParams.get("userSearch") === platformEmail);
+  const platformProfileRow = platformPage.getByRole("row").filter({ hasText: platformEmail });
+  await platformProfileRow.waitFor({ state: "visible" });
+  assert.equal(await platformProfileRow.count(), 1, "platform profile search locates an application user by email");
+  await platformPage.getByRole("link", { name: "Clear search" }).click();
+  await platformPage.waitForURL(url => !url.searchParams.has("userSearch"));
 
   await platformPage.locator("#newCouncilName").fill(councilName);
   await platformPage.getByRole("button", { name: "Create council" }).click();
