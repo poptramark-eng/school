@@ -236,6 +236,18 @@ try {
   await schoolPage.locator("#displayName").fill("Disposable School Administrator");
   await schoolPage.locator("#email").fill(adminEmail);
   await schoolPage.locator("#password").fill(adminPassword);
+  await schoolPage.locator("form.auth-form").evaluate(form => { form.noValidate = true; });
+  await schoolPage.locator("#schoolName").fill("X");
+  await schoolPage.getByRole("button", { name: "Submit school registration" }).click();
+  await schoolPage.getByRole("alert").filter({ hasText: "Passwords must contain at least 10 characters" }).waitFor();
+  assert.equal(await schoolPage.locator("#schoolName").inputValue(), "X",
+    "school name remains available for correction after rejected registration");
+  assert.equal(await schoolPage.locator("#email").inputValue(), adminEmail,
+    "administrator email remains available for correction after rejected registration");
+  assert.equal(await schoolPage.locator("#password").inputValue(), "",
+    "password is cleared after a rejected registration and is never retained");
+  await schoolPage.locator("#schoolName").fill(schoolName);
+  await schoolPage.locator("#password").fill(adminPassword);
   await schoolPage.getByRole("button", { name: "Submit school registration" }).click();
   await schoolPage.waitForURL("**/register-school?submitted=1&verification=not-required");
   await schoolPage.getByRole("heading", { name: "Registration submitted" }).waitFor();
