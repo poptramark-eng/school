@@ -7,7 +7,14 @@ import { createApplicationPrisma } from "@/lib/db/prisma";
 import { parseSchoolRegistrationInput } from "@/lib/schools/registration";
 import { getApplicationUrl } from "@/lib/app-url";
 
-export async function registerSchool(formData: FormData): Promise<void> {
+export type SchoolRegistrationState =
+  | { kind: "idle" }
+  | { kind: "error"; code: "invalid_input" | "setup_unavailable" | "school_code_exists" | "registration_failed" };
+
+export async function registerSchool(
+  _previousState: SchoolRegistrationState,
+  formData: FormData
+): Promise<SchoolRegistrationState> {
   const parsed = parseSchoolRegistrationInput({
     schoolName: formData.get("schoolName"),
     schoolType: formData.get("schoolType"),
@@ -16,31 +23,48 @@ export async function registerSchool(formData: FormData): Promise<void> {
     email: formData.get("email"),
     password: formData.get("password")
   });
-  if (!parsed) redirect("/register-school?error=invalid_input");
+  if (!parsed) return { kind: "error", code: "invalid_input" };
 
   const prisma = createApplicationPrisma();
   try {
     const role = await prisma.role.findUnique({ where: { code: "SCHOOL_ADMIN" }, select: { id: true } });
-    if (!role) redirect("/register-school?error=setup_unavailable");
+    if (!role) return { kind: "error", code: "setup_unavailable" };
     if (parsed.officialCode) {
-      const existing = await prisma.school.findUnique({ where: { normalizedOfficialCode: parsed.officialCode.replace(/\s+/g, "") }, select: { id: true } });
-      if (existing) redirect("/register-school?error=school_code_exists");
+      const existing = await prisma.school.findUnique({
+        where: { normalizedOfficialCode: parsed.officialCode.replace(/\\s+/g, "") },
+        select: { id: true }
+      });
+      if (existing) return { kind: "error", code: "school_code_exists" };
     }
+  } catch (caught) {
+    const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
+    console.error("School registration preflight failed", { code: typeof code === "string" ? code : "UNKNOWN" });
+    return { kind: "error", code: "setup_unavailable" };
   } finally {
     await prisma.$disconnect().catch(() => undefined);
   }
 
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase.auth.signUp({
-    email: parsed.email,
-    password: parsed.password,
-    options: {
-      data: { display_name: parsed.displayName },
-      emailRedirectTo: new URL("/auth/callback?next=/workspace", getApplicationUrl()).toString()
+  let supabase;
+  let data;
+  try {
+    supabase = await createSupabaseServerClient();
+    const result = await supabase.auth.signUp({
+      email: parsed.email,
+      password: parsed.password,
+      options: {
+        data: { display_name: parsed.displayName },
+        emailRedirectTo: new URL("/auth/callback?next=/workspace", getApplicationUrl()).toString()
+      }
+    });
+    data = result.data;
+    if (result.error || !data.user || data.user.identities?.length === 0) {
+      return { kind: "error", code: "registration_failed" };
     }
-  });
-  if (error || !data.user || data.user.identities?.length === 0) {
-    redirect("/register-school?error=registration_failed");
+  } catch (caught) {
+    console.error("School registration Auth sign-up failed", {
+      name: caught && typeof caught === "object" && "name" in caught ? String(caught.name) : "UnknownError"
+    });
+    return { kind: "error", code: "registration_failed" };
   }
 
   const authUserId = data.user.id;
@@ -54,7 +78,7 @@ export async function registerSchool(formData: FormData): Promise<void> {
           name: parsed.schoolName,
           schoolType: parsed.schoolType,
           officialCode: parsed.officialCode,
-          normalizedOfficialCode: parsed.officialCode?.replace(/\s+/g, "") ?? null,
+          normalizedOfficialCode: parsed.officialCode?.replace(/\\s+/g, "") ?? null,
           status: "PENDING"
         },
         select: { id: true }
@@ -72,9 +96,7 @@ export async function registerSchool(formData: FormData): Promise<void> {
         data: { appUserId: profile.id, scope: "SCHOOL", schoolId: school.id, status: "INVITED" },
         select: { id: true }
       });
-      await tx.membershipRole.create({
-        data: { membershipId: membership.id, roleId: role.id }
-      });
+      await tx.membershipRole.create({ data: { membershipId: membership.id, roleId: role.id } });
     }, { isolationLevel: "Serializable" });
   } catch (caught) {
     try {
@@ -86,9 +108,9 @@ export async function registerSchool(formData: FormData): Promise<void> {
       });
     }
     const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
-    if (code === "P2002") redirect("/register-school?error=school_code_exists");
+    if (code === "P2002") return { kind: "error", code: "school_code_exists" };
     console.error("School registration provisioning failed", { code: typeof code === "string" ? code : "UNKNOWN" });
-    redirect("/register-school?error=registration_failed");
+    return { kind: "error", code: "registration_failed" };
   } finally {
     await db.$disconnect().catch(() => undefined);
   }
