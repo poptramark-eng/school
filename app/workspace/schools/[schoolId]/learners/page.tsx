@@ -78,12 +78,12 @@ export default async function SchoolLearnersPage({
           <section className="workspace-section workspace-section--spaced" aria-labelledby="register-title">
             <div className="section-heading"><h2 id="register-title">Active learners</h2><p>{result.total} learner record{result.total === 1 ? "" : "s"}</p></div>
             <form className="inline-admin-form" method="get" role="search" aria-label="Search learner register">
-              <label htmlFor="learnerIdentifierSearch">Search by learner identifier</label>
-              <input id="learnerIdentifierSearch" name="identifier" maxLength={64} defaultValue={result.identifier} placeholder="Enter all or part of an identifier" autoComplete="off" />
+              <label htmlFor="learnerIdentifierSearch">Search by learner name or identifier</label>
+              <input id="learnerIdentifierSearch" name="identifier" maxLength={64} defaultValue={result.identifier} placeholder="Enter a name or identifier" autoComplete="off" />
               <button className="secondary-button" type="submit">Search</button>
               {result.identifier ? <Link className="text-button" href={"/workspace/schools/" + schoolId + "/learners"}>Clear search</Link> : null}
             </form>
-            <p className="field-hint">Showing {result.total === 0 ? 0 : (result.page - 1) * result.pageSize + 1}–{Math.min(result.page * result.pageSize, result.total)} of {result.total} active learners. Search matches the beginning of the learner identifier.</p>
+            <p className="field-hint">Showing {result.total === 0 ? 0 : (result.page - 1) * result.pageSize + 1}–{Math.min(result.page * result.pageSize, result.total)} of {result.total} active learners. Search matches learner names or the beginning of learner identifiers.</p>
             {result.learners.length ? (
               <div className="table-scroll">
                 <table>
@@ -91,7 +91,7 @@ export default async function SchoolLearnersPage({
                   <tbody>{result.learners.map((learner) => <tr key={learner.enrolmentId}><td>{learner.learnerIdentifier}</td><th scope="row">{learner.displayName}</th><td>{learner.genderCode ? learner.genderCode.charAt(0) + learner.genderCode.slice(1).toLowerCase() : "Not recorded"}</td><td>{new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeZone: "Africa/Nairobi" }).format(learner.startsOn)}</td></tr>)}</tbody>
                 </table>
               </div>
-            ) : <p className="empty-state">{result.identifier ? "No active learners match that identifier." : "No active learners are registered at this school."}</p>}
+            ) : <p className="empty-state">{result.identifier ? "No active learners match that name or identifier." : "No active learners are registered at this school."}</p>}
             {result.pageCount > 1 ? (
               <nav className="inline-admin-form" aria-label="Learner register pages">
                 {result.page > 1 ? <Link className="secondary-button" href={"/workspace/schools/" + schoolId + "/learners?" + new URLSearchParams({ ...(result.identifier ? { identifier: result.identifier } : {}), page: String(result.page - 1) }).toString()}>Previous</Link> : <span className="muted-line">Previous</span>}

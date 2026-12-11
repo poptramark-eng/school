@@ -56,13 +56,17 @@ export async function getSchoolLearnersWorkspace(
     if (school.status !== "ACTIVE") return { kind: "forbidden" };
 
     const today = nairobiToday();
-    const identifier = normalizeLearnerIdentifier(String(options.identifier ?? "").trim()).slice(0, 64);
+    const identifier = String(options.identifier ?? "").trim().replace(/\s+/g, " ").slice(0, 100);
+    const normalizedIdentifier = normalizeLearnerIdentifier(identifier).slice(0, 64);
     const where = {
       schoolId,
       status: "ACTIVE" as const,
       startsOn: { lte: today },
       OR: [{ endsOn: null }, { endsOn: { gt: today } }],
-      ...(identifier ? { learner: { is: { normalizedIdentifier: { startsWith: identifier } } } } : {})
+      ...(identifier ? { learner: { is: { OR: [
+        { normalizedIdentifier: { startsWith: normalizedIdentifier } },
+        { displayName: { contains: identifier, mode: "insensitive" as const } }
+      ] } } } : {})
     };
     const [total, streams] = await Promise.all([
       prisma.schoolEnrolment.count({ where }),
