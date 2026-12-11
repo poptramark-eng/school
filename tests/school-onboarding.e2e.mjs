@@ -518,11 +518,25 @@ try {
   await schoolPage.locator("#genderCode").selectOption("FEMALE");
   await schoolPage.getByRole("button", { name: "Add to school register" }).click();
   await schoolPage.waitForTimeout(1500);
+  const learnerFormState = await schoolPage.locator("form.workspace-form").evaluate(form => ({
+    valid: form.checkValidity(),
+    invalidFields: [...form.querySelectorAll(":invalid")].map(field => ({ id: field.id, value: field.value, required: field.required, minLength: field.minLength })),
+    action: form.getAttribute("action"),
+    busy: form.getAttribute("aria-busy"),
+    buttonDisabled: form.querySelector('button[type="submit"]')?.disabled
+  }));
+  const learnerPersistedAfterSubmit = await database.query(
+    "SELECT l.id, l.display_name, count(e.id)::int AS enrolments FROM public.learner l LEFT JOIN public.school_enrolment e ON e.learner_id = l.id WHERE l.normalized_identifier = $1 GROUP BY l.id, l.display_name",
+    [learnerIdentifier.replace(/\\s+/g, "").toUpperCase()]
+  );
   const learnerFormFeedback = {
     status: await schoolPage.locator('[role="status"]').allTextContents(),
     alerts: await schoolPage.locator('[role="alert"]').allTextContents(),
     button: await schoolPage.getByRole("button").filter({ hasText: /Add to school register|Adding learner/ }).first().innerText(),
     identifier: await schoolPage.locator("#learnerIdentifier").inputValue(),
+    displayName: await schoolPage.locator("#displayName").inputValue(),
+    form: learnerFormState,
+    persisted: learnerPersistedAfterSubmit.rows,
     url: schoolPage.url()
   };
   console.log("LEARNER_ENROLMENT_FEEDBACK", JSON.stringify(learnerFormFeedback));
