@@ -124,6 +124,7 @@ export async function enrolSchoolLearner(formData: FormData): Promise<void> {
     }, { isolationLevel: "Serializable" });
 
     revalidatePath("/workspace/schools/" + schoolId);
+    revalidatePath("/workspace/schools/" + schoolId + "/learners");
     if (outcome === "success" || outcome === "already_enrolled") {
       redirect("/workspace/schools/" + schoolId + "/learners?result=" + outcome);
     }
