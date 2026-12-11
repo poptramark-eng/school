@@ -560,6 +560,8 @@ try {
   const secondLearnerIdentifier = `LEARNER-${suffix.slice(0, 8)}-B`.toUpperCase();
   const secondLearnerName = "Disposable Manual Correction Candidate";
   await schoolPage.locator("#learnerIdentifier").fill(secondLearnerIdentifier);
+  assert.equal(await schoolPage.locator("#genderCode").inputValue(), "",
+    "changing learner identity clears demographic values selected for the previous identity");
   await schoolPage.locator("#displayName").fill(secondLearnerName);
   await schoolPage.getByRole("button", { name: "Add to school register" }).click();
   await schoolPage.getByText(secondLearnerIdentifier, { exact: true }).waitFor();
