@@ -78,3 +78,16 @@ export function isAssessmentConfigurationComplete(input: {
   const selectedGrades = new Set(input.schoolGradePairs.map((pair) => pair.assessmentGradeId));
   return input.schoolIds.every((id) => schoolsWithGrades.has(id)) && input.gradeIds.every((id) => selectedGrades.has(id));
 }
+export type AssessmentLearningAreaScoring = { maxMark: string; required: boolean };
+
+export function parseAssessmentLearningAreaScoring(input: {
+  maxMark: unknown;
+  required: unknown;
+}): AssessmentLearningAreaScoring | null {
+  const rawMaxMark = String(input.maxMark ?? "").trim();
+  if (!/^(?:0|[1-9]\\d{0,4})(?:\\.\\d{1,3})?$/.test(rawMaxMark)) return null;
+  const numericMaxMark = Number(rawMaxMark);
+  if (!Number.isFinite(numericMaxMark) || numericMaxMark <= 0 || numericMaxMark > 99_999.999) return null;
+  if (typeof input.required !== "boolean") return null;
+  return { maxMark: numericMaxMark.toFixed(3).replace(/\\.?0+$/, ""), required: input.required };
+}
