@@ -1,18 +1,26 @@
 "use client";
 
-import { useState, useTransition, type FormEvent } from "react";
-import { registerSchool, type SchoolRegistrationState } from "@/app/actions/school-registration";
+import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 
 const errors: Record<string, string> = {
   invalid_input: "Check the school and administrator details. Passwords must contain at least 10 characters.",
   setup_unavailable: "School registration is temporarily unavailable. Please try again later or contact the platform team.",
   school_code_exists: "A school with that official code is already registered. Check the code before submitting again.",
-  registration_failed: "We could not complete registration. Your school and administrator details are preserved; check the details or try again."
+  registration_failed: "We could not complete registration. Your school and administrator details are preserved; check the details or try again.",
+  forbidden: "The registration request could not be verified. Reload the page and try again."
+};
+
+type RegistrationResponse = {
+  kind: "success" | "error";
+  code?: string;
+  verificationRequired?: boolean;
 };
 
 export function SchoolRegistrationForm() {
-  const [state, setState] = useState<SchoolRegistrationState>({ kind: "idle" });
-  const [pending, startTransition] = useTransition();
+  const router = useRouter();
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
   const [schoolName, setSchoolName] = useState("");
   const [schoolType, setSchoolType] = useState("");
   const [officialCode, setOfficialCode] = useState("");
@@ -20,20 +28,33 @@ export function SchoolRegistrationForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
+    setPending(true);
+    setError("");
     const formData = new FormData(event.currentTarget);
-    startTransition(async () => {
-      const result = await registerSchool(formData);
-      setState(result);
-      if (result.kind === "error") setPassword("");
-    });
+    try {
+      const response = await fetch("/api/school-registration", { method: "POST", body: formData });
+      const result = await response.json() as RegistrationResponse;
+      if (response.ok && result.kind === "success") {
+        setPassword("");
+        router.push("/register-school?submitted=1&verification=" + (result.verificationRequired ? "required" : "not-required"));
+        return;
+      }
+      setError(errors[result.code ?? "registration_failed"] ?? errors.registration_failed);
+      setPassword("");
+    } catch {
+      setError(errors.registration_failed);
+      setPassword("");
+    } finally {
+      setPending(false);
+    }
   }
 
   return (
     <>
-      {state.kind === "error" ? <p className="form-alert" role="alert">{errors[state.code]}</p> : null}
+      {error ? <p className="form-alert" role="alert">{error}</p> : null}
       <form className="auth-form" onSubmit={submit} aria-busy={pending}>
         <label htmlFor="schoolName">Official school name</label>
         <input id="schoolName" name="schoolName" value={schoolName} onChange={event => setSchoolName(event.currentTarget.value)} required minLength={3} maxLength={180} autoComplete="organization" disabled={pending} />
