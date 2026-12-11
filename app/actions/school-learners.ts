@@ -7,7 +7,6 @@ import { createApplicationPrisma } from "@/lib/db/prisma";
 import type { Prisma } from "@/generated/prisma/client";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
-import { normalizeLearnerIdentifier } from "@/lib/schools/validation";
 import { enrolSchoolLearnerFromForm, type EnrolSchoolLearnerState } from "@/lib/schools/learner-enrolment-service";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
