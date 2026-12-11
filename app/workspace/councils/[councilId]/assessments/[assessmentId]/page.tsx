@@ -121,13 +121,13 @@ export default async function AssessmentConfigurationPage({
                                 <input type="hidden" name="curriculumRubricVersionId" value={rubric.id} />
                                 <fieldset className="rubric-criteria-selection">
                                   <legend>Select curriculum criteria for this assessment</legend>
-                                  <p className="form-help">Choose one or more criteria. Only their descriptors will be copied into this immutable assessment version.</p>
+                                  <p className="form-help">All verified curriculum criteria are selected by default so the current curriculum rubric can be used as published. Uncheck only criteria this assessment intentionally excludes. Only selected descriptors are copied into this immutable assessment version.</p>
                                   {Array.from(criterionGroups.entries()).map(([groupLabel, criteria]) => (
                                     <div className="rubric-criterion-group" key={groupLabel}>
                                       <strong>{groupLabel}</strong>
                                       {criteria.map((criterion) => (
                                         <label className="rubric-criterion-option" key={criterion.code}>
-                                          <input type="checkbox" name="criterionCode" value={criterion.code} />
+                                          <input type="checkbox" name="criterionCode" value={criterion.code} defaultChecked />
                                           <span>
                                             <strong>{criterion.title}</strong>
                                             <span className="status-text">{criterion.code}</span>
@@ -138,7 +138,7 @@ export default async function AssessmentConfigurationPage({
                                     </div>
                                   ))}
                                 </fieldset>
-                                <button className="secondary-button" type="submit">Attach selected criteria</button>
+                                <button className="secondary-button" type="submit">Use current curriculum criteria</button>
                               </form>
                             ) : rubric ? <p className="status-text">This verified catalogue entry has no selectable criteria yet.</p> : <p className="status-text">No verified curriculum default to select.</p>}
                             <RubricOverrideEditor
