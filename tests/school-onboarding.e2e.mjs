@@ -268,6 +268,20 @@ try {
   await pendingRow.getByRole("button", { name: "Approve school" }).click();
   await platformPage.waitForURL("**/workspace/platform?schoolApproved=1");
 
+  await platformPage.goto(`${baseUrl}/workspace/platform/geography`);
+  await platformPage.getByRole("heading", { name: "Administrative geography" }).waitFor();
+  await platformPage.locator("#geographySchoolSearch").fill(schoolName);
+  await platformPage.getByRole("button", { name: "Search" }).click();
+  await platformPage.waitForURL(url => url.pathname === "/workspace/platform/geography" && url.searchParams.get("search") === schoolName);
+  await platformPage.getByRole("row").filter({ hasText: schoolName }).waitFor();
+  assert.equal(await platformPage.getByRole("row").filter({ hasText: schoolCode }).count(), 1,
+    "platform geography search finds the approved school by its name");
+  await platformPage.locator("#geographySchoolSearch").fill(schoolCode);
+  await platformPage.getByRole("button", { name: "Search" }).click();
+  await platformPage.waitForURL(url => url.searchParams.get("search") === schoolCode);
+  await platformPage.getByRole("row").filter({ hasText: schoolCode }).waitFor();
+
+  await platformPage.goto(`${baseUrl}/workspace/platform`);
   await platformPage.locator("#affiliationCouncilId").selectOption(councilId);
   await platformPage.locator("#affiliationSchoolId").selectOption(schoolId);
   await platformPage.getByRole("button", { name: "Link school to council" }).click();
@@ -441,6 +455,16 @@ try {
     [schoolId]
   );
   assert.equal(secondStream.rowCount, 1, "second stream is created for stream-scope testing");
+
+  const firstStreamRow = schoolPage.getByRole("row").filter({ hasText: "G7E" });
+  await firstStreamRow.getByRole("button", { name: "Deactivate" }).click();
+  await schoolPage.waitForURL("**/streams?result=deactivated");
+  const inactiveStream = await database.query("SELECT status FROM public.school_stream WHERE id = $1", [stream.rows[0].id]);
+  assert.equal(inactiveStream.rows[0].status, "INACTIVE", "deactivation preserves the stream record and marks it inactive");
+  await schoolPage.getByRole("row").filter({ hasText: "G7E" }).getByRole("button", { name: "Reactivate" }).click();
+  await schoolPage.waitForURL("**/streams?result=reactivated");
+  const reactivatedStream = await database.query("SELECT status FROM public.school_stream WHERE id = $1", [stream.rows[0].id]);
+  assert.equal(reactivatedStream.rows[0].status, "ACTIVE", "the same stream identity can be reactivated without recreating it");
 
   await schoolPage.getByRole("link", { name: "Back to school workspace" }).click();
   await schoolPage.getByRole("link", { name: "Manage staff and teachers" }).click();
