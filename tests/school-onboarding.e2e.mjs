@@ -466,6 +466,7 @@ try {
   await schoolPage.getByRole("heading", { name: "Add learner" }).waitFor();
   await schoolPage.locator("#learnerIdentifier").fill(learnerIdentifier);
   await schoolPage.locator("#displayName").fill(learnerName);
+  await schoolPage.locator("#genderCode").selectOption("FEMALE");
   await schoolPage.getByRole("button", { name: "Add to school register" }).click();
   await schoolPage.getByText(learnerIdentifier, { exact: true }).waitFor();
   const secondLearnerIdentifier = `LEARNER-${suffix.slice(0, 8)}-B`.toUpperCase();
@@ -474,6 +475,15 @@ try {
   await schoolPage.locator("#displayName").fill(secondLearnerName);
   await schoolPage.getByRole("button", { name: "Add to school register" }).click();
   await schoolPage.getByText(secondLearnerIdentifier, { exact: true }).waitFor();
+  const learnerDemographics = await database.query(
+    "SELECT learner_identifier, gender_code FROM public.learner WHERE learner_identifier = ANY($1::text[]) ORDER BY learner_identifier",
+    [[learnerIdentifier, secondLearnerIdentifier]]
+  );
+  assert.equal(learnerDemographics.rowCount, 2);
+  assert.equal(learnerDemographics.rows.find((row) => row.learner_identifier === learnerIdentifier)?.gender_code, "FEMALE",
+    "the learner register persists an explicitly selected gender for assessment analytics");
+  assert.equal(learnerDemographics.rows.find((row) => row.learner_identifier === secondLearnerIdentifier)?.gender_code, null,
+    "gender remains unrecorded when the school does not have a verified value");
 
   const councilContext = await browser.newContext();
   const councilPage = await councilContext.newPage();
