@@ -163,7 +163,7 @@ export function SchoolMarksGrid({
           </table>
         </div>
         {state.status === "error" ? <p className="form-alert" role="alert">{state.message}</p> : null}
-        {state.status === "saved" ? <p className="form-notice" role="status">{state.message}</p> : null}
+        {state.status === "saved" && !dirty ? <p className="form-notice" role="status">{state.message}</p> : null}
         <div className="marks-grid-actions">
           <div className="marks-grid-feedback" aria-live="polite">
             {pending ? <p className="form-help">Saving this batch…</p> : dirty ? <p className="form-help">Unsaved changes — save the batch to keep them.</p> : state.status === "saved" ? <p className="form-help">Saved to the draft.</p> : <p className="form-help">No unsaved changes.</p>}
