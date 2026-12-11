@@ -120,12 +120,37 @@ export function SchoolMarksGrid({
 
   useEffect(() => {
     if (!dirty || pending) return;
+    const message = "You have unsaved marks. Leave this page and discard your changes?";
     const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = "";
     };
+    const guardLinkNavigation = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (!(event.target instanceof Element)) return;
+      const link = event.target.closest("a[href]");
+      if (!(link instanceof HTMLAnchorElement) || link.target === "_blank" || link.hasAttribute("download")) return;
+      if (new URL(link.href, window.location.href).href === window.location.href) return;
+      if (!window.confirm(message)) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    };
+    const guardOtherFormSubmissions = (event: SubmitEvent) => {
+      if (!(event.target instanceof HTMLFormElement) || event.target.matches("form.marks-grid-form")) return;
+      if (!window.confirm(message)) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    };
     window.addEventListener("beforeunload", warnBeforeLeaving);
-    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
+    document.addEventListener("click", guardLinkNavigation, true);
+    document.addEventListener("submit", guardOtherFormSubmissions, true);
+    return () => {
+      window.removeEventListener("beforeunload", warnBeforeLeaving);
+      document.removeEventListener("click", guardLinkNavigation, true);
+      document.removeEventListener("submit", guardOtherFormSubmissions, true);
+    };
   }, [dirty, pending]);
 
   if (!areas.length || !candidates.length) return null;
