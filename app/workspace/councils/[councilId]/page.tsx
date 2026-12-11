@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
-import { createCouncilAssessment } from "@/app/actions/assessments";
+import { CreateCouncilAssessmentForm } from "@/app/workspace/councils/[councilId]/CreateCouncilAssessmentForm";
 import { hasPermission } from "@/lib/authz/access";
 import { ASSESSMENT_GRADE_OPTIONS } from "@/lib/assessments/validation";
 import { getCouncilWorkspace } from "@/lib/authz/server";
@@ -105,26 +105,7 @@ export default async function CouncilWorkspacePage({
               </div>
               <div className="admin-form-wrap">
                 <p className="form-help">Create the assessment record and select the participating grade levels. Learning areas, school participation and submission windows can be configured in the next assessment setup steps.</p>
-                <form className="admin-form" action={createCouncilAssessment}>
-                  <input type="hidden" name="councilId" value={result.council.id} />
-                  <label htmlFor="assessmentTitle">Assessment title</label>
-                  <input id="assessmentTitle" name="title" required minLength={3} maxLength={120} placeholder="e.g. Term 1 Assessment" />
-                  <label htmlFor="assessmentPeriod">Assessment period</label>
-                  <input id="assessmentPeriod" name="periodLabel" required minLength={2} maxLength={80} placeholder="e.g. 2027 Term 1" />
-                  <fieldset className="grade-fieldset">
-                    <legend>Participating grades</legend>
-                    <div className="grade-options">
-                      {ASSESSMENT_GRADE_OPTIONS.map((grade) => (
-                        <label className="grade-option" key={grade.code}>
-                          <input type="checkbox" name="gradeCodes" value={grade.code} />
-                          <span>{grade.label}</span>
-                        </label>
-                      ))}
-                    </div>
-                    <p className="field-hint">Select at least one grade. You can choose any combination from Grade 1 to Grade 9.</p>
-                  </fieldset>
-                  <button className="primary-button" type="submit">Create draft assessment</button>
-                </form>
+                <CreateCouncilAssessmentForm councilId={result.council.id} />
               </div>
             </section>
           ) : null}
