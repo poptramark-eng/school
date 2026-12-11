@@ -214,6 +214,22 @@ export async function saveSchoolMarksGrid(
         select: { id: true, candidateResultId: true, assessmentLearningAreaId: true, markState: true, numericMark: true }
       });
       const existingByCell = new Map(existingRows.map((row) => [row.candidateResultId + ":" + row.assessmentLearningAreaId, row]));
+      const staleErrors: Record<string, string> = {};
+      for (const cell of parsedCells) {
+        const resultId = resultIdByCandidate.get(cell.candidateId);
+        const existing = resultId ? existingByCell.get(resultId + ":" + cell.areaId) : undefined;
+        if (!existing) continue;
+        const originalNumericMark = cell.originalNumericMark;
+        const proposedDiffersFromOriginal =
+          cell.markState !== cell.originalMarkState || cell.numericMark !== originalNumericMark;
+        const currentNumericMark = existing.numericMark?.toString() ?? null;
+        if (proposedDiffersFromOriginal &&
+            (existing.markState !== cell.originalMarkState || currentNumericMark !== originalNumericMark)) {
+          staleErrors[cell.candidateId + ":" + cell.areaId] = "This result changed after the grid was loaded. Reload before editing it again.";
+        }
+      }
+      if (Object.keys(staleErrors).length) return { kind: "stale" as const, errors: staleErrors };
+
       const changed = parsedCells.flatMap((cell) => {
         const resultId = resultIdByCandidate.get(cell.candidateId);
         const existing = resultId ? existingByCell.get(resultId + ":" + cell.areaId) : undefined;
@@ -272,6 +288,7 @@ export async function saveSchoolMarksGrid(
     if (outcome.kind === "success") return { status: "saved", message: outcome.count + " result cell(s) saved to the draft and audited. The school submission has not been submitted.", errors: {} };
     if (outcome.kind === "unchanged") return { status: "saved", message: "No changes to save. The draft remains unsubmitted.", errors: {} };
     if (outcome.kind === "validation") return { status: "error", message: "Correct the highlighted cells. Nothing in this batch was saved.", errors: outcome.errors };
+    if (outcome.kind === "stale") return { status: "error", message: "Some results changed while you were editing. Reload to review the latest values; nothing in this batch was saved.", errors: outcome.errors };
     const messages: Record<string, string> = {
       forbidden: "Your school role does not permit result entry.",
       assessment_unavailable: "The assessment is closed or this school is no longer participating.",
