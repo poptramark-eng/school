@@ -463,7 +463,7 @@ try {
   const learnerIdentifier = `LEARNER-${suffix.slice(0, 10)}`.toUpperCase();
   const learnerName = "Disposable Assessment Candidate";
   await schoolPage.getByRole("link", { name: "Manage learner register" }).click();
-  await schoolPage.getByRole("heading", { name: "Add learner" }).waitFor();
+  await schoolPage.getByRole("heading", { name: "Add or complete learner details" }).waitFor();
   await schoolPage.locator("#learnerIdentifier").fill(learnerIdentifier);
   await schoolPage.locator("#displayName").fill(learnerName);
   await schoolPage.locator("#genderCode").selectOption("FEMALE");
