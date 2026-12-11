@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
-import { createSchoolStream } from "@/app/actions/school-streams";
+import { createSchoolStream, setSchoolStreamStatus } from "@/app/actions/school-streams";
 import { getSchoolStreamsWorkspace } from "@/lib/schools/stream-workspace";
 
 export const metadata: Metadata = { title: "School class streams" };
@@ -12,7 +12,9 @@ const errors: Record<string, string> = {
   forbidden: "Your school membership does not permit stream management.",
   school_unavailable: "This school is no longer active.",
   stream_code_exists: "That stream code is already in use at this school.",
-  stream_create_failed: "The stream could not be created. No success was recorded; try again."
+  stream_create_failed: "The stream could not be created. No success was recorded; try again.",
+  stream_update_failed: "The stream status could not be updated. No change was recorded; try again.",
+  stream_unavailable: "That class stream is no longer available."
 };
 
 export default async function SchoolStreamsPage({
@@ -48,9 +50,12 @@ export default async function SchoolStreamsPage({
           <section className="page-heading">
             <p className="eyebrow">SCHOOL SETUP</p>
             <h1>Class streams</h1>
-            <p className="intro">Create and maintain the streams used to organise learners and assign assessment candidates. Stream codes are unique within this school.</p>
+            <p className="intro">Create and maintain the streams used to organise learners and assign assessment candidates. Stream codes are unique within this school. Deactivate streams that are no longer in use; existing assessment records are preserved.</p>
           </section>
           {query.result === "created" ? <p className="form-notice" role="status">Class stream created successfully.</p> : null}
+          {query.result === "deactivated" ? <p className="form-notice" role="status">Stream deactivated. Existing assessment candidates and historical reports retain their stream association.</p> : null}
+          {query.result === "reactivated" ? <p className="form-notice" role="status">Stream reactivated and available for new assignments and candidate selection.</p> : null}
+          {query.result === "unchanged" ? <p className="form-notice" role="status">The stream already had that status.</p> : null}
           {query.error && errors[query.error] ? <p className="form-alert" role="alert">{errors[query.error]}</p> : null}
           {result.canManage ? (
             <section className="workspace-section" aria-labelledby="create-stream-title">
@@ -71,9 +76,9 @@ export default async function SchoolStreamsPage({
             {result.streams.length ? (
               <div className="table-scroll">
                 <table>
-                  <thead><tr><th scope="col">Code</th><th scope="col">Stream name</th><th scope="col">Status</th></tr></thead>
+                  <thead><tr><th scope="col">Code</th><th scope="col">Stream name</th><th scope="col">Status</th>{result.canManage ? <th scope="col">Action</th> : null}</tr></thead>
                   <tbody>{result.streams.map((stream) => (
-                    <tr key={stream.id}><td>{stream.code}</td><th scope="row">{stream.name}</th><td>{stream.status.toLowerCase()}</td></tr>
+                    <tr key={stream.id}><td>{stream.code}</td><th scope="row">{stream.name}</th><td>{stream.status.toLowerCase()}</td>{result.canManage ? <td><form action={setSchoolStreamStatus}><input type="hidden" name="schoolId" value={schoolId} /><input type="hidden" name="streamId" value={stream.id} /><input type="hidden" name="status" value={stream.status === "ACTIVE" ? "INACTIVE" : "ACTIVE"} /><button className="secondary-button" type="submit">{stream.status === "ACTIVE" ? "Deactivate" : "Reactivate"}</button></form></td> : null}</tr>
                   ))}</tbody>
                 </table>
               </div>

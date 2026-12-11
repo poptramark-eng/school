@@ -434,6 +434,16 @@ try {
   );
   assert.equal(secondStream.rowCount, 1, "second stream is created for stream-scope testing");
 
+  const firstStreamRow = schoolPage.getByRole("row").filter({ hasText: "G7E" });
+  await firstStreamRow.getByRole("button", { name: "Deactivate" }).click();
+  await schoolPage.waitForURL("**/streams?result=deactivated");
+  const inactiveStream = await database.query("SELECT status FROM public.school_stream WHERE id = $1", [stream.rows[0].id]);
+  assert.equal(inactiveStream.rows[0].status, "INACTIVE", "deactivation preserves the stream record and marks it inactive");
+  await schoolPage.getByRole("row").filter({ hasText: "G7E" }).getByRole("button", { name: "Reactivate" }).click();
+  await schoolPage.waitForURL("**/streams?result=reactivated");
+  const reactivatedStream = await database.query("SELECT status FROM public.school_stream WHERE id = $1", [stream.rows[0].id]);
+  assert.equal(reactivatedStream.rows[0].status, "ACTIVE", "the same stream identity can be reactivated without recreating it");
+
   await schoolPage.getByRole("link", { name: "Back to school workspace" }).click();
   await schoolPage.getByRole("link", { name: "Manage staff and teachers" }).click();
   await schoolPage.getByRole("heading", { name: "Staff and teachers" }).waitFor();
