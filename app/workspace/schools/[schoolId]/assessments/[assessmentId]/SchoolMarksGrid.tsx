@@ -1,9 +1,11 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
 import { saveSchoolMarksGrid } from "@/app/actions/school-results-batch";
 
-const initialSchoolMarksGridState = { status: "idle" as const, message: "", errors: {} as Record<string, string>, savedVersion: 0 };
+type GridState = { status: "idle" | "saved" | "error"; message: string; errors: Record<string, string>; savedVersion?: number; saveToken?: string };
+const initialSchoolMarksGridState: GridState = { status: "idle", message: "", errors: {}, savedVersion: 0 };
 
 type Area = { id: string; name: string; maxMark: string; required: boolean };
 type SavedResult = { areaId: string; markState: string; numericMark: string | null };
@@ -105,8 +107,31 @@ export function SchoolMarksGrid({
   candidates: CandidateRow[];
   batchLabel: string;
 }) {
-  const [state, formAction, pending] = useActionState(saveSchoolMarksGrid, initialSchoolMarksGridState);
+  const router = useRouter();
+  const [state, setState] = useState<GridState>(initialSchoolMarksGridState);
+  const [pending, setPending] = useState(false);
   const [editVersion, setEditVersion] = useState(0);
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (pending) return;
+    const formData = new FormData(event.currentTarget);
+    setPending(true);
+    try {
+      const nextState = await saveSchoolMarksGrid(state, formData);
+      setState(nextState);
+      if (nextState.status === "saved") router.refresh();
+    } catch {
+      setState({
+        status: "error",
+        message: "The batch could not be saved. Your entries are still on this page. Try again.",
+        errors: {},
+        savedVersion: state.savedVersion,
+        saveToken: state.saveToken
+      });
+    } finally {
+      setPending(false);
+    }
+  };
   const dirty = editVersion !== (state.savedVersion ?? 0);
   if (!areas.length || !candidates.length) return null;
 
@@ -119,7 +144,7 @@ export function SchoolMarksGrid({
       <p className="field-hint">
         Move through the cells with Tab and Shift+Tab. Choose a mark state for each learning area; recorded zero is a valid numeric mark. Save applies every changed cell in this batch together.
       </p>
-      <form action={formAction} className="marks-grid-form" data-grade-id={gradeId} data-stream-id={streamId ?? "none"}>
+      <form onSubmit={handleSubmit} className="marks-grid-form" data-grade-id={gradeId} data-stream-id={streamId ?? "none"}>
         <input type="hidden" name="schoolId" value={schoolId} />
         <input type="hidden" name="assessmentId" value={assessmentId} />
         <input type="hidden" name="participationId" value={participationId} />
