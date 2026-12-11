@@ -543,9 +543,8 @@ try {
   assert.ok(learnerFormFeedback.status.some(message => message.includes("Learner added to the school register.")),
     "learner action should report success; received: " + JSON.stringify(learnerFormFeedback));
   await schoolPage.getByText(learnerIdentifier, { exact: true }).waitFor();
-  await schoolPage.getByRole("button", { name: "Clear fields for next learner" }).click();
   assert.equal(await schoolPage.locator("#learnerIdentifier").inputValue(), "",
-    "successful learner enrolment retains the submitted record until the user explicitly clears the form");
+    "successful learner enrolment clears the form for the next record after confirming success");
   const conflictingLearnerName = "Conflicting Learner Name";
   await schoolPage.locator("#learnerIdentifier").fill(learnerIdentifier);
   await schoolPage.locator("#displayName").fill(conflictingLearnerName);
