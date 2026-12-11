@@ -567,8 +567,13 @@ try {
   assert.equal(savedRubric.rows[0].source, "ASSESSMENT_OVERRIDE");
   assert.equal(savedRubric.rows[0].reason, "Council alignment for this assessment");
   assert.equal(savedRubric.rows[0].definition_snapshot.provenance, "COUNCIL_OVERRIDE");
-  assert.equal(savedRubric.rows[0].definition_snapshot.criteria[0].code, "REASONING");
-  assert.equal(savedRubric.rows[0].definition_snapshot.descriptors[0].performanceLevelCode, "MEETS");
+  assert.deepEqual(savedRubric.rows[0].definition_snapshot.criteria.map((item) => item.code), ["REASONING", "APPLICATION"]);
+  assert.deepEqual(savedRubric.rows[0].definition_snapshot.performanceLevels.map((item) => item.code), ["MEETS", "EXCEEDS"]);
+  assert.deepEqual(
+    savedRubric.rows[0].definition_snapshot.descriptors.map((item) => item.descriptor),
+    ["Reasoning meets", "Reasoning exceeds", "Application meets", "Application exceeds"],
+    "the persisted rubric must retain each descriptor under its intended criterion and performance level"
+  );
   const rubricAudit = await database.query(
     "SELECT id FROM public.audit_event WHERE resource_type = 'ASSESSMENT_LEARNING_AREA' AND resource_id = $1 AND action = 'ASSESSMENT_RUBRIC_OVERRIDDEN'",
     [rubricAreaId]
