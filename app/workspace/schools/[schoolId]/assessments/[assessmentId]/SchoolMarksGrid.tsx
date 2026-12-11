@@ -23,7 +23,7 @@ function MarkCell({
   const initialState = saved?.markState ?? "MISSING";
   const [markState, setMarkState] = useState(initialState);
   const [numericMark, setNumericMark] = useState(saved?.numericMark ?? "");
-  const state = ["RECORDED", "MISSING", "EXEMPT", "NOT_ASSESSED"].includes(markState) ? markState : "MISSING";
+  const state = ["RECORDED", "MISSING", "EXEMPT", "NOT_ASSESSED", "INVALID"].includes(markState) ? markState : "MISSING";
   const cellKey = candidateId + ":" + area.id;
 
   return (
@@ -46,6 +46,7 @@ function MarkCell({
         <option value="MISSING">Missing</option>
         <option value="EXEMPT">Exempt</option>
         <option value="NOT_ASSESSED">Not assessed</option>
+        <option value="INVALID">Invalid — choose a valid state</option>
       </select>
       <label className="sr-only" htmlFor={"mark-" + cellKey}>Numeric mark for {area.name}, maximum {area.maxMark}</label>
       <input
