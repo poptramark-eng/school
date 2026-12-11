@@ -289,14 +289,15 @@ try {
 
   await platformPage.goto(`${baseUrl}/workspace/platform/geography`);
   await platformPage.getByRole("heading", { name: "Administrative geography" }).waitFor();
-  await platformPage.locator("#geographySchoolSearch").fill(schoolName);
-  await platformPage.getByRole("button", { name: "Search" }).click();
+  const geographySearchForm = platformPage.getByRole("search", { name: "Search school geography assignments" });
+  await geographySearchForm.locator("#geographySchoolSearch").fill(schoolName);
+  await geographySearchForm.locator('button[type="submit"]').click();
   await platformPage.waitForURL(url => url.pathname === "/workspace/platform/geography" && url.searchParams.get("search") === schoolName);
   await platformPage.getByRole("row").filter({ hasText: schoolName }).waitFor();
   assert.equal(await platformPage.getByRole("row").filter({ hasText: schoolCode }).count(), 1,
     "platform geography search finds the approved school by its name");
-  await platformPage.locator("#geographySchoolSearch").fill(schoolCode);
-  await platformPage.getByRole("button", { name: "Search" }).click();
+  await geographySearchForm.locator("#geographySchoolSearch").fill(schoolCode);
+  await geographySearchForm.locator('button[type="submit"]').click();
   await platformPage.waitForURL(url => url.searchParams.get("search") === schoolCode);
   await platformPage.getByRole("row").filter({ hasText: schoolCode }).waitFor();
 
