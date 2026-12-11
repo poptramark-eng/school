@@ -115,7 +115,7 @@ export async function getSchoolTeachingAssignmentsWorkspace(schoolId: string, op
             { title: { contains: assignmentSearch, mode: "insensitive" } },
             { periodLabel: { contains: assignmentSearch, mode: "insensitive" } }
           ] } }
-        } } } },
+        } } } } },
         { schoolStream: { is: { name: { contains: assignmentSearch, mode: "insensitive" } } } }
       ] } : {})
     };
