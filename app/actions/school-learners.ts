@@ -44,7 +44,8 @@ export async function enrolSchoolLearner(formData: FormData): Promise<void> {
   const schoolId = String(formData.get("schoolId") ?? "");
   const parsed = parseSchoolLearnerInput({
     learnerIdentifier: formData.get("learnerIdentifier"),
-    displayName: formData.get("displayName")
+    displayName: formData.get("displayName"),
+    genderCode: formData.get("genderCode")
   });
   if (!UUID_PATTERN.test(schoolId) || !parsed) redirect("/workspace?error=invalid_learner");
   const authUserId = await getAuthUserId();
@@ -71,7 +72,8 @@ export async function enrolSchoolLearner(formData: FormData): Promise<void> {
           data: {
             learnerIdentifier: parsed.learnerIdentifier,
             normalizedIdentifier,
-            displayName: parsed.displayName
+            displayName: parsed.displayName,
+            genderCode: parsed.genderCode
           }
         });
       }
@@ -85,6 +87,23 @@ export async function enrolSchoolLearner(formData: FormData): Promise<void> {
       const sameSchool = existing.find((item) => item.schoolId === schoolId && item.status === "ACTIVE" && item.startsOn <= today);
       if (sameSchool) return "already_enrolled" as const;
       if (existing.length) return "enrolment_conflict" as const;
+
+      if (learner.genderCode === null && parsed.genderCode !== null) {
+        await tx.learner.update({ where: { id: learner.id }, data: { genderCode: parsed.genderCode } });
+        await tx.auditEvent.create({
+          data: {
+            actorUserId: actor.id,
+            scopeType: "SCHOOL",
+            scopeId: schoolId,
+            action: "SCHOOL_LEARNER_GENDER_RECORDED",
+            resourceType: "LEARNER",
+            resourceId: learner.id,
+            reason: "School administrator recorded a previously unrecorded learner gender value for assessment reporting.",
+            beforeRef: { genderCode: null },
+            afterRef: { genderCode: parsed.genderCode }
+          }
+        });
+      }
 
       const enrolment = await tx.schoolEnrolment.create({
         data: { learnerId: learner.id, schoolId, startsOn: today, status: "ACTIVE" }
