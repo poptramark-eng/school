@@ -814,7 +814,7 @@ try {
   const firstMathMark = firstMathRow.getByLabel("Numeric mark for Mathematics");
   const secondMathMark = secondMathRow.getByLabel("Numeric mark for Mathematics");
   await firstMathMark.fill("0");
-  await secondMathMark.evaluate((element) => { element.max = "1000"; });
+  await batchForm.evaluate((form) => { form.noValidate = true; });
   await secondMathMark.fill("101");
   await batchForm.getByRole("button", { name: "Save draft results" }).click();
   await batchForm.getByRole("alert").filter({ hasText: "Correct the highlighted cells" }).waitFor();
