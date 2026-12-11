@@ -48,9 +48,9 @@ const errorMessages: Record<string, string> = {
 
 export default async function PlatformWorkspacePage({
   searchParams
-}: { searchParams: Promise<{ error?: string; provisioned?: string; schoolProvisioned?: string; councilCreated?: string; schoolApproved?: string; affiliationCreated?: string; invitationSent?: string; invitationResent?: string; administratorAssigned?: string; invitationScope?: string }> }) {
+}: { searchParams: Promise<{ error?: string; provisioned?: string; schoolProvisioned?: string; councilCreated?: string; schoolApproved?: string; affiliationCreated?: string; invitationSent?: string; invitationResent?: string; administratorAssigned?: string; invitationScope?: string; userPage?: string; userSearch?: string }> }) {
   const query = await searchParams;
-  const result = await getPlatformWorkspace();
+  const result = await getPlatformWorkspace({ userPage: query.userPage, userSearch: query.userSearch });
   if (result.kind === "unauthenticated") redirect("/login");
   if (result.kind === "forbidden") notFound();
 
@@ -177,7 +177,14 @@ export default async function PlatformWorkspacePage({
           </section>
 
           <section className="workspace-section workspace-section--spaced" aria-labelledby="users-title">
-            <div className="section-heading"><h2 id="users-title">Application profiles</h2><p>Most recent 100 profiles</p></div>
+            <div className="section-heading"><h2 id="users-title">Application profiles</h2><p>{result.matchedUserCount.toLocaleString("en-KE")} matching profiles</p></div>
+            <form className="inline-admin-form" method="get" role="search" aria-label="Search application profiles">
+              <label htmlFor="applicationProfileSearch">Search by name or email address</label>
+              <input id="applicationProfileSearch" name="userSearch" maxLength={100} defaultValue={result.userSearch} placeholder="Enter a name or email address" autoComplete="off" />
+              <button className="secondary-button" type="submit">Search</button>
+              {result.userSearch ? <Link className="text-button" href="/workspace/platform">Clear search</Link> : null}
+            </form>
+            <p className="field-hint">Showing {result.matchedUserCount === 0 ? 0 : (result.userPage - 1) * result.userPageSize + 1}–{Math.min(result.userPage * result.userPageSize, result.matchedUserCount)} of {result.matchedUserCount} matching profiles.</p>
             {result.users.length > 0 ? (
               <div className="table-scroll"><table>
                 <thead><tr><th scope="col">User</th><th scope="col">Account status</th><th scope="col">Council memberships</th><th scope="col">School memberships</th><th scope="col">Created</th></tr></thead>
@@ -191,7 +198,14 @@ export default async function PlatformWorkspacePage({
                   </tr>
                 ))}</tbody>
               </table></div>
-            ) : <p className="empty-state">No application profiles have been provisioned yet.</p>}
+            ) : <p className="empty-state">{result.userSearch ? "No application profiles match that search." : "No application profiles have been provisioned yet."}</p>}
+            {result.userPageCount > 1 ? (
+              <nav className="inline-admin-form" aria-label="Application profile pages">
+                {result.userPage > 1 ? <Link className="secondary-button" href={"/workspace/platform?" + new URLSearchParams({ ...(result.userSearch ? { userSearch: result.userSearch } : {}), userPage: String(result.userPage - 1) }).toString()}>Previous</Link> : <span className="muted-line">Previous</span>}
+                <span aria-current="page">Page {result.userPage} of {result.userPageCount}</span>
+                {result.userPage < result.userPageCount ? <Link className="secondary-button" href={"/workspace/platform?" + new URLSearchParams({ ...(result.userSearch ? { userSearch: result.userSearch } : {}), userPage: String(result.userPage + 1) }).toString()}>Next</Link> : <span className="muted-line">Next</span>}
+              </nav>
+            ) : null}
           </section>
           <section className="workspace-message workspace-message--subtle"><h2>Access controls</h2><p>Administrator access is scoped to the selected council or school. Existing accounts are linked by email; new accounts receive a secure invitation. Non-active memberships are not reactivated automatically. Every invitation and role grant is recorded in the audit log.</p><p className="muted-line">Signed in as {result.actorName}</p></section>
         </>
