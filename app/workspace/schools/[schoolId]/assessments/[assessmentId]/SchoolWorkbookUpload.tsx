@@ -19,6 +19,7 @@ export function SchoolWorkbookUpload({ schoolId, assessmentId }: { schoolId: str
     event.preventDefault();
     if (!file || busy) return;
     setBusy(true); setError(""); setMessage("Checking school access…");
+    let cleanupUploadedFile: (() => Promise<unknown>) | undefined;
     try {
       if (!file.name.toLowerCase().endsWith(".xlsx") || file.size > MAX_BYTES || file.size < 22) {
         setError("Choose a valid .xlsx workbook no larger than 8 MiB.");
@@ -41,12 +42,14 @@ export function SchoolWorkbookUpload({ schoolId, assessmentId }: { schoolId: str
       const uploaded = await supabase.storage.from("school-assessment-imports")
         .uploadToSignedUrl(signed.path, signed.token, file, { contentType: MIME });
       if (uploaded.error) throw new Error("The workbook upload did not complete.");
+      cleanupUploadedFile = () => supabase.storage.from("school-assessment-imports").remove([signed.path]);
       setMessage("Checking workbook structure…");
       const completed = await completeSchoolWorkbookUpload({
         schoolId, assessmentId, storageKey: signed.path, originalName: file.name, byteSize: file.size
       });
       if (!completed.ok) {
-        await supabase.storage.from("school-assessment-imports").remove([signed.path]).catch(() => undefined);
+        await cleanupUploadedFile().catch(() => undefined);
+        cleanupUploadedFile = undefined;
         throw new Error(completed.error === "file_size_mismatch" ? "The uploaded file size did not match the selected file." :
           completed.error === "no_visible_sheets" ? "The workbook has no visible worksheets with data." :
           completed.error === "forbidden_or_locked" ? "The assessment is no longer open for workbook import." :
@@ -56,6 +59,7 @@ export function SchoolWorkbookUpload({ schoolId, assessmentId }: { schoolId: str
       router.push("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "/imports/" + completed.batchId);
       router.refresh();
     } catch (caught) {
+      if (cleanupUploadedFile) await cleanupUploadedFile().catch(() => undefined);
       setError(caught instanceof Error ? caught.message : "The upload failed. Try again.");
     } finally {
       setBusy(false);
