@@ -819,37 +819,23 @@ try {
   await teacherPage.getByRole("heading", { name: assessmentTitle }).waitFor();
   assert.equal(await teacherPage.getByRole("button", { name: "Select chosen learners" }).count(), 0,
     "teachers cannot select candidates for the school");
-  assert.equal(await teacherPage.getByRole("region", { name: "Results for " + learnerName }).count(), 0,
+  assert.equal(await teacherPage.locator(".marks-grid-section tbody tr").filter({ hasText: learnerName }).count(), 0,
     "a stream-specific teacher cannot see candidates assigned to another stream");
   const otherArea = await database.query(
     "SELECT id, name FROM public.assessment_learning_area WHERE assessment_grade_id = $1 AND name <> 'Mathematics' ORDER BY name LIMIT 1",
     [gradeId]
   );
-  let correctionSection = teacherPage.getByRole("region", { name: "Results for " + secondLearnerName });
+  const initialGridSection = teacherPage.locator(".marks-grid-section").filter({ hasText: "Grade 7 East" });
+  const initialGridForm = initialGridSection.locator("form.marks-grid-form").first();
+  assert.equal(await initialGridForm.locator("tbody tr").count(), 1,
+    "a stream-scoped teacher sees only candidates assigned to the teacher's stream");
   if (otherArea.rowCount) {
-    const mathematicsForm = correctionSection.locator("form.inline-result-form").first();
-    await mathematicsForm.locator('input[name="areaId"]').evaluate((element, areaId) => {
+    await initialGridForm.locator('input[name="areaId"]').first().evaluate((element, areaId) => {
       element.value = areaId;
     }, otherArea.rows[0].id);
-    await mathematicsForm.getByRole("button", { name: "Save draft" }).click();
-    await teacherPage.waitForURL((url) => url.searchParams.get("error") === "assignment_required");
+    await initialGridForm.getByRole("button", { name: "Save draft results" }).click();
+    await teacherPage.getByRole("alert").filter({ hasText: "not assigned to every learning area" }).waitFor();
     await teacherPage.reload();
-    correctionSection = teacherPage.getByRole("region", { name: "Results for " + secondLearnerName });
-  }
-  await correctionSection.getByLabel("Mark state for Mathematics").selectOption("RECORDED");
-  await correctionSection.getByLabel("Numeric mark for Mathematics").fill("95");
-  await correctionSection.getByRole("button", { name: "Save draft" }).click();
-  await teacherPage.waitForURL((url) => url.searchParams.has("result") || url.searchParams.has("error"));
-  const resultSaveUrl = new URL(teacherPage.url());
-  assert.equal(
-    resultSaveUrl.searchParams.get("result"),
-    "success",
-    `teacher result correction outcome: ${resultSaveUrl.searchParams.get("error") ?? resultSaveUrl.searchParams.get("result")}`
-  );
-  await teacherPage.getByText("Draft result saved and audited.", { exact: false }).waitFor();
-  if (otherArea.rowCount) {
-    assert.equal(await correctionSection.getByRole("rowheader", { name: otherArea.rows[0].name, exact: true }).count(), 0,
-      "teachers see only their assigned learning area");
   }
 
   await schoolPage.goto(`${baseUrl}/workspace/schools/${schoolId}/assessments/${assessmentId}`);
@@ -863,6 +849,152 @@ try {
     outOfScopeCandidateIdentifier: learnerIdentifier, outOfScopeCandidateName: learnerName,
     createTestWorkbook, suffix
   });
+
+  // Restore Mathematics-only access after the workbook helper's optional-area assignment test.
+  await database.query(
+    `UPDATE public.teacher_assignment
+     SET status = 'ACTIVE'
+     WHERE membership_id = $1 AND assessment_learning_area_id = $2 AND school_stream_id = $3`,
+    [teacherMembership.rows[0].id, learningAreaResult.rows[0].id, stream.rows[0].id]
+  );
+  await database.query(
+    `UPDATE public.teacher_assignment
+     SET status = 'INACTIVE'
+     WHERE membership_id = $1 AND assessment_learning_area_id = $2 AND school_stream_id = $3`,
+    [teacherMembership.rows[0].id, teacherImportedAreaId, stream.rows[0].id]
+  );
+  const restoredTeacherAssignment = await database.query(
+    `SELECT
+       (SELECT status FROM public.teacher_assignment WHERE membership_id = $1 AND assessment_learning_area_id = $2 AND school_stream_id = $3) AS mathematics_status,
+       (SELECT status FROM public.teacher_assignment WHERE membership_id = $1 AND assessment_learning_area_id = $4 AND school_stream_id = $3) AS optional_status`,
+    [teacherMembership.rows[0].id, learningAreaResult.rows[0].id, stream.rows[0].id, teacherImportedAreaId]
+  );
+  assert.deepEqual(restoredTeacherAssignment.rows[0], { mathematics_status: "ACTIVE", optional_status: "INACTIVE" },
+    "the teacher's Mathematics assignment is restored before the manual marks-grid batch test");
+
+  // After the stream-scope boundary has been checked, place both disposable candidates in the same stream
+  // to verify all-or-nothing multi-row entry and preservation of invalid values for correction.
+  await database.query(
+    `UPDATE public.assessment_candidate
+     SET school_stream_id = $1
+     WHERE assessment_school_id = $2
+       AND learner_id = (SELECT id FROM public.learner WHERE learner_identifier = $3)`,
+    [stream.rows[0].id, participationResult.rows[0].id, learnerIdentifier]
+  );
+  await teacherPage.goto(`${baseUrl}/workspace/schools/${schoolId}/assessments/${assessmentId}`);
+  await teacherPage.getByRole("heading", { name: assessmentTitle }).waitFor();
+  const batchGrid = teacherPage.locator(".marks-grid-section").filter({ hasText: "Grade 7 East" });
+  const batchForm = batchGrid.locator("form.marks-grid-form").first();
+  assert.equal(await batchForm.locator("tbody tr").count(), 2, "the grid contains both candidates in the selected grade and stream");
+  const firstMathRow = batchForm.locator("tbody tr").filter({ hasText: learnerName });
+  const secondMathRow = batchForm.locator("tbody tr").filter({ hasText: secondLearnerName });
+  const firstMathMark = firstMathRow.getByLabel("Numeric mark for Mathematics");
+  const secondMathMark = secondMathRow.getByLabel("Numeric mark for Mathematics");
+  await firstMathMark.focus();
+  await teacherPage.keyboard.press("Tab");
+  assert.equal(
+    await secondMathRow.getByLabel("Mark state for Mathematics").evaluate((element) => element === document.activeElement),
+    true,
+    "Tab moves from one learner's mark input to the next learner's mark-state control"
+  );
+  await teacherPage.keyboard.press("Shift+Tab");
+  assert.equal(await firstMathMark.evaluate((element) => element === document.activeElement), true,
+    "Shift+Tab returns to the preceding mark input");
+  await firstMathMark.fill("0");
+  await batchForm.evaluate((form) => { form.noValidate = true; });
+  await secondMathMark.fill("101");
+  await batchForm.getByRole("button", { name: "Save draft results" }).click();
+  await batchForm.getByRole("alert").filter({ hasText: "Correct the highlighted cells" }).waitFor();
+  assert.equal(await firstMathMark.inputValue(), "0", "valid entries remain visible after a rejected batch");
+  assert.equal(await secondMathMark.inputValue(), "101", "the invalid entry remains visible for correction");
+  const rejectedMarks = await database.query(
+    `SELECT l.learner_identifier, r.mark_state, r.numeric_mark::text AS numeric_mark
+     FROM public.assessment_submission s
+     JOIN public.submission_revision revision ON revision.id = s.current_revision_id
+     JOIN public.candidate_result cr ON cr.submission_revision_id = revision.id
+     JOIN public.assessment_candidate ac ON ac.id = cr.assessment_candidate_id
+     JOIN public.learner l ON l.id = ac.learner_id
+     JOIN public.learning_area_result r ON r.candidate_result_id = cr.id
+     WHERE s.assessment_school_id = $1 AND r.assessment_learning_area_id = $2
+     ORDER BY l.learner_identifier`,
+    [participationResult.rows[0].id, learningAreaResult.rows[0].id]
+  );
+  assert.equal(rejectedMarks.rows.find((row) => row.learner_identifier === learnerIdentifier).numeric_mark, "87.000",
+    "a valid first cell must not be partially written when another cell fails validation");
+  assert.equal(rejectedMarks.rows.find((row) => row.learner_identifier === secondLearnerIdentifier).numeric_mark, "91.000",
+    "the invalid cell must not be written");
+
+  await secondMathMark.fill("94");
+  assert.equal(await firstMathMark.inputValue(), "0", "the valid first cell remains corrected before retry");
+  assert.equal(await secondMathMark.inputValue(), "94", "the invalid cell is corrected before retry");
+  const retrySaveButton = batchForm.getByRole("button", { name: "Save draft results" });
+  assert.equal(await retrySaveButton.isEnabled(), true, "the save control is re-enabled after the rejected batch finishes");
+  assert.notEqual(
+    await retrySaveButton.evaluate((button) => getComputedStyle(button).pointerEvents),
+    "none",
+    "the save control accepts pointer interaction after the rejected batch finishes"
+  );
+  await retrySaveButton.click();
+  const savedBatchStatus = batchForm.getByRole("status").filter({ hasText: "2 result cell(s) saved to the draft and audited." });
+  try {
+    await savedBatchStatus.waitFor({ timeout: 15000 });
+  } catch (error) {
+    const gridFeedback = await batchForm.innerText().catch(() => "Grid feedback unavailable");
+    const currentMarks = await database.query(
+      `SELECT l.learner_identifier, r.mark_state, r.numeric_mark::text AS numeric_mark
+       FROM public.assessment_submission s
+       JOIN public.submission_revision revision ON revision.id = s.current_revision_id
+       JOIN public.candidate_result cr ON cr.submission_revision_id = revision.id
+       JOIN public.assessment_candidate ac ON ac.id = cr.assessment_candidate_id
+       JOIN public.learner l ON l.id = ac.learner_id
+       JOIN public.learning_area_result r ON r.candidate_result_id = cr.id
+       WHERE s.assessment_school_id = $1 AND r.assessment_learning_area_id = $2
+       ORDER BY l.learner_identifier`,
+      [participationResult.rows[0].id, learningAreaResult.rows[0].id]
+    );
+    throw new Error("Marks-grid retry did not report a successful save. Grid feedback: " + gridFeedback +
+      ". Database marks: " + JSON.stringify(currentMarks.rows) +
+      ". Original wait error: " + (error instanceof Error ? error.message : String(error)));
+  }
+  const savedBatchAudit = await database.query(
+    `SELECT count(*)::int AS count
+     FROM public.audit_event
+     WHERE scope_type = 'SCHOOL' AND scope_id = $1
+       AND action = 'ASSESSMENT_RESULT_SAVED'
+       AND resource_type = 'LEARNING_AREA_RESULT'`,
+    [schoolId]
+  );
+  assert.ok(savedBatchAudit.rows[0].count >= 2, "each changed result cell is audited after the batch succeeds");
+  const auditCountAfterSave = savedBatchAudit.rows[0].count;
+  const noChangeSaveButton = batchForm.getByRole("button", { name: "Save draft results" });
+  await noChangeSaveButton.press("Enter");
+  try {
+    await batchForm.getByRole("status").filter({ hasText: "No changes to save." }).waitFor({ timeout: 15000 });
+  } catch (error) {
+    const formFeedback = await batchForm.innerText().catch(() => "Form feedback unavailable");
+    const formState = await batchForm.evaluate((form) => {
+      const button = form.querySelector('button[type="submit"]');
+      return {
+        editVersion: form.querySelector('input[name="editVersion"]')?.value,
+        ariaBusy: form.getAttribute("aria-busy"),
+        buttonDisabled: button?.disabled,
+        buttonPointerEvents: button ? getComputedStyle(button).pointerEvents : null
+      };
+    });
+    throw new Error("No-change keyboard save did not report its result. Form state: " +
+      JSON.stringify(formState) + ". Feedback: " + formFeedback +
+      ". Original wait error: " + (error instanceof Error ? error.message : String(error)));
+  }
+  const auditCountAfterRetry = await database.query(
+    `SELECT count(*)::int AS count
+     FROM public.audit_event
+     WHERE scope_type = 'SCHOOL' AND scope_id = $1
+       AND action = 'ASSESSMENT_RESULT_SAVED'
+       AND resource_type = 'LEARNING_AREA_RESULT'`,
+    [schoolId]
+  );
+  assert.equal(auditCountAfterRetry.rows[0].count, auditCountAfterSave,
+    "retrying an already-saved batch is idempotent and does not create duplicate audit events");
 
   // The teacher-import helper uses the school-admin page to change assignments;
   // return it to the assessment workspace before checking submission readiness.
@@ -882,8 +1014,8 @@ try {
     [assessmentId, councilSchoolId, learningAreaResult.rows[0].id]
   );
   assert.equal(finalMarks.rowCount, 2);
-  assert.equal(finalMarks.rows.find((row) => row.learner_identifier === learnerIdentifier).numeric_mark, "87.000");
-  assert.equal(finalMarks.rows.find((row) => row.learner_identifier === secondLearnerIdentifier).numeric_mark, "95.000");
+  assert.equal(finalMarks.rows.find((row) => row.learner_identifier === learnerIdentifier).numeric_mark, "0.000");
+  assert.equal(finalMarks.rows.find((row) => row.learner_identifier === secondLearnerIdentifier).numeric_mark, "94.000");
   assert.ok(finalMarks.rows.find((row) => row.learner_identifier === learnerIdentifier).source_cell_value_id,
     "the original workbook cell remains linked to the imported result");
 

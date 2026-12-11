@@ -89,8 +89,21 @@
 .rubric-criterion-option>span>strong{color:var(--ink);font-size:13px}
 @media(max-width:640px){.rubric-criteria-selection{padding:12px}.rubric-criterion-option{padding:9px 6px}}
 
-
-/* Native disclosure controls keep long multi-grade rubric reviews task-focused. */
-.grade-config>summary.grade-config-heading{display:list-item;cursor:pointer;list-style-position:inside}
-.grade-config>summary.grade-config-heading h3{display:inline;margin-right:12px}
-.grade-config>summary.grade-config-heading:focus-visible{outline:3px solid rgba(1,86,141,.22);outline-offset:4px;border-radius:4px}
+/* Accessible, bounded school marks grid */
+.sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+.marks-grid-section{margin:16px 0;border:1px solid var(--line);border-radius:var(--radius-sm);background:#fff;box-shadow:none}
+.marks-grid-section .section-heading{min-height:50px;padding:13px 18px}
+.marks-grid-section .field-hint{padding:10px 18px}
+.marks-grid-table{min-width:760px}
+.marks-grid-table thead th:first-child{position:sticky;left:0;z-index:2;min-width:190px}
+.marks-grid-table tbody th{position:sticky;left:0;z-index:1;background:#fff}
+.marks-grid-table tbody tr:hover th{background:#f7fafc}
+.marks-grid-table td{min-width:190px;padding:9px}
+.marks-grid-cell{display:grid;grid-template-columns:minmax(110px,1fr);gap:6px;min-width:160px}
+.marks-grid-cell select,.marks-grid-cell input{width:100%;min-width:0;min-height:36px;padding:7px 9px;border:1px solid #cbd7e1;border-radius:6px;background:#fff;color:var(--ink);font-size:12px}
+.marks-grid-cell select:focus-visible,.marks-grid-cell input:focus-visible{outline:3px solid rgba(1,86,141,.25);outline-offset:1px;border-color:var(--blue)}
+.marks-grid-cell input[readonly]{background:#f4f6f8;color:#7a8793}
+.field-error{display:block;margin-top:5px;color:var(--danger);font-size:11px;line-height:1.4}
+.marks-grid-actions{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 18px;border-top:1px solid var(--line)}
+.marks-grid-feedback{min-width:0;flex:1}.marks-grid-feedback .form-help{max-width:none;margin:0}.marks-grid-actions .primary-button{position:relative;z-index:1;flex:0 0 auto}
+@media(max-width:640px){.marks-grid-actions{align-items:stretch;flex-direction:column;padding:12px}.marks-grid-actions .primary-button{width:100%}.marks-grid-table thead th:first-child,.marks-grid-table tbody th{position:static}}

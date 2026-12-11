@@ -25,7 +25,7 @@ export type SchoolAssessmentWorkspace =
       grades: Array<{ id: string; gradeCode: string; gradeLabel: string; areas: Array<{ id: string; code: string; name: string; maxMark: string; required: boolean }> }>;
       learners: Array<{ id: string; learnerIdentifier: string; displayName: string }>;
       streams: Array<{ id: string; code: string; name: string }>;
-      candidates: Array<{ id: string; learnerId: string; learnerName: string; gradeId: string; gradeLabel: string; streamName: string | null; assignedAreaIds: string[]; completenessState: string | null; results: Array<{ id: string; areaId: string; markState: string; numericMark: string | null }> }>;
+      candidates: Array<{ id: string; learnerId: string; learnerName: string; gradeId: string; gradeLabel: string; streamId: string | null; streamName: string | null; assignedAreaIds: string[]; completenessState: string | null; results: Array<{ id: string; areaId: string; markState: string; numericMark: string | null }> }>;
       submission: { id: string; status: string; revisionId: string | null; revisionNumber: number | null; revisionStatus: string | null; revisionReason: string | null } | null;
       canSelectCandidates: boolean;
       canEnterResults: boolean;
@@ -140,7 +140,7 @@ export async function getSchoolAssessmentWorkspace(schoolId: string, assessmentI
       const result = resultsByCandidate.get(item.id);
       return [{
         id: item.id, learnerId: item.learnerId, learnerName: item.learnerNameSnapshot,
-        gradeId: item.assessmentGradeId, gradeLabel: item.grade.gradeLabel, streamName: item.stream?.name ?? null,
+        gradeId: item.assessmentGradeId, gradeLabel: item.grade.gradeLabel, streamId: item.schoolStreamId, streamName: item.stream?.name ?? null,
         assignedAreaIds,
         completenessState: result?.completenessState ?? null,
         results: (result?.learningAreaResults ?? []).filter((area) => assignedAreaIds.includes(area.assessmentLearningAreaId)).map((area) => ({
