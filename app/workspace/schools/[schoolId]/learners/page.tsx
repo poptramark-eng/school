@@ -52,6 +52,7 @@ export default async function SchoolLearnersPage({
           </section>
           {query.result === "success" ? <p className="form-notice" role="status">Learner added to the active school register. The action was recorded in the audit log.</p> : null}
           {query.result === "already_enrolled" ? <p className="form-notice" role="status">This learner is already actively enrolled at this school.</p> : null}
+          {query.result === "gender_recorded" ? <p className="form-notice" role="status">The learner was already enrolled. Their previously unrecorded gender has now been recorded and audited; existing recorded values cannot be changed here.</p> : null}
           {query.error && errors[query.error] ? <p className="form-alert" role="alert">{errors[query.error]}</p> : null}
           <section className="workspace-section" aria-labelledby="add-learner-title">
             <div className="section-heading"><h2 id="add-learner-title">Add learner</h2><p>Existing identifier or new learner</p></div>
