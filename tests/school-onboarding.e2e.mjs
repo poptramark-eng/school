@@ -517,7 +517,17 @@ try {
   await schoolPage.locator("#displayName").fill(learnerName);
   await schoolPage.locator("#genderCode").selectOption("FEMALE");
   await schoolPage.getByRole("button", { name: "Add to school register" }).click();
-  await schoolPage.getByRole("status").filter({ hasText: "Learner added to the school register." }).waitFor();
+  await schoolPage.waitForTimeout(1500);
+  const learnerFormFeedback = {
+    status: await schoolPage.locator('[role="status"]').allTextContents(),
+    alerts: await schoolPage.locator('[role="alert"]').allTextContents(),
+    button: await schoolPage.getByRole("button").filter({ hasText: /Add to school register|Adding learner/ }).first().innerText(),
+    identifier: await schoolPage.locator("#learnerIdentifier").inputValue(),
+    url: schoolPage.url()
+  };
+  console.log("LEARNER_ENROLMENT_FEEDBACK", JSON.stringify(learnerFormFeedback));
+  assert.ok(learnerFormFeedback.status.some(message => message.includes("Learner added to the school register.")),
+    "learner action should report success; received: " + JSON.stringify(learnerFormFeedback));
   await schoolPage.getByText(learnerIdentifier, { exact: true }).waitFor();
   await schoolPage.getByRole("button", { name: "Clear fields for next learner" }).click();
   assert.equal(await schoolPage.locator("#learnerIdentifier").inputValue(), "",
