@@ -507,6 +507,16 @@ try {
   await schoolPage.locator("#displayName").fill(secondLearnerName);
   await schoolPage.getByRole("button", { name: "Add to school register" }).click();
   await schoolPage.getByText(secondLearnerIdentifier, { exact: true }).waitFor();
+  await schoolPage.locator("#learnerIdentifierSearch").fill(learnerName);
+  await schoolPage.getByRole("button", { name: "Search" }).click();
+  await schoolPage.waitForURL(url => url.searchParams.get("identifier") === learnerName);
+  await schoolPage.getByRole("row").filter({ hasText: learnerIdentifier }).waitFor({ state: "visible" });
+  await schoolPage.locator("#learnerIdentifierSearch").fill(learnerIdentifier);
+  await schoolPage.getByRole("button", { name: "Search" }).click();
+  await schoolPage.waitForURL(url => url.searchParams.get("identifier") === learnerIdentifier);
+  await schoolPage.getByRole("row").filter({ hasText: learnerIdentifier }).waitFor({ state: "visible" });
+  await schoolPage.getByRole("link", { name: "Clear search" }).click();
+  await schoolPage.waitForURL(url => !url.searchParams.has("identifier"));
   const learnerDemographics = await database.query(
     "SELECT learner_identifier, gender_code FROM public.learner WHERE learner_identifier = ANY($1::text[]) ORDER BY learner_identifier",
     [[learnerIdentifier, secondLearnerIdentifier]]
