@@ -28,7 +28,20 @@ export function CouncilWorkbookMappingForm({councilId,assessmentId,batchId,sheet
   const included=entries.filter(([,value])=>value.classification==="INCLUDED");
   const ignoredSheetIndexes=entries.filter(([,value])=>value.classification==="IGNORED").map(([index])=>Number(index));
   const allClassified=entries.every(([,value])=>value.classification!=="UNCLASSIFIED");
-  const readyToStage=allClassified&&included.length>0&&included.every(([,value])=>value.participationId&&value.gradeId&&value.identifierColumn);
+  const readyToStage=allClassified&&included.length>0&&included.every(([index,value])=>{
+    const sheet=sheets.find(item=>String(item.index)===index);
+    const school=schools.find(item=>item.participationId===value.participationId);
+    const grade=school?.grades.find(item=>item.id===value.gradeId);
+    const header=sheet?.rows.find(row=>row.rowNumber===value.headerRow);
+    const availableColumns=new Set((header?.cells??[]).map(cell=>cell.reference.toUpperCase()));
+    const mappedColumns=[value.identifierColumn,value.learnerNameColumn,value.gradeCodeColumn,...Object.values(value.areaColumns)].filter(Boolean);
+    return Boolean(sheet&&grade&&value.participationId&&value.gradeId&&value.identifierColumn&&
+      Number.isInteger(value.headerRow)&&value.headerRow>=1&&Number.isInteger(value.dataStartRow)&&value.dataStartRow>value.headerRow&&
+      sheet.rows.some(row=>row.rowNumber>=value.dataStartRow)&&
+      mappedColumns.every(column=>availableColumns.has(column.toUpperCase()))&&
+      new Set(mappedColumns).size===mappedColumns.length&&
+      grade.areas.filter(area=>area.required).every(area=>Boolean(value.areaColumns[area.id])));
+  });
   const mappingJson=JSON.stringify({ignoredSheetIndexes,sheets:included.map(([index,value])=>({
     sheetIndex:Number(index),participationId:value.participationId,gradeId:value.gradeId,
     headerRow:value.headerRow,dataStartRow:value.dataStartRow,identifierColumn:value.identifierColumn,
@@ -83,7 +96,7 @@ export function CouncilWorkbookMappingForm({councilId,assessmentId,batchId,sheet
         );
       })}
       <p className="field-hint">Learners are matched only within the mapped school and grade using their registered learner identifier. Names are used for mismatch warnings, never as an automatic identity key. Every unresolved duplicate or mismatch blocks commit.</p>
-      <p className="field-hint">{allClassified?"All visible worksheets are classified.":"Classify every visible worksheet before continuing."}</p>
+      <p className="field-hint">{allClassified?"All visible worksheets are classified.":"Classify every visible worksheet before continuing."} {allClassified&&!readyToStage?"Complete the school, grade, learner identifier, header/data rows and every required learning-area column. Each source column can be mapped only once.":""}</p>
       <button className="primary-button" type="submit" disabled={!readyToStage}>Validate and reconcile workbook</button>
     </form>
   );
