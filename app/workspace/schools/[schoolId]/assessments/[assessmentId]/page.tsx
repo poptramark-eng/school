@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Assessment learner selection and res
 
 const errors: Record<string, string> = {
   invalid_result: "The result values are invalid. Recorded marks must be numeric and within the learning-area maximum.",
-  assessment_unavailable: "The assessment is no longer open for this school.",
+  assessment_unavailable: "This assessment is no longer accepting learner selections.",
   candidate_or_area_unavailable: "The selected learner or learning area is not available for this assessment.",
   assignment_required: "Your teacher account is active, but it is not assigned to this learning area and class stream. Ask your school administrator to add the assignment under Teaching assignments before entering marks.",
   submission_locked: "This submission is no longer a draft and cannot be edited.",
@@ -20,7 +20,7 @@ const errors: Record<string, string> = {
   result_row_unavailable: "The learning-area result row could not be found.",
   result_save_failed: "The result could not be saved. No success was recorded; try again or contact support.",
   candidate_selection_failed: "The learner could not be selected. No success was recorded; try again.",
-  candidate_selection_locked: "Learner selection is locked because result intake has already started.",
+  candidate_selection_locked: "Learner selection is locked because draft result intake has already started.",
   no_candidates: "Select at least one learner before submitting results.",
   candidate_results_missing: "The draft does not contain a result record for every selected learner.",
   incomplete_results: "Complete every required learning-area result for every selected learner before submitting.",
@@ -31,17 +31,12 @@ const errors: Record<string, string> = {
   correction_failed: "A correction revision could not be started. No success was recorded; try again.",
   forbidden: "Your school membership does not permit this action.",
   school_unavailable: "This school is no longer active.",
-  grade_unavailable: "The selected assessment grade is no longer available.",
-  learner_not_enrolled: "Only learners with a current active enrolment at this school can be selected.",
-  stream_unavailable: "The selected stream is not active at this school.",
+  grade_unavailable: "One or more selected grades are not available for this assessment. Review the grade selections.",
+  learner_not_enrolled: "One or more selected learners no longer have an active enrolment at this school. Refresh the page and review the register.",
+  stream_unavailable: "One or more selected class streams are no longer active at this school. Refresh the page and review the selections.",
   already_selected: "One or more selected learners already belong to this assessment. Refresh the list and remove them from the selection before trying again.",
   invalid_candidate_batch: "Choose one or more learners and assign each selected learner to an assessment grade.",
-  candidate_batch_too_large: "Select no more than 500 learners in one batch.",
-  learner_not_enrolled: "One or more selected learners no longer have an active enrolment at this school. Refresh the page and review the register.",
-  grade_unavailable: "One or more selected grades are not available for this assessment. Review the grade selections.",
-  stream_unavailable: "One or more selected class streams are no longer active at this school. Refresh the page and review the selections.",
-  assessment_unavailable: "This assessment is no longer accepting learner selections.",
-  candidate_selection_locked: "Learner selection is locked because draft result intake has already started."
+  candidate_batch_too_large: "Select no more than 500 learners in one batch."
 };
 
 function formatDate(value: Date | null): string {
