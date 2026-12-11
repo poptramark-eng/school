@@ -294,8 +294,14 @@ export async function saveSchoolMarksGrid(
       return { kind: "success" as const, count: changed.length };
     }, { isolationLevel: "Serializable", maxWait: 10000, timeout: 20000 });
 
-    revalidatePath("/workspace/schools/" + schoolId + "/assessments/" + assessmentId);
-    if (outcome.kind === "success") return { status: "saved", message: outcome.count + " result cell(s) saved to the draft and audited. The school submission has not been submitted.", errors: {}, saveToken: crypto.randomUUID() };
+    if (outcome.kind === "success") {
+      try {
+        revalidatePath("/workspace/schools/" + schoolId + "/assessments/" + assessmentId);
+      } catch {
+        console.error("School marks grid saved but workspace revalidation failed", { schoolId, assessmentId });
+      }
+      return { status: "saved", message: outcome.count + " result cell(s) saved to the draft and audited. The school submission has not been submitted.", errors: {}, saveToken: crypto.randomUUID() };
+    }
     if (outcome.kind === "unchanged") return { status: "saved", message: "No changes to save. The draft remains unsubmitted.", errors: {} };
     if (outcome.kind === "validation") return { status: "error", message: "Correct the highlighted cells. Nothing in this batch was saved.", errors: outcome.errors };
     if (outcome.kind === "stale") return { status: "error", message: "Some results changed while you were editing. Reload to review the latest values; nothing in this batch was saved.", errors: outcome.errors };
