@@ -30,8 +30,7 @@ function MarkCell({
   const [markState, setMarkState] = useState(initialState);
   const [numericMark, setNumericMark] = useState(saved?.numericMark ?? "");
   const [baseline, setBaseline] = useState({ markState: initialState, numericMark: saved?.numericMark ?? "" });
-  const currentValues = useRef({ markState, numericMark });
-  currentValues.current = { markState, numericMark };
+  const currentValues = useRef({ markState: initialState, numericMark: saved?.numericMark ?? "" });
   useEffect(() => {
     if (saveToken) setBaseline(currentValues.current);
   }, [saveToken]);
@@ -53,8 +52,11 @@ function MarkCell({
         aria-invalid={!!error}
         aria-describedby={error ? "error-" + cellKey : undefined}
         onChange={(event) => {
-          setMarkState(event.target.value);
-          if (event.target.value !== "RECORDED") setNumericMark("");
+          const nextState = event.target.value;
+          const nextNumericMark = nextState !== "RECORDED" ? "" : currentValues.current.numericMark;
+          currentValues.current = { markState: nextState, numericMark: nextNumericMark };
+          setMarkState(nextState);
+          if (nextState !== "RECORDED") setNumericMark("");
           onDirty();
         }}
       >
@@ -74,7 +76,7 @@ function MarkCell({
         step="0.001"
         value={numericMark}
         disabled={disabled}
-        onChange={(event) => { setNumericMark(event.target.value); onDirty(); }}
+        onChange={(event) => { currentValues.current = { markState, numericMark: event.target.value }; setNumericMark(event.target.value); onDirty(); }}
         required={state === "RECORDED"}
         readOnly={state !== "RECORDED"}
         placeholder={"0–" + area.maxMark}
