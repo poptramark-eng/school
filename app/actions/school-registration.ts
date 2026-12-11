@@ -28,7 +28,7 @@ export async function registerSchool(formData: FormData): Promise<SchoolRegistra
     if (!role) return { kind: "error", code: "setup_unavailable" };
     if (parsed.officialCode) {
       const existing = await prisma.school.findUnique({
-        where: { normalizedOfficialCode: parsed.officialCode.replace(/\\s+/g, "") },
+        where: { normalizedOfficialCode: parsed.officialCode.replace(/\s+/g, "") },
         select: { id: true }
       });
       if (existing) return { kind: "error", code: "school_code_exists" };
@@ -75,7 +75,7 @@ export async function registerSchool(formData: FormData): Promise<SchoolRegistra
           name: parsed.schoolName,
           schoolType: parsed.schoolType,
           officialCode: parsed.officialCode,
-          normalizedOfficialCode: parsed.officialCode?.replace(/\\s+/g, "") ?? null,
+          normalizedOfficialCode: parsed.officialCode?.replace(/\s+/g, "") ?? null,
           status: "PENDING"
         },
         select: { id: true }
