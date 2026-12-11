@@ -884,7 +884,27 @@ try {
 
   await secondMathMark.fill("94");
   await batchForm.getByRole("button", { name: "Save draft results" }).press("Enter");
-  await batchForm.getByRole("status").filter({ hasText: "2 result cell(s) saved to the draft and audited." }).waitFor();
+  const savedBatchStatus = batchForm.getByRole("status").filter({ hasText: "2 result cell(s) saved to the draft and audited." });
+  try {
+    await savedBatchStatus.waitFor({ timeout: 15000 });
+  } catch (error) {
+    const gridFeedback = await batchForm.innerText().catch(() => "Grid feedback unavailable");
+    const currentMarks = await database.query(
+      `SELECT l.learner_identifier, r.mark_state, r.numeric_mark::text AS numeric_mark
+       FROM public.assessment_submission s
+       JOIN public.submission_revision revision ON revision.id = s.current_revision_id
+       JOIN public.candidate_result cr ON cr.submission_revision_id = revision.id
+       JOIN public.assessment_candidate ac ON ac.id = cr.assessment_candidate_id
+       JOIN public.learner l ON l.id = ac.learner_id
+       JOIN public.learning_area_result r ON r.candidate_result_id = cr.id
+       WHERE s.assessment_school_id = $1 AND r.assessment_learning_area_id = $2
+       ORDER BY l.learner_identifier`,
+      [participationResult.rows[0].id, learningAreaResult.rows[0].id]
+    );
+    throw new Error("Marks-grid retry did not report a successful save. Grid feedback: " + gridFeedback +
+      ". Database marks: " + JSON.stringify(currentMarks.rows) +
+      ". Original wait error: " + (error instanceof Error ? error.message : String(error)));
+  }
   const savedBatchAudit = await database.query(
     `SELECT count(*)::int AS count
      FROM public.audit_event
