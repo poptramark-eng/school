@@ -877,9 +877,9 @@ try {
      ORDER BY l.learner_identifier`,
     [participationResult.rows[0].id, learningAreaResult.rows[0].id]
   );
-  assert.equal(rejectedMarks.find((row) => row.learner_identifier === learnerIdentifier).numeric_mark, "87.000",
+  assert.equal(rejectedMarks.rows.find((row) => row.learner_identifier === learnerIdentifier).numeric_mark, "87.000",
     "a valid first cell must not be partially written when another cell fails validation");
-  assert.equal(rejectedMarks.find((row) => row.learner_identifier === secondLearnerIdentifier).numeric_mark, "91.000",
+  assert.equal(rejectedMarks.rows.find((row) => row.learner_identifier === secondLearnerIdentifier).numeric_mark, "91.000",
     "the invalid cell must not be written");
 
   await secondMathMark.fill("94");
