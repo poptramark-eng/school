@@ -524,12 +524,15 @@ try {
   const conflictingLearnerName = "Conflicting Learner Name";
   await schoolPage.locator("#learnerIdentifier").fill(learnerIdentifier);
   await schoolPage.locator("#displayName").fill(conflictingLearnerName);
+  await schoolPage.locator("#genderCode").selectOption("MALE");
   await schoolPage.getByRole("button", { name: "Add to school register" }).click();
   await schoolPage.getByRole("alert").filter({ hasText: "different learner name" }).waitFor();
   assert.equal(await schoolPage.locator("#learnerIdentifier").inputValue(), learnerIdentifier,
     "the learner identifier remains in the form after an identity conflict");
   assert.equal(await schoolPage.locator("#displayName").inputValue(), conflictingLearnerName,
     "the entered learner name remains in the form after an identity conflict");
+  assert.equal(await schoolPage.locator("#genderCode").inputValue(), "MALE",
+    "the selected optional gender remains in the form after an identity conflict");
   const secondLearnerIdentifier = `LEARNER-${suffix.slice(0, 8)}-B`.toUpperCase();
   const secondLearnerName = "Disposable Manual Correction Candidate";
   await schoolPage.locator("#learnerIdentifier").fill(secondLearnerIdentifier);
