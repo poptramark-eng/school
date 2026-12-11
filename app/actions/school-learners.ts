@@ -71,7 +71,7 @@ export async function enrolSchoolLearner(
       const normalizedIdentifier = normalizeLearnerIdentifier(parsed.learnerIdentifier);
       const today = nairobiToday();
       let learner = await tx.learner.findUnique({ where: { normalizedIdentifier } });
-      if (learner && learner.displayName.trim().replace(/\\s+/g, " ").toLowerCase() !== parsed.displayName.toLowerCase()) {
+      if (learner && learner.displayName.trim().replace(/\s+/g, " ").toLowerCase() !== parsed.displayName.toLowerCase()) {
         return "identity_conflict" as const;
       }
 
