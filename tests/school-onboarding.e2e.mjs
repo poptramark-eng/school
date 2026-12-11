@@ -744,10 +744,11 @@ try {
   await schoolPage.waitForURL(url => url.searchParams.get("candidate") === "bulk_success");
   await schoolPage.getByRole("status").filter({ hasText: "2 learners selected for this assessment." }).waitFor();
   const remainingAvailable = schoolPage.locator('section[aria-labelledby="candidate-title"]');
+  const remainingAvailableTable = remainingAvailable.locator("table").first();
   await schoolPage.getByText("Showing 1–49 of 49 available learners.", { exact: false }).waitFor();
-  assert.equal(await remainingAvailable.getByRole("row").filter({ hasText: learnerIdentifier }).count(), 0,
+  assert.equal(await remainingAvailableTable.getByRole("row").filter({ hasText: learnerIdentifier }).count(), 0,
     "already-selected learners are excluded from the available candidate list");
-  assert.equal(await remainingAvailable.getByRole("row").filter({ hasText: secondLearnerIdentifier }).count(), 0,
+  assert.equal(await remainingAvailableTable.getByRole("row").filter({ hasText: secondLearnerIdentifier }).count(), 0,
     "the entire selected batch is removed from the available candidate list");
 
   const selectedCandidateCount = await database.query(
