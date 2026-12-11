@@ -48,9 +48,12 @@ export function CreateCouncilAssessmentForm({ councilId }: { councilId: string }
                   name="gradeCodes"
                   value={grade.code}
                   checked={gradeCodes.includes(grade.code)}
-                  onChange={event => setGradeCodes(current => event.currentTarget.checked
-                    ? [...current, grade.code]
-                    : current.filter(code => code !== grade.code))}
+                  onChange={event => {
+                    const checked = event.currentTarget.checked;
+                    setGradeCodes(current => checked
+                      ? [...current, grade.code]
+                      : current.filter(code => code !== grade.code));
+                  }}
                 />
                 <span>{grade.label}</span>
               </label>
