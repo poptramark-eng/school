@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
-import { selectLearnerForAssessment, selectLearnersForAssessment } from "@/app/actions/school-learners";
+import { selectLearnersForAssessment } from "@/app/actions/school-learners";
 import { saveSchoolAssessmentResult } from "@/app/actions/school-results";
 import { startSchoolSubmissionCorrection, submitSchoolAssessment } from "@/app/actions/school-submission";
 import { getSchoolAssessmentWorkspace } from "@/lib/schools/assessment-workspace";
