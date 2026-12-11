@@ -24,7 +24,7 @@ export async function saveSchoolMarksGrid(
 ): Promise<SchoolMarksGridState> {
   const previousSavedVersion = _previousState.savedVersion ?? 0;
   const failure = (message: string, errors: Record<string, string> = {}): SchoolMarksGridState => ({
-    status: "error", message, errors, savedVersion: previousSavedVersion
+    status: "error", message, errors, saveToken: _previousState.saveToken, savedVersion: previousSavedVersion
   });
   const editVersion = Number(formData.get("editVersion") ?? 0);
   if (!Number.isSafeInteger(editVersion) || editVersion < 0) {
@@ -320,7 +320,7 @@ export async function saveSchoolMarksGrid(
         savedVersion: editVersion
       };
     }
-    if (outcome.kind === "unchanged") return { status: "saved", message: "No changes to save. The draft remains unsubmitted.", errors: {}, savedVersion: editVersion };
+    if (outcome.kind === "unchanged") return { status: "saved", message: "No changes to save. The draft remains unsubmitted.", errors: {}, saveToken: _previousState.saveToken, savedVersion: editVersion };
     if (outcome.kind === "validation") return failure("Correct the highlighted cells. Nothing in this batch was saved.", outcome.errors);
     if (outcome.kind === "stale") return failure("Some results changed while you were editing. Reload to review the latest values; nothing in this batch was saved.", outcome.errors);
     const messages: Record<string, string> = {
