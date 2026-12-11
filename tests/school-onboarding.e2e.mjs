@@ -687,7 +687,8 @@ try {
   assert.equal(await learnerSelectionSection.locator("tbody tr").count(), 1,
     "candidate selection paginates the full active register instead of stopping at the first 1,000");
   await learnerSelectionSection.getByRole("link", { name: "Previous", exact: true }).click();
-  await schoolPage.waitForURL((url) => url.searchParams.get("learnerPage") === null);
+  await schoolPage.waitForURL((url) => url.searchParams.get("learnerPage") === "1");
+  await schoolPage.getByText("Page 1 of 2", { exact: true }).waitFor();
   const learnerSelectionTable = learnerSelectionSection.locator("table").first();
   const candidateRow = learnerSelectionTable.getByRole("row").filter({ hasText: learnerIdentifier });
   const secondCandidateRow = learnerSelectionTable.getByRole("row").filter({ hasText: secondLearnerIdentifier });
