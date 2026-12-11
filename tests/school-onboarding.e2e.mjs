@@ -580,6 +580,8 @@ try {
   const learnerSelectionTable = learnerSelectionSection.locator("table").first();
   const candidateRow = learnerSelectionTable.getByRole("row").filter({ hasText: learnerIdentifier });
   const secondCandidateRow = learnerSelectionTable.getByRole("row").filter({ hasText: secondLearnerIdentifier });
+  const learnerId = await candidateRow.locator('input[name="learnerIds"]').inputValue();
+  const secondLearnerId = await secondCandidateRow.locator('input[name="learnerIds"]').inputValue();
   await candidateRow.locator('input[name="learnerIds"]').check();
   await candidateRow.locator('select[name="grade_' + learnerId + '"]').selectOption(gradeId);
   await candidateRow.locator('select[name="stream_' + learnerId + '"]').selectOption(secondStream.rows[0].id);
