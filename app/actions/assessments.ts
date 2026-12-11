@@ -10,14 +10,16 @@ import { ASSESSMENT_GRADE_OPTIONS, parseCreateAssessmentInput, slugifyAssessment
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-export async function createCouncilAssessment(formData: FormData): Promise<void> {
+export type CreateCouncilAssessmentState = { kind: "idle" } | { kind: "error"; code: string };
+
+export async function createCouncilAssessment(formData: FormData): Promise<CreateCouncilAssessmentState> {
   const councilId = String(formData.get("councilId") ?? "").trim();
   const parsed = parseCreateAssessmentInput({
     title: formData.get("title"),
     periodLabel: formData.get("periodLabel"),
     gradeCodes: formData.getAll("gradeCodes")
   });
-  if (!UUID_PATTERN.test(councilId) || !parsed) redirect("/workspace?error=invalid_assessment");
+  if (!UUID_PATTERN.test(councilId) || !parsed) return { kind: "error", code: "invalid_input" };
 
   const supabase = await createSupabaseServerClient();
   const { data: { user }, error } = await supabase.auth.getUser();
@@ -80,13 +82,13 @@ export async function createCouncilAssessment(formData: FormData): Promise<void>
       redirect("/workspace/councils/" + councilId + "?created=1");
     }
     const errorCode = outcome === "forbidden" ? "forbidden" : "council_unavailable";
-    redirect("/workspace/councils/" + councilId + "?error=" + errorCode);
+    return { kind: "error", code: errorCode };
   } catch (caught) {
     if (caught && typeof caught === "object" && "digest" in caught) throw caught;
     const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
-    if (code === "P2002") redirect("/workspace/councils/" + councilId + "?error=duplicate_assessment");
+    if (code === "P2002") return { kind: "error", code: "duplicate_assessment" };
     console.error("Council assessment creation failed", { code: typeof code === "string" ? code : "UNKNOWN" });
-    redirect("/workspace/councils/" + councilId + "?error=assessment_create_failed");
+    return { kind: "error", code: "assessment_create_failed" };
   } finally {
     await prisma.$disconnect().catch(() => undefined);
   }
