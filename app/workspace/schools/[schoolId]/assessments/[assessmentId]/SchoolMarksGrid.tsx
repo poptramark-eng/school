@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { saveSchoolMarksGrid } from "@/app/actions/school-results-batch";
 
 const initialSchoolMarksGridState = { status: "idle" as const, message: "", errors: {} as Record<string, string> };
@@ -13,12 +13,16 @@ function MarkCell({
   candidateId,
   area,
   saved,
-  error
+  error,
+  disabled,
+  onDirty
 }: {
   candidateId: string;
   area: Area;
   saved?: SavedResult;
   error?: string;
+  disabled: boolean;
+  onDirty: () => void;
 }) {
   const initialState = saved?.markState ?? "MISSING";
   const [markState, setMarkState] = useState(initialState);
@@ -37,9 +41,12 @@ function MarkCell({
         id={"state-" + cellKey}
         name="markState"
         value={state}
+        disabled={disabled}
+        aria-invalid={!!error}
         onChange={(event) => {
           setMarkState(event.target.value);
           if (event.target.value !== "RECORDED") setNumericMark("");
+          onDirty();
         }}
       >
         <option value="RECORDED">Recorded</option>
@@ -57,7 +64,8 @@ function MarkCell({
         max={area.maxMark}
         step="0.001"
         value={numericMark}
-        onChange={(event) => setNumericMark(event.target.value)}
+        disabled={disabled}
+        onChange={(event) => { setNumericMark(event.target.value); onDirty(); }}
         required={state === "RECORDED"}
         readOnly={state !== "RECORDED"}
         placeholder={"0–" + area.maxMark}
@@ -96,6 +104,10 @@ export function SchoolMarksGrid({
   batchLabel: string;
 }) {
   const [state, formAction, pending] = useActionState(saveSchoolMarksGrid, initialSchoolMarksGridState);
+  const [dirty, setDirty] = useState(false);
+  useEffect(() => {
+    if (state.status === "saved") setDirty(false);
+  }, [state.status, state.message]);
   if (!areas.length || !candidates.length) return null;
 
   return (
@@ -137,6 +149,8 @@ export function SchoolMarksGrid({
                         area={area}
                         saved={candidate.results.find((result) => result.areaId === area.id)}
                         error={state.errors[candidate.id + ":" + area.id]}
+                        disabled={pending}
+                        onDirty={() => setDirty(true)}
                       />
                       {state.errors[candidate.id + ":" + area.id] ? (
                         <span id={"error-" + candidate.id + ":" + area.id} className="field-error" role="alert">{state.errors[candidate.id + ":" + area.id]}</span>
@@ -151,7 +165,10 @@ export function SchoolMarksGrid({
         {state.status === "error" ? <p className="form-alert" role="alert">{state.message}</p> : null}
         {state.status === "saved" ? <p className="form-notice" role="status">{state.message}</p> : null}
         <div className="marks-grid-actions">
-          <p className="form-help">Only changed cells are written. If any cell is invalid, the entire batch is rejected and your entries remain here.</p>
+          <div className="marks-grid-feedback" aria-live="polite">
+            {pending ? <p className="form-help">Saving this batch…</p> : dirty ? <p className="form-help">Unsaved changes — save the batch to keep them.</p> : state.status === "saved" ? <p className="form-help">Saved to the draft.</p> : <p className="form-help">No unsaved changes.</p>}
+            <p className="form-help">Only changed cells are written. If any cell is invalid, the entire batch is rejected and your entries remain here.</p>
+          </div>
           <button className="primary-button" type="submit" disabled={pending}>
             {pending ? "Saving draft…" : "Save draft results"}
           </button>
