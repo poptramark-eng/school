@@ -240,6 +240,17 @@ try {
   await schoolPage.locator("#schoolName").fill("X");
   await schoolPage.getByRole("button", { name: "Submit school registration" }).click();
   await schoolPage.getByRole("alert").filter({ hasText: "Passwords must contain at least 10 characters" }).waitFor();
+  console.log("SCHOOL_REGISTRATION_RECOVERY", JSON.stringify({
+    schoolName: await schoolPage.locator("#schoolName").inputValue(),
+    schoolType: await schoolPage.locator("#schoolType").inputValue(),
+    officialCode: await schoolPage.locator("#officialCode").inputValue(),
+    displayName: await schoolPage.locator("#displayName").inputValue(),
+    email: await schoolPage.locator("#email").inputValue(),
+    password: await schoolPage.locator("#password").inputValue(),
+    url: schoolPage.url(),
+    busy: await schoolPage.locator("form.auth-form").getAttribute("aria-busy"),
+    alert: await schoolPage.getByRole("alert").allTextContents()
+  }));
   assert.equal(await schoolPage.locator("#schoolName").inputValue(), "X",
     "school name remains available for correction after rejected registration");
   assert.equal(await schoolPage.locator("#email").inputValue(), adminEmail,
