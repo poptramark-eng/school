@@ -55,7 +55,8 @@ export default async function SchoolLearnersPage({
           {query.result === "gender_recorded" ? <p className="form-notice" role="status">The learner was already enrolled. Their previously unrecorded gender has now been recorded and audited; existing recorded values cannot be changed here.</p> : null}
           {query.error && errors[query.error] ? <p className="form-alert" role="alert">{errors[query.error]}</p> : null}
           <section className="workspace-section" aria-labelledby="add-learner-title">
-            <div className="section-heading"><h2 id="add-learner-title">Add learner</h2><p>Existing identifier or new learner</p></div>
+            <div className="section-heading"><h2 id="add-learner-title">Add or complete learner details</h2><p>New enrolment or missing gender</p></div>
+            <p className="field-hint">Enter the learner identifier and exact registered name. If the learner is already enrolled here, this form can record gender only when it is currently missing; it will not create a duplicate enrolment or change an existing value.</p>
             <form className="workspace-form" action={enrolSchoolLearner}>
               <input type="hidden" name="schoolId" value={schoolId} />
               <label htmlFor="learnerIdentifier">Learner identifier</label>
