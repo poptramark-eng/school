@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useState } from "react";
 import { registerSchool, type SchoolRegistrationState } from "@/app/actions/school-registration";
 
 const initialState: SchoolRegistrationState = { kind: "idle" };
@@ -18,11 +18,6 @@ export function SchoolRegistrationForm() {
   const [officialCode, setOfficialCode] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-
-  useEffect(() => {
-    if (state.kind === "error") setPassword("");
-  }, [state]);
 
   return (
     <>
@@ -43,7 +38,7 @@ export function SchoolRegistrationForm() {
         <label htmlFor="email">Email address</label>
         <input id="email" name="email" type="email" value={email} onChange={event => setEmail(event.currentTarget.value)} required maxLength={254} autoComplete="email" disabled={pending} />
         <label htmlFor="password">Create password</label>
-        <input id="password" name="password" type="password" value={password} onChange={event => setPassword(event.currentTarget.value)} required minLength={10} maxLength={1024} autoComplete="new-password" disabled={pending} />
+        <input id="password" name="password" type="password" required minLength={10} maxLength={1024} autoComplete="new-password" disabled={pending} />
         <p className="field-hint">Your password is cleared after a rejected submission and is never included in the error response.</p>
         <button className="primary-button" type="submit" disabled={pending}>{pending ? "Submitting registration…" : "Submit school registration"}</button>
       </form>
