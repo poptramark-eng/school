@@ -886,27 +886,10 @@ try {
   assert.equal(await firstMathMark.inputValue(), "0", "the valid first cell remains corrected before retry");
   assert.equal(await secondMathMark.inputValue(), "94", "the invalid cell is corrected before retry");
   const retrySaveButton = batchForm.getByRole("button", { name: "Save draft results" });
-  const retryHitTest = await retrySaveButton.evaluate((button) => {
-    const rect = button.getBoundingClientRect();
-    const x = rect.left + rect.width / 2;
-    const y = rect.top + rect.height / 2;
-    const hit = document.elementFromPoint(x, y);
-    const describe = (element) => element ? {
-      tag: element.tagName,
-      className: typeof element.className === "string" ? element.className : "",
-      pointerEvents: getComputedStyle(element).pointerEvents,
-      position: getComputedStyle(element).position,
-      zIndex: getComputedStyle(element).zIndex,
-      rect: (() => { const r = element.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })()
-    } : null;
-    return {
-      point: { x, y },
-      button: describe(button),
-      hit: describe(hit),
-      ancestors: Array.from(button.parentElement ? [button.parentElement, button.parentElement.parentElement, button.parentElement.parentElement?.parentElement] : []).map(describe)
-    };
-  });
-  console.log("Marks-grid retry hit-test diagnostics:", JSON.stringify(retryHitTest));
+  // The validation alert can render while React is still completing the server-action
+  // transition. Wait for the form to leave its busy state before retrying the save.
+  await teacherPage.waitForFunction((form) => form.getAttribute("aria-busy") !== "true", await batchForm.elementHandle());
+  assert.equal(await retrySaveButton.isEnabled(), true, "the save control is available after the rejected batch finishes");
   await retrySaveButton.click();
   const savedBatchStatus = batchForm.getByRole("status").filter({ hasText: "2 result cell(s) saved to the draft and audited." });
   try {
