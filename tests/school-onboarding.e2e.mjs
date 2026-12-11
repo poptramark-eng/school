@@ -238,6 +238,22 @@ try {
   await schoolPage.locator("#password").fill(adminPassword);
   await schoolPage.locator("form.auth-form").evaluate(form => { form.noValidate = true; });
   await schoolPage.locator("#schoolName").fill("X");
+  console.log("SCHOOL_REGISTRATION_BEFORE", JSON.stringify({
+    schoolName: await schoolPage.locator("#schoolName").inputValue(),
+    schoolType: await schoolPage.locator("#schoolType").inputValue(),
+    officialCode: await schoolPage.locator("#officialCode").inputValue(),
+    displayName: await schoolPage.locator("#displayName").inputValue(),
+    email: await schoolPage.locator("#email").inputValue()
+  }));
+  schoolPage.on("request", request => {
+    if (request.url().includes("/api/school-registration")) console.log("SCHOOL_REGISTRATION_REQUEST", request.method(), request.url());
+  });
+  schoolPage.on("framenavigated", frame => {
+    if (frame === schoolPage.mainFrame()) console.log("SCHOOL_REGISTRATION_NAVIGATION", frame.url());
+  });
+  schoolPage.on("response", response => {
+    if (response.url().includes("/api/school-registration")) console.log("SCHOOL_REGISTRATION_RESPONSE", response.status(), response.url());
+  });
   await schoolPage.getByRole("button", { name: "Submit school registration" }).click();
   await schoolPage.getByRole("alert").filter({ hasText: "Passwords must contain at least 10 characters" }).waitFor();
   console.log("SCHOOL_REGISTRATION_RECOVERY", JSON.stringify({
