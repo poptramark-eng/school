@@ -687,6 +687,13 @@ try {
   await councilPage.getByRole("button", { name: "Save assessment window" }).click();
   await councilPage.locator("#startsAt").waitFor();
 
+  await councilPage.locator("#assessmentSchoolSearch").fill(schoolName);
+  await councilPage.getByRole("button", { name: "Search" }).click();
+  await councilPage.waitForURL(url => url.searchParams.get("schoolSearch") === schoolName);
+  await councilPage.locator("#assessmentSchoolSearch").fill(schoolCode);
+  await councilPage.getByRole("button", { name: "Search" }).click();
+  await councilPage.waitForURL(url => url.searchParams.get("schoolSearch") === schoolCode);
+  await councilPage.locator(`input[name="schoolGradePairs"][value="${councilSchoolId}:${gradeId}"]`).waitFor({ state: "visible" });
   await councilPage.locator(`input[name="schoolGradePairs"][value="${councilSchoolId}:${gradeId}"]`).check();
   await councilPage.getByRole("button", { name: "Save school-grade selections" }).click();
   await councilPage.waitForURL("**?saved=schools");
