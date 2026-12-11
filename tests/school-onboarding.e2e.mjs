@@ -540,7 +540,7 @@ try {
     url: schoolPage.url()
   };
   console.log("LEARNER_ENROLMENT_FEEDBACK", JSON.stringify(learnerFormFeedback));
-  assert.ok(learnerFormFeedback.status.some(message => message.includes("Learner added to the school register.")),
+  assert.ok(learnerFormFeedback.status.some(message => message.includes("Learner added to the active school register.")),
     "learner action should report success; received: " + JSON.stringify(learnerFormFeedback));
   await schoolPage.getByText(learnerIdentifier, { exact: true }).waitFor();
   assert.equal(await schoolPage.locator("#learnerIdentifier").inputValue(), "",
