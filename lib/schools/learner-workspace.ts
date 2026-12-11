@@ -15,7 +15,7 @@ export type SchoolLearnersWorkspace =
   | { kind: "forbidden" }
   | { kind: "not_found" }
   | { kind: "unavailable" }
-  | { kind: "ready"; school: { id: string; name: string; officialCode: string | null }; actorName: string; learners: Array<{ enrolmentId: string; learnerId: string; learnerIdentifier: string; displayName: string; startsOn: Date }>; streams: Array<{ id: string; code: string; name: string }> };
+  | { kind: "ready"; school: { id: string; name: string; officialCode: string | null }; actorName: string; learners: Array<{ enrolmentId: string; learnerId: string; learnerIdentifier: string; displayName: string; genderCode: string | null; startsOn: Date }>; streams: Array<{ id: string; code: string; name: string }> };
 
 export async function getSchoolLearnersWorkspace(schoolId: string): Promise<SchoolLearnersWorkspace> {
   let authUserId: string;
@@ -45,7 +45,7 @@ export async function getSchoolLearnersWorkspace(schoolId: string): Promise<Scho
         where: { schoolId, status: "ACTIVE", startsOn: { lte: today }, OR: [{ endsOn: null }, { endsOn: { gt: today } }] },
         orderBy: { learner: { displayName: "asc" } },
         take: 1000,
-        select: { id: true, startsOn: true, learner: { select: { id: true, learnerIdentifier: true, displayName: true } } }
+        select: { id: true, startsOn: true, learner: { select: { id: true, learnerIdentifier: true, displayName: true, genderCode: true } } }
       }),
       prisma.schoolStream.findMany({ where: { schoolId, status: "ACTIVE" }, orderBy: { name: "asc" }, select: { id: true, code: true, name: true } })
     ]);
@@ -56,7 +56,7 @@ export async function getSchoolLearnersWorkspace(schoolId: string): Promise<Scho
       actorName: profile.displayName,
       learners: enrolments.map((item) => ({
         enrolmentId: item.id, learnerId: item.learner.id, learnerIdentifier: item.learner.learnerIdentifier,
-        displayName: item.learner.displayName, startsOn: item.startsOn
+        displayName: item.learner.displayName, genderCode: item.learner.genderCode, startsOn: item.startsOn
       })),
       streams
     };
