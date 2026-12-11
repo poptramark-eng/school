@@ -42,13 +42,9 @@ async function getAuthUserId(): Promise<string | null> {
 
 export type EnrolSchoolLearnerState =
   | { kind: "idle" }
-  | { kind: "error"; code: string }
-  | { kind: "success"; result: "success" | "already_enrolled" | "gender_recorded" };
+  | { kind: "error"; code: string };
 
-export async function enrolSchoolLearner(
-  _previousState: EnrolSchoolLearnerState,
-  formData: FormData
-): Promise<EnrolSchoolLearnerState> {
+export async function enrolSchoolLearner(formData: FormData): Promise<EnrolSchoolLearnerState> {
   const schoolId = String(formData.get("schoolId") ?? "");
   const parsed = parseSchoolLearnerInput({
     learnerIdentifier: formData.get("learnerIdentifier"),
@@ -137,10 +133,10 @@ export async function enrolSchoolLearner(
       return "success" as const;
     }, { isolationLevel: "Serializable" });
 
-    revalidatePath("/workspace/schools/" + schoolId);
-    revalidatePath("/workspace/schools/" + schoolId + "/learners");
     if (outcome === "success" || outcome === "already_enrolled" || outcome === "gender_recorded") {
-      return { kind: "success", result: outcome };
+      revalidatePath("/workspace/schools/" + schoolId);
+      revalidatePath("/workspace/schools/" + schoolId + "/learners");
+      redirect("/workspace/schools/" + schoolId + "/learners?result=" + outcome);
     }
     return { kind: "error", code: outcome };
   } catch (caught) {
