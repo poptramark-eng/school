@@ -576,22 +576,48 @@ try {
   await schoolPage.goto(`${baseUrl}/workspace/schools/${schoolId}`);
   await schoolPage.getByRole("link", { name: "Manage learners and results" }).click();
   await schoolPage.getByRole("heading", { name: assessmentTitle }).waitFor();
-  const learnerSelectionTable = schoolPage.locator('section[aria-labelledby="candidate-title"] table').first();
+  const learnerSelectionSection = schoolPage.locator('section[aria-labelledby="candidate-title"]');
+  const learnerSelectionTable = learnerSelectionSection.locator("table").first();
   const candidateRow = learnerSelectionTable.getByRole("row").filter({ hasText: learnerIdentifier });
-  await candidateRow.locator('select[name="assessmentGradeId"]').selectOption(gradeId);
-  await candidateRow.locator('select[name="streamId"]').selectOption(secondStream.rows[0].id);
-  await candidateRow.getByRole("button", { name: "Select learner" }).click();
-  await schoolPage.getByText("Learner selected for this assessment.", { exact: false }).waitFor();
+  const secondCandidateRow = learnerSelectionTable.getByRole("row").filter({ hasText: secondLearnerIdentifier });
+  await candidateRow.locator('input[name="learnerIds"]').check();
+  await candidateRow.locator('select[name="grade_' + learnerId + '"]').selectOption(gradeId);
+  await candidateRow.locator('select[name="stream_' + learnerId + '"]').selectOption(secondStream.rows[0].id);
+  await secondCandidateRow.locator('input[name="learnerIds"]').check();
+  await secondCandidateRow.locator('select[name="grade_' + secondLearnerId + '"]').selectOption(gradeId);
+  await secondCandidateRow.locator('select[name="stream_' + secondLearnerId + '"]').selectOption(randomUUID());
+
+  // An invalid stream must reject the complete batch without selecting the valid first row.
+  await learnerSelectionSection.getByRole("button", { name: "Select chosen learners" }).click();
+  await schoolPage.waitForURL(url => url.searchParams.get("error") === "stream_unavailable");
   const candidateSelectionParticipation = await database.query(
     "SELECT id FROM public.assessment_school WHERE assessment_id = $1 AND council_school_id = $2",
     [assessmentId, councilSchoolId]
   );
   assert.equal(candidateSelectionParticipation.rowCount, 1);
-  const secondLearnerEnrolment = await database.query(
-    "SELECT e.id FROM public.school_enrolment e JOIN public.learner l ON l.id = e.learner_id WHERE e.school_id = $1 AND e.status = 'ACTIVE' AND l.learner_identifier = $2",
-    [schoolId, secondLearnerIdentifier]
+  const rejectedBatchCount = await database.query(
+    "SELECT count(*)::int AS count FROM public.assessment_candidate WHERE assessment_school_id = $1",
+    [candidateSelectionParticipation.rows[0].id]
   );
-  assert.equal(secondLearnerEnrolment.rowCount, 1, "the second learner remains actively enrolled after the first selection");
+  assert.equal(rejectedBatchCount.rows[0].count, 0, "a failed bulk selection must not partially add valid learners");
+
+  // Retry with valid grade and stream choices; both candidates should be selected in one operation.
+  await schoolPage.goto(`${baseUrl}/workspace/schools/${schoolId}/assessments/${assessmentId}`);
+  await schoolPage.getByRole("heading", { name: assessmentTitle }).waitFor();
+  const refreshedSelectionSection = schoolPage.locator('section[aria-labelledby="candidate-title"]');
+  const refreshedSelectionTable = refreshedSelectionSection.locator("table").first();
+  const firstRetryRow = refreshedSelectionTable.getByRole("row").filter({ hasText: learnerIdentifier });
+  const secondRetryRow = refreshedSelectionTable.getByRole("row").filter({ hasText: secondLearnerIdentifier });
+  await firstRetryRow.locator('input[name="learnerIds"]').check();
+  await firstRetryRow.locator('select[name="grade_' + learnerId + '"]').selectOption(gradeId);
+  await firstRetryRow.locator('select[name="stream_' + learnerId + '"]').selectOption(secondStream.rows[0].id);
+  await secondRetryRow.locator('input[name="learnerIds"]').check();
+  await secondRetryRow.locator('select[name="grade_' + secondLearnerId + '"]').selectOption(gradeId);
+  await secondRetryRow.locator('select[name="stream_' + secondLearnerId + '"]').selectOption(stream.rows[0].id);
+  await refreshedSelectionSection.getByRole("button", { name: "Select chosen learners" }).click();
+  await schoolPage.waitForURL(url => url.searchParams.get("candidate") === "bulk_success");
+  await schoolPage.getByRole("status").filter({ hasText: "2 learners selected for this assessment." }).waitFor();
+
   const selectedCandidateCount = await database.query(
     "SELECT count(*)::int AS count FROM public.assessment_candidate WHERE assessment_school_id = $1",
     [candidateSelectionParticipation.rows[0].id]
@@ -600,38 +626,14 @@ try {
     "SELECT count(*)::int AS count FROM public.assessment_submission WHERE assessment_school_id = $1",
     [candidateSelectionParticipation.rows[0].id]
   );
-  assert.equal(selectedCandidateCount.rows[0].count, 1, "only the first learner should be selected at this point");
-  assert.equal(submissionCount.rows[0].count, 0, "selecting a learner must not start result intake");
-  const selectedLearner = await database.query(
-    "SELECT l.learner_identifier FROM public.assessment_candidate c JOIN public.learner l ON l.id = c.learner_id WHERE c.assessment_school_id = $1",
+  assert.equal(selectedCandidateCount.rows[0].count, 2, "both learners should be selected by the same validated batch");
+  assert.equal(submissionCount.rows[0].count, 0, "selecting learners must not start result intake");
+  const selectedLearners = await database.query(
+    "SELECT l.learner_identifier FROM public.assessment_candidate c JOIN public.learner l ON l.id = c.learner_id WHERE c.assessment_school_id = $1 ORDER BY l.learner_identifier",
     [candidateSelectionParticipation.rows[0].id]
   );
-  assert.deepEqual(selectedLearner.rows.map((row) => row.learner_identifier), [learnerIdentifier], "the first learner selection must not consume the second learner");
-  const secondEnrolmentState = await database.query(
-    "SELECT e.starts_on, e.ends_on, e.status, (e.starts_on <= (now() AT TIME ZONE 'Africa/Nairobi')::date AND (e.ends_on IS NULL OR e.ends_on > (now() AT TIME ZONE 'Africa/Nairobi')::date)) AS active_on_nairobi_date FROM public.school_enrolment e JOIN public.learner l ON l.id = e.learner_id WHERE e.school_id = $1 AND l.learner_identifier = $2",
-    [schoolId, secondLearnerIdentifier]
-  );
-  assert.equal(secondEnrolmentState.rowCount, 1, "the second learner has one school enrolment");
-  assert.equal(secondEnrolmentState.rows[0].active_on_nairobi_date, true, "the second learner's enrolment is active on the Nairobi date used by the workspace");
-  // Re-read the server-rendered candidate list after the first selection action.
-  await schoolPage.reload();
-  await schoolPage.waitForLoadState("networkidle");
-  const refreshedLearnerSelectionTable = schoolPage.locator('section[aria-labelledby="candidate-title"] table').first();
-  const secondCandidateRow = refreshedLearnerSelectionTable.getByRole("row").filter({ hasText: secondLearnerIdentifier });
-  try {
-    await secondCandidateRow.waitFor({ state: "visible", timeout: 30_000 });
-  } catch (error) {
-    const visibleRows = await refreshedLearnerSelectionTable.getByRole("row").allTextContents().catch(() => []);
-    const selectedRows = await database.query(
-      "SELECT l.learner_identifier FROM public.assessment_candidate c JOIN public.learner l ON l.id = c.learner_id WHERE c.assessment_school_id = $1",
-      [candidateSelectionParticipation.rows[0].id]
-    );
-    throw new Error(`Second learner disappeared from refreshed candidate list. Visible rows: ${JSON.stringify(visibleRows)}. Selected learners: ${JSON.stringify(selectedRows.rows)}. Second enrolment: ${JSON.stringify(secondEnrolmentState.rows[0])}. Original error: ${error instanceof Error ? error.message : String(error)}`);
-  }
-  await secondCandidateRow.locator('select[name="assessmentGradeId"]').selectOption(gradeId);
-  await secondCandidateRow.locator('select[name="streamId"]').selectOption(stream.rows[0].id);
-  await secondCandidateRow.getByRole("button", { name: "Select learner" }).click();
-  await schoolPage.getByText("Learner selected for this assessment.", { exact: false }).waitFor();
+  assert.deepEqual(selectedLearners.rows.map((row) => row.learner_identifier).sort(), [learnerIdentifier, secondLearnerIdentifier].sort(),
+    "the bulk operation must include exactly the selected learners");
 
   const participationResult = await database.query(
     "SELECT id FROM public.assessment_school WHERE assessment_id = $1 AND council_school_id = $2",
@@ -756,7 +758,7 @@ try {
   await teacherPage.getByRole("link", { name: "Manage learners and results" }).waitFor();
   await teacherPage.goto(`${baseUrl}/workspace/schools/${schoolId}/assessments/${assessmentId}`);
   await teacherPage.getByRole("heading", { name: assessmentTitle }).waitFor();
-  assert.equal(await teacherPage.getByRole("button", { name: "Select learner" }).count(), 0,
+  assert.equal(await teacherPage.getByRole("button", { name: "Select chosen learners" }).count(), 0,
     "teachers cannot select candidates for the school");
   assert.equal(await teacherPage.getByRole("region", { name: "Results for " + learnerName }).count(), 0,
     "a stream-specific teacher cannot see candidates assigned to another stream");
