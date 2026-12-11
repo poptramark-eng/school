@@ -1,4 +1,5 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import type { Prisma } from "@/generated/prisma/client";
 import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
@@ -17,10 +18,20 @@ export type PlatformWorkspace =
       actorName: string;
       councils: Array<{ id: string; name: string; slug: string }>;
       schools: Array<{ id: string; name: string; officialCode: string | null }>;
+      pendingSchoolSearch: string;
+      pendingSchoolCount: number;
+      pendingSchoolPage: number;
+      pendingSchoolPageCount: number;
+      pendingSchoolPageSize: number;
       pendingSchools: Array<{
         id: string; name: string; officialCode: string | null; schoolType: string;
         administrator: { name: string; email: string | null } | null;
       }>;
+      affiliationSearch: string;
+      affiliationCount: number;
+      affiliationPage: number;
+      affiliationPageCount: number;
+      affiliationPageSize: number;
       affiliations: Array<{ id: string; councilName: string; schoolName: string }>;
       users: Array<{
         id: string;
@@ -38,7 +49,7 @@ export type PlatformWorkspace =
       matchedUserCount: number;
     };
 
-export async function getPlatformWorkspace(options: { userPage?: unknown; userSearch?: unknown } = {}): Promise<PlatformWorkspace> {
+export async function getPlatformWorkspace(options: { userPage?: unknown; userSearch?: unknown; pendingSchoolPage?: unknown; pendingSchoolSearch?: unknown; affiliationPage?: unknown; affiliationSearch?: unknown } = {}): Promise<PlatformWorkspace> {
   let authUser;
   try {
     const supabase = await createSupabaseServerClient();
@@ -67,16 +78,54 @@ export async function getPlatformWorkspace(options: { userPage?: unknown; userSe
       { displayName: { contains: userSearch, mode: "insensitive" as const } },
       { emailSnapshot: { contains: userSearch, mode: "insensitive" as const } }
     ] } : {};
-    const [councils, schools, pendingSchools, affiliations, matchedUserCount] = await Promise.all([
+    const pendingSchoolSearch = String(options.pendingSchoolSearch ?? "").trim().replace(/\s+/g, " ").slice(0, 100);
+    const affiliationSearch = String(options.affiliationSearch ?? "").trim().replace(/\s+/g, " ").slice(0, 100);
+    const pendingSchoolWhere: Prisma.SchoolWhereInput = {
+      status: "PENDING",
+      ...(pendingSchoolSearch ? { OR: [
+        { name: { contains: pendingSchoolSearch, mode: "insensitive" } },
+        { officialCode: { contains: pendingSchoolSearch, mode: "insensitive" } },
+        { memberships: { some: {
+          scope: "SCHOOL",
+          roles: { some: { role: { code: "SCHOOL_ADMIN" } } },
+          user: { is: { OR: [
+            { displayName: { contains: pendingSchoolSearch, mode: "insensitive" } },
+            { emailSnapshot: { contains: pendingSchoolSearch, mode: "insensitive" } }
+          ] } }
+        } } }
+      ] } : {})
+    };
+    const affiliationWhere: Prisma.CouncilSchoolWhereInput = {
+      status: "ACTIVE",
+      ...(affiliationSearch ? { OR: [
+        { council: { is: { name: { contains: affiliationSearch, mode: "insensitive" } } } },
+        { school: { is: { OR: [
+          { name: { contains: affiliationSearch, mode: "insensitive" } },
+          { officialCode: { contains: affiliationSearch, mode: "insensitive" } }
+        ] } } }
+      ] } : {})
+    };
+    const [councils, schools, pendingSchoolCount, affiliationCount, matchedUserCount] = await Promise.all([
       prisma.council.findMany({
         where: { status: "ACTIVE" },
         orderBy: { name: "asc" },
         select: { id: true, name: true, slug: true }
       }),
       prisma.school.findMany({ where: { status: "ACTIVE" }, orderBy: { name: "asc" }, select: { id: true, name: true, officialCode: true } }),
+      prisma.school.count({ where: pendingSchoolWhere }),
+      prisma.councilSchool.count({ where: affiliationWhere }),
+      prisma.appUser.count({ where: userWhere })
+    ]);
+    const pendingSchoolPageCount = getSchoolLearnerPageCount(pendingSchoolCount);
+    const pendingSchoolPage = Math.min(parseSchoolLearnerPage(options.pendingSchoolPage), pendingSchoolPageCount);
+    const affiliationPageCount = getSchoolLearnerPageCount(affiliationCount);
+    const affiliationPage = Math.min(parseSchoolLearnerPage(options.affiliationPage), affiliationPageCount);
+    const [pendingSchools, affiliations] = await Promise.all([
       prisma.school.findMany({
-        where: { status: "PENDING" },
-        orderBy: { name: "asc" },
+        where: pendingSchoolWhere,
+        orderBy: [{ name: "asc" }, { id: "asc" }],
+        skip: (pendingSchoolPage - 1) * SCHOOL_LEARNER_PAGE_SIZE,
+        take: SCHOOL_LEARNER_PAGE_SIZE,
         select: {
           id: true, name: true, officialCode: true, schoolType: true,
           memberships: {
@@ -86,8 +135,13 @@ export async function getPlatformWorkspace(options: { userPage?: unknown; userSe
           }
         }
       }),
-      prisma.councilSchool.findMany({ where: { status: "ACTIVE" }, orderBy: [{ council: { name: "asc" } }, { school: { name: "asc" } }], select: { id: true, council: { select: { name: true } }, school: { select: { name: true } } } }),
-      prisma.appUser.count({ where: userWhere })
+      prisma.councilSchool.findMany({
+        where: affiliationWhere,
+        orderBy: [{ council: { name: "asc" } }, { school: { name: "asc" } }, { id: "asc" }],
+        skip: (affiliationPage - 1) * SCHOOL_LEARNER_PAGE_SIZE,
+        take: SCHOOL_LEARNER_PAGE_SIZE,
+        select: { id: true, council: { select: { name: true } }, school: { select: { name: true } } }
+      })
     ]);
     const userPageCount = getSchoolLearnerPageCount(matchedUserCount);
     const userPage = Math.min(parseSchoolLearnerPage(options.userPage), userPageCount);
@@ -109,6 +163,11 @@ export async function getPlatformWorkspace(options: { userPage?: unknown; userSe
       actorName: profile.displayName,
       councils,
       schools,
+      pendingSchoolSearch,
+      pendingSchoolCount,
+      pendingSchoolPage,
+      pendingSchoolPageCount,
+      pendingSchoolPageSize: SCHOOL_LEARNER_PAGE_SIZE,
       pendingSchools: pendingSchools.map((school) => ({
         id: school.id,
         name: school.name,
@@ -118,6 +177,11 @@ export async function getPlatformWorkspace(options: { userPage?: unknown; userSe
           ? { name: school.memberships[0].user.displayName, email: school.memberships[0].user.emailSnapshot }
           : null
       })),
+      affiliationSearch,
+      affiliationCount,
+      affiliationPage,
+      affiliationPageCount,
+      affiliationPageSize: SCHOOL_LEARNER_PAGE_SIZE,
       affiliations: affiliations.map((item) => ({ id: item.id, councilName: item.council.name, schoolName: item.school.name })),
       userSearch,
       userPage,

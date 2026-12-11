@@ -197,8 +197,9 @@ try {
   await platformPage.waitForURL("**/workspace");
   await platformPage.getByRole("link", { name: "Open platform workspace" }).click();
   await platformPage.getByRole("heading", { name: "Platform administration" }).waitFor();
-  await platformPage.locator("#applicationProfileSearch").fill(platformEmail);
-  await platformPage.getByRole("button", { name: "Search" }).click();
+  const profileSearchForm = platformPage.getByRole("search", { name: "Search application profiles" });
+  await profileSearchForm.locator("#applicationProfileSearch").fill(platformEmail);
+  await profileSearchForm.locator('button[type="submit"]').click();
   await platformPage.waitForURL(url => url.searchParams.get("userSearch") === platformEmail);
   const platformProfileRow = platformPage.getByRole("row").filter({ hasText: platformEmail });
   await platformProfileRow.waitFor({ state: "visible" });
@@ -262,22 +263,41 @@ try {
   await schoolPage.waitForURL("**/login**");
 
   await platformPage.goto(`${baseUrl}/workspace/platform`);
-  const pendingRow = platformPage.getByRole("row").filter({ hasText: schoolName });
+  const pendingSearchForm = platformPage.getByRole("search", { name: "Search pending school registrations" });
+  const pendingSchoolSearch = pendingSearchForm.locator("#pendingSchoolSearch");
+  await pendingSchoolSearch.fill(schoolName);
+  await pendingSearchForm.locator('button[type="submit"]').click();
+  await platformPage.waitForURL(url => url.searchParams.get("pendingSchoolSearch") === schoolName);
+  let pendingRow = platformPage.getByRole("row").filter({ hasText: schoolName });
   await pendingRow.getByText("Disposable School Administrator", { exact: true }).waitFor();
+  await pendingSchoolSearch.fill(schoolCode);
+  await pendingSearchForm.locator('button[type="submit"]').click();
+  await platformPage.waitForURL(url => url.searchParams.get("pendingSchoolSearch") === schoolCode);
+  pendingRow = platformPage.getByRole("row").filter({ hasText: schoolCode });
+  await pendingRow.getByRole("button", { name: "Approve school" }).waitFor();
+  await pendingSchoolSearch.fill(adminEmail);
+  await pendingSearchForm.locator('button[type="submit"]').click();
+  await platformPage.waitForURL(url => url.searchParams.get("pendingSchoolSearch") === adminEmail);
+  pendingRow = platformPage.getByRole("row").filter({ hasText: schoolName });
   await pendingRow.getByRole("cell", { name: adminEmail, exact: true }).waitFor();
+  await pendingSearchForm.getByRole("link", { name: "Clear search" }).click();
+  await platformPage.waitForURL(url => !url.searchParams.has("pendingSchoolSearch"));
+  pendingRow = platformPage.getByRole("row").filter({ hasText: schoolName });
+  await pendingRow.getByText("Disposable School Administrator", { exact: true }).waitFor();
   await pendingRow.getByRole("button", { name: "Approve school" }).click();
   await platformPage.waitForURL("**/workspace/platform?schoolApproved=1");
 
   await platformPage.goto(`${baseUrl}/workspace/platform/geography`);
   await platformPage.getByRole("heading", { name: "Administrative geography" }).waitFor();
-  await platformPage.locator("#geographySchoolSearch").fill(schoolName);
-  await platformPage.getByRole("button", { name: "Search" }).click();
+  const geographySearchForm = platformPage.getByRole("search", { name: "Search school geography assignments" });
+  await geographySearchForm.locator("#geographySchoolSearch").fill(schoolName);
+  await geographySearchForm.locator('button[type="submit"]').click();
   await platformPage.waitForURL(url => url.pathname === "/workspace/platform/geography" && url.searchParams.get("search") === schoolName);
   await platformPage.getByRole("row").filter({ hasText: schoolName }).waitFor();
   assert.equal(await platformPage.getByRole("row").filter({ hasText: schoolCode }).count(), 1,
     "platform geography search finds the approved school by its name");
-  await platformPage.locator("#geographySchoolSearch").fill(schoolCode);
-  await platformPage.getByRole("button", { name: "Search" }).click();
+  await geographySearchForm.locator("#geographySchoolSearch").fill(schoolCode);
+  await geographySearchForm.locator('button[type="submit"]').click();
   await platformPage.waitForURL(url => url.searchParams.get("search") === schoolCode);
   await platformPage.getByRole("row").filter({ hasText: schoolCode }).waitFor();
 
@@ -286,6 +306,17 @@ try {
   await platformPage.locator("#affiliationSchoolId").selectOption(schoolId);
   await platformPage.getByRole("button", { name: "Link school to council" }).click();
   await platformPage.waitForURL("**/workspace/platform?affiliationCreated=1");
+  const affiliationSearchForm = platformPage.getByRole("search", { name: "Search council affiliations" });
+  await affiliationSearchForm.locator("#affiliationSearch").fill(schoolName);
+  await affiliationSearchForm.locator('button[type="submit"]').click();
+  await platformPage.waitForURL(url => url.searchParams.get("affiliationSearch") === schoolName);
+  await platformPage.getByRole("row").filter({ hasText: schoolName }).filter({ hasText: councilName }).waitFor({ state: "visible" });
+  await affiliationSearchForm.locator("#affiliationSearch").fill(councilName);
+  await affiliationSearchForm.locator('button[type="submit"]').click();
+  await platformPage.waitForURL(url => url.searchParams.get("affiliationSearch") === councilName);
+  await platformPage.getByRole("row").filter({ hasText: schoolName }).filter({ hasText: councilName }).waitFor({ state: "visible" });
+  await affiliationSearchForm.getByRole("link", { name: "Clear search" }).click();
+  await platformPage.waitForURL(url => !url.searchParams.has("affiliationSearch"));
 
   const councilSchoolResult = await database.query(
     "SELECT id FROM public.council_school WHERE council_id = $1 AND school_id = $2 AND status = 'ACTIVE'",
