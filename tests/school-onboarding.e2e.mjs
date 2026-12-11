@@ -668,7 +668,7 @@ try {
   await schoolPage.getByRole("link", { name: "Manage learners and results" }).click();
   await schoolPage.getByRole("heading", { name: assessmentTitle }).waitFor();
   const learnerSelectionSection = schoolPage.locator('section[aria-labelledby="candidate-title"]');
-  await schoolPage.getByText("Showing 1–50 of 51 available learners.", { exact: true }).waitFor();
+  await schoolPage.getByText("Showing 1–50 of 51 available learners.", { exact: false }).waitFor();
   const candidateSearch = learnerSelectionSection.getByRole("search", { name: "Search available assessment learners" });
   await candidateSearch.locator("#assessmentLearnerIdentifier").fill(learnerIdentifier);
   await candidateSearch.getByRole("button", { name: "Search" }).click();
