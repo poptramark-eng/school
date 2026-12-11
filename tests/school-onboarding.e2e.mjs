@@ -764,7 +764,7 @@ try {
   await teacherPage.getByRole("heading", { name: assessmentTitle }).waitFor();
   assert.equal(await teacherPage.getByRole("button", { name: "Select chosen learners" }).count(), 0,
     "teachers cannot select candidates for the school");
-  assert.equal(await teacherPage.getByRole("region", { name: "Results for " + learnerName }).count(), 0,
+  assert.equal(await teacherPage.locator(".marks-grid-section tbody tr").filter({ hasText: learnerName }).count(), 0,
     "a stream-specific teacher cannot see candidates assigned to another stream");
   const otherArea = await database.query(
     "SELECT id, name FROM public.assessment_learning_area WHERE assessment_grade_id = $1 AND name <> 'Mathematics' ORDER BY name LIMIT 1",
