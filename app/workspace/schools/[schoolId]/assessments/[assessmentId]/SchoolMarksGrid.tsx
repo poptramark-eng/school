@@ -12,11 +12,13 @@ type CandidateRow = { id: string; learnerName: string; results: SavedResult[] };
 function MarkCell({
   candidateId,
   area,
-  saved
+  saved,
+  error
 }: {
   candidateId: string;
   area: Area;
   saved?: SavedResult;
+  error?: string;
 }) {
   const initialState = saved?.markState ?? "MISSING";
   const [markState, setMarkState] = useState(initialState);
@@ -58,7 +60,8 @@ function MarkCell({
         required={state === "RECORDED"}
         readOnly={state !== "RECORDED"}
         placeholder={"0–" + area.maxMark}
-        aria-describedby={"hint-" + cellKey}
+        aria-describedby={"hint-" + cellKey + (error ? " error-" + cellKey : "")}
+        aria-invalid={!!error}
       />
       <span id={"hint-" + cellKey} className="sr-only">
         {area.required ? "Required learning area. " : "Optional learning area. "}
@@ -132,9 +135,10 @@ export function SchoolMarksGrid({
                         candidateId={candidate.id}
                         area={area}
                         saved={candidate.results.find((result) => result.areaId === area.id)}
+                        error={state.errors[candidate.id + ":" + area.id]}
                       />
                       {state.errors[candidate.id + ":" + area.id] ? (
-                        <span className="field-error" role="alert">{state.errors[candidate.id + ":" + area.id]}</span>
+                        <span id={"error-" + candidate.id + ":" + area.id} className="field-error" role="alert">{state.errors[candidate.id + ":" + area.id]}</span>
                       ) : null}
                     </td>
                   ))}
