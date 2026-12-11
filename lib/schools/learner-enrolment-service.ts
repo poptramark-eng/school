@@ -40,7 +40,7 @@ export type EnrolSchoolLearnerState =
   | { kind: "error"; code: string }
   | { kind: "success"; result: "success" | "already_enrolled" | "gender_recorded" };
 
-export async function enrolSchoolLearner(formData: FormData): Promise<EnrolSchoolLearnerState> {
+export async function enrolSchoolLearnerFromForm(formData: FormData): Promise<EnrolSchoolLearnerState> {
   const schoolId = String(formData.get("schoolId") ?? "");
   const parsed = parseSchoolLearnerInput({
     learnerIdentifier: formData.get("learnerIdentifier"),
