@@ -85,9 +85,9 @@ export function parseAssessmentLearningAreaScoring(input: {
   required: unknown;
 }): AssessmentLearningAreaScoring | null {
   const rawMaxMark = String(input.maxMark ?? "").trim();
-  if (!/^(?:0|[1-9]\\d{0,4})(?:\\.\\d{1,3})?$/.test(rawMaxMark)) return null;
+  if (!/^(?:0|[1-9][0-9]{0,4})(?:[.][0-9]{1,3})?$/.test(rawMaxMark)) return null;
   const numericMaxMark = Number(rawMaxMark);
   if (!Number.isFinite(numericMaxMark) || numericMaxMark <= 0 || numericMaxMark > 99_999.999) return null;
   if (typeof input.required !== "boolean") return null;
-  return { maxMark: numericMaxMark.toFixed(3).replace(/\\.?0+$/, ""), required: input.required };
+  return { maxMark: numericMaxMark.toFixed(3).replace(/0+$/, "").replace(/[.]$/, ""), required: input.required };
 }
