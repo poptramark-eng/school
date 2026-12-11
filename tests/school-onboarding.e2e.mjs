@@ -886,17 +886,12 @@ try {
   assert.equal(await firstMathMark.inputValue(), "0", "the valid first cell remains corrected before retry");
   assert.equal(await secondMathMark.inputValue(), "94", "the invalid cell is corrected before retry");
   const retrySaveButton = batchForm.getByRole("button", { name: "Save draft results" });
-  const retryControlState = await retrySaveButton.evaluate((button) => ({
-    disabled: button.disabled,
-    disabledAttribute: button.getAttribute("disabled"),
-    pointerEvents: getComputedStyle(button).pointerEvents,
-    formBusy: button.form?.getAttribute("aria-busy"),
-    formDataPending: button.form?.getAttribute("data-pending"),
-    formClass: button.form?.className,
-    buttonText: button.textContent?.trim()
-  }));
-  console.log("Marks-grid retry control state:", JSON.stringify(retryControlState));
-  assert.equal(retryControlState.disabled, false, "the save control is re-enabled after the rejected batch finishes");
+  assert.equal(await retrySaveButton.isEnabled(), true, "the save control is re-enabled after the rejected batch finishes");
+  assert.notEqual(
+    await retrySaveButton.evaluate((button) => getComputedStyle(button).pointerEvents),
+    "none",
+    "the save control accepts pointer interaction after the rejected batch finishes"
+  );
   await retrySaveButton.click();
   const savedBatchStatus = batchForm.getByRole("status").filter({ hasText: "2 result cell(s) saved to the draft and audited." });
   try {
