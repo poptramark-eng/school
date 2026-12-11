@@ -6,7 +6,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
-import { isAssessmentConfigurationComplete, normaliseLearningArea, parseAssessmentWindow, parseSchoolGradeSelections } from "@/lib/assessments/configuration";
+import { isAssessmentConfigurationComplete, normaliseLearningArea, parseAssessmentLearningAreaScoring, parseAssessmentWindow, parseSchoolGradeSelections } from "@/lib/assessments/configuration";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const CONFIGURE_PERMISSION = "council.assessments.configure";
@@ -30,8 +30,10 @@ export async function addAssessmentLearningArea(formData: FormData): Promise<voi
   const assessmentId = String(formData.get("assessmentId") ?? "");
   const gradeId = String(formData.get("gradeId") ?? "");
   const area = normaliseLearningArea(formData.get("name"));
+  const scoring = parseAssessmentLearningAreaScoring({ maxMark: formData.get("maxMark"), required: formData.get("required") === "on" });
   if (![councilId, assessmentId, gradeId].every((id) => UUID_PATTERN.test(id))) redirect("/workspace");
   if (!area) redirect(assessmentPath(councilId, assessmentId, "error=invalid_area"));
+  if (!scoring) redirect(assessmentPath(councilId, assessmentId, "error=invalid_scoring"));
   const userId = await authenticatedUserId();
   if (!userId) redirect("/login");
   const prisma = createApplicationPrisma();
@@ -50,11 +52,11 @@ export async function addAssessmentLearningArea(formData: FormData): Promise<voi
       if (existing) return "duplicate_area" as const;
       const displayOrder = await tx.assessmentLearningArea.count({ where: { assessmentGradeId: gradeId, status: "ACTIVE" } }) + 1;
       const created = await tx.assessmentLearningArea.create({
-        data: { assessmentGradeId: gradeId, code: area.code, name: area.name, displayOrder, maxMark: 100, required: true, status: "ACTIVE" },
+        data: { assessmentGradeId: gradeId, code: area.code, name: area.name, displayOrder, maxMark: scoring.maxMark, required: scoring.required, status: "ACTIVE" },
         select: { id: true, code: true, name: true, displayOrder: true }
       });
       await tx.auditEvent.create({
-        data: { actorUserId: actor.id, scopeType: "COUNCIL", scopeId: councilId, action: "ASSESSMENT_LEARNING_AREA_ADDED", resourceType: "ASSESSMENT_LEARNING_AREA", resourceId: created.id, reason: "Learning area manually added to a draft assessment grade.", afterRef: { assessmentId, gradeId, ...created, maxMark: 100, required: true } }
+        data: { actorUserId: actor.id, scopeType: "COUNCIL", scopeId: councilId, action: "ASSESSMENT_LEARNING_AREA_ADDED", resourceType: "ASSESSMENT_LEARNING_AREA", resourceId: created.id, reason: "Learning area manually added to a draft assessment grade with explicit scoring configuration.", afterRef: { assessmentId, gradeId, ...created, maxMark: scoring.maxMark, required: scoring.required } }
       });
       return "success" as const;
     }, { isolationLevel: "Serializable" });
