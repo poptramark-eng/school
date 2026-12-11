@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getAssessmentOpenBlocker } from "../lib/assessments/lifecycle.ts";
-import { isAssessmentConfigurationComplete, normaliseLearningArea, parseAssessmentWindow, parseCouncilLocalDateTime, parseSchoolGradeSelections } from "../lib/assessments/configuration.ts";
+import { isAssessmentConfigurationComplete, normaliseLearningArea, parseAssessmentLearningAreaScoring, parseAssessmentWindow, parseCouncilLocalDateTime, parseSchoolGradeSelections } from "../lib/assessments/configuration.ts";
 
 test("parses council-local date times to UTC instants", () => {
   const value = parseCouncilLocalDateTime("2027-01-15T09:30", "Africa/Nairobi");
@@ -76,4 +76,14 @@ test("optional invited schools do not block opening when required schools cover 
     { status: "INVITED" as const, requiredSubmission: false, affiliationActive: true, schoolActive: true, gradeIds: ["g1", "g2"] }
   ];
   assert.equal(getAssessmentOpenBlocker({ ...base, participants }), null);
+});
+
+test("validates explicit maximum marks and required/optional learning-area settings", () => {
+  assert.deepEqual(parseAssessmentLearningAreaScoring({ maxMark: "100", required: true }), { maxMark: "100", required: true });
+  assert.deepEqual(parseAssessmentLearningAreaScoring({ maxMark: "0.125", required: false }), { maxMark: "0.125", required: false });
+  assert.deepEqual(parseAssessmentLearningAreaScoring({ maxMark: "99.5", required: true }), { maxMark: "99.5", required: true });
+  for (const maxMark of ["", "0", "-1", "100000", "1.1234", "abc", "  "]) {
+    assert.equal(parseAssessmentLearningAreaScoring({ maxMark, required: true }), null);
+  }
+  assert.equal(parseAssessmentLearningAreaScoring({ maxMark: "100", required: "true" }), null);
 });

@@ -25,6 +25,7 @@ const messages: Record<string, string> = {
   invalid_grade: "The selected grade does not belong to this assessment.",
   duplicate_area: "That learning area already exists for this grade.",
   invalid_area: "Enter a valid learning area name. Names must contain between 2 and 100 characters.",
+  invalid_scoring: "Enter a maximum mark greater than zero with no more than three decimal places.",
   invalid_selection: "Select at least one active affiliated school and an eligible assessment grade.",
   participation_conflict: "A selected school previously declined or withdrew from this assessment. Its participation cannot be silently reactivated.",
   invalid_window: "Enter valid opening and closing date-times in the council timezone. Closing must be later than opening.",
@@ -182,9 +183,9 @@ export default async function AssessmentConfigurationPage({
               </section>
 
               <section className="workspace-section workspace-section--spaced" aria-labelledby="areas-title">
-                <div className="section-heading"><h2 id="areas-title">Learning areas by grade</h2><p>Manually configured · maximum mark 100</p></div>
+                <div className="section-heading"><h2 id="areas-title">Learning areas by grade</h2><p>Manually configured · per-area scoring</p></div>
                 <div className="admin-form-wrap">
-                  <p className="form-help">Enter the learning areas approved for this assessment and grade. Names are not prefilled from an assumed curriculum. Each learning area is required and scored out of 100.</p>
+                  <p className="form-help">Enter only learning areas approved for this assessment and grade. Set the maximum mark and whether the area is required for completeness. The current curriculum rubric can be selected below, or a reasoned council override can be created.</p>
                   {result.assessment.grades.map((grade) => (
                     <section className="grade-config" key={grade.id} aria-labelledby={`grade-${grade.id}`}>
                       <div className="grade-config-heading"><h3 id={`grade-${grade.id}`}>{grade.gradeLabel}</h3><span>{grade.areas.length} learning areas</span></div>
@@ -197,6 +198,10 @@ export default async function AssessmentConfigurationPage({
                         <input type="hidden" name="councilId" value={councilId} /><input type="hidden" name="assessmentId" value={assessmentId} /><input type="hidden" name="gradeId" value={grade.id} />
                         <label htmlFor={`area-${grade.id}`}>Add learning area</label>
                         <input id={`area-${grade.id}`} name="name" required minLength={2} maxLength={100} placeholder="Enter approved learning area name" />
+                        <label htmlFor={`area-max-${grade.id}`}>Maximum mark</label>
+                        <input id={`area-max-${grade.id}`} name="maxMark" type="number" min="0.001" max="99999.999" step="0.001" defaultValue="100" required />
+                        <label htmlFor={`area-required-${grade.id}`}>Completeness requirement</label>
+                        <label><input id={`area-required-${grade.id}`} name="required" type="checkbox" defaultChecked /> Required for assessment completeness</label>
                         <button className="secondary-button" type="submit">Add area</button>
                       </form>
                     </section>
