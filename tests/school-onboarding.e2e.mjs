@@ -1026,6 +1026,11 @@ try {
   assert.equal(await firstMathMark.evaluate((element) => element === document.activeElement), true,
     "Shift+Tab returns to the preceding mark input");
   await firstMathMark.fill("0");
+  assert.equal(await teacherPage.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  }), true, "the browser is warned before leaving while marks are unsaved");
   await batchForm.evaluate((form) => { form.noValidate = true; });
   await secondMathMark.fill("101");
   await batchForm.getByRole("button", { name: "Save draft results" }).click();
@@ -1063,6 +1068,11 @@ try {
   const savedBatchStatus = batchForm.getByRole("status").filter({ hasText: "2 result cell(s) saved to the draft and audited." });
   try {
     await savedBatchStatus.waitFor({ timeout: 15000 });
+    assert.equal(await teacherPage.evaluate(() => {
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    }), false, "the unsaved-change warning clears after the batch is saved");
   } catch (error) {
     const gridFeedback = await batchForm.innerText().catch(() => "Grid feedback unavailable");
     const currentMarks = await database.query(
