@@ -586,7 +586,15 @@ try {
   const secondLearnerId = await secondCandidateRow.locator('input[name="learnerIds"]').inputValue();
   await candidateRow.locator('input[name="learnerIds"]').check();
   await candidateRow.locator('select[name="grade_' + learnerId + '"]').selectOption(gradeId);
-  await candidateRow.locator('select[name="stream_' + learnerId + '"]').selectOption(secondStream.rows[0].id);
+  const streamSelect = candidateRow.locator('select[name="stream_' + learnerId + '"]');
+  const visibleStreamOptions = await streamSelect.locator("option").evaluateAll((options) => options.map((option) => ({ value: option.value, label: option.textContent })));
+  const databaseStreams = await database.query("SELECT id, code, status FROM public.school_stream WHERE school_id = $1 ORDER BY code", [schoolId]);
+  if (!visibleStreamOptions.some((option) => option.value === secondStream.rows[0].id)) {
+    throw new Error("Assessment page stream options do not match active school streams: " + JSON.stringify({
+      expectedStreamId: secondStream.rows[0].id, visibleStreamOptions, databaseStreams: databaseStreams.rows
+    }));
+  }
+  await streamSelect.selectOption(secondStream.rows[0].id);
   await secondCandidateRow.locator('input[name="learnerIds"]').check();
   await secondCandidateRow.locator('select[name="grade_' + secondLearnerId + '"]').selectOption(gradeId);
   await secondCandidateRow.locator('select[name="stream_' + secondLearnerId + '"]').selectOption(randomUUID());
