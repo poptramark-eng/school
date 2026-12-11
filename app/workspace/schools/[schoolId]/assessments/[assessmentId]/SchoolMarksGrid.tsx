@@ -146,6 +146,7 @@ export function SchoolMarksGrid({
                   {areas.map((area) => (
                     <td key={area.id}>
                       <MarkCell
+                        key={candidate.id + ":" + area.id + ":" + (state.saveToken ?? "")}
                         candidateId={candidate.id}
                         area={area}
                         saved={candidate.results.find((result) => result.areaId === area.id)}
