@@ -62,6 +62,14 @@ export default async function SchoolLearnersPage({
               <p className="field-hint">Whitespace is removed for matching. The original identifier is retained for display.</p>
               <label htmlFor="displayName">Learner full name</label>
               <input id="displayName" name="displayName" required minLength={2} maxLength={160} autoComplete="off" />
+              <label htmlFor="genderCode">Gender <span className="muted-line">(optional)</span></label>
+              <select id="genderCode" name="genderCode" defaultValue="">
+                <option value="">Not recorded</option>
+                <option value="FEMALE">Female</option>
+                <option value="MALE">Male</option>
+                <option value="OTHER">Other</option>
+              </select>
+              <p className="field-hint">Record only information confirmed by the learner or their authorised representative. Existing recorded values are never overwritten.</p>
               <button className="primary-button" type="submit">Add to school register</button>
             </form>
           </section>
@@ -70,15 +78,15 @@ export default async function SchoolLearnersPage({
             {result.learners.length ? (
               <div className="table-scroll">
                 <table>
-                  <thead><tr><th scope="col">Learner identifier</th><th scope="col">Learner name</th><th scope="col">Enrolled from</th></tr></thead>
-                  <tbody>{result.learners.map((learner) => <tr key={learner.enrolmentId}><td>{learner.learnerIdentifier}</td><th scope="row">{learner.displayName}</th><td>{new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeZone: "Africa/Nairobi" }).format(learner.startsOn)}</td></tr>)}</tbody>
+                  <thead><tr><th scope="col">Learner identifier</th><th scope="col">Learner name</th><th scope="col">Gender</th><th scope="col">Enrolled from</th></tr></thead>
+                  <tbody>{result.learners.map((learner) => <tr key={learner.enrolmentId}><td>{learner.learnerIdentifier}</td><th scope="row">{learner.displayName}</th><td>{learner.genderCode ? learner.genderCode.charAt(0) + learner.genderCode.slice(1).toLowerCase() : "Not recorded"}</td><td>{new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeZone: "Africa/Nairobi" }).format(learner.startsOn)}</td></tr>)}</tbody>
                 </table>
               </div>
             ) : <p className="empty-state">No active learners are registered at this school.</p>}
           </section>
           <section className="workspace-message workspace-message--subtle">
             <h2>Identity and enrolment rules</h2>
-            <p>Learner identifiers are unique across the platform. A matching existing learner is reused only when the name also matches; existing learner details are not overwritten here. A learner cannot have overlapping school enrolments. This page does not collect date of birth, gender or guardian details.</p>
+            <p>Learner identifiers are unique across the platform. A matching existing learner is reused only when the name also matches; existing learner details are not overwritten here. A learner cannot have overlapping school enrolments. Gender is optional because some schools may not have a verified value at registration. A recorded value is shared with the learner identity and is never overwritten by another school. Date of birth and guardian details are not collected because they are not currently needed for assessment workflows.</p>
           </section>
         </>
       )}
