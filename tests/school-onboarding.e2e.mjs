@@ -488,7 +488,9 @@ try {
   await schoolPage.locator("#learnerIdentifier").fill(secondLearnerIdentifier);
   await schoolPage.locator("#displayName").fill(secondLearnerName);
   await schoolPage.locator("#genderCode").selectOption("MALE");
+  assert.equal(await schoolPage.locator("#genderCode").inputValue(), "MALE");
   await schoolPage.getByRole("button", { name: "Add to school register" }).click();
+  await schoolPage.waitForURL((url) => url.searchParams.get("result") === "gender_recorded");
   await schoolPage.getByText("previously unrecorded gender has now been recorded", { exact: false }).waitFor();
   await schoolPage.locator("#learnerIdentifier").fill(learnerIdentifier);
   await schoolPage.locator("#displayName").fill(learnerName);
