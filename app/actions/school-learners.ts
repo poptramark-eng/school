@@ -241,11 +241,13 @@ export async function selectLearnersForAssessment(formData: FormData): Promise<v
     schoolStreamId: String(formData.get("stream_" + learnerId) ?? "") || null
   }));
 
+  if (selections.length > 500) {
+    redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "?error=candidate_batch_too_large");
+  }
   if (
     !UUID_PATTERN.test(schoolId) ||
     !UUID_PATTERN.test(assessmentId) ||
     selections.length === 0 ||
-    selections.length > 500 ||
     new Set(learnerIds).size !== learnerIds.length ||
     selections.some((item) =>
       !UUID_PATTERN.test(item.learnerId) ||
