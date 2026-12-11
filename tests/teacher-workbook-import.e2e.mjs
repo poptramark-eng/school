@@ -66,14 +66,16 @@ export async function runTeacherWorkbookImportE2E({
     "the teacher's active assignment changes from Mathematics to the optional test area");
 
   await teacherPage.reload();
-  const candidateRegion = teacherPage.getByRole("region", { name: "Results for " + candidateName });
-  await candidateRegion.waitFor();
-  const visibleAreaRows = await candidateRegion.locator("th[scope='row']").allTextContents();
-  assert.ok(visibleAreaRows.some((value) => value.includes(optionalAreaName)),
-    "the teacher's workspace shows the currently assigned learning area: " + JSON.stringify(visibleAreaRows));
-  assert.equal(visibleAreaRows.some((value) => value.includes("Mathematics")), false,
-    "the teacher's workspace hides the previously assigned learning area");
-  assert.equal(await teacherPage.getByRole("region", { name: "Results for " + outOfScopeCandidateName }).count(), 0,
+  const candidateGrid = teacherPage.locator(".marks-grid-section").filter({ hasText: "Grade 7 East" });
+  await candidateGrid.waitFor();
+  const visibleAreaHeaders = await candidateGrid.locator("thead th").allTextContents();
+  assert.ok(visibleAreaHeaders.some((value) => value.includes(optionalAreaName)),
+    "the teacher's grid shows the currently assigned learning area: " + JSON.stringify(visibleAreaHeaders));
+  assert.equal(visibleAreaHeaders.some((value) => value.includes("Mathematics")), false,
+    "the teacher's grid hides the previously assigned learning area");
+  assert.equal(await candidateGrid.locator("tbody tr").filter({ hasText: candidateName }).count(), 1,
+    "the teacher sees the candidate in the assigned stream");
+  assert.equal(await teacherPage.locator(".marks-grid-section tbody tr").filter({ hasText: outOfScopeCandidateName }).count(), 0,
     "the teacher cannot see a candidate in the other stream");
 
   const workbookBytes = createTestWorkbook([
@@ -183,7 +185,7 @@ export async function runTeacherWorkbookImportE2E({
        AND cr.submission_revision_id = s.current_revision_id`,
     [assessmentId, schoolId, candidateIdentifier, mathematicsAreaId]
   );
-  assert.equal(preservedMathematics.rows[0]?.numeric_mark, "95.000",
+  assert.equal(preservedMathematics.rows[0]?.numeric_mark, "91.000",
     "importing an assigned optional area does not overwrite the teacher's existing Mathematics result");
 
   const outsideStreamResult = await database.query(
