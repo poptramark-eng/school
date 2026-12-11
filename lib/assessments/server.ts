@@ -180,9 +180,12 @@ export async function getCouncilAssessmentWorkspace(councilId: string, assessmen
       select: { id: true, school: { select: { name: true, officialCode: true } } }
     });
     const activeCouncilSchoolIds = new Set(activeCouncilSchools.map((item) => item.id));
+    const activeAssessmentGradeIds = new Set(assessment.grades.map((grade) => grade.id));
     const preservedSchoolGradePairs = assessment.participations
       .filter((item) => ["INVITED", "ACCEPTED", "ACTIVE"].includes(item.status) && activeCouncilSchoolIds.has(item.councilSchoolId))
-      .flatMap((item) => item.grades.map((grade) => ({ councilSchoolId: item.councilSchoolId, assessmentGradeId: grade.assessmentGradeId })));
+      .flatMap((item) => item.grades
+        .filter((grade) => activeAssessmentGradeIds.has(grade.assessmentGradeId))
+        .map((grade) => ({ councilSchoolId: item.councilSchoolId, assessmentGradeId: grade.assessmentGradeId })));
 
     return {
       kind: "ready", actorName: profile.displayName,
