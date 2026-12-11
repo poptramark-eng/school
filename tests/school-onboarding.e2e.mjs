@@ -576,6 +576,8 @@ try {
   await schoolPage.goto(`${baseUrl}/workspace/schools/${schoolId}`);
   await schoolPage.getByRole("link", { name: "Manage learners and results" }).click();
   await schoolPage.getByRole("heading", { name: assessmentTitle }).waitFor();
+  await schoolPage.reload();
+  await schoolPage.getByRole("heading", { name: assessmentTitle }).waitFor();
   const learnerSelectionSection = schoolPage.locator('section[aria-labelledby="candidate-title"]');
   const learnerSelectionTable = learnerSelectionSection.locator("table").first();
   const candidateRow = learnerSelectionTable.getByRole("row").filter({ hasText: learnerIdentifier });
