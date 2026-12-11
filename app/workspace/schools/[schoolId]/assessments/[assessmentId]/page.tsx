@@ -138,7 +138,7 @@ export default async function SchoolAssessmentPage({
                 <p className="field-hint">Select learners from this school&apos;s active register and assign each to one of the grades accepted for this assessment. Already-selected learners are excluded. Selection closes when draft result intake begins.</p>
                 <form className="inline-admin-form" method="get" role="search" aria-label="Search available assessment learners">
                   <label htmlFor="assessmentLearnerIdentifier">Search by learner name or identifier</label>
-                  <input id="assessmentLearnerIdentifier" name="learnerIdentifier" maxLength={64} defaultValue={result.learnerIdentifier} placeholder="Enter a name or identifier" autoComplete="off" />
+                  <input id="assessmentLearnerIdentifier" name="learnerIdentifier" maxLength={100} defaultValue={result.learnerIdentifier} placeholder="Enter a name or identifier" autoComplete="off" />
                   <button className="secondary-button" type="submit">Search</button>
                   {result.learnerIdentifier ? <Link className="text-button" href={"/workspace/schools/" + schoolId + "/assessments/" + assessmentId}>Clear search</Link> : null}
                 </form>
