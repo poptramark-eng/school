@@ -241,9 +241,6 @@ export async function selectLearnersForAssessment(formData: FormData): Promise<v
     schoolStreamId: String(formData.get("stream_" + learnerId) ?? "") || null
   }));
 
-  if (selections.length > 500) {
-    redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "?error=candidate_batch_too_large");
-  }
   if (
     !UUID_PATTERN.test(schoolId) ||
     !UUID_PATTERN.test(assessmentId) ||
@@ -256,6 +253,9 @@ export async function selectLearnersForAssessment(formData: FormData): Promise<v
     )
   ) {
     redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "?error=invalid_candidate_batch");
+  }
+  if (selections.length > 500) {
+    redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "?error=candidate_batch_too_large");
   }
 
   const authUserId = await getAuthUserId();
