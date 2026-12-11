@@ -490,6 +490,23 @@ try {
   assert.equal(teacherMembership.rowCount, 1, "existing teacher account receives one membership in this school");
   assert.equal(teacherMembership.rows[0].status, "ACTIVE");
 
+  await schoolPage.goto(`${baseUrl}/workspace/schools/${schoolId}/staff`);
+  await schoolPage.getByRole("heading", { name: "School staff" }).waitFor();
+  const staffSearchForm = schoolPage.getByRole("search", { name: "Search school staff" });
+  await staffSearchForm.locator("#schoolStaffSearch").fill(teacherEmail);
+  await staffSearchForm.locator('button[type="submit"]').click();
+  await schoolPage.waitForURL(url => url.searchParams.get("staffSearch") === teacherEmail);
+  await schoolPage.getByRole("row").filter({ hasText: teacherEmail }).waitFor({ state: "visible" });
+  await staffSearchForm.getByRole("link", { name: "Clear search" }).click();
+  await schoolPage.waitForURL(url => !url.searchParams.has("staffSearch"));
+  const invitationSearchForm = schoolPage.getByRole("search", { name: "Search teacher invitations" });
+  await invitationSearchForm.locator("#teacherInvitationSearch").fill(teacherEmail);
+  await invitationSearchForm.locator('button[type="submit"]').click();
+  await schoolPage.waitForURL(url => url.searchParams.get("invitationSearch") === teacherEmail);
+  await schoolPage.getByText("No teacher invitations match that name or email.").waitFor();
+  await invitationSearchForm.getByRole("link", { name: "Clear search" }).click();
+  await schoolPage.waitForURL(url => !url.searchParams.has("invitationSearch"));
+  await schoolPage.goto(`${baseUrl}/workspace/schools/${schoolId}`);
 
   // Complete a representative assessment journey through the actual school and council pages.
   const learnerIdentifier = `LEARNER-${suffix.slice(0, 10)}`.toUpperCase();
