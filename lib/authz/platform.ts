@@ -2,6 +2,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
+import { getSchoolLearnerPageCount, parseSchoolLearnerPage, SCHOOL_LEARNER_PAGE_SIZE } from "@/lib/schools/learner-pagination";
 
 export const PLATFORM_WORKSPACE_READ = "platform.workspace.read";
 export const PLATFORM_USERS_PROVISION = "platform.users.provision";
@@ -30,9 +31,14 @@ export type PlatformWorkspace =
         councilMemberships: Array<{ councilName: string; status: string }>;
         schoolMemberships: Array<{ schoolName: string; status: string }>;
       }>;
+      userSearch: string;
+      userPage: number;
+      userPageCount: number;
+      userPageSize: number;
+      matchedUserCount: number;
     };
 
-export async function getPlatformWorkspace(): Promise<PlatformWorkspace> {
+export async function getPlatformWorkspace(options: { userPage?: unknown; userSearch?: unknown } = {}): Promise<PlatformWorkspace> {
   let authUser;
   try {
     const supabase = await createSupabaseServerClient();
@@ -56,7 +62,12 @@ export async function getPlatformWorkspace(): Promise<PlatformWorkspace> {
     const context = resolveAccessContext(toAccessUser(profile), { type: "PLATFORM" });
     if (!context || !hasPermission(context, PLATFORM_WORKSPACE_READ)) return { kind: "forbidden" };
 
-    const [councils, schools, pendingSchools, affiliations, users] = await Promise.all([
+    const userSearch = String(options.userSearch ?? "").trim().replace(/\s+/g, " ").slice(0, 100);
+    const userWhere = userSearch ? { OR: [
+      { displayName: { contains: userSearch, mode: "insensitive" as const } },
+      { emailSnapshot: { contains: userSearch, mode: "insensitive" as const } }
+    ] } : {};
+    const [councils, schools, pendingSchools, affiliations, matchedUserCount] = await Promise.all([
       prisma.council.findMany({
         where: { status: "ACTIVE" },
         orderBy: { name: "asc" },
@@ -76,17 +87,22 @@ export async function getPlatformWorkspace(): Promise<PlatformWorkspace> {
         }
       }),
       prisma.councilSchool.findMany({ where: { status: "ACTIVE" }, orderBy: [{ council: { name: "asc" } }, { school: { name: "asc" } }], select: { id: true, council: { select: { name: true } }, school: { select: { name: true } } } }),
-      prisma.appUser.findMany({
-        orderBy: { createdAt: "desc" },
-        take: 100,
-        select: {
-          id: true, displayName: true, emailSnapshot: true, status: true, createdAt: true,
-          memberships: {
-            select: { scope: true, status: true, council: { select: { name: true } }, school: { select: { name: true } } }
-          }
-        }
-      })
+      prisma.appUser.count({ where: userWhere })
     ]);
+    const userPageCount = getSchoolLearnerPageCount(matchedUserCount);
+    const userPage = Math.min(parseSchoolLearnerPage(options.userPage), userPageCount);
+    const users = await prisma.appUser.findMany({
+      where: userWhere,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      skip: (userPage - 1) * SCHOOL_LEARNER_PAGE_SIZE,
+      take: SCHOOL_LEARNER_PAGE_SIZE,
+      select: {
+        id: true, displayName: true, emailSnapshot: true, status: true, createdAt: true,
+        memberships: {
+          select: { scope: true, status: true, council: { select: { name: true } }, school: { select: { name: true } } }
+        }
+      }
+    });
 
     return {
       kind: "ready",
@@ -103,6 +119,11 @@ export async function getPlatformWorkspace(): Promise<PlatformWorkspace> {
           : null
       })),
       affiliations: affiliations.map((item) => ({ id: item.id, councilName: item.council.name, schoolName: item.school.name })),
+      userSearch,
+      userPage,
+      userPageCount,
+      userPageSize: SCHOOL_LEARNER_PAGE_SIZE,
+      matchedUserCount,
       users: users.map((user) => ({
         id: user.id,
         displayName: user.displayName,
