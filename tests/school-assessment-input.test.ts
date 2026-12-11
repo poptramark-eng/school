@@ -12,7 +12,7 @@ test("normalizes learner identifiers without changing the source value", () => {
   assert.equal(normalizeLearnerIdentifier("  ab 12  cd "), "AB12CD");
   assert.deepEqual(
     parseSchoolLearnerInput({ learnerIdentifier: " ab 12 ", displayName: "  Amina   Wanjiru " }),
-    { learnerIdentifier: "ab 12", displayName: "Amina Wanjiru" }
+    { learnerIdentifier: "ab 12", displayName: "Amina Wanjiru", genderCode: null }
   );
 });
 

@@ -44,7 +44,8 @@ export async function enrolSchoolLearner(formData: FormData): Promise<void> {
   const schoolId = String(formData.get("schoolId") ?? "");
   const parsed = parseSchoolLearnerInput({
     learnerIdentifier: formData.get("learnerIdentifier"),
-    displayName: formData.get("displayName")
+    displayName: formData.get("displayName"),
+    genderCode: formData.get("genderCode")
   });
   if (!UUID_PATTERN.test(schoolId) || !parsed) redirect("/workspace?error=invalid_learner");
   const authUserId = await getAuthUserId();
@@ -71,7 +72,8 @@ export async function enrolSchoolLearner(formData: FormData): Promise<void> {
           data: {
             learnerIdentifier: parsed.learnerIdentifier,
             normalizedIdentifier,
-            displayName: parsed.displayName
+            displayName: parsed.displayName,
+            genderCode: parsed.genderCode
           }
         });
       }
@@ -82,9 +84,32 @@ export async function enrolSchoolLearner(formData: FormData): Promise<void> {
         where: { learnerId: learner.id, OR: [{ endsOn: null }, { endsOn: { gt: today } }] },
         select: { id: true, schoolId: true, startsOn: true, status: true }
       });
+      const recordMissingGender = async () => {
+        if (parsed.genderCode === null) return false;
+        const updated = await tx.learner.updateMany({
+          where: { id: learner.id, genderCode: null },
+          data: { genderCode: parsed.genderCode }
+        });
+        if (updated.count !== 1) return false;
+        await tx.auditEvent.create({
+          data: {
+            actorUserId: actor.id,
+            scopeType: "SCHOOL",
+            scopeId: schoolId,
+            action: "SCHOOL_LEARNER_GENDER_RECORDED",
+            resourceType: "LEARNER",
+            resourceId: learner.id,
+            reason: "School administrator recorded a previously unrecorded learner gender value for assessment reporting.",
+            beforeRef: { genderCode: null },
+            afterRef: { genderCode: parsed.genderCode }
+          }
+        });
+        return true;
+      };
       const sameSchool = existing.find((item) => item.schoolId === schoolId && item.status === "ACTIVE" && item.startsOn <= today);
-      if (sameSchool) return "already_enrolled" as const;
+      if (sameSchool) return await recordMissingGender() ? "gender_recorded" as const : "already_enrolled" as const;
       if (existing.length) return "enrolment_conflict" as const;
+      await recordMissingGender();
 
       const enrolment = await tx.schoolEnrolment.create({
         data: { learnerId: learner.id, schoolId, startsOn: today, status: "ACTIVE" }
@@ -105,7 +130,8 @@ export async function enrolSchoolLearner(formData: FormData): Promise<void> {
     }, { isolationLevel: "Serializable" });
 
     revalidatePath("/workspace/schools/" + schoolId);
-    if (outcome === "success" || outcome === "already_enrolled") {
+    revalidatePath("/workspace/schools/" + schoolId + "/learners");
+    if (outcome === "success" || outcome === "already_enrolled" || outcome === "gender_recorded") {
       redirect("/workspace/schools/" + schoolId + "/learners?result=" + outcome);
     }
     redirect("/workspace/schools/" + schoolId + "/learners?error=" + outcome);
