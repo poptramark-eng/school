@@ -316,7 +316,7 @@ export async function saveSchoolMarksGrid(
         message: outcome.count + " result cell(s) saved to the draft and audited. The school submission has not been submitted." +
           (refreshed ? "" : " Reload the page to refresh the displayed totals."),
         errors: {},
-        saveToken: refreshed ? crypto.randomUUID() : undefined,
+        saveToken: refreshed ? crypto.randomUUID() : _previousState.saveToken,
         savedVersion: editVersion
       };
     }
