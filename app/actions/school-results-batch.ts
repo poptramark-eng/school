@@ -158,6 +158,9 @@ export async function saveSchoolMarksGrid(
         select: { id: true, status: true, currentRevisionId: true, currentRevision: { select: { id: true, status: true } } }
       });
       if (submission && (submission.status !== "DRAFT" || submission.currentRevision?.status !== "DRAFT")) return { kind: "submission_locked" as const };
+      if (!submission && !parsedCells.some((cell) => cell.markState !== "MISSING" || cell.numericMark !== null)) {
+        return { kind: "unchanged" as const };
+      }
 
       if (!submission) {
         submission = await tx.assessmentSubmission.create({
