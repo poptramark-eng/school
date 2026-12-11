@@ -229,3 +229,156 @@ export async function selectLearnerForAssessment(formData: FormData): Promise<vo
     await prisma.$disconnect().catch(() => undefined);
   }
 }
+
+
+export async function selectLearnersForAssessment(formData: FormData): Promise<void> {
+  const schoolId = String(formData.get("schoolId") ?? "");
+  const assessmentId = String(formData.get("assessmentId") ?? "");
+  const learnerIds = formData.getAll("learnerIds").map((value) => String(value));
+  const selections = learnerIds.map((learnerId) => ({
+    learnerId,
+    assessmentGradeId: String(formData.get("grade_" + learnerId) ?? ""),
+    schoolStreamId: String(formData.get("stream_" + learnerId) ?? "") || null
+  }));
+
+  if (
+    !UUID_PATTERN.test(schoolId) ||
+    !UUID_PATTERN.test(assessmentId) ||
+    selections.length === 0 ||
+    new Set(learnerIds).size !== learnerIds.length ||
+    selections.some((item) =>
+      !UUID_PATTERN.test(item.learnerId) ||
+      !UUID_PATTERN.test(item.assessmentGradeId) ||
+      (item.schoolStreamId !== null && !UUID_PATTERN.test(item.schoolStreamId))
+    )
+  ) {
+    redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "?error=invalid_candidate_batch");
+  }
+  if (selections.length > 500) {
+    redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "?error=candidate_batch_too_large");
+  }
+
+  const authUserId = await getAuthUserId();
+  if (!authUserId) redirect("/login");
+
+  const prisma = createApplicationPrisma();
+  try {
+    const outcome = await prisma.$transaction(async (tx) => {
+      const actor = await getActor(authUserId, schoolId, "school.assessments.candidates.manage", tx);
+      if (!actor) return { kind: "forbidden" as const };
+
+      const now = new Date();
+      const today = nairobiToday();
+      const school = await tx.school.findFirst({
+        where: { id: schoolId, status: "ACTIVE" },
+        select: { id: true, name: true }
+      });
+      if (!school) return { kind: "school_unavailable" as const };
+
+      const participation = await tx.assessmentSchool.findFirst({
+        where: {
+          assessmentId,
+          status: { in: ["ACCEPTED", "ACTIVE"] },
+          councilSchool: {
+            schoolId,
+            status: "ACTIVE",
+            school: { status: "ACTIVE" },
+            AND: [{ OR: [{ startsAt: null }, { startsAt: { lte: now } }] }, { OR: [{ endsAt: null }, { endsAt: { gt: now } }] }]
+          },
+          assessment: { status: "OPEN", closesAt: { gt: now }, council: { status: "ACTIVE" } }
+        },
+        select: {
+          id: true,
+          grades: { select: { assessmentGradeId: true } },
+          submission: { select: { id: true } }
+        }
+      });
+      if (!participation) return { kind: "assessment_unavailable" as const };
+      if (participation.submission) return { kind: "candidate_selection_locked" as const };
+
+      const selectedGradeIds = [...new Set(selections.map((item) => item.assessmentGradeId))];
+      const allowedGradeIds = new Set(participation.grades.map((grade) => grade.assessmentGradeId));
+      if (selectedGradeIds.some((gradeId) => !allowedGradeIds.has(gradeId))) return { kind: "grade_unavailable" as const };
+
+      const activeGrades = await tx.assessmentGrade.findMany({
+        where: { id: { in: selectedGradeIds }, assessmentId, status: "ACTIVE" },
+        select: { id: true }
+      });
+      if (activeGrades.length !== selectedGradeIds.length) return { kind: "grade_unavailable" as const };
+
+      const todayEnrolments = await tx.schoolEnrolment.findMany({
+        where: {
+          learnerId: { in: learnerIds },
+          schoolId,
+          status: "ACTIVE",
+          startsOn: { lte: today },
+          OR: [{ endsOn: null }, { endsOn: { gt: today } }]
+        },
+        select: { learnerId: true, learner: { select: { displayName: true } } }
+      });
+      if (todayEnrolments.length !== learnerIds.length) return { kind: "learner_not_enrolled" as const };
+
+      const selectedStreamIds = [...new Set(selections.flatMap((item) => item.schoolStreamId ? [item.schoolStreamId] : []))];
+      if (selectedStreamIds.length) {
+        const activeStreams = await tx.schoolStream.findMany({
+          where: { id: { in: selectedStreamIds }, schoolId, status: "ACTIVE" },
+          select: { id: true }
+        });
+        if (activeStreams.length !== selectedStreamIds.length) return { kind: "stream_unavailable" as const };
+      }
+
+      const existingCandidates = await tx.assessmentCandidate.findMany({
+        where: { assessmentSchoolId: participation.id, learnerId: { in: learnerIds } },
+        select: { learnerId: true }
+      });
+      if (existingCandidates.length) return { kind: "already_selected" as const };
+
+      const namesByLearnerId = new Map(todayEnrolments.map((item) => [item.learnerId, item.learner.displayName]));
+      const candidates = selections.map((item) => ({
+        id: crypto.randomUUID(),
+        assessmentId,
+        assessmentSchoolId: participation.id,
+        assessmentGradeId: item.assessmentGradeId,
+        learnerId: item.learnerId,
+        schoolStreamId: item.schoolStreamId,
+        learnerNameSnapshot: namesByLearnerId.get(item.learnerId)!,
+        schoolNameSnapshot: school.name
+      }));
+
+      await tx.assessmentCandidate.createMany({ data: candidates });
+      await tx.auditEvent.createMany({
+        data: candidates.map((candidate) => ({
+          actorUserId: actor.id,
+          scopeType: "SCHOOL",
+          scopeId: schoolId,
+          action: "ASSESSMENT_CANDIDATE_SELECTED",
+          resourceType: "ASSESSMENT_CANDIDATE",
+          resourceId: candidate.id,
+          reason: "School administrator selected an actively enrolled learner for an accepted assessment grade.",
+          afterRef: {
+            assessmentId,
+            assessmentSchoolId: participation.id,
+            assessmentGradeId: candidate.assessmentGradeId,
+            learnerId: candidate.learnerId,
+            schoolStreamId: candidate.schoolStreamId
+          }
+        }))
+      });
+
+      return { kind: "success" as const, count: candidates.length };
+    }, { isolationLevel: "Serializable", maxWait: 10_000, timeout: 20_000 });
+
+    revalidatePath("/workspace/schools/" + schoolId + "/assessments/" + assessmentId);
+    if (outcome.kind === "success") {
+      redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "?candidate=bulk_success&count=" + outcome.count);
+    }
+    redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "?error=" + outcome.kind);
+  } catch (caught) {
+    if (caught && typeof caught === "object" && "digest" in caught) throw caught;
+    const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
+    console.error("Bulk assessment candidate selection failed", { code: typeof code === "string" ? code : "UNKNOWN" });
+    redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "?error=candidate_selection_failed");
+  } finally {
+    await prisma.$disconnect().catch(() => undefined);
+  }
+}
