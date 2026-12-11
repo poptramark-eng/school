@@ -849,6 +849,19 @@ try {
     [schoolId]
   );
   assert.ok(savedBatchAudit.rows[0].count >= 2, "each changed result cell is audited after the batch succeeds");
+  const auditCountAfterSave = savedBatchAudit.rows[0].count;
+  await batchForm.getByRole("button", { name: "Save draft results" }).click();
+  await batchForm.getByRole("status").filter({ hasText: "No changes to save." }).waitFor();
+  const auditCountAfterRetry = await database.query(
+    `SELECT count(*)::int AS count
+     FROM public.audit_event
+     WHERE scope_type = 'SCHOOL' AND scope_id = $1
+       AND action = 'ASSESSMENT_RESULT_SAVED'
+       AND resource_type = 'LEARNING_AREA_RESULT'`,
+    [schoolId]
+  );
+  assert.equal(auditCountAfterRetry.rows[0].count, auditCountAfterSave,
+    "retrying an already-saved batch is idempotent and does not create duplicate audit events");
 
   // The teacher-import helper uses the school-admin page to change assignments;
   // return it to the assessment workspace before checking submission readiness.
