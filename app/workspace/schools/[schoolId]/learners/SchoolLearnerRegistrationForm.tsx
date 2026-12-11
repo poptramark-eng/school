@@ -1,9 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState, useTransition, type FormEvent } from "react";
 import { enrolSchoolLearner, type EnrolSchoolLearnerState } from "@/app/actions/school-learners";
-
-const initialState: EnrolSchoolLearnerState = { kind: "idle" };
 
 const errorMessages: Record<string, string> = {
   invalid_input: "Enter a valid learner identifier and full name.",
@@ -14,40 +12,29 @@ const errorMessages: Record<string, string> = {
   enrolment_failed: "The learner could not be added. No enrolment was saved; your entries are preserved. Try again or contact support."
 };
 
-const successMessages: Record<string, string> = {
-  success: "Learner added to the school register.",
-  already_enrolled: "This learner is already actively enrolled at this school.",
-  gender_recorded: "The learner was already enrolled. Their previously unrecorded gender has now been recorded and audited; existing recorded values cannot be changed here."
-};
-
 export function SchoolLearnerRegistrationForm({ schoolId }: { schoolId: string }) {
-  const [state, formAction, pending] = useActionState(enrolSchoolLearner, initialState);
+  const [state, setState] = useState<EnrolSchoolLearnerState>({ kind: "idle" });
+  const [pending, startTransition] = useTransition();
   const [learnerIdentifier, setLearnerIdentifier] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [genderCode, setGenderCode] = useState("");
 
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    const formData = new FormData(event.currentTarget);
+    startTransition(async () => {
+      const result = await enrolSchoolLearner(formData);
+      setState(result);
+    });
+  }
+
   return (
     <>
-      {state.kind === "success" ? (
-        <p className="form-notice" role="status">{successMessages[state.result]}</p>
-      ) : null}
       {state.kind === "error" ? (
         <p className="form-alert" role="alert">{errorMessages[state.code] ?? "The learner could not be added. Your entries have been preserved."}</p>
       ) : null}
-      {state.kind === "success" ? (
-        <button
-          className="secondary-button"
-          type="button"
-          onClick={() => {
-            setLearnerIdentifier("");
-            setDisplayName("");
-            setGenderCode("");
-          }}
-        >
-          Clear fields for next learner
-        </button>
-      ) : null}
-      <form className="workspace-form" action={formAction} aria-busy={pending}>
+      <form className="workspace-form" onSubmit={submit} aria-busy={pending}>
         <input type="hidden" name="schoolId" value={schoolId} />
         <label htmlFor="learnerIdentifier">Learner identifier</label>
         <input
