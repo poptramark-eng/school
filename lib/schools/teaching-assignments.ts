@@ -1,7 +1,9 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import type { Prisma } from "@/generated/prisma/client";
 import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
+import { getSchoolLearnerPageCount, parseSchoolLearnerPage, SCHOOL_LEARNER_PAGE_SIZE } from "@/lib/schools/learner-pagination";
 
 export type SchoolTeachingAssignmentsWorkspace =
   | { kind: "unauthenticated" }
@@ -18,13 +20,18 @@ export type SchoolTeachingAssignmentsWorkspace =
         id: string; title: string; periodLabel: string;
         grades: Array<{ id: string; label: string; areas: Array<{ id: string; code: string; name: string }> }>;
       }>;
+      assignmentSearch: string;
+      assignmentCount: number;
+      assignmentPage: number;
+      assignmentPageCount: number;
+      assignmentPageSize: number;
       assignments: Array<{
         id: string; teacher: string; assessment: string; periodLabel: string;
         grade: string; area: string; stream: string | null; createdAt: Date;
       }>;
     };
 
-export async function getSchoolTeachingAssignmentsWorkspace(schoolId: string): Promise<SchoolTeachingAssignmentsWorkspace> {
+export async function getSchoolTeachingAssignmentsWorkspace(schoolId: string, options: { assignmentPage?: unknown; assignmentSearch?: unknown } = {}): Promise<SchoolTeachingAssignmentsWorkspace> {
   let authUserId: string;
   try {
     const supabase = await createSupabaseServerClient();
@@ -47,7 +54,7 @@ export async function getSchoolTeachingAssignmentsWorkspace(schoolId: string): P
     if (school.status !== "ACTIVE") return { kind: "forbidden" };
 
     const now = new Date();
-    const [memberships, streams, participationRows, assignmentRows] = await Promise.all([
+    const [memberships, streams, participationRows] = await Promise.all([
       prisma.membership.findMany({
         where: {
           scope: "SCHOOL", schoolId, councilId: null, status: "ACTIVE",
@@ -87,19 +94,46 @@ export async function getSchoolTeachingAssignmentsWorkspace(schoolId: string): P
           }
         }
       }),
-      prisma.teacherAssignment.findMany({
-        where: { membership: { is: { schoolId, scope: "SCHOOL" } }, status: "ACTIVE" },
-        orderBy: { createdAt: "desc" },
-        select: {
-          id: true, createdAt: true,
-          membership: { select: { user: { select: { displayName: true } } } },
-          learningArea: { select: { name: true, grade: { select: { gradeLabel: true, assessment: { select: { title: true, periodLabel: true } } } } } },
-          schoolStream: { select: { name: true } }
-        }
-      })
+
     ]);
 
     const assessments = [...new Map(participationRows.map((row) => [row.assessment.id, row.assessment])).values()];
+    const assignmentSearch = String(options.assignmentSearch ?? "").trim().replace(/\s+/g, " ").slice(0, 100);
+    const assignmentWhere: Prisma.TeacherAssignmentWhereInput = {
+      membership: { is: { schoolId, scope: "SCHOOL" } },
+      status: "ACTIVE",
+      ...(assignmentSearch ? { OR: [
+        { membership: { is: { user: { is: {
+          OR: [
+            { displayName: { contains: assignmentSearch, mode: "insensitive" } },
+            { emailSnapshot: { contains: assignmentSearch, mode: "insensitive" } }
+          ]
+        } } } } },
+        { learningArea: { is: { name: { contains: assignmentSearch, mode: "insensitive" }, grade: { is: {
+          gradeLabel: { contains: assignmentSearch, mode: "insensitive" },
+          assessment: { is: { OR: [
+            { title: { contains: assignmentSearch, mode: "insensitive" } },
+            { periodLabel: { contains: assignmentSearch, mode: "insensitive" } }
+          ] } }
+        } } } },
+        { schoolStream: { is: { name: { contains: assignmentSearch, mode: "insensitive" } } } }
+      ] } : {})
+    };
+    const assignmentCount = await prisma.teacherAssignment.count({ where: assignmentWhere });
+    const assignmentPageCount = getSchoolLearnerPageCount(assignmentCount);
+    const assignmentPage = Math.min(parseSchoolLearnerPage(options.assignmentPage), assignmentPageCount);
+    const assignmentRows = await prisma.teacherAssignment.findMany({
+      where: assignmentWhere,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      skip: (assignmentPage - 1) * SCHOOL_LEARNER_PAGE_SIZE,
+      take: SCHOOL_LEARNER_PAGE_SIZE,
+      select: {
+        id: true, createdAt: true,
+        membership: { select: { user: { select: { displayName: true } } } },
+        learningArea: { select: { name: true, grade: { select: { gradeLabel: true, assessment: { select: { title: true, periodLabel: true } } } } } },
+        schoolStream: { select: { name: true } }
+      }
+    });
     return {
       kind: "ready",
       school: { id: school.id, name: school.name },
@@ -112,6 +146,11 @@ export async function getSchoolTeachingAssignmentsWorkspace(schoolId: string): P
           areas: grade.areas
         }))
       })),
+      assignmentSearch,
+      assignmentCount,
+      assignmentPage,
+      assignmentPageCount,
+      assignmentPageSize: SCHOOL_LEARNER_PAGE_SIZE,
       assignments: assignmentRows.map((item) => ({
         id: item.id, teacher: item.membership.user.displayName,
         assessment: item.learningArea.grade.assessment.title,
