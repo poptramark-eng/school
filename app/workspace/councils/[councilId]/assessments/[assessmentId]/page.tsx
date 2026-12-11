@@ -91,8 +91,8 @@ export default async function AssessmentConfigurationPage({
             <div className="section-heading"><h2 id="rubric-catalogue-title">Curriculum rubrics</h2><p>Verified source catalogue and assessment history</p></div>
             <p className="form-help">A curriculum rubric is available only when its official source has been verified for the exact grade and learning-area code and is within its effective dates. No generic scale is substituted when a source is missing. Rubric versions already attached to an assessment are immutable.</p>
             {result.assessment.grades.map((grade) => (
-              <section className="grade-config" key={grade.id} aria-labelledby={`rubric-grade-${grade.id}`}>
-                <div className="grade-config-heading"><h3 id={`rubric-grade-${grade.id}`}>{grade.gradeLabel}</h3><span>{grade.areas.length} learning areas</span></div>
+              <details className="grade-config" key={grade.id} aria-labelledby={`rubric-grade-${grade.id}`} open={grade.id === result.assessment.grades[0]?.id}>
+                <summary className="grade-config-heading"><h3 id={`rubric-grade-${grade.id}`}>{grade.gradeLabel}</h3><span>{grade.areas.length} learning areas · {grade.areas.filter((area) => Boolean(area.rubricCatalogue[0])).length} verified defaults</span></summary>
                 {grade.areas.length ? (
                   <div className="table-scroll"><table>
                     <thead><tr><th scope="col">Learning area</th><th scope="col">Verified curriculum default</th><th scope="col">Rubric structure</th><th scope="col">Assessment versions</th><th scope="col">Draft configuration</th></tr></thead>
@@ -155,7 +155,7 @@ export default async function AssessmentConfigurationPage({
                     })}</tbody>
                   </table></div>
                 ) : <p className="empty-state">Add learning areas to inspect their curriculum rubric availability.</p>}
-              </section>
+              </details>
             ))}
           </section>
           {query.configured === "1" ? <p className="form-notice" role="status">Assessment configuration is complete. The assessment remains closed and has not been opened.</p> : null}

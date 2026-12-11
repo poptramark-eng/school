@@ -88,3 +88,9 @@
 .rubric-criterion-option>span{display:grid;gap:3px;min-width:0}
 .rubric-criterion-option>span>strong{color:var(--ink);font-size:13px}
 @media(max-width:640px){.rubric-criteria-selection{padding:12px}.rubric-criterion-option{padding:9px 6px}}
+
+
+/* Native disclosure controls keep long multi-grade rubric reviews task-focused. */
+.grade-config>summary.grade-config-heading{display:list-item;cursor:pointer;list-style-position:inside}
+.grade-config>summary.grade-config-heading h3{display:inline;margin-right:12px}
+.grade-config>summary.grade-config-heading:focus-visible{outline:3px solid rgba(1,86,141,.22);outline-offset:4px;border-radius:4px}
