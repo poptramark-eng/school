@@ -673,7 +673,9 @@ try {
   await candidateSearch.locator("#assessmentLearnerIdentifier").fill(learnerIdentifier);
   await candidateSearch.getByRole("button", { name: "Search" }).click();
   await schoolPage.waitForURL((url) => url.searchParams.get("learnerIdentifier") === learnerIdentifier);
-  assert.equal(await learnerSelectionSection.getByRole("row").filter({ hasText: learnerIdentifier }).count(), 1,
+  const searchedCandidateRow = learnerSelectionSection.getByRole("row").filter({ hasText: learnerIdentifier });
+  await searchedCandidateRow.waitFor({ state: "visible" });
+  assert.equal(await searchedCandidateRow.count(), 1,
     "candidate search returns the learner whose identifier matches the prefix");
   assert.equal(await learnerSelectionSection.getByRole("row").filter({ hasText: secondLearnerIdentifier }).count(), 0,
     "candidate search excludes non-matching learner identifiers");
