@@ -20,8 +20,22 @@ export function WorkbookMappingForm({ schoolId, assessmentId, batchId, sheets, g
     } satisfies SheetMapping];
   })), [sheets, grades]);
   const [mappings, setMappings] = useState<Record<string, SheetMapping>>(initial);
-  const enabled = Object.entries(mappings).filter(([, value]) => value.enabled && value.gradeId);
-  const mappingJson = JSON.stringify({ sheets: enabled.map(([index, value]) => ({
+  const enabledSheets = Object.entries(mappings).filter(([, value]) => value.enabled);
+  const readyToStage = enabledSheets.length > 0 && enabledSheets.every(([index, value]) => {
+    const sheet = sheets.find((item) => String(item.index) === index);
+    const grade = grades.find((item) => item.id === value.gradeId);
+    const header = sheet?.rows.find((row) => row.rowNumber === value.headerRow);
+    const availableColumns = new Set((header?.cells ?? []).map((cell) => cell.reference.toUpperCase()));
+    const mappedColumns = [value.identifierColumn, value.learnerNameColumn, value.gradeCodeColumn, ...Object.values(value.areaColumns)].filter(Boolean);
+    return Boolean(sheet && grade && Number.isInteger(value.headerRow) && value.headerRow >= 1 &&
+      Number.isInteger(value.dataStartRow) && value.dataStartRow > value.headerRow &&
+      (!value.dataEndRow || (Number.isInteger(value.dataEndRow) && value.dataEndRow >= value.dataStartRow)) &&
+      (value.identifierColumn || value.learnerNameColumn) &&
+      mappedColumns.every((column) => availableColumns.has(column.toUpperCase())) &&
+      new Set(mappedColumns).size === mappedColumns.length &&
+      grade.areas.filter((area) => area.required).every((area) => Boolean(value.areaColumns[area.id])));
+  });
+  const mappingJson = JSON.stringify({ sheets: enabledSheets.map(([index, value]) => ({
     sheetIndex: Number(index), gradeId: value.gradeId, headerRow: value.headerRow, dataStartRow: value.dataStartRow,
     identifierColumn: value.identifierColumn, learnerNameColumn: value.learnerNameColumn,
     gradeCodeColumn: value.gradeCodeColumn,
@@ -90,7 +104,8 @@ export function WorkbookMappingForm({ schoolId, assessmentId, batchId, sheets, g
         );
       })}
       <p className="field-hint">Formula cells use their cached workbook values. Required learning areas must be mapped. A unique learner identifier is preferred; if the workbook has none, the system matches an exact learner name only when the match is unique. Duplicate names require manual confirmation. Use the last-row field to exclude worksheet summaries.</p>
-      <button className="primary-button" type="submit" disabled={enabled.length === 0}>Validate and stage workbook</button>
+      <p className="field-hint">{enabledSheets.length === 0 ? "Include at least one worksheet." : readyToStage ? "All included worksheets have valid mappings." : "Complete every included worksheet: choose its grade, valid header and data rows, a learner identifier or name, and all required learning-area columns. Do not map one source column more than once."}</p>
+      <button className="primary-button" type="submit" disabled={!readyToStage}>Validate and stage workbook</button>
     </form>
   );
 }
