@@ -119,12 +119,16 @@ export async function getSchoolAssessmentWorkspace(schoolId: string, assessmentI
       })
     ]);
     const selectedLearnerIds = new Set(candidateRows.map((item) => item.learnerId));
-    const learnerIdentifier = canSelectCandidates ? normalizeLearnerIdentifier(String(options.learnerIdentifier ?? "").trim()).slice(0, 64) : "";
+    const learnerIdentifier = canSelectCandidates ? String(options.learnerIdentifier ?? "").trim().replace(/\s+/g, " ").slice(0, 100) : "";
+    const normalizedLearnerIdentifier = normalizeLearnerIdentifier(learnerIdentifier).slice(0, 64);
     const learnerWhere = {
       schoolId, status: "ACTIVE" as const, startsOn: { lte: today },
       OR: [{ endsOn: null }, { endsOn: { gt: today } }],
       ...(selectedLearnerIds.size ? { learnerId: { notIn: [...selectedLearnerIds] } } : {}),
-      ...(learnerIdentifier ? { learner: { is: { normalizedIdentifier: { startsWith: learnerIdentifier } } } } : {})
+      ...(learnerIdentifier ? { learner: { is: { OR: [
+        { normalizedIdentifier: { startsWith: normalizedLearnerIdentifier } },
+        { displayName: { contains: learnerIdentifier, mode: "insensitive" as const } }
+      ] } } } : {})
     };
     const learnerTotal = canSelectCandidates ? await prisma.schoolEnrolment.count({ where: learnerWhere }) : 0;
     const learnerPageCount = getSchoolLearnerPageCount(learnerTotal);
