@@ -22,10 +22,10 @@ export default async function SchoolTeachingAssignmentsPage({
   params, searchParams
 }: {
   params: Promise<{ schoolId: string }>;
-  searchParams: Promise<{ error?: string; result?: string }>;
+  searchParams: Promise<{ error?: string; result?: string; assignmentPage?: string; assignmentSearch?: string }>;
 }) {
   const [{ schoolId }, query] = await Promise.all([params, searchParams]);
-  const result = await getSchoolTeachingAssignmentsWorkspace(schoolId);
+  const result = await getSchoolTeachingAssignmentsWorkspace(schoolId, { assignmentPage: query.assignmentPage, assignmentSearch: query.assignmentSearch });
   if (result.kind !== "ready" && result.kind !== "unavailable") {
     if (result.kind === "unauthenticated") redirect("/login");
     if (result.kind === "profile_missing") redirect("/workspace");
@@ -93,7 +93,14 @@ export default async function SchoolTeachingAssignmentsPage({
             )}
           </section>
           <section className="workspace-section workspace-section--spaced" aria-labelledby="current-assignments-title">
-            <div className="section-heading"><h2 id="current-assignments-title">Active teaching assignments</h2><p>{result.assignments.length} active</p></div>
+            <div className="section-heading"><h2 id="current-assignments-title">Active teaching assignments</h2><p>{result.assignmentCount} active</p></div>
+            <form className="inline-admin-form" method="get" role="search" aria-label="Search teaching assignments">
+              <label htmlFor="teachingAssignmentSearch">Search by teacher, email, learning area, assessment or stream</label>
+              <input id="teachingAssignmentSearch" name="assignmentSearch" maxLength={100} defaultValue={result.assignmentSearch} placeholder="Enter a teacher, subject, assessment or stream" autoComplete="off" />
+              <button className="secondary-button" type="submit">Search</button>
+              {result.assignmentSearch ? <Link className="text-button" href={"/workspace/schools/" + schoolId + "/teaching-assignments"}>Clear search</Link> : null}
+            </form>
+            <p className="field-hint">Showing {result.assignmentCount === 0 ? 0 : (result.assignmentPage - 1) * result.assignmentPageSize + 1}–{Math.min(result.assignmentPage * result.assignmentPageSize, result.assignmentCount)} of {result.assignmentCount} active assignments.</p>
             {result.assignments.length ? (
               <div className="table-scroll">
                 <table>
@@ -114,7 +121,14 @@ export default async function SchoolTeachingAssignmentsPage({
                   ))}</tbody>
                 </table>
               </div>
-            ) : <p className="empty-state">No active teaching assignments yet.</p>}
+            ) : <p className="empty-state">{result.assignmentSearch ? "No active teaching assignments match that search." : "No active teaching assignments yet."}</p>}
+            {result.assignmentPageCount > 1 ? (
+              <nav className="inline-admin-form" aria-label="Teaching assignment pages">
+                {result.assignmentPage > 1 ? <Link className="secondary-button" href={"/workspace/schools/" + schoolId + "/teaching-assignments?" + new URLSearchParams({ ...(result.assignmentSearch ? { assignmentSearch: result.assignmentSearch } : {}), assignmentPage: String(result.assignmentPage - 1) }).toString()}>Previous</Link> : <span className="muted-line">Previous</span>}
+                <span aria-current="page">Page {result.assignmentPage} of {result.assignmentPageCount}</span>
+                {result.assignmentPage < result.assignmentPageCount ? <Link className="secondary-button" href={"/workspace/schools/" + schoolId + "/teaching-assignments?" + new URLSearchParams({ ...(result.assignmentSearch ? { assignmentSearch: result.assignmentSearch } : {}), assignmentPage: String(result.assignmentPage + 1) }).toString()}>Next</Link> : <span className="muted-line">Next</span>}
+              </nav>
+            ) : null}
           </section>
         </>
       )}
