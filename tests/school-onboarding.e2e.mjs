@@ -719,6 +719,10 @@ try {
   const learnerSelectionSection = schoolPage.locator('section[aria-labelledby="candidate-title"]');
   await schoolPage.getByText("Showing 1–50 of 51 available learners.", { exact: false }).waitFor();
   const candidateSearch = learnerSelectionSection.getByRole("search", { name: "Search available assessment learners" });
+  await candidateSearch.locator("#assessmentLearnerIdentifier").fill(learnerName);
+  await candidateSearch.getByRole("button", { name: "Search" }).click();
+  await schoolPage.waitForURL((url) => url.searchParams.get("learnerIdentifier") === learnerName);
+  await learnerSelectionSection.getByRole("row").filter({ hasText: learnerIdentifier }).waitFor({ state: "visible" });
   await candidateSearch.locator("#assessmentLearnerIdentifier").fill(learnerIdentifier);
   await candidateSearch.getByRole("button", { name: "Search" }).click();
   await schoolPage.waitForURL((url) => url.searchParams.get("learnerIdentifier") === learnerIdentifier);
