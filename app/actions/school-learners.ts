@@ -131,7 +131,7 @@ export async function enrolSchoolLearner(formData: FormData): Promise<void> {
 
     revalidatePath("/workspace/schools/" + schoolId);
     revalidatePath("/workspace/schools/" + schoolId + "/learners");
-    if (outcome === "success" || outcome === "already_enrolled") {
+    if (outcome === "success" || outcome === "already_enrolled" || outcome === "gender_recorded") {
       redirect("/workspace/schools/" + schoolId + "/learners?result=" + outcome);
     }
     redirect("/workspace/schools/" + schoolId + "/learners?error=" + outcome);
