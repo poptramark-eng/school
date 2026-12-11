@@ -84,11 +84,8 @@ export async function enrolSchoolLearner(formData: FormData): Promise<void> {
         where: { learnerId: learner.id, OR: [{ endsOn: null }, { endsOn: { gt: today } }] },
         select: { id: true, schoolId: true, startsOn: true, status: true }
       });
-      const sameSchool = existing.find((item) => item.schoolId === schoolId && item.status === "ACTIVE" && item.startsOn <= today);
-      if (sameSchool) return "already_enrolled" as const;
-      if (existing.length) return "enrolment_conflict" as const;
-
-      if (learner.genderCode === null && parsed.genderCode !== null) {
+      const recordMissingGender = async () => {
+        if (learner.genderCode !== null || parsed.genderCode === null) return false;
         await tx.learner.update({ where: { id: learner.id }, data: { genderCode: parsed.genderCode } });
         await tx.auditEvent.create({
           data: {
@@ -103,7 +100,12 @@ export async function enrolSchoolLearner(formData: FormData): Promise<void> {
             afterRef: { genderCode: parsed.genderCode }
           }
         });
-      }
+        return true;
+      };
+      const sameSchool = existing.find((item) => item.schoolId === schoolId && item.status === "ACTIVE" && item.startsOn <= today);
+      if (sameSchool) return await recordMissingGender() ? "gender_recorded" as const : "already_enrolled" as const;
+      if (existing.length) return "enrolment_conflict" as const;
+      await recordMissingGender();
 
       const enrolment = await tx.schoolEnrolment.create({
         data: { learnerId: learner.id, schoolId, startsOn: today, status: "ACTIVE" }
