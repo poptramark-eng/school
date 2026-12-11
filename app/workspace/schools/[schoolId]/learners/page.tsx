@@ -20,10 +20,10 @@ export default async function SchoolLearnersPage({
   searchParams
 }: {
   params: Promise<{ schoolId: string }>;
-  searchParams: Promise<{ error?: string; result?: string }>;
+  searchParams: Promise<{ error?: string; result?: string; page?: string; identifier?: string }>;
 }) {
   const [{ schoolId }, query] = await Promise.all([params, searchParams]);
-  const result = await getSchoolLearnersWorkspace(schoolId);
+  const result = await getSchoolLearnersWorkspace(schoolId, { page: query.page, identifier: query.identifier });
   if (result.kind !== "ready" && result.kind !== "unavailable") {
     if (result.kind === "unauthenticated") redirect("/login");
     if (result.kind === "profile_missing") redirect("/workspace");
@@ -76,7 +76,14 @@ export default async function SchoolLearnersPage({
             </form>
           </section>
           <section className="workspace-section workspace-section--spaced" aria-labelledby="register-title">
-            <div className="section-heading"><h2 id="register-title">Active learners</h2><p>{result.learners.length} learner record{result.learners.length === 1 ? "" : "s"}</p></div>
+            <div className="section-heading"><h2 id="register-title">Active learners</h2><p>{result.total} learner record{result.total === 1 ? "" : "s"}</p></div>
+            <form className="inline-admin-form" method="get" role="search" aria-label="Search learner register">
+              <label htmlFor="learnerIdentifierSearch">Search by learner identifier</label>
+              <input id="learnerIdentifierSearch" name="identifier" maxLength={64} defaultValue={result.identifier} placeholder="Enter all or part of an identifier" autoComplete="off" />
+              <button className="secondary-button" type="submit">Search</button>
+              {result.identifier ? <Link className="text-button" href={"/workspace/schools/" + schoolId + "/learners"}>Clear search</Link> : null}
+            </form>
+            <p className="field-hint">Showing {result.total === 0 ? 0 : (result.page - 1) * result.pageSize + 1}–{Math.min(result.page * result.pageSize, result.total)} of {result.total} active learners. Search matches the beginning of the learner identifier.</p>
             {result.learners.length ? (
               <div className="table-scroll">
                 <table>
@@ -84,7 +91,14 @@ export default async function SchoolLearnersPage({
                   <tbody>{result.learners.map((learner) => <tr key={learner.enrolmentId}><td>{learner.learnerIdentifier}</td><th scope="row">{learner.displayName}</th><td>{learner.genderCode ? learner.genderCode.charAt(0) + learner.genderCode.slice(1).toLowerCase() : "Not recorded"}</td><td>{new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeZone: "Africa/Nairobi" }).format(learner.startsOn)}</td></tr>)}</tbody>
                 </table>
               </div>
-            ) : <p className="empty-state">No active learners are registered at this school.</p>}
+            ) : <p className="empty-state">{result.identifier ? "No active learners match that identifier." : "No active learners are registered at this school."}</p>}
+            {result.pageCount > 1 ? (
+              <nav className="inline-admin-form" aria-label="Learner register pages">
+                {result.page > 1 ? <Link className="secondary-button" href={"/workspace/schools/" + schoolId + "/learners?" + new URLSearchParams({ ...(result.identifier ? { identifier: result.identifier } : {}), page: String(result.page - 1) }).toString()}>Previous</Link> : <span className="muted-line">Previous</span>}
+                <span aria-current="page">Page {result.page} of {result.pageCount}</span>
+                {result.page < result.pageCount ? <Link className="secondary-button" href={"/workspace/schools/" + schoolId + "/learners?" + new URLSearchParams({ ...(result.identifier ? { identifier: result.identifier } : {}), page: String(result.page + 1) }).toString()}>Next</Link> : <span className="muted-line">Next</span>}
+              </nav>
+            ) : null}
           </section>
           <section className="workspace-message workspace-message--subtle">
             <h2>Identity and enrolment rules</h2>
