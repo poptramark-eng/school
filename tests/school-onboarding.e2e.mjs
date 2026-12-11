@@ -625,9 +625,20 @@ try {
   await councilPage.getByRole("heading", { name: councilName }).waitFor();
 
   const assessmentTitle = `Browser E2E Assessment ${suffix.slice(0, 8)}`;
-  await councilPage.locator("#assessmentTitle").fill(assessmentTitle);
+  const assessmentForm = councilPage.locator("#assessmentTitle").locator("xpath=ancestor::form");
+  await councilPage.locator("#assessmentTitle").fill("X");
   await councilPage.locator("#assessmentPeriod").fill("2026 Term 4");
   await councilPage.locator('input[name="gradeCodes"][value="GRADE_7"]').check();
+  await assessmentForm.evaluate(form => { form.noValidate = true; });
+  await councilPage.getByRole("button", { name: "Create draft assessment" }).click();
+  await councilPage.getByRole("alert").filter({ hasText: "valid assessment title and period" }).waitFor();
+  assert.equal(await councilPage.locator("#assessmentTitle").inputValue(), "X",
+    "assessment title remains available for correction after server validation fails");
+  assert.equal(await councilPage.locator("#assessmentPeriod").inputValue(), "2026 Term 4",
+    "assessment period remains available after server validation fails");
+  assert.equal(await councilPage.locator('input[name="gradeCodes"][value="GRADE_7"]').isChecked(), true,
+    "participating grade selection remains available after server validation fails");
+  await councilPage.locator("#assessmentTitle").fill(assessmentTitle);
   await councilPage.getByRole("button", { name: "Create draft assessment" }).click();
   await councilPage.getByText(assessmentTitle, { exact: true }).waitFor();
   const assessmentResult = await database.query("SELECT id FROM public.assessment WHERE council_id = $1 AND title = $2", [councilId, assessmentTitle]);
