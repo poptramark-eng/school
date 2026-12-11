@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useState } from "react";
 import { enrolSchoolLearner, type EnrolSchoolLearnerState } from "@/app/actions/school-learners";
 
 const initialState: EnrolSchoolLearnerState = { kind: "idle" };
@@ -26,14 +26,6 @@ export function SchoolLearnerRegistrationForm({ schoolId }: { schoolId: string }
   const [displayName, setDisplayName] = useState("");
   const [genderCode, setGenderCode] = useState("");
 
-  useEffect(() => {
-    if (state.kind === "success") {
-      setLearnerIdentifier("");
-      setDisplayName("");
-      setGenderCode("");
-    }
-  }, [state]);
-
   return (
     <>
       {state.kind === "success" ? (
@@ -41,6 +33,19 @@ export function SchoolLearnerRegistrationForm({ schoolId }: { schoolId: string }
       ) : null}
       {state.kind === "error" ? (
         <p className="form-alert" role="alert">{errorMessages[state.code] ?? "The learner could not be added. Your entries have been preserved."}</p>
+      ) : null}
+      {state.kind === "success" ? (
+        <button
+          className="secondary-button"
+          type="button"
+          onClick={() => {
+            setLearnerIdentifier("");
+            setDisplayName("");
+            setGenderCode("");
+          }}
+        >
+          Clear fields for next learner
+        </button>
       ) : null}
       <form className="workspace-form" action={formAction} aria-busy={pending}>
         <input type="hidden" name="schoolId" value={schoolId} />
