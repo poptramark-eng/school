@@ -704,6 +704,21 @@ try {
   await councilPage.getByRole("button", { name: "Save assessment window" }).click();
   await councilPage.locator("#startsAt").waitFor();
 
+  const schoolSearchForm = councilPage.getByRole("search", { name: "Search affiliated schools" });
+  const schoolSearchInput = schoolSearchForm.locator("#assessmentSchoolSearch");
+  await schoolSearchInput.fill(schoolName);
+  assert.equal(await schoolSearchInput.inputValue(), schoolName, "school-name search input retains the entered value before submission");
+  assert.equal(await schoolSearchForm.evaluate(form => new URLSearchParams(new FormData(form)).get("schoolSearch")), schoolName,
+    "school-name search value is included in the form submission payload");
+  await schoolSearchForm.evaluate(form => form.requestSubmit());
+  await councilPage.waitForURL(url => url.searchParams.get("schoolSearch") === schoolName);
+  await schoolSearchInput.fill(schoolCode);
+  assert.equal(await schoolSearchInput.inputValue(), schoolCode, "school-code search input retains the entered value before submission");
+  assert.equal(await schoolSearchForm.evaluate(form => new URLSearchParams(new FormData(form)).get("schoolSearch")), schoolCode,
+    "school-code search value is included in the form submission payload");
+  await schoolSearchForm.evaluate(form => form.requestSubmit());
+  await councilPage.waitForURL(url => url.searchParams.get("schoolSearch") === schoolCode);
+  await councilPage.locator(`input[name="schoolGradePairs"][value="${councilSchoolId}:${gradeId}"]`).waitFor({ state: "visible" });
   await councilPage.locator(`input[name="schoolGradePairs"][value="${councilSchoolId}:${gradeId}"]`).check();
   await councilPage.getByRole("button", { name: "Save school-grade selections" }).click();
   await councilPage.waitForURL("**?saved=schools");
