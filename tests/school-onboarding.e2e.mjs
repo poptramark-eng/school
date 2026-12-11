@@ -883,7 +883,9 @@ try {
     "the invalid cell must not be written");
 
   await secondMathMark.fill("94");
-  await batchForm.getByRole("button", { name: "Save draft results" }).press("Enter");
+  assert.equal(await firstMathMark.inputValue(), "0", "the valid first cell remains corrected before retry");
+  assert.equal(await secondMathMark.inputValue(), "94", "the invalid cell is corrected before retry");
+  await batchForm.getByRole("button", { name: "Save draft results" }).click();
   const savedBatchStatus = batchForm.getByRole("status").filter({ hasText: "2 result cell(s) saved to the draft and audited." });
   try {
     await savedBatchStatus.waitFor({ timeout: 15000 });
