@@ -60,13 +60,18 @@ export function SchoolLearnerRegistrationForm({ schoolId }: { schoolId: string }
           id="learnerIdentifier"
           name="learnerIdentifier"
           value={learnerIdentifier}
-          onChange={(event) => setLearnerIdentifier(event.currentTarget.value)}
+          onChange={(event) => {
+            const nextIdentifier = event.currentTarget.value;
+            const normalize = (value: string) => value.replace(/\s+/g, "").toUpperCase();
+            if (normalize(nextIdentifier) !== normalize(learnerIdentifier)) setGenderCode("");
+            setLearnerIdentifier(nextIdentifier);
+          }}
           required
           maxLength={64}
           autoComplete="off"
           disabled={pending}
         />
-        <p className="field-hint">Whitespace is removed for matching. The original identifier is retained for display.</p>
+        <p className="field-hint">Whitespace is removed for matching. Changing the identifier clears the selected gender so one learner’s demographic value is not carried to another record.</p>
         <label htmlFor="displayName">Learner full name</label>
         <input
           id="displayName"
