@@ -3,6 +3,8 @@ import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 import { getSubmissionBlocker } from "@/lib/assessments/submission";
+import { normalizeLearnerIdentifier } from "@/lib/schools/validation";
+import { getSchoolLearnerPageCount, parseSchoolLearnerPage, SCHOOL_LEARNER_PAGE_SIZE } from "@/lib/schools/learner-pagination";
 
 function nairobiToday(): Date {
   const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Nairobi", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
@@ -24,6 +26,11 @@ export type SchoolAssessmentWorkspace =
       participation: { id: string; status: string };
       grades: Array<{ id: string; gradeCode: string; gradeLabel: string; areas: Array<{ id: string; code: string; name: string; maxMark: string; required: boolean }> }>;
       learners: Array<{ id: string; learnerIdentifier: string; displayName: string }>;
+      learnerTotal: number;
+      learnerPage: number;
+      learnerPageCount: number;
+      learnerPageSize: number;
+      learnerIdentifier: string;
       streams: Array<{ id: string; code: string; name: string }>;
       candidates: Array<{ id: string; learnerId: string; learnerName: string; gradeId: string; gradeLabel: string; streamId: string | null; streamName: string | null; assignedAreaIds: string[]; completenessState: string | null; results: Array<{ id: string; areaId: string; markState: string; numericMark: string | null }> }>;
       submission: { id: string; status: string; revisionId: string | null; revisionNumber: number | null; revisionStatus: string | null; revisionReason: string | null } | null;
@@ -34,7 +41,7 @@ export type SchoolAssessmentWorkspace =
       imports: Array<{ id: string; status: string; createdAt: Date; originalName: string }>;
     };
 
-export async function getSchoolAssessmentWorkspace(schoolId: string, assessmentId: string): Promise<SchoolAssessmentWorkspace> {
+export async function getSchoolAssessmentWorkspace(schoolId: string, assessmentId: string, options: { learnerPage?: unknown; learnerIdentifier?: unknown } = {}): Promise<SchoolAssessmentWorkspace> {
   let authUserId: string;
   try {
     const supabase = await createSupabaseServerClient();
@@ -94,15 +101,13 @@ export async function getSchoolAssessmentWorkspace(schoolId: string, assessmentI
       }
     });
     if (!participation) return { kind: "not_found" };
+    const assessmentOpen = participation.assessment.status === "OPEN" && !!participation.assessment.closesAt && participation.assessment.closesAt > now;
+    const canSelectCandidates = assessmentOpen && !participation.submission && hasPermission(context, "school.assessments.candidates.manage");
 
-    const [enrolments, streams, candidateRows] = await Promise.all([
-      prisma.schoolEnrolment.findMany({
-        where: { schoolId, status: "ACTIVE", startsOn: { lte: today }, OR: [{ endsOn: null }, { endsOn: { gt: today } }] },
-        orderBy: { learner: { displayName: "asc" } },
-        take: 1000,
-        select: { learner: { select: { id: true, learnerIdentifier: true, displayName: true } } }
-      }),
-      prisma.schoolStream.findMany({ where: { schoolId, status: "ACTIVE" }, orderBy: { name: "asc" }, select: { id: true, code: true, name: true } }),
+    const [streams, candidateRows] = await Promise.all([
+      canSelectCandidates
+        ? prisma.schoolStream.findMany({ where: { schoolId, status: "ACTIVE" }, orderBy: { name: "asc" }, select: { id: true, code: true, name: true } })
+        : Promise.resolve([]),
       prisma.assessmentCandidate.findMany({
         where: { assessmentSchoolId: participation.id },
         orderBy: [{ grade: { gradeCode: "asc" } }, { learnerNameSnapshot: "asc" }],
@@ -113,6 +118,24 @@ export async function getSchoolAssessmentWorkspace(schoolId: string, assessmentI
         }
       })
     ]);
+    const selectedLearnerIds = new Set(candidateRows.map((item) => item.learnerId));
+    const learnerIdentifier = canSelectCandidates ? normalizeLearnerIdentifier(String(options.learnerIdentifier ?? "").trim()).slice(0, 64) : "";
+    const learnerWhere = {
+      schoolId, status: "ACTIVE" as const, startsOn: { lte: today },
+      OR: [{ endsOn: null }, { endsOn: { gt: today } }],
+      ...(selectedLearnerIds.size ? { learnerId: { notIn: [...selectedLearnerIds] } } : {}),
+      ...(learnerIdentifier ? { learner: { is: { normalizedIdentifier: { startsWith: learnerIdentifier } } } } : {})
+    };
+    const learnerTotal = canSelectCandidates ? await prisma.schoolEnrolment.count({ where: learnerWhere }) : 0;
+    const learnerPageCount = getSchoolLearnerPageCount(learnerTotal);
+    const learnerPage = Math.min(parseSchoolLearnerPage(options.learnerPage), learnerPageCount);
+    const enrolments = canSelectCandidates ? await prisma.schoolEnrolment.findMany({
+      where: learnerWhere,
+      orderBy: [{ learner: { displayName: "asc" } }, { learnerId: "asc" }],
+      skip: (learnerPage - 1) * SCHOOL_LEARNER_PAGE_SIZE,
+      take: SCHOOL_LEARNER_PAGE_SIZE,
+      select: { learner: { select: { id: true, learnerIdentifier: true, displayName: true } } }
+    }) : [];
 
     const currentRevision = participation.submission?.currentRevision ?? null;
     const candidateCount = await prisma.assessmentCandidate.count({ where: { assessmentSchoolId: participation.id } });
@@ -122,7 +145,6 @@ export async function getSchoolAssessmentWorkspace(schoolId: string, assessmentI
       select: { id: true, status: true, createdAt: true, sourceFile: { select: { originalName: true, uploadedBy: true } } }
     });
     const resultsByCandidate = new Map((currentRevision?.candidateResults ?? []).map((item) => [item.assessmentCandidateId, item]));
-    const selectedLearnerIds = new Set(candidateRows.map((item) => item.learnerId));
     const schoolAdmin = hasPermission(context, "school.staff.manage");
     const teacherAssignments = schoolAdmin ? [] : await prisma.teacherAssignment.findMany({
       where: { membershipId: context.membership.id, status: "ACTIVE", learningArea: { is: { grade: { is: { assessmentId } } } } },
@@ -149,8 +171,6 @@ export async function getSchoolAssessmentWorkspace(schoolId: string, assessmentI
         }))
       }];
     });
-    const assessmentOpen = participation.assessment.status === "OPEN" && !!participation.assessment.closesAt && participation.assessment.closesAt > now;
-    const canSelectCandidates = assessmentOpen && !participation.submission && hasPermission(context, "school.assessments.candidates.manage");
     const canEnterResults = assessmentOpen && candidates.length > 0 &&
       hasPermission(context, "school.assessments.results.enter") &&
       (!participation.submission || (participation.submission.status === "DRAFT" && currentRevision?.status === "DRAFT"));
@@ -177,7 +197,12 @@ export async function getSchoolAssessmentWorkspace(schoolId: string, assessmentI
         id: item.grade.id, gradeCode: item.grade.gradeCode, gradeLabel: item.grade.gradeLabel,
         areas: item.grade.areas.map((area) => ({ ...area, maxMark: area.maxMark.toString() }))
       })),
-      learners: enrolments.map((item) => item.learner).filter((learner) => !selectedLearnerIds.has(learner.id)),
+      learners: enrolments.map((item) => item.learner),
+      learnerTotal,
+      learnerPage,
+      learnerPageCount,
+      learnerPageSize: SCHOOL_LEARNER_PAGE_SIZE,
+      learnerIdentifier,
       streams,
       candidates,
       submission: participation.submission ? {
