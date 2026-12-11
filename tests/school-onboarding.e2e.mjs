@@ -517,6 +517,7 @@ try {
   await schoolPage.locator("#displayName").fill(learnerName);
   await schoolPage.locator("#genderCode").selectOption("FEMALE");
   await schoolPage.getByRole("button", { name: "Add to school register" }).click();
+  await schoolPage.getByRole("status").filter({ hasText: "Learner added to the school register." }).waitFor();
   await schoolPage.getByText(learnerIdentifier, { exact: true }).waitFor();
   await schoolPage.getByRole("button", { name: "Clear fields for next learner" }).click();
   assert.equal(await schoolPage.locator("#learnerIdentifier").inputValue(), "",
