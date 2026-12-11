@@ -563,12 +563,13 @@ try {
   await schoolPage.locator("#displayName").fill(secondLearnerName);
   await schoolPage.getByRole("button", { name: "Add to school register" }).click();
   await schoolPage.getByText(secondLearnerIdentifier, { exact: true }).waitFor();
-  await schoolPage.locator("#learnerIdentifierSearch").fill(learnerName);
-  await schoolPage.getByRole("button", { name: "Search" }).click();
+  const learnerRegisterSearch = schoolPage.getByRole("search", { name: "Search learner register" });
+  await learnerRegisterSearch.locator("#learnerIdentifierSearch").fill(learnerName);
+  await learnerRegisterSearch.locator('button[type="submit"]').click();
   await schoolPage.waitForURL(url => url.searchParams.get("identifier") === learnerName);
   await schoolPage.getByRole("row").filter({ hasText: learnerIdentifier }).waitFor({ state: "visible" });
-  await schoolPage.locator("#learnerIdentifierSearch").fill(learnerIdentifier);
-  await schoolPage.getByRole("button", { name: "Search" }).click();
+  await learnerRegisterSearch.locator("#learnerIdentifierSearch").fill(learnerIdentifier);
+  await learnerRegisterSearch.locator('button[type="submit"]').click();
   await schoolPage.waitForURL(url => url.searchParams.get("identifier") === learnerIdentifier);
   await schoolPage.getByRole("row").filter({ hasText: learnerIdentifier }).waitFor({ state: "visible" });
   await schoolPage.getByRole("link", { name: "Clear search" }).click();
