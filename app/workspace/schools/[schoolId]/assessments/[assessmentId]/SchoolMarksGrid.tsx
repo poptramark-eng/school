@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState, useTransition, type FormEvent } from "react";
+import { useActionState, useEffect, useState, useTransition, type FormEvent } from "react";
 import { saveSchoolMarksGrid } from "@/app/actions/school-results-batch";
 
 type GridState = { status: "idle" | "saved" | "error"; message: string; errors: Record<string, string>; savedVersion?: number; saveToken?: string };
@@ -117,6 +117,17 @@ export function SchoolMarksGrid({
     startTransition(() => formAction(formData));
   };
   const dirty = editVersion !== (state.savedVersion ?? 0);
+
+  useEffect(() => {
+    if (!dirty || pending) return;
+    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warnBeforeLeaving);
+    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
+  }, [dirty, pending]);
+
   if (!areas.length || !candidates.length) return null;
 
   return (
