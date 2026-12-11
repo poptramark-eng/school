@@ -26,6 +26,7 @@ export function CouncilWorkbookUploadForm({ councilId, assessmentId }:{ councilI
       setError("Choose a valid .xlsx workbook no larger than 8 MiB.");return;
     }
     setBusy(true);
+    let cleanupUploadedFile: (() => Promise<unknown>) | undefined;
     setStatus("Preparing a secure upload…");
     try {
       const prepared=await createCouncilWorkbookUpload({
@@ -37,14 +38,21 @@ export function CouncilWorkbookUploadForm({ councilId, assessmentId }:{ councilI
       const uploaded=await supabase.storage.from("school-assessment-imports")
         .uploadToSignedUrl(prepared.path,prepared.token,file,{contentType:MIME,upsert:false});
       if(uploaded.error){setError("The workbook could not be uploaded. Try again.");return;}
+      cleanupUploadedFile = () => supabase.storage.from("school-assessment-imports").remove([prepared.path]);
       setStatus("Checking workbook structure and registering the import…");
       const completed=await completeCouncilWorkbookUpload({
         councilId,assessmentId,storageKey:prepared.path,originalName:file.name,byteSize:file.size
       });
-      if(!completed.ok){setError(completed.error.replaceAll("_"," "));return;}
+      if(!completed.ok){
+        await cleanupUploadedFile().catch(() => undefined);
+        cleanupUploadedFile = undefined;
+        setError(completed.error.replaceAll("_"," "));
+        return;
+      }
       router.push("/workspace/councils/"+councilId+"/assessments/"+assessmentId+"/imports/"+completed.batchId);
       router.refresh();
     } catch {
+      if (cleanupUploadedFile) await cleanupUploadedFile().catch(() => undefined);
       setError("The upload could not be completed. No import was confirmed.");
     } finally {setBusy(false);setStatus("");}
   }
