@@ -885,7 +885,29 @@ try {
   await secondMathMark.fill("94");
   assert.equal(await firstMathMark.inputValue(), "0", "the valid first cell remains corrected before retry");
   assert.equal(await secondMathMark.inputValue(), "94", "the invalid cell is corrected before retry");
-  await batchForm.getByRole("button", { name: "Save draft results" }).click();
+  const retrySaveButton = batchForm.getByRole("button", { name: "Save draft results" });
+  const retryHitTest = await retrySaveButton.evaluate((button) => {
+    const rect = button.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    const hit = document.elementFromPoint(x, y);
+    const describe = (element) => element ? {
+      tag: element.tagName,
+      className: typeof element.className === "string" ? element.className : "",
+      pointerEvents: getComputedStyle(element).pointerEvents,
+      position: getComputedStyle(element).position,
+      zIndex: getComputedStyle(element).zIndex,
+      rect: (() => { const r = element.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })()
+    } : null;
+    return {
+      point: { x, y },
+      button: describe(button),
+      hit: describe(hit),
+      ancestors: Array.from(button.parentElement ? [button.parentElement, button.parentElement.parentElement, button.parentElement.parentElement?.parentElement] : []).map(describe)
+    };
+  });
+  console.log("Marks-grid retry hit-test diagnostics:", JSON.stringify(retryHitTest));
+  await retrySaveButton.click();
   const savedBatchStatus = batchForm.getByRole("status").filter({ hasText: "2 result cell(s) saved to the draft and audited." });
   try {
     await savedBatchStatus.waitFor({ timeout: 15000 });
