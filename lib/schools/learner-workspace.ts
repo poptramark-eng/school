@@ -2,6 +2,8 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
+import { normalizeLearnerIdentifier } from "@/lib/schools/validation";
+import { getSchoolLearnerPageCount, parseSchoolLearnerPage, SCHOOL_LEARNER_PAGE_SIZE } from "@/lib/schools/learner-pagination";
 
 function nairobiToday(): Date {
   const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Nairobi", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
@@ -15,9 +17,23 @@ export type SchoolLearnersWorkspace =
   | { kind: "forbidden" }
   | { kind: "not_found" }
   | { kind: "unavailable" }
-  | { kind: "ready"; school: { id: string; name: string; officialCode: string | null }; actorName: string; learners: Array<{ enrolmentId: string; learnerId: string; learnerIdentifier: string; displayName: string; genderCode: string | null; startsOn: Date }>; streams: Array<{ id: string; code: string; name: string }> };
+  | {
+      kind: "ready";
+      school: { id: string; name: string; officialCode: string | null };
+      actorName: string;
+      learners: Array<{ enrolmentId: string; learnerId: string; learnerIdentifier: string; displayName: string; genderCode: string | null; startsOn: Date }>;
+      streams: Array<{ id: string; code: string; name: string }>;
+      total: number;
+      page: number;
+      pageCount: number;
+      pageSize: number;
+      identifier: string;
+    };
 
-export async function getSchoolLearnersWorkspace(schoolId: string): Promise<SchoolLearnersWorkspace> {
+export async function getSchoolLearnersWorkspace(
+  schoolId: string,
+  options: { page?: unknown; identifier?: unknown } = {}
+): Promise<SchoolLearnersWorkspace> {
   let authUserId: string;
   try {
     const supabase = await createSupabaseServerClient();
@@ -40,15 +56,27 @@ export async function getSchoolLearnersWorkspace(schoolId: string): Promise<Scho
     if (school.status !== "ACTIVE") return { kind: "forbidden" };
 
     const today = nairobiToday();
-    const [enrolments, streams] = await Promise.all([
-      prisma.schoolEnrolment.findMany({
-        where: { schoolId, status: "ACTIVE", startsOn: { lte: today }, OR: [{ endsOn: null }, { endsOn: { gt: today } }] },
-        orderBy: { learner: { displayName: "asc" } },
-        take: 1000,
-        select: { id: true, startsOn: true, learner: { select: { id: true, learnerIdentifier: true, displayName: true, genderCode: true } } }
-      }),
+    const identifier = normalizeLearnerIdentifier(String(options.identifier ?? "").trim()).slice(0, 64);
+    const where = {
+      schoolId,
+      status: "ACTIVE" as const,
+      startsOn: { lte: today },
+      OR: [{ endsOn: null }, { endsOn: { gt: today } }],
+      ...(identifier ? { learner: { is: { normalizedIdentifier: { startsWith: identifier } } } } : {})
+    };
+    const [total, streams] = await Promise.all([
+      prisma.schoolEnrolment.count({ where }),
       prisma.schoolStream.findMany({ where: { schoolId, status: "ACTIVE" }, orderBy: { name: "asc" }, select: { id: true, code: true, name: true } })
     ]);
+    const pageCount = getSchoolLearnerPageCount(total);
+    const page = Math.min(parseSchoolLearnerPage(options.page), pageCount);
+    const enrolments = await prisma.schoolEnrolment.findMany({
+      where,
+      orderBy: [{ learner: { displayName: "asc" } }, { learnerId: "asc" }],
+      skip: (page - 1) * SCHOOL_LEARNER_PAGE_SIZE,
+      take: SCHOOL_LEARNER_PAGE_SIZE,
+      select: { id: true, startsOn: true, learner: { select: { id: true, learnerIdentifier: true, displayName: true, genderCode: true } } }
+    });
 
     return {
       kind: "ready",
@@ -58,7 +86,12 @@ export async function getSchoolLearnersWorkspace(schoolId: string): Promise<Scho
         enrolmentId: item.id, learnerId: item.learner.id, learnerIdentifier: item.learner.learnerIdentifier,
         displayName: item.learner.displayName, genderCode: item.learner.genderCode, startsOn: item.startsOn
       })),
-      streams
+      streams,
+      total,
+      page,
+      pageCount,
+      pageSize: SCHOOL_LEARNER_PAGE_SIZE,
+      identifier
     };
   } catch (error) {
     const value = error && typeof error === "object" ? error as { name?: unknown; code?: unknown } : {};
