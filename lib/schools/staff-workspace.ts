@@ -1,4 +1,5 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { Prisma } from "@/generated/prisma/client";
 import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
@@ -71,14 +72,14 @@ export async function getSchoolStaffWorkspace(schoolId: string, options: { staff
         ] } : {})
       }
     };
-    const invitationBaseWhere = {
+    const invitationBaseWhere: Prisma.IdentityInvitationWhereInput = {
       scope: "SCHOOL" as const,
       schoolId,
       councilId: null,
       status: { in: ["PENDING", "EXPIRED"] as const },
       role: { is: { code: "SCHOOL_TEACHER" } }
     };
-    const invitationWhere = {
+    const invitationWhere: Prisma.IdentityInvitationWhereInput = {
       ...invitationBaseWhere,
       ...(invitationSearch ? { OR: [
         { displayName: { contains: invitationSearch, mode: "insensitive" as const } },
