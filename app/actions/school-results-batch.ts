@@ -23,9 +23,12 @@ export async function saveSchoolMarksGrid(
   formData: FormData
 ): Promise<SchoolMarksGridState> {
   const previousSavedVersion = _previousState.savedVersion ?? 0;
+  const failure = (message: string, errors: Record<string, string> = {}): SchoolMarksGridState => ({
+    status: "error", message, errors, savedVersion: previousSavedVersion
+  });
   const editVersion = Number(formData.get("editVersion") ?? 0);
   if (!Number.isSafeInteger(editVersion) || editVersion < 0) {
-    return { status: "error", message: "The grid edit state is invalid. Reload the page and try again.", errors: {}, savedVersion: previousSavedVersion };
+    return failure("The grid edit state is invalid. Reload the page and try again.");
   }
   const schoolId = String(formData.get("schoolId") ?? "");
   const assessmentId = String(formData.get("assessmentId") ?? "");
@@ -42,7 +45,7 @@ export async function saveSchoolMarksGrid(
 
   if (![schoolId, assessmentId, participationId, gradeId].every((value) => UUID_PATTERN.test(value)) ||
       (streamId !== null && !UUID_PATTERN.test(streamId))) {
-    return { status: "error", message: "The assessment or grade context is invalid. Reload the page and try again.", errors: {}, savedVersion: previousSavedVersion };
+    return failure("The assessment or grade context is invalid. Reload the page and try again.");
   }
 
   const count = candidateIds.length;
@@ -50,18 +53,18 @@ export async function saveSchoolMarksGrid(
       [areaIds, markStates, numericMarks, originalStates, originalMarks].some((items) => items.length !== count) ||
       !candidateIds.every((value) => UUID_PATTERN.test(value)) ||
       !areaIds.every((value) => UUID_PATTERN.test(value))) {
-    return { status: "error", message: "This batch is incomplete or too large. Reload the grid and save a smaller batch.", errors: {} };
+    return failure("This batch is incomplete or too large. Reload the grid and save a smaller batch.");
   }
 
   const cellKeys = candidateIds.map((candidateId, index) => candidateId + ":" + areaIds[index]);
   if (new Set(cellKeys).size !== cellKeys.length) {
-    return { status: "error", message: "The grid contains a duplicate learner and learning-area cell. Nothing was saved.", errors: {} };
+    return failure("The grid contains a duplicate learner and learning-area cell. Nothing was saved.");
   }
 
   const auth = await createSupabaseServerClient().catch(() => null);
   const authResult = auth ? await auth.auth.getUser().catch(() => null) : null;
   const authUserId = authResult && !authResult.error ? authResult.data.user?.id : null;
-  if (!authUserId) return { status: "error", message: "Your sign-in has expired. Sign in again before saving.", errors: {} };
+  if (!authUserId) return failure("Your sign-in has expired. Sign in again before saving.");
 
   const prisma = createApplicationPrisma();
   try {
@@ -318,8 +321,8 @@ export async function saveSchoolMarksGrid(
       };
     }
     if (outcome.kind === "unchanged") return { status: "saved", message: "No changes to save. The draft remains unsubmitted.", errors: {}, savedVersion: editVersion };
-    if (outcome.kind === "validation") return { status: "error", message: "Correct the highlighted cells. Nothing in this batch was saved.", errors: outcome.errors, savedVersion: previousSavedVersion };
-    if (outcome.kind === "stale") return { status: "error", message: "Some results changed while you were editing. Reload to review the latest values; nothing in this batch was saved.", errors: outcome.errors };
+    if (outcome.kind === "validation") return failure("Correct the highlighted cells. Nothing in this batch was saved.", outcome.errors);
+    if (outcome.kind === "stale") return failure("Some results changed while you were editing. Reload to review the latest values; nothing in this batch was saved.", outcome.errors);
     const messages: Record<string, string> = {
       forbidden: "Your school role does not permit result entry.",
       assessment_unavailable: "The assessment is closed or this school is no longer participating.",
@@ -331,14 +334,14 @@ export async function saveSchoolMarksGrid(
       candidate_result_unavailable: "Draft result records are missing for one or more selected learners.",
       result_row_unavailable: "One or more draft result cells are missing. Reload the page before trying again."
     };
-    return { status: "error", message: messages[outcome.kind] ?? "The batch could not be saved. Reload the grid and try again.", errors: {} };
+    return failure(messages[outcome.kind] ?? "The batch could not be saved. Reload the grid and try again.");
   } catch (error) {
     const value = error && typeof error === "object" ? error as { code?: unknown; message?: unknown } : {};
     console.error("School marks grid save failed", {
       code: typeof value.code === "string" ? value.code : "UNKNOWN",
       message: typeof value.message === "string" ? value.message.slice(0, 240) : "Unknown error"
     });
-    return { status: "error", message: "The batch could not be saved. No success was recorded; your entered values are still on this page. Try again or contact support.", errors: {} };
+    return failure("The batch could not be saved. No success was recorded; your entered values are still on this page. Try again or contact support.");
   } finally {
     await prisma.$disconnect().catch(() => undefined);
   }
