@@ -516,7 +516,7 @@ try {
     const identifier = `E2E-PAGE-${suffix}-${String(index).padStart(2, "0")}`;
     const inserted = await database.query(
       "INSERT INTO public.learner (learner_identifier, normalized_identifier, display_name) VALUES ($1, $2, $3) RETURNING id",
-      [identifier, identifier.replace(/\\s+/g, "").toUpperCase(), `ZZZ Pagination Candidate ${String(index).padStart(2, "0")}`]
+      [identifier, identifier.replace(/\s+/g, "").toUpperCase(), `ZZZ Pagination Candidate ${String(index).padStart(2, "0")}`]
     );
     await database.query(
       "INSERT INTO public.school_enrolment (learner_id, school_id, starts_on, status) VALUES ($1, $2, CURRENT_DATE, 'ACTIVE')",
