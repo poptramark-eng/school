@@ -1050,6 +1050,16 @@ try {
   }), true, "the browser is warned before leaving while marks are unsaved");
   await batchForm.evaluate((form) => { form.noValidate = true; });
   await secondMathMark.fill("101");
+  let navigationWarning = "";
+  teacherPage.once("dialog", async (dialog) => {
+    navigationWarning = dialog.message();
+    await dialog.dismiss();
+  });
+  const marksPageUrl = teacherPage.url();
+  await teacherPage.getByRole("link", { name: "Back to school workspace" }).click();
+  assert.match(navigationWarning, /unsaved marks/i, "in-app navigation warns before discarding unsaved marks");
+  assert.equal(teacherPage.url(), marksPageUrl, "dismissing the navigation warning keeps the teacher on the marks page");
+  assert.equal(await firstMathMark.inputValue(), "0", "dismissing the navigation warning preserves the edited mark");
   await batchForm.getByRole("button", { name: "Save draft results" }).click();
   await batchForm.getByRole("alert").filter({ hasText: "Correct the highlighted cells" }).waitFor();
   assert.equal(await firstMathMark.inputValue(), "0", "valid entries remain visible after a rejected batch");
