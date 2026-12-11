@@ -1,9 +1,8 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState, useTransition, type FormEvent } from "react";
 import { registerSchool, type SchoolRegistrationState } from "@/app/actions/school-registration";
 
-const initialState: SchoolRegistrationState = { kind: "idle" };
 const errors: Record<string, string> = {
   invalid_input: "Check the school and administrator details. Passwords must contain at least 10 characters.",
   setup_unavailable: "School registration is temporarily unavailable. Please try again later or contact the platform team.",
@@ -12,17 +11,30 @@ const errors: Record<string, string> = {
 };
 
 export function SchoolRegistrationForm() {
-  const [state, formAction, pending] = useActionState(registerSchool, initialState);
+  const [state, setState] = useState<SchoolRegistrationState>({ kind: "idle" });
+  const [pending, startTransition] = useTransition();
   const [schoolName, setSchoolName] = useState("");
   const [schoolType, setSchoolType] = useState("");
   const [officialCode, setOfficialCode] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    const formData = new FormData(event.currentTarget);
+    startTransition(async () => {
+      const result = await registerSchool(formData);
+      setState(result);
+      if (result.kind === "error") setPassword("");
+    });
+  }
 
   return (
     <>
       {state.kind === "error" ? <p className="form-alert" role="alert">{errors[state.code]}</p> : null}
-      <form className="auth-form" action={formAction} aria-busy={pending}>
+      <form className="auth-form" onSubmit={submit} aria-busy={pending}>
         <label htmlFor="schoolName">Official school name</label>
         <input id="schoolName" name="schoolName" value={schoolName} onChange={event => setSchoolName(event.currentTarget.value)} required minLength={3} maxLength={180} autoComplete="organization" disabled={pending} />
         <label htmlFor="schoolType">School type</label>
@@ -38,7 +50,7 @@ export function SchoolRegistrationForm() {
         <label htmlFor="email">Email address</label>
         <input id="email" name="email" type="email" value={email} onChange={event => setEmail(event.currentTarget.value)} required maxLength={254} autoComplete="email" disabled={pending} />
         <label htmlFor="password">Create password</label>
-        <input id="password" name="password" type="password" required minLength={10} maxLength={1024} autoComplete="new-password" disabled={pending} />
+        <input id="password" name="password" type="password" value={password} onChange={event => setPassword(event.currentTarget.value)} required minLength={10} maxLength={1024} autoComplete="new-password" disabled={pending} />
         <p className="field-hint">Your password is cleared after a rejected submission and is never included in the error response.</p>
         <button className="primary-button" type="submit" disabled={pending}>{pending ? "Submitting registration…" : "Submit school registration"}</button>
       </form>
