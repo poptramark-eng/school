@@ -485,6 +485,30 @@ try {
   assert.equal(learnerDemographics.rows.find((row) => row.learner_identifier === secondLearnerIdentifier)?.gender_code, null,
     "gender remains unrecorded when the school does not have a verified value");
 
+  await schoolPage.locator("#learnerIdentifier").fill(secondLearnerIdentifier);
+  await schoolPage.locator("#displayName").fill(secondLearnerName);
+  await schoolPage.locator("#genderCode").selectOption("MALE");
+  await schoolPage.getByRole("button", { name: "Add to school register" }).click();
+  await schoolPage.getByText("previously unrecorded gender has now been recorded", { exact: false }).waitFor();
+  await schoolPage.locator("#learnerIdentifier").fill(learnerIdentifier);
+  await schoolPage.locator("#displayName").fill(learnerName);
+  await schoolPage.locator("#genderCode").selectOption("OTHER");
+  await schoolPage.getByRole("button", { name: "Add to school register" }).click();
+  await schoolPage.getByText("already actively enrolled", { exact: false }).waitFor();
+  const finalDemographics = await database.query(
+    "SELECT learner_identifier, gender_code FROM public.learner WHERE learner_identifier = ANY($1::text[])",
+    [[learnerIdentifier, secondLearnerIdentifier]]
+  );
+  assert.equal(finalDemographics.rows.find((row) => row.learner_identifier === secondLearnerIdentifier)?.gender_code, "MALE",
+    "a previously unrecorded gender can be captured for an existing enrolment");
+  assert.equal(finalDemographics.rows.find((row) => row.learner_identifier === learnerIdentifier)?.gender_code, "FEMALE",
+    "a recorded gender value cannot be overwritten by a later school submission");
+  const genderAudit = await database.query(
+    "SELECT count(*)::int AS count FROM public.audit_event WHERE action = 'SCHOOL_LEARNER_GENDER_RECORDED' AND resource_id = (SELECT id FROM public.learner WHERE learner_identifier = $1)",
+    [secondLearnerIdentifier]
+  );
+  assert.equal(genderAudit.rows[0].count, 1, "one-time learner gender enrichment is audit logged");
+
   const councilContext = await browser.newContext();
   const councilPage = await councilContext.newPage();
   await councilPage.goto(`${baseUrl}/login`);
