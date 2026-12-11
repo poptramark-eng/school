@@ -128,3 +128,14 @@ Use transactions and explicit conflict handling for publication version allocati
 ## Delivery and operational boundary
 
 Implementation is expected on `feature/report-approval-publication`, with tests and a pull request to `main`. Merge only after CI verification. This design does not authorize applying migrations or access seeds to Aiven, changing Hyperdrive/Cloudflare settings, deploying the Worker, or publishing any real assessment results.
+
+
+## 2026-12-07 — Governance policy supersession: report-generator self-approval
+
+**Status: Accepted and implemented; supersedes the earlier separation-of-duties rule above.**
+
+The later approved product decision allows an active Council Admin with `council.reports.approve` to approve a complete, hash-verified report run they generated. The same person may publish that approved run when they separately hold `council.reports.publish`. The application must continue to enforce council scope, active membership, the exact snapshot hash, valid state transitions, audit evidence and publication immutability. This is a deliberate small-council operating policy, not an implicit permission bypass.
+
+The policy is recorded in the canonical project history: https://app.notion.com/p/42b1f787c2ef81b9914bd776eeb12661?pvs=204 (2026-12-07, “Report views and generator publication policy merged and deployed”). The browser E2E asserts that the generator is the recorded approver and publisher.
+
+The original separation-of-duties language above is retained as historical context only; it is not the current acceptance rule.

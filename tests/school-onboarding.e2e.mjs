@@ -1150,7 +1150,27 @@ try {
   await reviewerPage.locator("#password").fill(reviewerPassword);
   await reviewerPage.getByRole("button", { name: "Sign in" }).click();
   await reviewerPage.waitForURL("**/workspace");
-  await reviewerPage.goto(`${baseUrl}/workspace/councils/${councilId}/assessments/${assessmentId}/reports?run=${reportRunId}`);
+  const reviewerConsolidationOverride = await database.query(
+    `INSERT INTO public.capability_override
+       (membership_id, permission_id, effect, resource_scope, reason, created_by)
+     SELECT membership.id, permission.id, 'DENY', NULL,
+            'E2E: reviewer can inspect reports without generating previews', app_user.id
+     FROM public.membership membership
+     JOIN public.app_user app_user ON app_user.id = membership.app_user_id
+     JOIN public.permission permission ON permission.code = 'council.reports.consolidate'
+     WHERE lower(app_user.email_snapshot) = lower($1)
+       AND membership.council_id = $2
+       AND membership.status = 'ACTIVE'
+     RETURNING id`,
+    [reviewerEmail, councilId]
+  );
+  assert.equal(reviewerConsolidationOverride.rowCount, 1, "reviewer is scoped to report review/publication, not consolidation");
+  await reviewerPage.goto(`${baseUrl}/workspace/councils/${councilId}/assessments/${assessmentId}`);
+  await reviewerPage.getByRole("link", { name: "Open consolidation and reports" }).waitFor();
+  await reviewerPage.getByRole("link", { name: "Open consolidation and reports" }).click();
+  await reviewerPage.getByRole("heading", { name: "Selected preview" }).waitFor();
+  assert.equal(await reviewerPage.getByRole("button", { name: "Generate consolidation preview" }).count(), 0,
+    "a reviewer without consolidation permission can inspect reports but cannot generate a new preview");
   await reviewerPage.locator("#report-lifecycle-title").locator("xpath=..").locator(".status-pill").filter({ hasText: "published" }).waitFor();
   await reviewerPage.getByRole("row").filter({ hasText: "Current official version" }).getByText("v1", { exact: true }).waitFor();
   assert.equal(await reviewerPage.locator("#approve-council-report").count(), 0,
