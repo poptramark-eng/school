@@ -48,9 +48,9 @@ const errorMessages: Record<string, string> = {
 
 export default async function PlatformWorkspacePage({
   searchParams
-}: { searchParams: Promise<{ error?: string; provisioned?: string; schoolProvisioned?: string; councilCreated?: string; schoolApproved?: string; affiliationCreated?: string; invitationSent?: string; invitationResent?: string; administratorAssigned?: string; invitationScope?: string; userPage?: string; userSearch?: string }> }) {
+}: { searchParams: Promise<{ error?: string; provisioned?: string; schoolProvisioned?: string; councilCreated?: string; schoolApproved?: string; affiliationCreated?: string; invitationSent?: string; invitationResent?: string; administratorAssigned?: string; invitationScope?: string; userPage?: string; userSearch?: string; pendingSchoolPage?: string; pendingSchoolSearch?: string; affiliationPage?: string; affiliationSearch?: string }> }) {
   const query = await searchParams;
-  const result = await getPlatformWorkspace({ userPage: query.userPage, userSearch: query.userSearch });
+  const result = await getPlatformWorkspace({ userPage: query.userPage, userSearch: query.userSearch, pendingSchoolPage: query.pendingSchoolPage, pendingSchoolSearch: query.pendingSchoolSearch, affiliationPage: query.affiliationPage, affiliationSearch: query.affiliationSearch });
   if (result.kind === "unauthenticated") redirect("/login");
   if (result.kind === "forbidden") notFound();
 
@@ -90,7 +90,14 @@ export default async function PlatformWorkspacePage({
           </section>
 
           <section className="workspace-section workspace-section--spaced" aria-labelledby="pending-schools-title">
-            <div className="section-heading"><h2 id="pending-schools-title">School registrations awaiting approval</h2><p>{result.pendingSchools.length} pending</p></div>
+            <div className="section-heading"><h2 id="pending-schools-title">School registrations awaiting approval</h2><p>{result.pendingSchoolCount} pending</p></div>
+            <form className="inline-admin-form" method="get" role="search" aria-label="Search pending school registrations">
+              <label htmlFor="pendingSchoolSearch">Search by school, official code or administrator</label>
+              <input id="pendingSchoolSearch" name="pendingSchoolSearch" maxLength={100} defaultValue={result.pendingSchoolSearch} placeholder="Enter school name, code or administrator" autoComplete="off" />
+              <button className="secondary-button" type="submit">Search</button>
+              {result.pendingSchoolSearch ? <Link className="text-button" href="/workspace/platform">Clear search</Link> : null}
+            </form>
+            <p className="field-hint">Showing {result.pendingSchoolCount === 0 ? 0 : (result.pendingSchoolPage - 1) * result.pendingSchoolPageSize + 1}–{Math.min(result.pendingSchoolPage * result.pendingSchoolPageSize, result.pendingSchoolCount)} of {result.pendingSchoolCount} pending registrations.</p>
             {result.pendingSchools.length ? (
               <div className="table-scroll"><table>
                 <thead><tr><th scope="col">School</th><th scope="col">Registering administrator</th><th scope="col">Email</th><th scope="col">Type</th><th scope="col">Official code</th><th scope="col">Action</th></tr></thead>
@@ -105,7 +112,14 @@ export default async function PlatformWorkspacePage({
                   </tr>
                 ))}</tbody>
               </table></div>
-            ) : <p className="empty-state">No school registrations are waiting for approval.</p>}
+            ) : <p className="empty-state">{result.pendingSchoolSearch ? "No pending school registrations match that search." : "No school registrations are waiting for approval."}</p>}
+            {result.pendingSchoolPageCount > 1 ? (
+              <nav className="inline-admin-form" aria-label="Pending school registration pages">
+                {result.pendingSchoolPage > 1 ? <Link className="secondary-button" href={"/workspace/platform?" + new URLSearchParams({ ...(result.pendingSchoolSearch ? { pendingSchoolSearch: result.pendingSchoolSearch } : {}), pendingSchoolPage: String(result.pendingSchoolPage - 1) }).toString()}>Previous</Link> : <span className="muted-line">Previous</span>}
+                <span aria-current="page">Page {result.pendingSchoolPage} of {result.pendingSchoolPageCount}</span>
+                {result.pendingSchoolPage < result.pendingSchoolPageCount ? <Link className="secondary-button" href={"/workspace/platform?" + new URLSearchParams({ ...(result.pendingSchoolSearch ? { pendingSchoolSearch: result.pendingSchoolSearch } : {}), pendingSchoolPage: String(result.pendingSchoolPage + 1) }).toString()}>Next</Link> : <span className="muted-line">Next</span>}
+              </nav>
+            ) : null}
           </section>
 
           <section className="workspace-section workspace-section--spaced" aria-labelledby="affiliation-title">
@@ -119,10 +133,26 @@ export default async function PlatformWorkspacePage({
                 <button className="primary-button" type="submit">Link school to council</button>
               </form>
             ) : <p className="empty-state">Create a council and approve a school before linking them.</p>}
-            <div className="table-scroll"><table>
-              <thead><tr><th scope="col">Council</th><th scope="col">Affiliated school</th></tr></thead>
-              <tbody>{result.affiliations.map((item) => <tr key={item.id}><th scope="row">{item.councilName}</th><td>{item.schoolName}</td></tr>)}</tbody>
-            </table></div>
+            <form className="inline-admin-form" method="get" role="search" aria-label="Search council affiliations">
+              <label htmlFor="affiliationSearch">Search by council, school or official code</label>
+              <input id="affiliationSearch" name="affiliationSearch" maxLength={100} defaultValue={result.affiliationSearch} placeholder="Enter a council, school or code" autoComplete="off" />
+              <button className="secondary-button" type="submit">Search</button>
+              {result.affiliationSearch ? <Link className="text-button" href="/workspace/platform">Clear search</Link> : null}
+            </form>
+            <p className="field-hint">Showing {result.affiliationCount === 0 ? 0 : (result.affiliationPage - 1) * result.affiliationPageSize + 1}–{Math.min(result.affiliationPage * result.affiliationPageSize, result.affiliationCount)} of {result.affiliationCount} active affiliations.</p>
+            {result.affiliations.length ? (
+              <div className="table-scroll"><table>
+                <thead><tr><th scope="col">Council</th><th scope="col">Affiliated school</th></tr></thead>
+                <tbody>{result.affiliations.map((item) => <tr key={item.id}><th scope="row">{item.councilName}</th><td>{item.schoolName}</td></tr>)}</tbody>
+              </table></div>
+            ) : <p className="empty-state">{result.affiliationSearch ? "No active affiliations match that search." : "No active school affiliations yet."}</p>}
+            {result.affiliationPageCount > 1 ? (
+              <nav className="inline-admin-form" aria-label="Council affiliation pages">
+                {result.affiliationPage > 1 ? <Link className="secondary-button" href={"/workspace/platform?" + new URLSearchParams({ ...(result.affiliationSearch ? { affiliationSearch: result.affiliationSearch } : {}), affiliationPage: String(result.affiliationPage - 1) }).toString()}>Previous</Link> : <span className="muted-line">Previous</span>}
+                <span aria-current="page">Page {result.affiliationPage} of {result.affiliationPageCount}</span>
+                {result.affiliationPage < result.affiliationPageCount ? <Link className="secondary-button" href={"/workspace/platform?" + new URLSearchParams({ ...(result.affiliationSearch ? { affiliationSearch: result.affiliationSearch } : {}), affiliationPage: String(result.affiliationPage + 1) }).toString()}>Next</Link> : <span className="muted-line">Next</span>}
+              </nav>
+            ) : null}
           </section>
 
           <section className="workspace-section workspace-section--spaced" aria-labelledby="invitation-title">
