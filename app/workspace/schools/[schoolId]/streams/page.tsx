@@ -14,8 +14,7 @@ const errors: Record<string, string> = {
   stream_code_exists: "That stream code is already in use at this school.",
   stream_create_failed: "The stream could not be created. No success was recorded; try again.",
   stream_update_failed: "The stream status could not be updated. No change was recorded; try again.",
-  stream_unavailable: "That class stream is no longer available.",
-  forbidden: "Your school membership does not permit stream management."
+  stream_unavailable: "That class stream is no longer available."
 };
 
 export default async function SchoolStreamsPage({
