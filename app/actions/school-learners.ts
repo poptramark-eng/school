@@ -140,6 +140,7 @@ export async function enrolSchoolLearner(formData: FormData): Promise<EnrolSchoo
     }
     return { kind: "error", code: outcome };
   } catch (caught) {
+    if (caught && typeof caught === "object" && "digest" in caught) throw caught;
     const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
     const meta = caught && typeof caught === "object" && "meta" in caught ? (caught as { meta?: { code?: unknown } }).meta : undefined;
     console.error("School learner enrolment failed", {
