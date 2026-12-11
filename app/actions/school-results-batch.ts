@@ -15,12 +15,18 @@ export type SchoolMarksGridState = {
   message: string;
   errors: Record<string, string>;
   saveToken?: string;
+  savedVersion?: number;
 };
 
 export async function saveSchoolMarksGrid(
   _previousState: SchoolMarksGridState,
   formData: FormData
 ): Promise<SchoolMarksGridState> {
+  const previousSavedVersion = _previousState.savedVersion ?? 0;
+  const editVersion = Number(formData.get("editVersion") ?? 0);
+  if (!Number.isSafeInteger(editVersion) || editVersion < 0) {
+    return { status: "error", message: "The grid edit state is invalid. Reload the page and try again.", errors: {}, savedVersion: previousSavedVersion };
+  }
   const schoolId = String(formData.get("schoolId") ?? "");
   const assessmentId = String(formData.get("assessmentId") ?? "");
   const participationId = String(formData.get("participationId") ?? "");
@@ -36,7 +42,7 @@ export async function saveSchoolMarksGrid(
 
   if (![schoolId, assessmentId, participationId, gradeId].every((value) => UUID_PATTERN.test(value)) ||
       (streamId !== null && !UUID_PATTERN.test(streamId))) {
-    return { status: "error", message: "The assessment or grade context is invalid. Reload the page and try again.", errors: {} };
+    return { status: "error", message: "The assessment or grade context is invalid. Reload the page and try again.", errors: {}, savedVersion: previousSavedVersion };
   }
 
   const count = candidateIds.length;
@@ -307,11 +313,12 @@ export async function saveSchoolMarksGrid(
         message: outcome.count + " result cell(s) saved to the draft and audited. The school submission has not been submitted." +
           (refreshed ? "" : " Reload the page to refresh the displayed totals."),
         errors: {},
-        saveToken: crypto.randomUUID()
+        saveToken: refreshed ? crypto.randomUUID() : undefined,
+        savedVersion: editVersion
       };
     }
-    if (outcome.kind === "unchanged") return { status: "saved", message: "No changes to save. The draft remains unsubmitted.", errors: {} };
-    if (outcome.kind === "validation") return { status: "error", message: "Correct the highlighted cells. Nothing in this batch was saved.", errors: outcome.errors };
+    if (outcome.kind === "unchanged") return { status: "saved", message: "No changes to save. The draft remains unsubmitted.", errors: {}, savedVersion: editVersion };
+    if (outcome.kind === "validation") return { status: "error", message: "Correct the highlighted cells. Nothing in this batch was saved.", errors: outcome.errors, savedVersion: previousSavedVersion };
     if (outcome.kind === "stale") return { status: "error", message: "Some results changed while you were editing. Reload to review the latest values; nothing in this batch was saved.", errors: outcome.errors };
     const messages: Record<string, string> = {
       forbidden: "Your school role does not permit result entry.",
