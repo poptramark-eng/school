@@ -101,9 +101,13 @@ export async function getSchoolAssessmentWorkspace(schoolId: string, assessmentI
       }
     });
     if (!participation) return { kind: "not_found" };
+    const assessmentOpen = participation.assessment.status === "OPEN" && !!participation.assessment.closesAt && participation.assessment.closesAt > now;
+    const canSelectCandidates = assessmentOpen && !participation.submission && hasPermission(context, "school.assessments.candidates.manage");
 
     const [streams, candidateRows] = await Promise.all([
-      prisma.schoolStream.findMany({ where: { schoolId, status: "ACTIVE" }, orderBy: { name: "asc" }, select: { id: true, code: true, name: true } }),
+      canSelectCandidates
+        ? prisma.schoolStream.findMany({ where: { schoolId, status: "ACTIVE" }, orderBy: { name: "asc" }, select: { id: true, code: true, name: true } })
+        : Promise.resolve([]),
       prisma.assessmentCandidate.findMany({
         where: { assessmentSchoolId: participation.id },
         orderBy: [{ grade: { gradeCode: "asc" } }, { learnerNameSnapshot: "asc" }],
@@ -115,23 +119,23 @@ export async function getSchoolAssessmentWorkspace(schoolId: string, assessmentI
       })
     ]);
     const selectedLearnerIds = new Set(candidateRows.map((item) => item.learnerId));
-    const learnerIdentifier = normalizeLearnerIdentifier(String(options.learnerIdentifier ?? "").trim()).slice(0, 64);
+    const learnerIdentifier = canSelectCandidates ? normalizeLearnerIdentifier(String(options.learnerIdentifier ?? "").trim()).slice(0, 64) : "";
     const learnerWhere = {
       schoolId, status: "ACTIVE" as const, startsOn: { lte: today },
       OR: [{ endsOn: null }, { endsOn: { gt: today } }],
       ...(selectedLearnerIds.size ? { learnerId: { notIn: [...selectedLearnerIds] } } : {}),
       ...(learnerIdentifier ? { learner: { is: { normalizedIdentifier: { startsWith: learnerIdentifier } } } } : {})
     };
-    const learnerTotal = await prisma.schoolEnrolment.count({ where: learnerWhere });
+    const learnerTotal = canSelectCandidates ? await prisma.schoolEnrolment.count({ where: learnerWhere }) : 0;
     const learnerPageCount = getSchoolLearnerPageCount(learnerTotal);
     const learnerPage = Math.min(parseSchoolLearnerPage(options.learnerPage), learnerPageCount);
-    const enrolments = await prisma.schoolEnrolment.findMany({
+    const enrolments = canSelectCandidates ? await prisma.schoolEnrolment.findMany({
       where: learnerWhere,
       orderBy: [{ learner: { displayName: "asc" } }, { learnerId: "asc" }],
       skip: (learnerPage - 1) * SCHOOL_LEARNER_PAGE_SIZE,
       take: SCHOOL_LEARNER_PAGE_SIZE,
       select: { learner: { select: { id: true, learnerIdentifier: true, displayName: true } } }
-    });
+    }) : [];
 
     const currentRevision = participation.submission?.currentRevision ?? null;
     const candidateCount = await prisma.assessmentCandidate.count({ where: { assessmentSchoolId: participation.id } });
@@ -167,8 +171,6 @@ export async function getSchoolAssessmentWorkspace(schoolId: string, assessmentI
         }))
       }];
     });
-    const assessmentOpen = participation.assessment.status === "OPEN" && !!participation.assessment.closesAt && participation.assessment.closesAt > now;
-    const canSelectCandidates = assessmentOpen && !participation.submission && hasPermission(context, "school.assessments.candidates.manage");
     const canEnterResults = assessmentOpen && candidates.length > 0 &&
       hasPermission(context, "school.assessments.results.enter") &&
       (!participation.submission || (participation.submission.status === "DRAFT" && currentRevision?.status === "DRAFT"));
