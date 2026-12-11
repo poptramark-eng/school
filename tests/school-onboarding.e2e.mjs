@@ -511,6 +511,19 @@ try {
   );
   assert.equal(genderAudit.rows[0].count, 1, "one-time learner gender enrichment is audit logged");
 
+  // Add 49 alphabetically later learners to exercise the second page without changing production data.
+  for (let index = 1; index <= 49; index += 1) {
+    const identifier = `E2E-PAGE-${suffix}-${String(index).padStart(2, "0")}`;
+    const inserted = await database.query(
+      "INSERT INTO public.learner (learner_identifier, normalized_identifier, display_name) VALUES ($1, $2, $3) RETURNING id",
+      [identifier, identifier.replace(/\\s+/g, "").toUpperCase(), `ZZZ Pagination Candidate ${String(index).padStart(2, "0")}`]
+    );
+    await database.query(
+      "INSERT INTO public.school_enrolment (learner_id, school_id, starts_on, status) VALUES ($1, $2, CURRENT_DATE, 'ACTIVE')",
+      [inserted.rows[0].id, schoolId]
+    );
+  }
+
   const councilContext = await browser.newContext();
   const councilPage = await councilContext.newPage();
   await councilPage.goto(`${baseUrl}/login`);
@@ -655,6 +668,24 @@ try {
   await schoolPage.getByRole("link", { name: "Manage learners and results" }).click();
   await schoolPage.getByRole("heading", { name: assessmentTitle }).waitFor();
   const learnerSelectionSection = schoolPage.locator('section[aria-labelledby="candidate-title"]');
+  await schoolPage.getByText("Showing 1–50 of 51 available learners.", { exact: true }).waitFor();
+  const candidateSearch = learnerSelectionSection.getByRole("search", { name: "Search available assessment learners" });
+  await candidateSearch.locator("#assessmentLearnerIdentifier").fill(learnerIdentifier);
+  await candidateSearch.getByRole("button", { name: "Search" }).click();
+  await schoolPage.waitForURL((url) => url.searchParams.get("learnerIdentifier") === learnerIdentifier);
+  assert.equal(await learnerSelectionSection.getByRole("row").filter({ hasText: learnerIdentifier }).count(), 1,
+    "candidate search returns the learner whose identifier matches the prefix");
+  assert.equal(await learnerSelectionSection.getByRole("row").filter({ hasText: secondLearnerIdentifier }).count(), 0,
+    "candidate search excludes non-matching learner identifiers");
+  await learnerSelectionSection.getByRole("link", { name: "Clear search" }).click();
+  await schoolPage.waitForURL((url) => !url.searchParams.has("learnerIdentifier"));
+  await learnerSelectionSection.getByRole("link", { name: "Next", exact: true }).click();
+  await schoolPage.waitForURL((url) => url.searchParams.get("learnerPage") === "2");
+  await schoolPage.getByText("Page 2 of 2", { exact: true }).waitFor();
+  assert.equal(await learnerSelectionSection.locator("tbody tr").count(), 1,
+    "candidate selection paginates the full active register instead of stopping at the first 1,000");
+  await learnerSelectionSection.getByRole("link", { name: "Previous", exact: true }).click();
+  await schoolPage.waitForURL((url) => url.searchParams.get("learnerPage") === null);
   const learnerSelectionTable = learnerSelectionSection.locator("table").first();
   const candidateRow = learnerSelectionTable.getByRole("row").filter({ hasText: learnerIdentifier });
   const secondCandidateRow = learnerSelectionTable.getByRole("row").filter({ hasText: secondLearnerIdentifier });
