@@ -16,12 +16,6 @@ export type SchoolMarksGridState = {
   errors: Record<string, string>;
 };
 
-export const initialSchoolMarksGridState: SchoolMarksGridState = {
-  status: "idle",
-  message: "",
-  errors: {}
-};
-
 export async function saveSchoolMarksGrid(
   _previousState: SchoolMarksGridState,
   formData: FormData
