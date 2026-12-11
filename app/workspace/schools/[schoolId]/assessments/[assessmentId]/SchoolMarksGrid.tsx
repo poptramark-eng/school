@@ -119,7 +119,7 @@ export function SchoolMarksGrid({
       <p className="field-hint">
         Move through the cells with Tab and Shift+Tab. Choose a mark state for each learning area; recorded zero is a valid numeric mark. Save applies every changed cell in this batch together.
       </p>
-      <form action={formAction} className="marks-grid-form">
+      <form action={formAction} className="marks-grid-form" data-grade-id={gradeId} data-stream-id={streamId ?? "none"}>
         <input type="hidden" name="schoolId" value={schoolId} />
         <input type="hidden" name="assessmentId" value={assessmentId} />
         <input type="hidden" name="participationId" value={participationId} />
