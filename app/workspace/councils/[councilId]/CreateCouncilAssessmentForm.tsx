@@ -38,7 +38,7 @@ export function CreateCouncilAssessmentForm({ councilId }: { councilId: string }
         <input id="assessmentTitle" name="title" value={title} onChange={event => setTitle(event.currentTarget.value)} required minLength={3} maxLength={120} placeholder="e.g. Term 1 Assessment" disabled={pending} />
         <label htmlFor="assessmentPeriod">Assessment period</label>
         <input id="assessmentPeriod" name="periodLabel" value={periodLabel} onChange={event => setPeriodLabel(event.currentTarget.value)} required minLength={2} maxLength={80} placeholder="e.g. 2027 Term 1" disabled={pending} />
-        <fieldset className="grade-fieldset" disabled={pending}>
+        <fieldset className="grade-fieldset" disabled={pending} aria-describedby="assessment-grade-help">
           <legend>Participating grades</legend>
           <div className="grade-options">
             {ASSESSMENT_GRADE_OPTIONS.map(grade => (
@@ -59,7 +59,7 @@ export function CreateCouncilAssessmentForm({ councilId }: { councilId: string }
               </label>
             ))}
           </div>
-          <p className="field-hint">Select at least one grade. You can choose any combination from Grade 1 to Grade 9.</p>
+          <p className="field-hint" id="assessment-grade-help">Select at least one grade. You can choose any combination from Grade 1 to Grade 9.</p>
         </fieldset>
         <button className="primary-button" type="submit" disabled={pending}>{pending ? "Creating draft…" : "Create draft assessment"}</button>
       </form>
