@@ -1,7 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useActionState, useState, useTransition, type FormEvent } from "react";
 import { saveSchoolMarksGrid } from "@/app/actions/school-results-batch";
 
 type GridState = { status: "idle" | "saved" | "error"; message: string; errors: Record<string, string>; savedVersion?: number; saveToken?: string };
@@ -107,30 +106,15 @@ export function SchoolMarksGrid({
   candidates: CandidateRow[];
   batchLabel: string;
 }) {
-  const router = useRouter();
-  const [state, setState] = useState<GridState>(initialSchoolMarksGridState);
-  const [pending, setPending] = useState(false);
+  const [state, formAction, actionPending] = useActionState(saveSchoolMarksGrid, initialSchoolMarksGridState);
+  const [transitionPending, startTransition] = useTransition();
+  const pending = actionPending || transitionPending;
   const [editVersion, setEditVersion] = useState(0);
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (pending) return;
     const formData = new FormData(event.currentTarget);
-    setPending(true);
-    try {
-      const nextState = await saveSchoolMarksGrid(state, formData);
-      setState(nextState);
-      if (nextState.status === "saved") router.refresh();
-    } catch {
-      setState({
-        status: "error",
-        message: "The batch could not be saved. Your entries are still on this page. Try again.",
-        errors: {},
-        savedVersion: state.savedVersion,
-        saveToken: state.saveToken
-      });
-    } finally {
-      setPending(false);
-    }
+    startTransition(() => formAction(formData));
   };
   const dirty = editVersion !== (state.savedVersion ?? 0);
   if (!areas.length || !candidates.length) return null;
@@ -191,7 +175,7 @@ export function SchoolMarksGrid({
         </div>
         {state.status === "error" ? <p className="form-alert" role="alert">{state.message}</p> : null}
         {state.status === "saved" && !dirty ? <p className="form-notice" role="status">{state.message}</p> : null}
-        <div className="marks-grid-actions">
+        <div className="marks-grid-actions" aria-busy={pending}>
           <div className="marks-grid-feedback" aria-live="polite">
             {pending ? <p className="form-help">Saving this batch…</p> : dirty ? <p className="form-help">Unsaved changes — save the batch to keep them.</p> : state.status === "saved" ? <p className="form-help">Saved to the draft.</p> : <p className="form-help">No unsaved changes.</p>}
             <p className="form-help">Only changed cells are written. If any cell is invalid, the entire batch is rejected and your entries remain here.</p>
