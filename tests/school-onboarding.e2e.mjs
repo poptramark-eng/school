@@ -888,12 +888,15 @@ try {
   const retrySaveButton = batchForm.getByRole("button", { name: "Save draft results" });
   // React may replace the form node when the server action returns. Re-query the
   // live DOM on each poll and wait until the current submit control accepts pointer input.
-  await teacherPage.waitForFunction(() => {
-    const button = document.querySelector(".marks-grid-section form.marks-grid-form button[type='submit']");
+  await teacherPage.waitForFunction(({ gradeId, streamId }) => {
+    const form = document.querySelector(
+      `.marks-grid-section form.marks-grid-form[data-grade-id="${gradeId}"][data-stream-id="${streamId}"]`
+    );
+    const button = form?.querySelector("button[type='submit']");
     return button instanceof HTMLButtonElement &&
       !button.disabled &&
       getComputedStyle(button).pointerEvents !== "none";
-  });
+  }, { gradeId, streamId: stream.rows[0].id });
   assert.equal(await retrySaveButton.isEnabled(), true, "the save control is available after the rejected batch finishes");
   await retrySaveButton.click();
   const savedBatchStatus = batchForm.getByRole("status").filter({ hasText: "2 result cell(s) saved to the draft and audited." });
