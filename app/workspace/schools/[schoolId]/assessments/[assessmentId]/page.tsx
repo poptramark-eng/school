@@ -49,10 +49,10 @@ export default async function SchoolAssessmentPage({
   searchParams
 }: {
   params: Promise<{ schoolId: string; assessmentId: string }>;
-  searchParams: Promise<{ error?: string; candidate?: string; count?: string; result?: string; submission?: string; correction?: string }>;
+  searchParams: Promise<{ error?: string; candidate?: string; count?: string; result?: string; submission?: string; correction?: string; learnerPage?: string; learnerIdentifier?: string }>;
 }) {
   const [{ schoolId, assessmentId }, query] = await Promise.all([params, searchParams]);
-  const result = await getSchoolAssessmentWorkspace(schoolId, assessmentId);
+  const result = await getSchoolAssessmentWorkspace(schoolId, assessmentId, { learnerPage: query.learnerPage, learnerIdentifier: query.learnerIdentifier });
   if (result.kind !== "ready" && result.kind !== "unavailable") {
     if (result.kind === "unauthenticated") redirect("/login");
     if (result.kind === "profile_missing") redirect("/workspace");
@@ -135,12 +135,19 @@ export default async function SchoolAssessmentPage({
             <div className="section-heading"><h2 id="candidate-title">Learner selection</h2><p>{result.candidates.length} selected</p></div>
             {result.canSelectCandidates ? (
               <>
-                <p className="field-hint">Select learners from this school&apos;s active register and assign each to one of the grades accepted for this assessment. Selection closes when draft result intake begins.</p>
+                <p className="field-hint">Select learners from this school&apos;s active register and assign each to one of the grades accepted for this assessment. Already-selected learners are excluded. Selection closes when draft result intake begins.</p>
                 {result.learners.length ? (
                   <form className="admin-form" action={selectLearnersForAssessment}>
                     <input type="hidden" name="schoolId" value={schoolId} />
                     <input type="hidden" name="assessmentId" value={assessmentId} />
-                    <p className="field-hint">Select the learners to include, then assign a grade and optional class stream to each selected learner. You can prepare up to 500 learners in one save. The whole batch is checked before anything is added.</p>
+                    <p className="field-hint">Select learners on this page, assign each a grade and optional class stream, then save this batch. You can move through the register in pages of 50 and repeat. The whole batch is checked before anything is added.</p>
+                    <form className="inline-admin-form" method="get" role="search" aria-label="Search available assessment learners">
+                      <label htmlFor="assessmentLearnerIdentifier">Search by learner identifier</label>
+                      <input id="assessmentLearnerIdentifier" name="learnerIdentifier" maxLength={64} defaultValue={result.learnerIdentifier} placeholder="Enter all or part of an identifier" autoComplete="off" />
+                      <button className="secondary-button" type="submit">Search</button>
+                      {result.learnerIdentifier ? <Link className="text-button" href={"/workspace/schools/" + schoolId + "/assessments/" + assessmentId}>Clear search</Link> : null}
+                    </form>
+                    <p className="field-hint">Showing {result.learnerTotal === 0 ? 0 : (result.learnerPage - 1) * result.learnerPageSize + 1}–{Math.min(result.learnerPage * result.learnerPageSize, result.learnerTotal)} of {result.learnerTotal} available learners. Search matches the beginning of the learner identifier.</p>
                     <div className="table-scroll">
                       <table>
                         <thead><tr><th scope="col">Select</th><th scope="col">Learner identifier</th><th scope="col">Learner name</th><th scope="col">Assessment grade</th><th scope="col">Class stream</th></tr></thead>
@@ -164,10 +171,17 @@ export default async function SchoolAssessmentPage({
                         ))}</tbody>
                       </table>
                     </div>
+                    {result.learnerPageCount > 1 ? (
+                      <nav className="inline-admin-form" aria-label="Available assessment learner pages">
+                        {result.learnerPage > 1 ? <Link className="secondary-button" href={"/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "?" + new URLSearchParams({ ...(result.learnerIdentifier ? { learnerIdentifier: result.learnerIdentifier } : {}), learnerPage: String(result.learnerPage - 1) }).toString()}>Previous</Link> : <span className="muted-line">Previous</span>}
+                        <span aria-current="page">Page {result.learnerPage} of {result.learnerPageCount}</span>
+                        {result.learnerPage < result.learnerPageCount ? <Link className="secondary-button" href={"/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "?" + new URLSearchParams({ ...(result.learnerIdentifier ? { learnerIdentifier: result.learnerIdentifier } : {}), learnerPage: String(result.learnerPage + 1) }).toString()}>Next</Link> : <span className="muted-line">Next</span>}
+                      </nav>
+                    ) : null}
                     <button className="primary-button" type="submit">Select chosen learners</button>
                   </form>
                 ) : (
-                  <p className="empty-state">The school register is empty. <Link href={"/workspace/schools/" + schoolId + "/learners"}>Add learners to the school register</Link> before selecting assessment candidates.</p>
+                  <p className="empty-state">{result.learnerIdentifier ? "No available learners match that identifier." : "No available learners remain to select. The register may be empty or all active learners may already be selected."} <Link href={"/workspace/schools/" + schoolId + "/learners"}>Review the school register</Link>.</p>
                 )}
               </>
             ) : (
