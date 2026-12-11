@@ -85,8 +85,12 @@ export async function enrolSchoolLearner(formData: FormData): Promise<void> {
         select: { id: true, schoolId: true, startsOn: true, status: true }
       });
       const recordMissingGender = async () => {
-        if (learner.genderCode !== null || parsed.genderCode === null) return false;
-        await tx.learner.update({ where: { id: learner.id }, data: { genderCode: parsed.genderCode } });
+        if (parsed.genderCode === null) return false;
+        const updated = await tx.learner.updateMany({
+          where: { id: learner.id, genderCode: null },
+          data: { genderCode: parsed.genderCode }
+        });
+        if (updated.count !== 1) return false;
         await tx.auditEvent.create({
           data: {
             actorUserId: actor.id,
