@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
-import { selectLearnerForAssessment } from "@/app/actions/school-learners";
+import { selectLearnerForAssessment, selectLearnersForAssessment } from "@/app/actions/school-learners";
 import { saveSchoolAssessmentResult } from "@/app/actions/school-results";
 import { startSchoolSubmissionCorrection, submitSchoolAssessment } from "@/app/actions/school-submission";
 import { getSchoolAssessmentWorkspace } from "@/lib/schools/assessment-workspace";
@@ -34,7 +34,14 @@ const errors: Record<string, string> = {
   grade_unavailable: "The selected assessment grade is no longer available.",
   learner_not_enrolled: "Only learners with a current active enrolment at this school can be selected.",
   stream_unavailable: "The selected stream is not active at this school.",
-  already_selected: "This learner is already selected for this assessment."
+  already_selected: "One or more selected learners already belong to this assessment. Refresh the list and remove them from the selection before trying again.",
+  invalid_candidate_batch: "Choose one or more learners and assign each selected learner to an assessment grade.",
+  candidate_batch_too_large: "Select no more than 500 learners in one batch.",
+  learner_not_enrolled: "One or more selected learners no longer have an active enrolment at this school. Refresh the page and review the register.",
+  grade_unavailable: "One or more selected grades are not available for this assessment. Review the grade selections.",
+  stream_unavailable: "One or more selected class streams are no longer active at this school. Refresh the page and review the selections.",
+  assessment_unavailable: "This assessment is no longer accepting learner selections.",
+  candidate_selection_locked: "Learner selection is locked because draft result intake has already started."
 };
 
 function formatDate(value: Date | null): string {
@@ -87,6 +94,7 @@ export default async function SchoolAssessmentPage({
             </tbody></table></div>
           </section>
           {query.candidate === "success" ? <p className="form-notice" role="status">Learner selected for this assessment. The selection has been recorded in the audit log.</p> : null}
+          {query.candidate === "bulk_success" ? <p className="form-notice" role="status">{Number(query.count) || 0} learners selected for this assessment. Each selection was recorded in the audit log.</p> : null}
           {query.candidate === "already_selected" ? <p className="form-notice" role="status">This learner is already selected for this assessment.</p> : null}
           {query.candidate && query.candidate !== "success" && query.candidate !== "already_selected" && errors[query.candidate] ? <p className="form-alert" role="alert">{errors[query.candidate]}</p> : null}
           {query.result === "success" ? <p className="form-notice" role="status">Draft result saved and audited. The school submission has not been submitted.</p> : null}
@@ -100,26 +108,35 @@ export default async function SchoolAssessmentPage({
               <>
                 <p className="field-hint">Select learners from this school&apos;s active register and assign each to one of the grades accepted for this assessment. Selection closes when draft result intake begins.</p>
                 {result.learners.length ? (
-                  <div className="table-scroll">
-                    <table>
-                      <thead><tr><th scope="col">Learner identifier</th><th scope="col">Learner name</th><th scope="col">Grade</th><th scope="col">Stream</th><th scope="col">Action</th></tr></thead>
-                      <tbody>{result.learners.map((learner) => (
-                        <tr key={learner.id}>
-                          <td>{learner.learnerIdentifier}</td><th scope="row">{learner.displayName}</th>
-                          <td>
-                            <form id={"candidate-" + learner.id} action={selectLearnerForAssessment}>
-                              <input type="hidden" name="schoolId" value={schoolId} />
-                              <input type="hidden" name="assessmentId" value={assessmentId} />
-                              <input type="hidden" name="learnerId" value={learner.id} />
-                              <select name="assessmentGradeId" required defaultValue=""><option value="" disabled>Select grade</option>{result.grades.map((grade) => <option key={grade.id} value={grade.id}>{grade.gradeLabel}</option>)}</select>
-                            </form>
-                          </td>
-                          <td><select name="streamId" form={"candidate-" + learner.id} defaultValue=""><option value="">No stream</option>{result.streams.map((stream) => <option key={stream.id} value={stream.id}>{stream.name}</option>)}</select></td>
-                          <td><button className="primary-button" type="submit" form={"candidate-" + learner.id}>Select learner</button></td>
-                        </tr>
-                      ))}</tbody>
-                    </table>
-                  </div>
+                  <form className="admin-form" action={selectLearnersForAssessment}>
+                    <input type="hidden" name="schoolId" value={schoolId} />
+                    <input type="hidden" name="assessmentId" value={assessmentId} />
+                    <p className="field-hint">Select the learners to include, then assign a grade and optional class stream to each selected learner. You can prepare up to 500 learners in one save. The whole batch is checked before anything is added.</p>
+                    <div className="table-scroll">
+                      <table>
+                        <thead><tr><th scope="col">Select</th><th scope="col">Learner identifier</th><th scope="col">Learner name</th><th scope="col">Assessment grade</th><th scope="col">Class stream</th></tr></thead>
+                        <tbody>{result.learners.map((learner) => (
+                          <tr key={learner.id}>
+                            <td><input type="checkbox" name="learnerIds" value={learner.id} aria-label={"Select " + learner.displayName} /></td>
+                            <td>{learner.learnerIdentifier}</td><th scope="row">{learner.displayName}</th>
+                            <td>
+                              <select name={"grade_" + learner.id} defaultValue="" aria-label={"Assessment grade for " + learner.displayName}>
+                                <option value="">Choose grade</option>
+                                {result.grades.map((grade) => <option key={grade.id} value={grade.id}>{grade.gradeLabel}</option>)}
+                              </select>
+                            </td>
+                            <td>
+                              <select name={"stream_" + learner.id} defaultValue="" aria-label={"Class stream for " + learner.displayName}>
+                                <option value="">No stream</option>
+                                {result.streams.map((stream) => <option key={stream.id} value={stream.id}>{stream.name}</option>)}
+                              </select>
+                            </td>
+                          </tr>
+                        ))}</tbody>
+                      </table>
+                    </div>
+                    <button className="primary-button" type="submit">Select chosen learners</button>
+                  </form>
                 ) : (
                   <p className="empty-state">The school register is empty. <Link href={"/workspace/schools/" + schoolId + "/learners"}>Add learners to the school register</Link> before selecting assessment candidates.</p>
                 )}
