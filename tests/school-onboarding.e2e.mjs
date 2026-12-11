@@ -808,6 +808,28 @@ try {
     createTestWorkbook, suffix
   });
 
+  // Restore Mathematics-only access after the workbook helper's optional-area assignment test.
+  await database.query(
+    `UPDATE public.teacher_assignment
+     SET status = 'ACTIVE'
+     WHERE membership_id = $1 AND assessment_learning_area_id = $2 AND school_stream_id = $3`,
+    [teacherMembership.rows[0].id, learningAreaResult.rows[0].id, stream.rows[0].id]
+  );
+  await database.query(
+    `UPDATE public.teacher_assignment
+     SET status = 'INACTIVE'
+     WHERE membership_id = $1 AND assessment_learning_area_id = $2 AND school_stream_id = $3`,
+    [teacherMembership.rows[0].id, teacherImportedAreaId, stream.rows[0].id]
+  );
+  const restoredTeacherAssignment = await database.query(
+    `SELECT
+       (SELECT status FROM public.teacher_assignment WHERE membership_id = $1 AND assessment_learning_area_id = $2 AND school_stream_id = $3) AS mathematics_status,
+       (SELECT status FROM public.teacher_assignment WHERE membership_id = $1 AND assessment_learning_area_id = $4 AND school_stream_id = $3) AS optional_status`,
+    [teacherMembership.rows[0].id, learningAreaResult.rows[0].id, stream.rows[0].id, teacherImportedAreaId]
+  );
+  assert.deepEqual(restoredTeacherAssignment.rows[0], { mathematics_status: "ACTIVE", optional_status: "INACTIVE" },
+    "the teacher's Mathematics assignment is restored before the manual marks-grid batch test");
+
   // After the stream-scope boundary has been checked, place both disposable candidates in the same stream
   // to verify all-or-nothing multi-row entry and preservation of invalid values for correction.
   await database.query(
