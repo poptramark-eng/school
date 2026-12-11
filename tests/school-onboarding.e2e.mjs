@@ -883,7 +883,7 @@ try {
     "the invalid cell must not be written");
 
   await secondMathMark.fill("94");
-  await batchForm.getByRole("button", { name: "Save draft results" }).click();
+  await batchForm.getByRole("button", { name: "Save draft results" }).press("Enter");
   await batchForm.getByRole("status").filter({ hasText: "2 result cell(s) saved to the draft and audited." }).waitFor();
   const savedBatchAudit = await database.query(
     `SELECT count(*)::int AS count
@@ -895,7 +895,7 @@ try {
   );
   assert.ok(savedBatchAudit.rows[0].count >= 2, "each changed result cell is audited after the batch succeeds");
   const auditCountAfterSave = savedBatchAudit.rows[0].count;
-  await batchForm.getByRole("button", { name: "Save draft results" }).click();
+  await batchForm.getByRole("button", { name: "Save draft results" }).press("Enter");
   await batchForm.getByRole("status").filter({ hasText: "No changes to save." }).waitFor();
   const auditCountAfterRetry = await database.query(
     `SELECT count(*)::int AS count
