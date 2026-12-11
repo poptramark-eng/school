@@ -492,12 +492,20 @@ try {
 
   await schoolPage.goto(`${baseUrl}/workspace/schools/${schoolId}/staff`);
   await schoolPage.getByRole("heading", { name: "School staff" }).waitFor();
-  await schoolPage.locator("#schoolStaffSearch").fill(teacherEmail);
-  await schoolPage.getByRole("button", { name: "Search" }).click();
+  const staffSearchForm = schoolPage.getByRole("search", { name: "Search school staff" });
+  await staffSearchForm.locator("#schoolStaffSearch").fill(teacherEmail);
+  await staffSearchForm.locator('button[type="submit"]').click();
   await schoolPage.waitForURL(url => url.searchParams.get("staffSearch") === teacherEmail);
   await schoolPage.getByRole("row").filter({ hasText: teacherEmail }).waitFor({ state: "visible" });
-  await schoolPage.getByRole("link", { name: "Clear search" }).click();
+  await staffSearchForm.getByRole("link", { name: "Clear search" }).click();
   await schoolPage.waitForURL(url => !url.searchParams.has("staffSearch"));
+  const invitationSearchForm = schoolPage.getByRole("search", { name: "Search teacher invitations" });
+  await invitationSearchForm.locator("#teacherInvitationSearch").fill(teacherEmail);
+  await invitationSearchForm.locator('button[type="submit"]').click();
+  await schoolPage.waitForURL(url => url.searchParams.get("invitationSearch") === teacherEmail);
+  await schoolPage.getByText("No teacher invitations match that name or email.").waitFor();
+  await invitationSearchForm.getByRole("link", { name: "Clear search" }).click();
+  await schoolPage.waitForURL(url => !url.searchParams.has("invitationSearch"));
   await schoolPage.goto(`${baseUrl}/workspace/schools/${schoolId}`);
 
   // Complete a representative assessment journey through the actual school and council pages.
