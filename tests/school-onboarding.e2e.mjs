@@ -886,17 +886,12 @@ try {
   assert.equal(await firstMathMark.inputValue(), "0", "the valid first cell remains corrected before retry");
   assert.equal(await secondMathMark.inputValue(), "94", "the invalid cell is corrected before retry");
   const retrySaveButton = batchForm.getByRole("button", { name: "Save draft results" });
-  const retryControlState = await retrySaveButton.evaluate((button) => ({
-    disabled: button.disabled,
-    disabledAttribute: button.getAttribute("disabled"),
-    pointerEvents: getComputedStyle(button).pointerEvents,
-    formBusy: button.form?.getAttribute("aria-busy"),
-    formDataPending: button.form?.getAttribute("data-pending"),
-    formClass: button.form?.className,
-    buttonText: button.textContent?.trim()
-  }));
-  console.log("Marks-grid retry control state:", JSON.stringify(retryControlState));
-  assert.equal(retryControlState.disabled, false, "the save control is re-enabled after the rejected batch finishes");
+  assert.equal(await retrySaveButton.isEnabled(), true, "the save control is re-enabled after the rejected batch finishes");
+  assert.notEqual(
+    await retrySaveButton.evaluate((button) => getComputedStyle(button).pointerEvents),
+    "none",
+    "the save control accepts pointer interaction after the rejected batch finishes"
+  );
   await retrySaveButton.click();
   const savedBatchStatus = batchForm.getByRole("status").filter({ hasText: "2 result cell(s) saved to the draft and audited." });
   try {
@@ -929,8 +924,25 @@ try {
   );
   assert.ok(savedBatchAudit.rows[0].count >= 2, "each changed result cell is audited after the batch succeeds");
   const auditCountAfterSave = savedBatchAudit.rows[0].count;
-  await batchForm.getByRole("button", { name: "Save draft results" }).press("Enter");
-  await batchForm.getByRole("status").filter({ hasText: "No changes to save." }).waitFor();
+  const noChangeSaveButton = batchForm.getByRole("button", { name: "Save draft results" });
+  await noChangeSaveButton.press("Enter");
+  try {
+    await batchForm.getByRole("status").filter({ hasText: "No changes to save." }).waitFor({ timeout: 15000 });
+  } catch (error) {
+    const formFeedback = await batchForm.innerText().catch(() => "Form feedback unavailable");
+    const formState = await batchForm.evaluate((form) => {
+      const button = form.querySelector('button[type="submit"]');
+      return {
+        editVersion: form.querySelector('input[name="editVersion"]')?.value,
+        ariaBusy: form.getAttribute("aria-busy"),
+        buttonDisabled: button?.disabled,
+        buttonPointerEvents: button ? getComputedStyle(button).pointerEvents : null
+      };
+    });
+    throw new Error("No-change keyboard save did not report its result. Form state: " +
+      JSON.stringify(formState) + ". Feedback: " + formFeedback +
+      ". Original wait error: " + (error instanceof Error ? error.message : String(error)));
+  }
   const auditCountAfterRetry = await database.query(
     `SELECT count(*)::int AS count
      FROM public.audit_event
