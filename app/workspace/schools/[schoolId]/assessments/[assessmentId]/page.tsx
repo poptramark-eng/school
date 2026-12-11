@@ -54,7 +54,7 @@ export default async function SchoolAssessmentPage({
   searchParams
 }: {
   params: Promise<{ schoolId: string; assessmentId: string }>;
-  searchParams: Promise<{ error?: string; candidate?: string; result?: string; submission?: string; correction?: string }>;
+  searchParams: Promise<{ error?: string; candidate?: string; count?: string; result?: string; submission?: string; correction?: string }>;
 }) {
   const [{ schoolId, assessmentId }, query] = await Promise.all([params, searchParams]);
   const result = await getSchoolAssessmentWorkspace(schoolId, assessmentId);
