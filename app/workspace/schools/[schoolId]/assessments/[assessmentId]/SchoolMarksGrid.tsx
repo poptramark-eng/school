@@ -107,7 +107,7 @@ export function SchoolMarksGrid({
   const [dirty, setDirty] = useState(false);
   useEffect(() => {
     if (state.status === "saved") setDirty(false);
-  }, [state.status, state.message]);
+  }, [state]);
   if (!areas.length || !candidates.length) return null;
 
   return (
