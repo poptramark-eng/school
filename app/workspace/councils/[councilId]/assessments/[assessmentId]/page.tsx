@@ -59,9 +59,9 @@ const messages: Record<string, string> = {
 
 export default async function AssessmentConfigurationPage({
   params, searchParams
-}: { params: Promise<{ councilId: string; assessmentId: string }>; searchParams: Promise<{ error?: string; saved?: string; configured?: string; opened?: string; closed?: string; review?: string }> }) {
+}: { params: Promise<{ councilId: string; assessmentId: string }>; searchParams: Promise<{ error?: string; saved?: string; configured?: string; opened?: string; closed?: string; review?: string; schoolPage?: string; schoolSearch?: string }> }) {
   const [{ councilId, assessmentId }, query] = await Promise.all([params, searchParams]);
-  const result = await getCouncilAssessmentWorkspace(councilId, assessmentId);
+  const result = await getCouncilAssessmentWorkspace(councilId, assessmentId, { schoolPage: query.schoolPage, schoolSearch: query.schoolSearch });
   if (result.kind === "unauthenticated") redirect("/login");
   if (result.kind === "profile_missing") redirect("/workspace");
   if (result.kind === "forbidden" || result.kind === "not_found") notFound();
@@ -213,9 +213,17 @@ export default async function AssessmentConfigurationPage({
                 <div className="section-heading"><h2 id="schools-title">Participating schools and grade eligibility</h2><p>Active council affiliations only</p></div>
                 <div className="admin-form-wrap">
                   <p className="form-help">Select the grade levels each affiliated school will participate in. Existing selections are retained; this step adds eligible school-grade pairs. No email or external invitation is sent at this stage.</p>
+                  <form className="inline-admin-form" method="get" role="search" aria-label="Search affiliated schools">
+                    <label htmlFor="assessmentSchoolSearch">Search by school name or official code</label>
+                    <input id="assessmentSchoolSearch" name="schoolSearch" maxLength={100} defaultValue={result.schoolSearch} placeholder="Enter a school name or official code" autoComplete="off" />
+                    <button className="secondary-button" type="submit">Search</button>
+                    {result.schoolSearch ? <Link className="text-button" href={`/workspace/councils/${councilId}/assessments/${assessmentId}`}>Clear search</Link> : null}
+                  </form>
+                  <p className="field-hint">Showing {result.schoolsTotal === 0 ? 0 : (result.schoolsPage - 1) * result.schoolsPageSize + 1}–{Math.min(result.schoolsPage * result.schoolsPageSize, result.schoolsTotal)} of {result.schoolsTotal} matching active affiliated schools. Save selections on this page before changing the search or page.</p>
                   {result.schools.length && result.assessment.grades.length ? (
                     <form className="school-participation-form" action={addAssessmentSchools}>
                       <input type="hidden" name="councilId" value={councilId} /><input type="hidden" name="assessmentId" value={assessmentId} />
+                      {result.preservedSchoolGradePairs.map((pair) => <input key={pair.councilSchoolId + ":" + pair.assessmentGradeId} type="hidden" name="schoolGradePairs" value={pair.councilSchoolId + ":" + pair.assessmentGradeId} />)}
                       {result.schools.map((school) => {
                         const participation = result.assessment.participations.find((item) => item.councilSchoolId === school.id);
                         const existingGrades = new Set(participation?.grades.map((item) => item.assessmentGradeId) ?? []);
@@ -223,13 +231,20 @@ export default async function AssessmentConfigurationPage({
                         return <fieldset className="school-grade-fieldset" key={school.id}><legend>{school.schoolName}{school.officialCode ? ` · ${school.officialCode}` : ""}{closedParticipation ? " · " + participation?.status.toLowerCase() : ""}</legend><div className="grade-options">
                           {result.assessment.grades.map((grade) => {
                             const selected = existingGrades.has(grade.id);
-                            return <label className="grade-option" key={grade.id}><input type="checkbox" name="schoolGradePairs" value={`${school.id}:${grade.id}`} defaultChecked={selected} disabled={selected || closedParticipation} /><span>{grade.gradeLabel}{selected ? " · added" : ""}</span>{selected && !closedParticipation ? <input type="hidden" name="schoolGradePairs" value={`${school.id}:${grade.id}`} /> : null}</label>;
+                            return <label className="grade-option" key={grade.id}><input type="checkbox" name="schoolGradePairs" value={`${school.id}:${grade.id}`} defaultChecked={selected} disabled={selected || closedParticipation} /><span>{grade.gradeLabel}{selected ? " · added" : ""}</span></label>;
                           })}
                         </div></fieldset>;
                       })}
+                      {result.schoolsPageCount > 1 ? (
+                        <nav className="inline-admin-form" aria-label="Affiliated school pages">
+                          {result.schoolsPage > 1 ? <Link className="secondary-button" href={"/workspace/councils/" + councilId + "/assessments/" + assessmentId + "?" + new URLSearchParams({ ...(result.schoolSearch ? { schoolSearch: result.schoolSearch } : {}), schoolPage: String(result.schoolsPage - 1) }).toString()}>Previous</Link> : <span className="muted-line">Previous</span>}
+                          <span aria-current="page">Page {result.schoolsPage} of {result.schoolsPageCount}</span>
+                          {result.schoolsPage < result.schoolsPageCount ? <Link className="secondary-button" href={"/workspace/councils/" + councilId + "/assessments/" + assessmentId + "?" + new URLSearchParams({ ...(result.schoolSearch ? { schoolSearch: result.schoolSearch } : {}), schoolPage: String(result.schoolsPage + 1) }).toString()}>Next</Link> : <span className="muted-line">Next</span>}
+                        </nav>
+                      ) : null}
                       <button className="primary-button" type="submit">Save school-grade selections</button>
                     </form>
-                  ) : <p className="empty-state">At least one active affiliated school and one assessment grade are required.</p>}
+                  ) : <p className="empty-state">{result.schoolSearch ? "No active affiliated schools match that name or official code." : "At least one active affiliated school and one assessment grade are required."}</p>}
                   {result.assessment.participations.length ? (
                     <div className="table-scroll participation-summary"><table><thead><tr><th scope="col">Participating school</th><th scope="col">Participation status</th><th scope="col">Eligible grades</th></tr></thead><tbody>
                       {result.assessment.participations.map((item) => <tr key={item.id}><th scope="row">{item.schoolName}</th><td>{item.status.toLowerCase()}</td><td>{item.grades.map((pair) => result.assessment.grades.find((grade) => grade.id === pair.assessmentGradeId)?.gradeLabel ?? "Unknown grade").join(", ")}</td></tr>)}
