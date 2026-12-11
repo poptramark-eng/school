@@ -3,6 +3,7 @@ import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 import { getSchoolLearnerPageCount, parseSchoolLearnerPage, SCHOOL_LEARNER_PAGE_SIZE } from "@/lib/schools/learner-pagination";
+import { getSchoolLearnerPageCount, parseSchoolLearnerPage, SCHOOL_LEARNER_PAGE_SIZE } from "@/lib/schools/learner-pagination";
 
 export const PLATFORM_WORKSPACE_READ = "platform.workspace.read";
 export const PLATFORM_USERS_PROVISION = "platform.users.provision";
@@ -171,9 +172,14 @@ export type PlatformGeographyWorkspace =
         officialCode: string | null;
         levels: Record<string, { code: string; name: string } | null>;
       }>;
+      schoolSearch: string;
+      schoolPage: number;
+      schoolPageCount: number;
+      schoolPageSize: number;
+      matchedSchoolCount: number;
     };
 
-export async function getPlatformGeographyWorkspace(): Promise<PlatformGeographyWorkspace> {
+export async function getPlatformGeographyWorkspace(options: { page?: unknown; search?: unknown } = {}): Promise<PlatformGeographyWorkspace> {
   let authUser;
   try {
     const supabase = await createSupabaseServerClient();
@@ -192,7 +198,18 @@ export async function getPlatformGeographyWorkspace(): Promise<PlatformGeography
     if (!context || !hasPermission(context, PLATFORM_GEOGRAPHY_MANAGE)) return { kind: "forbidden" };
 
     const now = new Date();
-    const [schoolCount, activeAssignments, nodeCounts, schools] = await Promise.all([
+    const schoolSearch = String(options.search ?? "").trim().replace(/\s+/g, " ").slice(0, 80);
+    const normalizedCodeSearch = schoolSearch.replace(/\s+/g, "").toUpperCase();
+    const schoolWhere = {
+      status: "ACTIVE" as const,
+      ...(schoolSearch ? {
+        OR: [
+          { name: { contains: schoolSearch, mode: "insensitive" as const } },
+          ...(normalizedCodeSearch ? [{ normalizedOfficialCode: { startsWith: normalizedCodeSearch } }] : [])
+        ]
+      } : {})
+    };
+    const [schoolCount, activeAssignments, nodeCounts, matchedSchoolCount] = await Promise.all([
       prisma.school.count({ where: { status: "ACTIVE" } }),
       prisma.schoolGeography.findMany({
         where: {
@@ -203,19 +220,23 @@ export async function getPlatformGeographyWorkspace(): Promise<PlatformGeography
         select: { schoolId: true, level: true, geographyNodeId: true, node: { select: { parentId: true } } }
       }),
       prisma.geographyNode.groupBy({ by: ["level"], _count: { _all: true } }),
-      prisma.school.findMany({
-        where: { status: "ACTIVE" },
-        orderBy: { name: "asc" },
-        take: 100,
-        select: {
-          id: true, name: true, officialCode: true,
-          geography: {
-            where: { validFrom: { lte: now }, OR: [{ validTo: null }, { validTo: { gt: now } }] },
-            select: { level: true, node: { select: { code: true, name: true } } }
-          }
-        }
-      })
+      prisma.school.count({ where: schoolWhere })
     ]);
+    const schoolPageCount = getSchoolLearnerPageCount(matchedSchoolCount);
+    const schoolPage = Math.min(parseSchoolLearnerPage(options.page), schoolPageCount);
+    const schools = await prisma.school.findMany({
+      where: schoolWhere,
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+      skip: (schoolPage - 1) * SCHOOL_LEARNER_PAGE_SIZE,
+      take: SCHOOL_LEARNER_PAGE_SIZE,
+      select: {
+        id: true, name: true, officialCode: true,
+        geography: {
+          where: { validFrom: { lte: now }, OR: [{ validTo: null }, { validTo: { gt: now } }] },
+          select: { level: true, node: { select: { code: true, name: true } } }
+        }
+      }
+    });
 
     const assignmentsBySchool = new Map<string, Map<string, { nodeId: string; parentId: string | null }>>();
     for (const assignment of activeAssignments) {
@@ -259,6 +280,11 @@ export async function getPlatformGeographyWorkspace(): Promise<PlatformGeography
       invalidAssignedSchoolCount,
       unassignedSchoolCount,
       nodesByLevel,
+      schoolSearch,
+      schoolPage,
+      schoolPageCount,
+      schoolPageSize: SCHOOL_LEARNER_PAGE_SIZE,
+      matchedSchoolCount,
       schools: schools.map((school) => {
         const levels: Record<string, { code: string; name: string } | null> = {
           REGION: null, COUNTY: null, SUBCOUNTY: null, ZONE: null, CLUSTER: null
