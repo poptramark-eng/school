@@ -104,6 +104,6 @@
 .marks-grid-cell select:focus-visible,.marks-grid-cell input:focus-visible{outline:3px solid rgba(1,86,141,.25);outline-offset:1px;border-color:var(--blue)}
 .marks-grid-cell input[readonly]{background:#f4f6f8;color:#7a8793}
 .field-error{display:block;margin-top:5px;color:var(--danger);font-size:11px;line-height:1.4}
-.marks-grid-actions{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 18px;border-top:1px solid var(--line)}
-.marks-grid-feedback{min-width:0;flex:1}.marks-grid-feedback .form-help{max-width:none;margin:0}.marks-grid-actions .primary-button{position:relative;z-index:1;flex:0 0 auto}
+.marks-grid-actions{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 18px;border-top:1px solid var(--line);pointer-events:none}
+.marks-grid-feedback{min-width:0;flex:1;pointer-events:auto}.marks-grid-feedback .form-help{max-width:none;margin:0}.marks-grid-actions .primary-button{position:relative;z-index:1;flex:0 0 auto;pointer-events:auto}
 @media(max-width:640px){.marks-grid-actions{align-items:stretch;flex-direction:column;padding:12px}.marks-grid-actions .primary-button{width:100%}.marks-grid-table thead th:first-child,.marks-grid-table tbody th{position:static}}
