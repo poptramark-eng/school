@@ -177,8 +177,8 @@ export async function getPlatformGeographyWorkspace(options: { page?: unknown; s
     if (!context || !hasPermission(context, PLATFORM_GEOGRAPHY_MANAGE)) return { kind: "forbidden" };
 
     const now = new Date();
-    const schoolSearch = String(options.search ?? "").trim().replace(/\\s+/g, " ").slice(0, 80);
-    const normalizedCodeSearch = schoolSearch.replace(/\\s+/g, "").toUpperCase();
+    const schoolSearch = String(options.search ?? "").trim().replace(/\s+/g, " ").slice(0, 80);
+    const normalizedCodeSearch = schoolSearch.replace(/\s+/g, "").toUpperCase();
     const schoolWhere = {
       status: "ACTIVE" as const,
       ...(schoolSearch ? {
