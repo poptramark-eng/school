@@ -295,12 +295,20 @@ export async function saveSchoolMarksGrid(
     }, { isolationLevel: "Serializable", maxWait: 10000, timeout: 20000 });
 
     if (outcome.kind === "success") {
+      let refreshed = true;
       try {
         revalidatePath("/workspace/schools/" + schoolId + "/assessments/" + assessmentId);
       } catch {
+        refreshed = false;
         console.error("School marks grid saved but workspace revalidation failed", { schoolId, assessmentId });
       }
-      return { status: "saved", message: outcome.count + " result cell(s) saved to the draft and audited. The school submission has not been submitted.", errors: {}, saveToken: crypto.randomUUID() };
+      return {
+        status: "saved",
+        message: outcome.count + " result cell(s) saved to the draft and audited. The school submission has not been submitted." +
+          (refreshed ? "" : " Reload the page to refresh the displayed totals."),
+        errors: {},
+        saveToken: crypto.randomUUID()
+      };
     }
     if (outcome.kind === "unchanged") return { status: "saved", message: "No changes to save. The draft remains unsubmitted.", errors: {} };
     if (outcome.kind === "validation") return { status: "error", message: "Correct the highlighted cells. Nothing in this batch was saved.", errors: outcome.errors };
