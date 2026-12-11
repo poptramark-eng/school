@@ -518,6 +518,9 @@ try {
   await schoolPage.locator("#genderCode").selectOption("FEMALE");
   await schoolPage.getByRole("button", { name: "Add to school register" }).click();
   await schoolPage.getByText(learnerIdentifier, { exact: true }).waitFor();
+  await schoolPage.getByRole("button", { name: "Clear fields for next learner" }).click();
+  assert.equal(await schoolPage.locator("#learnerIdentifier").inputValue(), "",
+    "successful learner enrolment retains the submitted record until the user explicitly clears the form");
   const conflictingLearnerName = "Conflicting Learner Name";
   await schoolPage.locator("#learnerIdentifier").fill(learnerIdentifier);
   await schoolPage.locator("#displayName").fill(conflictingLearnerName);
