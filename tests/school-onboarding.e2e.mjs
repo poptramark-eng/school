@@ -597,7 +597,14 @@ try {
   await streamSelect.selectOption(secondStream.rows[0].id);
   await secondCandidateRow.locator('input[name="learnerIds"]').check();
   await secondCandidateRow.locator('select[name="grade_' + secondLearnerId + '"]').selectOption(gradeId);
-  await secondCandidateRow.locator('select[name="stream_' + secondLearnerId + '"]').selectOption(randomUUID());
+  const invalidStreamId = randomUUID();
+  await secondCandidateRow.locator('select[name="stream_' + secondLearnerId + '"]').evaluate((element, streamId) => {
+    const option = document.createElement("option");
+    option.value = streamId;
+    option.textContent = "Invalid test stream";
+    element.append(option);
+    element.value = streamId;
+  }, invalidStreamId);
 
   // An invalid stream must reject the complete batch without selecting the valid first row.
   await learnerSelectionSection.getByRole("button", { name: "Select chosen learners" }).click();
