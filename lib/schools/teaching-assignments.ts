@@ -109,13 +109,14 @@ export async function getSchoolTeachingAssignmentsWorkspace(schoolId: string, op
             { emailSnapshot: { contains: assignmentSearch, mode: "insensitive" } }
           ]
         } } } } },
-        { learningArea: { is: { name: { contains: assignmentSearch, mode: "insensitive" }, grade: { is: {
-          gradeLabel: { contains: assignmentSearch, mode: "insensitive" },
-          assessment: { is: { OR: [
+        { learningArea: { is: { OR: [
+          { name: { contains: assignmentSearch, mode: "insensitive" } },
+          { grade: { is: { gradeLabel: { contains: assignmentSearch, mode: "insensitive" } } } },
+          { grade: { is: { assessment: { is: { OR: [
             { title: { contains: assignmentSearch, mode: "insensitive" } },
             { periodLabel: { contains: assignmentSearch, mode: "insensitive" } }
-          ] } }
-        } } } } },
+          ] } } } } }
+        ] } } },
         { schoolStream: { is: { name: { contains: assignmentSearch, mode: "insensitive" } } } }
       ] } : {})
     };
