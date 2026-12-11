@@ -693,7 +693,7 @@ try {
   assert.equal(await schoolSearchInput.inputValue(), schoolName, "school-name search input retains the entered value before submission");
   assert.equal(await schoolSearchForm.evaluate(form => new URLSearchParams(new FormData(form)).get("schoolSearch")), schoolName,
     "school-name search value is included in the form submission payload");
-  await schoolSearchForm.evaluate(form => (form as HTMLFormElement).requestSubmit());
+  await schoolSearchForm.evaluate(form => form.requestSubmit());
   await councilPage.waitForURL(url => url.searchParams.get("schoolSearch") === schoolName);
   await schoolSearchInput.fill(schoolCode);
   assert.equal(await schoolSearchInput.inputValue(), schoolCode, "school-code search input retains the entered value before submission");
