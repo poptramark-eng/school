@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { saveSchoolMarksGrid } from "@/app/actions/school-results-batch";
 
 const initialSchoolMarksGridState = { status: "idle" as const, message: "", errors: {} as Record<string, string> };
@@ -15,6 +15,7 @@ function MarkCell({
   saved,
   error,
   disabled,
+  saveToken,
   onDirty
 }: {
   candidateId: string;
@@ -22,11 +23,18 @@ function MarkCell({
   saved?: SavedResult;
   error?: string;
   disabled: boolean;
+  saveToken?: string;
   onDirty: () => void;
 }) {
   const initialState = saved?.markState ?? "MISSING";
   const [markState, setMarkState] = useState(initialState);
   const [numericMark, setNumericMark] = useState(saved?.numericMark ?? "");
+  const [baseline, setBaseline] = useState({ markState: initialState, numericMark: saved?.numericMark ?? "" });
+  const currentValues = useRef({ markState, numericMark });
+  currentValues.current = { markState, numericMark };
+  useEffect(() => {
+    if (saveToken) setBaseline(currentValues.current);
+  }, [saveToken]);
   const state = ["RECORDED", "MISSING", "EXEMPT", "NOT_ASSESSED", "INVALID"].includes(markState) ? markState : "MISSING";
   const cellKey = candidateId + ":" + area.id;
 
@@ -34,8 +42,8 @@ function MarkCell({
     <div className="marks-grid-cell">
       <input type="hidden" name="candidateId" value={candidateId} />
       <input type="hidden" name="areaId" value={area.id} />
-      <input type="hidden" name="originalMarkState" value={initialState} />
-      <input type="hidden" name="originalNumericMark" value={saved?.numericMark ?? ""} />
+      <input type="hidden" name="originalMarkState" value={baseline.markState} />
+      <input type="hidden" name="originalNumericMark" value={baseline.numericMark} />
       <label className="sr-only" htmlFor={"state-" + cellKey}>Mark state for {area.name}</label>
       <select
         id={"state-" + cellKey}
@@ -150,6 +158,7 @@ export function SchoolMarksGrid({
                         saved={candidate.results.find((result) => result.areaId === area.id)}
                         error={state.errors[candidate.id + ":" + area.id]}
                         disabled={pending}
+                        saveToken={state.saveToken}
                         onDirty={() => setDirty(true)}
                       />
                       {state.errors[candidate.id + ":" + area.id] ? (
