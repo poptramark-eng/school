@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
 import { selectLearnersForAssessment } from "@/app/actions/school-learners";
-import { saveSchoolAssessmentResult } from "@/app/actions/school-results";
+import { SchoolMarksGrid } from "./SchoolMarksGrid";
 import { startSchoolSubmissionCorrection, submitSchoolAssessment } from "@/app/actions/school-submission";
 import { getSchoolAssessmentWorkspace } from "@/lib/schools/assessment-workspace";
 import { SchoolWorkbookUpload } from "./SchoolWorkbookUpload";
@@ -57,6 +57,40 @@ export default async function SchoolAssessmentPage({
     if (result.kind === "unauthenticated") redirect("/login");
     if (result.kind === "profile_missing") redirect("/workspace");
     notFound();
+  }
+
+  type ReadyWorkspace = Extract<typeof result, { kind: "ready" }>;
+  const marksGroups: Array<{
+    key: string;
+    gradeId: string;
+    gradeLabel: string;
+    streamId: string | null;
+    streamLabel: string;
+    candidates: ReadyWorkspace["candidates"];
+  }> = [];
+  if (result.kind === "ready") {
+    const groups = new Map<string, {
+      key: string;
+      gradeId: string;
+      gradeLabel: string;
+      streamId: string | null;
+      streamLabel: string;
+      candidates: ReadyWorkspace["candidates"];
+    }>();
+    for (const candidate of result.candidates) {
+      const key = candidate.gradeId + ":" + (candidate.streamId ?? "no-stream");
+      const group = groups.get(key) ?? {
+        key,
+        gradeId: candidate.gradeId,
+        gradeLabel: candidate.gradeLabel,
+        streamId: candidate.streamId,
+        streamLabel: candidate.streamName ?? "No stream",
+        candidates: []
+      };
+      group.candidates.push(candidate);
+      groups.set(key, group);
+    }
+    marksGroups.push(...groups.values());
   }
 
   return (
@@ -153,46 +187,32 @@ export default async function SchoolAssessmentPage({
             <div className="section-heading"><h2 id="results-title">Manual result intake</h2><p>{result.submission ? "Draft revision " + (result.submission.revisionNumber ?? "—") : "No draft started"}</p></div>
             {result.canEnterResults ? (
               <>
-                <p className="field-hint">Enter each learning-area result. A numeric zero is a recorded mark; missing, exempt and not assessed remain separate non-numeric states. Every save is audited. This workflow saves a draft only.</p>
-                {result.candidates.map((candidate) => {
-                  const grade = result.grades.find((item) => item.id === candidate.gradeId);
+                <p className="field-hint">Enter results in a grade- and stream-scoped grid. Use Tab and Shift+Tab to move between cells. A recorded zero is different from missing, exempt and not assessed. Each save changes the draft only.</p>
+                {marksGroups.length ? marksGroups.map((group) => {
+                  const grade = result.grades.find((item) => item.id === group.gradeId);
                   if (!grade) return null;
-                  return (
-                    <section className="workspace-section" key={candidate.id} aria-label={"Results for " + candidate.learnerName}>
-                      <div className="section-heading"><h3>{candidate.learnerName}</h3><p>{grade.gradeLabel}</p></div>
-                      <div className="table-scroll">
-                        <table>
-                          <thead><tr><th scope="col">Learning area</th><th scope="col">Maximum</th><th scope="col">Mark state</th><th scope="col">Mark</th><th scope="col">Save</th></tr></thead>
-                          <tbody>{grade.areas.filter((area) => candidate.assignedAreaIds.includes(area.id)).map((area) => {
-                            const saved = candidate.results.find((item) => item.areaId === area.id);
-                            return (
-                              <tr key={area.id}>
-                                <th scope="row">{area.name}{area.required ? <span className="table-secondary">Required</span> : <span className="table-secondary">Optional</span>}</th>
-                                <td>{area.maxMark}</td>
-                                <td colSpan={3}>
-                                  <form className="inline-result-form" action={saveSchoolAssessmentResult}>
-                                    <input type="hidden" name="schoolId" value={schoolId} />
-                                    <input type="hidden" name="assessmentId" value={assessmentId} />
-                                    <input type="hidden" name="participationId" value={result.participation.id} />
-                                    <input type="hidden" name="candidateId" value={candidate.id} />
-                                    <input type="hidden" name="gradeId" value={candidate.gradeId} />
-                                    <input type="hidden" name="areaId" value={area.id} />
-                                    <input type="hidden" name="maxMark" value={area.maxMark} />
-                                    <select name="markState" defaultValue={saved?.markState ?? "MISSING"} aria-label={"Mark state for " + area.name}>
-                                      <option value="RECORDED">Recorded</option><option value="MISSING">Missing</option><option value="EXEMPT">Exempt</option><option value="NOT_ASSESSED">Not assessed</option>
-                                    </select>
-                                    <input name="numericMark" type="number" min="0" max={area.maxMark} step="0.001" defaultValue={saved?.numericMark ?? ""} placeholder="Mark" aria-label={"Numeric mark for " + area.name} />
-                                    <button className="secondary-button" type="submit">Save draft</button>
-                                  </form>
-                                </td>
-                              </tr>
-                            );
-                          })}</tbody>
-                        </table>
-                      </div>
-                    </section>
+                  const areas = grade.areas.filter((area) => group.candidates.every((candidate) => candidate.assignedAreaIds.includes(area.id)));
+                  if (!areas.length) return null;
+                  const rowsPerBatch = Math.max(1, Math.floor(200 / areas.length));
+                  const batches = Array.from({ length: Math.ceil(group.candidates.length / rowsPerBatch) }, (_, index) =>
+                    group.candidates.slice(index * rowsPerBatch, (index + 1) * rowsPerBatch)
                   );
-                })}
+                  return batches.map((candidates, index) => (
+                    <SchoolMarksGrid
+                      key={group.key + ":" + index}
+                      schoolId={schoolId}
+                      assessmentId={assessmentId}
+                      participationId={result.participation.id}
+                      gradeId={group.gradeId}
+                      gradeLabel={group.gradeLabel}
+                      streamId={group.streamId}
+                      streamLabel={group.streamLabel}
+                      areas={areas}
+                      candidates={candidates}
+                      batchLabel={batches.length > 1 ? "Batch " + (index + 1) + " of " + batches.length : "One batch"}
+                    />
+                  ));
+                }) : <p className="empty-state">No learners have assigned learning areas available for manual entry. Check teaching assignments or learner selection.</p>}
               </>
             ) : (
               <p className="empty-state">{result.submission ? "The current submission or revision is not editable. Submitted revisions remain immutable." : "Result entry becomes available after learners are selected, while the assessment remains OPEN and before its closing time."}</p>
