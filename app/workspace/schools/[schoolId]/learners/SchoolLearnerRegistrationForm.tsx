@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { enrolSchoolLearner, type EnrolSchoolLearnerState } from "@/app/actions/school-learners";
 
 const initialState: EnrolSchoolLearnerState = { kind: "idle" };
@@ -22,6 +23,11 @@ const successMessages: Record<string, string> = {
 
 export function SchoolLearnerRegistrationForm({ schoolId }: { schoolId: string }) {
   const [state, formAction, pending] = useActionState(enrolSchoolLearner, initialState);
+  const router = useRouter();
+
+  useEffect(() => {
+    if (state.kind === "success") router.refresh();
+  }, [state, router]);
   const [learnerIdentifier, setLearnerIdentifier] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [genderCode, setGenderCode] = useState("");
