@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
-import { enrolSchoolLearner } from "@/app/actions/school-learners";
+import { SchoolLearnerRegistrationForm } from "@/app/workspace/schools/[schoolId]/learners/SchoolLearnerRegistrationForm";
 import { getSchoolLearnersWorkspace } from "@/lib/schools/learner-workspace";
 
 export const metadata: Metadata = { title: "School learner register" };
@@ -57,23 +57,7 @@ export default async function SchoolLearnersPage({
           <section className="workspace-section" aria-labelledby="add-learner-title">
             <div className="section-heading"><h2 id="add-learner-title">Add or complete learner details</h2><p>New enrolment or missing gender</p></div>
             <p className="field-hint">Enter the learner identifier and exact registered name. If the learner is already enrolled here, this form can record gender only when it is currently missing; it will not create a duplicate enrolment or change an existing value.</p>
-            <form className="workspace-form" action={enrolSchoolLearner}>
-              <input type="hidden" name="schoolId" value={schoolId} />
-              <label htmlFor="learnerIdentifier">Learner identifier</label>
-              <input id="learnerIdentifier" name="learnerIdentifier" required maxLength={64} autoComplete="off" />
-              <p className="field-hint">Whitespace is removed for matching. The original identifier is retained for display.</p>
-              <label htmlFor="displayName">Learner full name</label>
-              <input id="displayName" name="displayName" required minLength={2} maxLength={160} autoComplete="off" />
-              <label htmlFor="genderCode">Gender <span className="muted-line">(optional)</span></label>
-              <select id="genderCode" name="genderCode" defaultValue="">
-                <option value="">Not recorded</option>
-                <option value="FEMALE">Female</option>
-                <option value="MALE">Male</option>
-                <option value="OTHER">Other</option>
-              </select>
-              <p className="field-hint">Record only information confirmed by the learner or their authorised representative. Existing recorded values are never overwritten.</p>
-              <button className="primary-button" type="submit">Add to school register</button>
-            </form>
+            <SchoolLearnerRegistrationForm schoolId={schoolId} />     </form>
           </section>
           <section className="workspace-section workspace-section--spaced" aria-labelledby="register-title">
             <div className="section-heading"><h2 id="register-title">Active learners</h2><p>{result.total} learner record{result.total === 1 ? "" : "s"}</p></div>
