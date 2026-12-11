@@ -40,14 +40,22 @@ async function getAuthUserId(): Promise<string | null> {
   }
 }
 
-export async function enrolSchoolLearner(formData: FormData): Promise<void> {
+export type EnrolSchoolLearnerState =
+  | { kind: "idle" }
+  | { kind: "error"; code: string }
+  | { kind: "success"; result: "success" | "already_enrolled" | "gender_recorded" };
+
+export async function enrolSchoolLearner(
+  _previousState: EnrolSchoolLearnerState,
+  formData: FormData
+): Promise<EnrolSchoolLearnerState> {
   const schoolId = String(formData.get("schoolId") ?? "");
   const parsed = parseSchoolLearnerInput({
     learnerIdentifier: formData.get("learnerIdentifier"),
     displayName: formData.get("displayName"),
     genderCode: formData.get("genderCode")
   });
-  if (!UUID_PATTERN.test(schoolId) || !parsed) redirect("/workspace?error=invalid_learner");
+  if (!UUID_PATTERN.test(schoolId) || !parsed) return { kind: "error", code: "invalid_input" };
   const authUserId = await getAuthUserId();
   if (!authUserId) redirect("/login");
 
@@ -63,7 +71,7 @@ export async function enrolSchoolLearner(formData: FormData): Promise<void> {
       const normalizedIdentifier = normalizeLearnerIdentifier(parsed.learnerIdentifier);
       const today = nairobiToday();
       let learner = await tx.learner.findUnique({ where: { normalizedIdentifier } });
-      if (learner && learner.displayName.trim().replace(/\s+/g, " ").toLowerCase() !== parsed.displayName.toLowerCase()) {
+      if (learner && learner.displayName.trim().replace(/\\s+/g, " ").toLowerCase() !== parsed.displayName.toLowerCase()) {
         return "identity_conflict" as const;
       }
 
@@ -132,23 +140,21 @@ export async function enrolSchoolLearner(formData: FormData): Promise<void> {
     revalidatePath("/workspace/schools/" + schoolId);
     revalidatePath("/workspace/schools/" + schoolId + "/learners");
     if (outcome === "success" || outcome === "already_enrolled" || outcome === "gender_recorded") {
-      redirect("/workspace/schools/" + schoolId + "/learners?result=" + outcome);
+      return { kind: "success", result: outcome };
     }
-    redirect("/workspace/schools/" + schoolId + "/learners?error=" + outcome);
+    return { kind: "error", code: outcome };
   } catch (caught) {
-    if (caught && typeof caught === "object" && "digest" in caught) throw caught;
     const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
     const meta = caught && typeof caught === "object" && "meta" in caught ? (caught as { meta?: { code?: unknown } }).meta : undefined;
     console.error("School learner enrolment failed", {
       code: typeof code === "string" ? code : "UNKNOWN",
       databaseCode: typeof meta?.code === "string" ? meta.code : "UNKNOWN"
     });
-    redirect("/workspace/schools/" + schoolId + "/learners?error=enrolment_failed");
+    return { kind: "error", code: "enrolment_failed" };
   } finally {
     await prisma.$disconnect().catch(() => undefined);
   }
 }
-
 export async function selectLearnerForAssessment(formData: FormData): Promise<void> {
   const schoolId = String(formData.get("schoolId") ?? "");
   const assessmentId = String(formData.get("assessmentId") ?? "");
