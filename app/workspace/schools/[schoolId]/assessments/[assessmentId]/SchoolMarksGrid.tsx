@@ -1,7 +1,9 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { initialSchoolMarksGridState, saveSchoolMarksGrid } from "@/app/actions/school-results-batch";
+import { saveSchoolMarksGrid } from "@/app/actions/school-results-batch";
+
+const initialSchoolMarksGridState = { status: "idle" as const, message: "", errors: {} as Record<string, string> };
 
 type Area = { id: string; name: string; maxMark: string; required: boolean };
 type SavedResult = { areaId: string; markState: string; numericMark: string | null };
