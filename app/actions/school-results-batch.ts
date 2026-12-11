@@ -137,7 +137,7 @@ export async function saveSchoolMarksGrid(
             : "Choose a valid mark state.";
           continue;
         }
-        if (!["RECORDED", "MISSING", "EXEMPT", "NOT_ASSESSED"].includes(originalStates[index])) {
+        if (!["RECORDED", "MISSING", "EXEMPT", "NOT_ASSESSED", "INVALID"].includes(originalStates[index])) {
           errors[key] = "The saved value could not be verified. Reload the grid.";
           continue;
         }
