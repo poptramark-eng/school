@@ -197,8 +197,9 @@ try {
   await platformPage.waitForURL("**/workspace");
   await platformPage.getByRole("link", { name: "Open platform workspace" }).click();
   await platformPage.getByRole("heading", { name: "Platform administration" }).waitFor();
-  await platformPage.locator("#applicationProfileSearch").fill(platformEmail);
-  await platformPage.getByRole("button", { name: "Search" }).click();
+  const profileSearchForm = platformPage.getByRole("search", { name: "Search application profiles" });
+  await profileSearchForm.locator("#applicationProfileSearch").fill(platformEmail);
+  await profileSearchForm.locator('button[type="submit"]').click();
   await platformPage.waitForURL(url => url.searchParams.get("userSearch") === platformEmail);
   const platformProfileRow = platformPage.getByRole("row").filter({ hasText: platformEmail });
   await platformProfileRow.waitFor({ state: "visible" });
