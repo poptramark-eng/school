@@ -77,7 +77,7 @@ export default async function SchoolLearnersPage({
           </section>
           <section className="workspace-section workspace-section--spaced" aria-labelledby="register-title">
             <div className="section-heading"><h2 id="register-title">Active learners</h2><p>{result.total} learner record{result.total === 1 ? "" : "s"}</p></div>
-            <form className="workspace-form workspace-form--inline" method="get" role="search" aria-label="Search learner register">
+            <form className="inline-admin-form" method="get" role="search" aria-label="Search learner register">
               <label htmlFor="learnerIdentifierSearch">Search by learner identifier</label>
               <input id="learnerIdentifierSearch" name="identifier" maxLength={64} defaultValue={result.identifier} placeholder="Enter all or part of an identifier" autoComplete="off" />
               <button className="secondary-button" type="submit">Search</button>
@@ -93,7 +93,7 @@ export default async function SchoolLearnersPage({
               </div>
             ) : <p className="empty-state">{result.identifier ? "No active learners match that identifier." : "No active learners are registered at this school."}</p>}
             {result.pageCount > 1 ? (
-              <nav className="pagination" aria-label="Learner register pages">
+              <nav className="inline-admin-form" aria-label="Learner register pages">
                 {result.page > 1 ? <Link className="secondary-button" href={"/workspace/schools/" + schoolId + "/learners?" + new URLSearchParams({ ...(result.identifier ? { identifier: result.identifier } : {}), page: String(result.page - 1) }).toString()}>Previous</Link> : <span className="muted-line">Previous</span>}
                 <span aria-current="page">Page {result.page} of {result.pageCount}</span>
                 {result.page < result.pageCount ? <Link className="secondary-button" href={"/workspace/schools/" + schoolId + "/learners?" + new URLSearchParams({ ...(result.identifier ? { identifier: result.identifier } : {}), page: String(result.page + 1) }).toString()}>Next</Link> : <span className="muted-line">Next</span>}
