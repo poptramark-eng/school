@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useTransition, type FormEvent } from "react";
-import { enrolSchoolLearner, type EnrolSchoolLearnerState } from "@/app/actions/school-learners";
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
 
 const errorMessages: Record<string, string> = {
   invalid_input: "Enter a valid learner identifier and full name.",
@@ -9,31 +9,50 @@ const errorMessages: Record<string, string> = {
   school_unavailable: "This school is no longer active.",
   identity_conflict: "That learner identifier is already associated with a different learner name. Verify the identifier and exact name before continuing.",
   enrolment_conflict: "This learner has an overlapping active enrolment at another school. Resolve the transfer before enrolling them here.",
-  enrolment_failed: "The learner could not be added. No enrolment was saved; your entries are preserved. Try again or contact support."
+  enrolment_failed: "The learner could not be added. No enrolment was saved; your entries are preserved. Try again or contact support.",
+  unauthenticated: "Your sign-in has expired. Sign in again to continue."
 };
 
+type EnrolmentResponse =
+  | { kind: "success"; result: "success" | "already_enrolled" | "gender_recorded" }
+  | { kind: "error"; code: string };
+
 export function SchoolLearnerRegistrationForm({ schoolId }: { schoolId: string }) {
-  const [state, setState] = useState<EnrolSchoolLearnerState>({ kind: "idle" });
-  const [pending, startTransition] = useTransition();
+  const router = useRouter();
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
   const [learnerIdentifier, setLearnerIdentifier] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [genderCode, setGenderCode] = useState("");
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
+    setPending(true);
+    setError("");
     const formData = new FormData(event.currentTarget);
-    startTransition(async () => {
-      const result = await enrolSchoolLearner(formData);
-      setState(result);
-    });
+    try {
+      const response = await fetch("/api/school-learners", { method: "POST", body: formData });
+      const result = await response.json() as EnrolmentResponse;
+      if (response.ok && result.kind === "success") {
+        router.push("/workspace/schools/" + schoolId + "/learners?result=" + result.result);
+        return;
+      }
+      if (result.kind === "error" && result.code === "unauthenticated") {
+        router.push("/login");
+        return;
+      }
+      setError(errorMessages[result.kind === "error" ? result.code : "enrolment_failed"] ?? errorMessages.enrolment_failed);
+    } catch {
+      setError(errorMessages.enrolment_failed);
+    } finally {
+      setPending(false);
+    }
   }
 
   return (
     <>
-      {state.kind === "error" ? (
-        <p className="form-alert" role="alert">{errorMessages[state.code] ?? "The learner could not be added. Your entries have been preserved."}</p>
-      ) : null}
+      {error ? <p className="form-alert" role="alert">{error}</p> : null}
       <form className="workspace-form" onSubmit={submit} aria-busy={pending}>
         <input type="hidden" name="schoolId" value={schoolId} />
         <label htmlFor="learnerIdentifier">Learner identifier</label>
