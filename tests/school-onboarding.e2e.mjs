@@ -822,8 +822,8 @@ try {
   const batchGrid = teacherPage.locator(".marks-grid-section").filter({ hasText: "Grade 7 East" });
   const batchForm = batchGrid.locator("form.marks-grid-form").first();
   assert.equal(await batchForm.locator("tbody tr").count(), 2, "the grid contains both candidates in the selected grade and stream");
-  const firstMathRow = batchForm.locator("tbody tr").filter({ hasText: learnerIdentifier });
-  const secondMathRow = batchForm.locator("tbody tr").filter({ hasText: secondLearnerIdentifier });
+  const firstMathRow = batchForm.locator("tbody tr").filter({ hasText: learnerName });
+  const secondMathRow = batchForm.locator("tbody tr").filter({ hasText: secondLearnerName });
   const firstMathMark = firstMathRow.getByLabel("Numeric mark for Mathematics");
   const secondMathMark = secondMathRow.getByLabel("Numeric mark for Mathematics");
   await firstMathMark.focus();
