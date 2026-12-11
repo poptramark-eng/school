@@ -51,6 +51,7 @@ function MarkCell({
         value={state}
         disabled={disabled}
         aria-invalid={!!error}
+        aria-describedby={error ? "error-" + cellKey : undefined}
         onChange={(event) => {
           setMarkState(event.target.value);
           if (event.target.value !== "RECORDED") setNumericMark("");
