@@ -25,15 +25,15 @@ function assessmentPath(councilId: string, assessmentId: string, query: string):
   return `/workspace/councils/${councilId}/assessments/${assessmentId}?${query}`;
 }
 
-export async function addAssessmentLearningArea(formData: FormData): Promise<void> {
+export async function addAssessmentLearningArea(formData: FormData): Promise<{ ok: true } | { ok: false; code: string }> {
   const councilId = String(formData.get("councilId") ?? "");
   const assessmentId = String(formData.get("assessmentId") ?? "");
   const gradeId = String(formData.get("gradeId") ?? "");
   const area = normaliseLearningArea(formData.get("name"));
   const scoring = parseAssessmentLearningAreaScoring({ maxMark: formData.get("maxMark"), required: formData.get("required") === "on" });
   if (![councilId, assessmentId, gradeId].every((id) => UUID_PATTERN.test(id))) redirect("/workspace");
-  if (!area) redirect(assessmentPath(councilId, assessmentId, "error=invalid_area"));
-  if (!scoring) redirect(assessmentPath(councilId, assessmentId, "error=invalid_scoring"));
+  if (!area) return { ok: false, code: "invalid_area" };
+  if (!scoring) return { ok: false, code: "invalid_scoring" };
   const userId = await authenticatedUserId();
   if (!userId) redirect("/login");
   const prisma = createApplicationPrisma();
@@ -60,17 +60,20 @@ export async function addAssessmentLearningArea(formData: FormData): Promise<voi
       });
       return "success" as const;
     }, { isolationLevel: "Serializable" });
-    if (outcome === "success") { revalidatePath(`/workspace/councils/${councilId}/assessments/${assessmentId}`); redirect(assessmentPath(councilId, assessmentId, "saved=area")); }
-    redirect(assessmentPath(councilId, assessmentId, "error=" + outcome));
+    if (outcome === "success") {
+      revalidatePath(`/workspace/councils/${councilId}/assessments/${assessmentId}`);
+      return { ok: true };
+    }
+    return { ok: false, code: outcome };
   } catch (caught) {
     if (caught && typeof caught === "object" && "digest" in caught) throw caught;
     const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
     console.error("Assessment learning area update failed", { code: typeof code === "string" ? code : "UNKNOWN" });
-    redirect(assessmentPath(councilId, assessmentId, "error=save_failed"));
+    return { ok: false, code: "save_failed" };
   } finally { await prisma.$disconnect().catch(() => undefined); }
 }
 
-export async function saveAssessmentWindow(formData: FormData): Promise<void> {
+export async function saveAssessmentWindow(formData: FormData): Promise<{ ok: true } | { ok: false; code: string }> {
   const councilId = String(formData.get("councilId") ?? "");
   const assessmentId = String(formData.get("assessmentId") ?? "");
   if (![councilId, assessmentId].every((id) => UUID_PATTERN.test(id))) redirect("/workspace?error=invalid_window");
@@ -97,13 +100,16 @@ export async function saveAssessmentWindow(formData: FormData): Promise<void> {
       });
       return "success" as const;
     }, { isolationLevel: "Serializable" });
-    if (outcome === "success") { revalidatePath(`/workspace/councils/${councilId}/assessments/${assessmentId}`); redirect(assessmentPath(councilId, assessmentId, "saved=window")); }
-    redirect(assessmentPath(councilId, assessmentId, "error=" + outcome));
+    if (outcome === "success") {
+      revalidatePath(`/workspace/councils/${councilId}/assessments/${assessmentId}`);
+      return { ok: true };
+    }
+    return { ok: false, code: outcome };
   } catch (caught) {
     if (caught && typeof caught === "object" && "digest" in caught) throw caught;
     const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
     console.error("Assessment window update failed", { code: typeof code === "string" ? code : "UNKNOWN" });
-    redirect(assessmentPath(councilId, assessmentId, "error=save_failed"));
+    return { ok: false, code: "save_failed" };
   } finally { await prisma.$disconnect().catch(() => undefined); }
 }
 
