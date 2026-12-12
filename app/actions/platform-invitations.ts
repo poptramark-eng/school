@@ -16,17 +16,18 @@ function invitationRedirectUrl(invitationId: string): string {
   return url.toString();
 }
 
+export type PlatformInvitationResult = { ok: true; message: "administrator_assigned" | "invitation_accepted" } | { ok: false; code: string };
+
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNCIL" | "SCHOOL") {
+async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNCIL" | "SCHOOL"): Promise<PlatformInvitationResult> {
   const organisationId = String(formData.get("organisationId") ?? "").trim();
   const displayName = String(formData.get("displayName") ?? "").trim().replace(/\s+/g, " ");
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const reason = String(formData.get("reason") ?? "").trim();
-  const path = "/workspace/platform";
   if (!UUID_PATTERN.test(organisationId) || displayName.length < 2 || displayName.length > 120 ||
       email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || reason.length < 8 || reason.length > 500) {
-    redirect(path + "?error=invalid_invitation");
+    return { ok: false, code: "invalid_invitation" };
   }
 
   const supabase = await createSupabaseServerClient();
@@ -180,7 +181,7 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
       return { actorId: actor.id, roleId: role.id, roleCode, organisationName: organisation.name, existingProfileId: null as string | null };
     }, { isolationLevel: "Serializable" });
 
-    if ("error" in preflight) redirect(path + "?error=" + preflight.error);
+    if ("error" in preflight && typeof preflight.error === "string") return { ok: false, code: preflight.error };
 
     if ("reissue" in preflight && preflight.reissue) {
       const reissue = preflight.reissue;
@@ -192,7 +193,7 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
           where: { id: reissue.invitationId, status: "PENDING", expiresAt: reissue.expiresAt },
           data: { status: "EXPIRED", expiresAt: new Date() }
         });
-        redirect(path + "?error=reissue_failed");
+        return { ok: false, code: "reissue_failed" };
       }
 
       let deliveryError: unknown = null;
@@ -220,7 +221,7 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
             where: { id: reissue.invitationId, status: "PENDING", expiresAt: reissue.expiresAt },
             data: { status: "EXPIRED", expiresAt: new Date() }
           });
-          redirect(path + "?error=invitation_identity_mismatch");
+          return { ok: false, code: "invitation_identity_mismatch" };
         }
       }
 
@@ -230,7 +231,7 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
           data: { status: "EXPIRED", expiresAt: new Date() }
         });
         const failure = getInvitationFailureCode(deliveryError);
-        redirect(path + "?error=" + (failure === "email_rate_limited" ? failure : "reissue_failed"));
+        return { ok: false, code: failure === "email_rate_limited" ? failure : "reissue_failed" };
       }
 
       const completed = await prisma.$transaction(async (tx) => {
@@ -265,10 +266,10 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
         return true;
       }, { isolationLevel: "Serializable" });
 
-      if (!completed) redirect(path + "?error=reissue_failed");
+      if (!completed) return { ok: false, code: "reissue_failed" };
       revalidatePath("/workspace/platform");
       revalidatePath("/workspace");
-      redirect(path + "?invitationSent=1&invitationScope=" + scope.toLowerCase() + "&invitationResent=1");
+      return { ok: true, message: "invitation_accepted" };
     }
 
     if (preflight.existingProfileId) {
@@ -326,7 +327,7 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
 
       revalidatePath("/workspace/platform");
       revalidatePath("/workspace");
-      redirect(path + "?administratorAssigned=1&invitationScope=" + scope.toLowerCase());
+      return { ok: true, message: "administrator_assigned" };
     }
 
     const admin = createSupabaseAdminClient();
@@ -349,7 +350,7 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
           });
         }
       }
-      redirect(path + "?error=" + getInvitationFailureCode(invited.error));
+      return { ok: false, code: getInvitationFailureCode(invited.error) };
     }
     invitedAuthUserId = invited.data.user.id;
 
@@ -413,7 +414,7 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
     invitedAuthUserId = null;
     revalidatePath("/workspace/platform");
     revalidatePath("/workspace");
-    redirect(path + "?invitationSent=1&invitationScope=" + scope.toLowerCase());
+    return { ok: true, message: "invitation_accepted" };
   } catch (caught) {
     if (caught && typeof caught === "object" && "digest" in caught) throw caught;
     if (reissueClaim && !reissueProviderAccepted) {
@@ -427,23 +428,23 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
       catch { console.error("Auth invitation rollback failed"); }
     }
     const message = caught instanceof Error ? caught.message : "";
-    if (message === "actor_access_changed") redirect(path + "?error=forbidden");
-    if (message === "profile_already_exists") redirect(path + "?error=ambiguous_profile");
-    if (message === "profile_no_longer_active") redirect(path + "?error=profile_inactive");
-    if (message === "ambiguous_membership") redirect(path + "?error=ambiguous_membership");
-    if (message === "membership_not_active") redirect(path + "?error=membership_not_active");
-    if (message === "already_provisioned") redirect(path + "?error=already_provisioned");
+    if (message === "actor_access_changed") return { ok: false, code: "forbidden" };
+    if (message === "profile_already_exists") return { ok: false, code: "ambiguous_profile" };
+    if (message === "profile_no_longer_active") return { ok: false, code: "profile_inactive" };
+    if (message === "ambiguous_membership") return { ok: false, code: "ambiguous_membership" };
+    if (message === "membership_not_active") return { ok: false, code: "membership_not_active" };
+    if (message === "already_provisioned") return { ok: false, code: "already_provisioned" };
     const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
     console.error("Organisation administrator invitation failed", { code: typeof code === "string" ? code : "UNKNOWN" });
-    redirect(path + "?error=invite_failed");
+    return { ok: false, code: "invite_failed" };
   } finally {
     await prisma.$disconnect().catch(() => undefined);
   }
 }
 
-export async function inviteCouncilAdministrator(formData: FormData) {
+export async function inviteCouncilAdministrator(formData: FormData): Promise<PlatformInvitationResult> {
   return inviteOrganisationAdministrator(formData, "COUNCIL");
 }
-export async function inviteSchoolAdministrator(formData: FormData) {
+export async function inviteSchoolAdministrator(formData: FormData): Promise<PlatformInvitationResult> {
   return inviteOrganisationAdministrator(formData, "SCHOOL");
 }
