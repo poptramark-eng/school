@@ -670,6 +670,7 @@ try {
   const secondLearnerIdentifier = `LEARNER-${suffix.slice(0, 8)}-B`.toUpperCase();
   const secondLearnerName = "Disposable Manual Correction Candidate";
   await schoolPage.locator("#learnerIdentifier").fill(secondLearnerIdentifier);
+  await schoolPage.waitForFunction(() => document.querySelector("#genderCode")?.value === "");
   assert.equal(await schoolPage.locator("#genderCode").inputValue(), "",
     "changing learner identity clears demographic values selected for the previous identity");
   await schoolPage.locator("#displayName").fill(secondLearnerName);
