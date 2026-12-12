@@ -65,9 +65,8 @@ export async function selectLearnerForAssessment(formData: FormData): Promise<vo
   if (!authUserId) redirect("/login");
 
   const prisma = createApplicationPrisma();
-  let outcome: CandidateSelectionOutcome;
   try {
-    outcome = await prisma.$transaction(async (tx) => {
+    const outcome = await prisma.$transaction(async (tx) => {
       const actor = await getActor(authUserId, schoolId, "school.assessments.candidates.manage", tx);
       if (!actor) return "forbidden" as const;
       const now = new Date();
@@ -208,8 +207,9 @@ export async function selectLearnersForAssessment(formData: FormData): Promise<C
   if (!authUserId) redirect("/login");
 
   const prisma = createApplicationPrisma();
+  let outcome: CandidateSelectionOutcome;
   try {
-    const outcome = await prisma.$transaction(async (tx) => {
+    outcome = await prisma.$transaction(async (tx) => {
       const actor = await getActor(authUserId, schoolId, "school.assessments.candidates.manage", tx);
       if (!actor) return { kind: "forbidden" as const };
 
