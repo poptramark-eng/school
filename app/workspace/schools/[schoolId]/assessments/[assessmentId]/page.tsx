@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
-import { selectLearnersForAssessment } from "@/app/actions/school-learners";
+import { AssessmentLearnerSelectionForm } from "./AssessmentLearnerSelectionForm";
 import { SchoolMarksGrid } from "./SchoolMarksGrid";
 import { startSchoolSubmissionCorrection, submitSchoolAssessment } from "@/app/actions/school-submission";
 import { getSchoolAssessmentWorkspace } from "@/lib/schools/assessment-workspace";
@@ -143,44 +143,24 @@ export default async function SchoolAssessmentPage({
                   {result.learnerIdentifier ? <Link className="text-button" href={"/workspace/schools/" + schoolId + "/assessments/" + assessmentId}>Clear search</Link> : null}
                 </form>
                 <p className="field-hint">Showing {result.learnerTotal === 0 ? 0 : (result.learnerPage - 1) * result.learnerPageSize + 1}–{Math.min(result.learnerPage * result.learnerPageSize, result.learnerTotal)} of {result.learnerTotal} available learners. Search matches learner names or the beginning of learner identifiers.</p>
-                <p className="field-hint">Save the current page&apos;s learner selections before changing the search or page. Unsubmitted checkbox, grade and stream choices are not carried to another page.</p>
+                <p className="field-hint">Save your choices before changing the search or page. If you navigate with unsaved learner, grade or stream choices, you will be asked to confirm discarding them.</p>
                 {result.learners.length ? (
-                    <form className="admin-form" action={selectLearnersForAssessment}>
-                      <input type="hidden" name="schoolId" value={schoolId} />
-                      <input type="hidden" name="assessmentId" value={assessmentId} />
-                      <p className="field-hint">Select learners on this page, assign each a grade and optional class stream, then save this batch. You can move through the register in pages of 50 and repeat. The whole batch is checked before anything is added.</p>
-                    <div className="table-scroll">
-                      <table>
-                        <thead><tr><th scope="col">Select</th><th scope="col">Learner identifier</th><th scope="col">Learner name</th><th scope="col">Assessment grade</th><th scope="col">Class stream</th></tr></thead>
-                        <tbody>{result.learners.map((learner) => (
-                          <tr key={learner.id}>
-                            <td><input type="checkbox" name="learnerIds" value={learner.id} aria-label={"Select " + learner.displayName} /></td>
-                            <td>{learner.learnerIdentifier}</td><th scope="row">{learner.displayName}</th>
-                            <td>
-                              <select name={"grade_" + learner.id} defaultValue="" aria-label={"Assessment grade for " + learner.displayName}>
-                                <option value="">Choose grade</option>
-                                {result.grades.map((grade) => <option key={grade.id} value={grade.id}>{grade.gradeLabel}</option>)}
-                              </select>
-                            </td>
-                            <td>
-                              <select name={"stream_" + learner.id} defaultValue="" aria-label={"Class stream for " + learner.displayName}>
-                                <option value="">No stream</option>
-                                {result.streams.map((stream) => <option key={stream.id} value={stream.id}>{stream.name}</option>)}
-                              </select>
-                            </td>
-                          </tr>
-                        ))}</tbody>
-                      </table>
-                    </div>
-                    {result.learnerPageCount > 1 ? (
-                      <nav className="inline-admin-form" aria-label="Available assessment learner pages">
-                        {result.learnerPage > 1 ? <Link className="secondary-button" href={"/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "?" + new URLSearchParams({ ...(result.learnerIdentifier ? { learnerIdentifier: result.learnerIdentifier } : {}), learnerPage: String(result.learnerPage - 1) }).toString()}>Previous</Link> : <span className="muted-line">Previous</span>}
-                        <span aria-current="page">Page {result.learnerPage} of {result.learnerPageCount}</span>
-                        {result.learnerPage < result.learnerPageCount ? <Link className="secondary-button" href={"/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "?" + new URLSearchParams({ ...(result.learnerIdentifier ? { learnerIdentifier: result.learnerIdentifier } : {}), learnerPage: String(result.learnerPage + 1) }).toString()}>Next</Link> : <span className="muted-line">Next</span>}
-                      </nav>
-                    ) : null}
-                    <button className="primary-button" type="submit">Select chosen learners</button>
-                    </form>
+                    <>
+                      <AssessmentLearnerSelectionForm
+                        schoolId={schoolId}
+                        assessmentId={assessmentId}
+                        learners={result.learners}
+                        grades={result.grades.map((grade) => ({ id: grade.id, gradeLabel: grade.gradeLabel }))}
+                        streams={result.streams.map((stream) => ({ id: stream.id, name: stream.name }))}
+                      />
+                      {result.learnerPageCount > 1 ? (
+                        <nav className="inline-admin-form" aria-label="Available assessment learner pages">
+                          {result.learnerPage > 1 ? <Link className="secondary-button" href={"/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "?" + new URLSearchParams({ ...(result.learnerIdentifier ? { learnerIdentifier: result.learnerIdentifier } : {}), learnerPage: String(result.learnerPage - 1) }).toString()}>Previous</Link> : <span className="muted-line">Previous</span>}
+                          <span aria-current="page">Page {result.learnerPage} of {result.learnerPageCount}</span>
+                          {result.learnerPage < result.learnerPageCount ? <Link className="secondary-button" href={"/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "?" + new URLSearchParams({ ...(result.learnerIdentifier ? { learnerIdentifier: result.learnerIdentifier } : {}), learnerPage: String(result.learnerPage + 1) }).toString()}>Next</Link> : <span className="muted-line">Next</span>}
+                        </nav>
+                      ) : null}
+                    </>
                 ) : (
                   <p className="empty-state">{result.learnerIdentifier ? "No available learners match that identifier." : "No available learners remain to select. The register may be empty or all active learners may already be selected."} <Link href={"/workspace/schools/" + schoolId + "/learners"}>Review the school register</Link>.</p>
                 )}

@@ -160,7 +160,22 @@ export async function selectLearnerForAssessment(formData: FormData): Promise<vo
 }
 
 
-export async function selectLearnersForAssessment(formData: FormData): Promise<void> {
+export type CandidateSelectionResult =
+  | { ok: true; count: number }
+  | { ok: false; code: string };
+
+type CandidateSelectionOutcome =
+  | { kind: "forbidden" }
+  | { kind: "school_unavailable" }
+  | { kind: "assessment_unavailable" }
+  | { kind: "candidate_selection_locked" }
+  | { kind: "grade_unavailable" }
+  | { kind: "learner_not_enrolled" }
+  | { kind: "stream_unavailable" }
+  | { kind: "already_selected" }
+  | { kind: "success"; count: number };
+
+export async function selectLearnersForAssessment(formData: FormData): Promise<CandidateSelectionResult> {
   const schoolId = String(formData.get("schoolId") ?? "");
   const assessmentId = String(formData.get("assessmentId") ?? "");
   const learnerIds = formData.getAll("learnerIds").map((value) => String(value));
@@ -170,9 +185,13 @@ export async function selectLearnersForAssessment(formData: FormData): Promise<v
     schoolStreamId: String(formData.get("stream_" + learnerId) ?? "") || null
   }));
 
+  if (!UUID_PATTERN.test(schoolId) || !UUID_PATTERN.test(assessmentId)) {
+    return { ok: false, code: "invalid_candidate_batch" };
+  }
+  if (selections.length > 500) {
+    return { ok: false, code: "candidate_batch_too_large" };
+  }
   if (
-    !UUID_PATTERN.test(schoolId) ||
-    !UUID_PATTERN.test(assessmentId) ||
     selections.length === 0 ||
     new Set(learnerIds).size !== learnerIds.length ||
     selections.some((item) =>
@@ -181,18 +200,16 @@ export async function selectLearnersForAssessment(formData: FormData): Promise<v
       (item.schoolStreamId !== null && !UUID_PATTERN.test(item.schoolStreamId))
     )
   ) {
-    redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "?error=invalid_candidate_batch");
-  }
-  if (selections.length > 500) {
-    redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "?error=candidate_batch_too_large");
+    return { ok: false, code: "invalid_candidate_batch" };
   }
 
   const authUserId = await getAuthUserId();
   if (!authUserId) redirect("/login");
 
   const prisma = createApplicationPrisma();
+  let outcome: CandidateSelectionOutcome;
   try {
-    const outcome = await prisma.$transaction(async (tx) => {
+    outcome = await prisma.$transaction(async (tx) => {
       const actor = await getActor(authUserId, schoolId, "school.assessments.candidates.manage", tx);
       if (!actor) return { kind: "forbidden" as const };
 
@@ -297,17 +314,20 @@ export async function selectLearnersForAssessment(formData: FormData): Promise<v
       return { kind: "success" as const, count: candidates.length };
     }, { isolationLevel: "Serializable", maxWait: 10_000, timeout: 20_000 });
 
-    revalidatePath("/workspace/schools/" + schoolId + "/assessments/" + assessmentId);
-    if (outcome.kind === "success") {
-      redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "?candidate=bulk_success&count=" + outcome.count);
-    }
-    redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "?error=" + outcome.kind);
   } catch (caught) {
     if (caught && typeof caught === "object" && "digest" in caught) throw caught;
     const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
     console.error("Bulk assessment candidate selection failed", { code: typeof code === "string" ? code : "UNKNOWN" });
-    redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "?error=candidate_selection_failed");
+    return { ok: false, code: "candidate_selection_failed" };
   } finally {
     await prisma.$disconnect().catch(() => undefined);
   }
+
+  if (outcome.kind !== "success") return { ok: false, code: outcome.kind };
+  try {
+    revalidatePath("/workspace/schools/" + schoolId + "/assessments/" + assessmentId);
+  } catch {
+    console.error("Assessment candidate selection committed but path revalidation failed.");
+  }
+  return { ok: true, count: outcome.count };
 }

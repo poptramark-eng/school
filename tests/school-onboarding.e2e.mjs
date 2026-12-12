@@ -1094,7 +1094,7 @@ try {
   await schoolPage.getByRole("heading", { name: assessmentTitle }).waitFor();
   const learnerSelectionSection = schoolPage.locator('section[aria-labelledby="candidate-title"]');
   await schoolPage.getByText("Showing 1–50 of 51 available learners.", { exact: false }).waitFor();
-  await schoolPage.getByText("Save the current page's learner selections before changing the search or page.", { exact: false }).waitFor();
+  await schoolPage.getByText("If you navigate with unsaved learner, grade or stream choices, you will be asked to confirm discarding them.", { exact: false }).waitFor();
   const candidateSearch = learnerSelectionSection.getByRole("search", { name: "Search available assessment learners" });
   await candidateSearch.locator("#assessmentLearnerIdentifier").fill(learnerName);
   await candidateSearch.getByRole("button", { name: "Search" }).click();
@@ -1138,17 +1138,29 @@ try {
   await secondCandidateRow.locator('input[name="learnerIds"]').check();
   await secondCandidateRow.locator('select[name="grade_' + secondLearnerId + '"]').selectOption(gradeId);
   const invalidStreamId = randomUUID();
-  await secondCandidateRow.locator('select[name="stream_' + secondLearnerId + '"]').evaluate((element, streamId) => {
+  const invalidStreamSelect = secondCandidateRow.locator('select[name="stream_' + secondLearnerId + '"]');
+  await invalidStreamSelect.evaluate((element, streamId) => {
     const option = document.createElement("option");
     option.value = streamId;
     option.textContent = "Invalid test stream";
     element.append(option);
-    element.value = streamId;
   }, invalidStreamId);
+  await invalidStreamSelect.selectOption(invalidStreamId);
 
   // An invalid stream must reject the complete batch without selecting the valid first row.
+  // The server action returns an in-place error and the controlled form keeps every choice.
   await learnerSelectionSection.getByRole("button", { name: "Select chosen learners" }).click();
-  await schoolPage.waitForURL(url => url.searchParams.get("error") === "stream_unavailable");
+  await learnerSelectionSection.getByRole("alert").filter({ hasText: "class streams" }).waitFor();
+  assert.equal(await candidateRow.locator('input[name="learnerIds"]').isChecked(), true,
+    "the first learner remains selected after a rejected batch");
+  assert.equal(await candidateRow.locator('select[name="grade_' + learnerId + '"]').inputValue(), gradeId,
+    "the first learner's grade remains selected after a rejected batch");
+  assert.equal(await secondCandidateRow.locator('input[name="learnerIds"]').isChecked(), true,
+    "the second learner remains selected after a rejected batch");
+  assert.equal(await invalidStreamSelect.inputValue(), invalidStreamId,
+    "the invalid stream choice remains visible so the user can correct it without starting over");
+  await waitForBeforeUnload(schoolPage, true);
+
   const candidateSelectionParticipation = await database.query(
     "SELECT id FROM public.assessment_school WHERE assessment_id = $1 AND council_school_id = $2",
     [assessmentId, councilSchoolId]
@@ -1160,22 +1172,11 @@ try {
   );
   assert.equal(rejectedBatchCount.rows[0].count, 0, "a failed bulk selection must not partially add valid learners");
 
-  // Retry with valid grade and stream choices; both candidates should be selected in one operation.
-  await schoolPage.goto(`${baseUrl}/workspace/schools/${schoolId}/assessments/${assessmentId}`);
-  await schoolPage.getByRole("heading", { name: assessmentTitle }).waitFor();
-  const refreshedSelectionSection = schoolPage.locator('section[aria-labelledby="candidate-title"]');
-  const refreshedSelectionTable = refreshedSelectionSection.locator("table").first();
-  const firstRetryRow = refreshedSelectionTable.getByRole("row").filter({ hasText: learnerIdentifier });
-  const secondRetryRow = refreshedSelectionTable.getByRole("row").filter({ hasText: secondLearnerIdentifier });
-  await firstRetryRow.locator('input[name="learnerIds"]').check();
-  await firstRetryRow.locator('select[name="grade_' + learnerId + '"]').selectOption(gradeId);
-  await firstRetryRow.locator('select[name="stream_' + learnerId + '"]').selectOption(secondStream.rows[0].id);
-  await secondRetryRow.locator('input[name="learnerIds"]').check();
-  await secondRetryRow.locator('select[name="grade_' + secondLearnerId + '"]').selectOption(gradeId);
-  await secondRetryRow.locator('select[name="stream_' + secondLearnerId + '"]').selectOption(stream.rows[0].id);
-  await refreshedSelectionSection.getByRole("button", { name: "Select chosen learners" }).click();
-  await schoolPage.waitForURL(url => url.searchParams.get("candidate") === "bulk_success");
-  await schoolPage.getByRole("status").filter({ hasText: "2 learners selected for this assessment." }).waitFor();
+  // Correct the invalid stream and retry the same in-memory batch without reloading or re-entering choices.
+  await invalidStreamSelect.selectOption(stream.rows[0].id);
+  await learnerSelectionSection.getByRole("button", { name: "Select chosen learners" }).click();
+  await schoolPage.getByRole("status").filter({ hasText: "2 learners selected successfully." }).waitFor();
+  await waitForBeforeUnload(schoolPage, false);
   const remainingAvailable = schoolPage.locator('section[aria-labelledby="candidate-title"]');
   const remainingAvailableTable = remainingAvailable.locator("table").first();
   await schoolPage.getByText("Showing 1–49 of 49 available learners.", { exact: false }).waitFor();
