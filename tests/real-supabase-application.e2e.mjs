@@ -351,7 +351,7 @@ try {
   await schoolAdministratorPanel.getByRole("status").filter({ hasText: "The email service accepted the invitation request. This does not confirm delivery to the recipient's inbox." }).waitFor();
 
   const schoolInviteDiagnostics = await database.query(
-    `SELECT i.id AS invitation_id, i.scope, i.school_id, i.council_id, i.status AS invitation_status,
+    `SELECT i.id AS invitation_id, i.auth_user_id, i.scope, i.school_id, i.council_id, i.status AS invitation_status,
             i.membership_id, m.status AS membership_status
      FROM public.identity_invitation i
      LEFT JOIN public.membership m ON m.id = i.membership_id
