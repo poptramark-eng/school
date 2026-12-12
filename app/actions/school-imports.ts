@@ -204,7 +204,7 @@ export async function completeSchoolWorkbookUpload(input: {
   }
 }
 
-export async function stageSchoolWorkbookImport(formData: FormData): Promise<void> {
+export async function stageSchoolWorkbookImport(formData: FormData): Promise<{ ok: true } | { ok: false; code: string }> {
   const schoolId = String(formData.get("schoolId") ?? ""), assessmentId = String(formData.get("assessmentId") ?? "");
   const batchId = String(formData.get("batchId") ?? ""), mappingText = String(formData.get("mappingJson") ?? "");
   let mappings: Array<{ sheetIndex: number; gradeId: string; headerRow: number; dataStartRow: number; dataEndRow?: number; identifierColumn?: string; learnerNameColumn?: string; gradeCodeColumn?: string; areas: Array<{ areaId: string; column: string }> }> = [];
@@ -222,7 +222,7 @@ export async function stageSchoolWorkbookImport(formData: FormData): Promise<voi
         (!!item.learnerNameColumn && !COLUMN.test(item.learnerNameColumn)) ||
         (!!item.gradeCodeColumn && !COLUMN.test(item.gradeCodeColumn)) ||
         !Array.isArray(item.areas) || item.areas.some((area) => !UUID.test(area.areaId) || !COLUMN.test(area.column)))) {
-    redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "/imports/" + batchId + "?error=invalid_mapping");
+    return { ok: false, code: "invalid_mapping" };
   }
   const authUserId = await authenticatedUserId();
   if (!authUserId) redirect("/login");
@@ -488,13 +488,13 @@ export async function stageSchoolWorkbookImport(formData: FormData): Promise<voi
       return "success";
     }, { isolationLevel: "Serializable", timeout: 25_000 });
     revalidatePath("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "/imports/" + batchId);
-    if (outcome === "success") redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "/imports/" + batchId);
-    redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "/imports/" + batchId + "?error=" + outcome);
+    if (outcome === "success") return { ok: true };
+    return { ok: false, code: outcome };
   } catch (error) {
     if (error && typeof error === "object" && "digest" in error) throw error;
     const reason = error instanceof Error && ["sheet_unavailable", "row_limit", "no_data_rows"].includes(error.message) ? error.message : "staging_failed";
     console.error("Workbook staging failed", { code: error && typeof error === "object" ? (error as { code?: string }).code : "UNKNOWN" });
-    redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "/imports/" + batchId + "?error=" + reason);
+    return { ok: false, code: reason };
   } finally { await prisma.$disconnect().catch(() => undefined); }
 }
 
