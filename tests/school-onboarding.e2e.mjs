@@ -580,8 +580,18 @@ try {
   await schoolPage.getByRole("heading", { name: "Staff and teachers" }).waitFor();
   await schoolPage.locator("#teacherName").fill(teacherName);
   await schoolPage.locator("#teacherEmail").fill(teacherEmail);
+  assert.equal(await schoolPage.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  }), true, "the browser warns before leaving an unsaved teacher invitation");
   await schoolPage.getByRole("button", { name: "Add teacher" }).click();
   await schoolPage.waitForURL("**/staff?result=added");
+  assert.equal(await schoolPage.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  }), false, "the invitation warning clears after successful teacher creation");
   await schoolPage.getByRole("cell", { name: teacherEmail }).waitFor();
   await schoolPage.getByRole("main").getByRole("link", { name: "Teaching assignments", exact: true }).waitFor();
   await schoolPage.getByText(/Without an assignment, the teacher cannot enter marks for an assessment/).waitFor();
@@ -601,6 +611,24 @@ try {
 
   await schoolPage.goto(`${baseUrl}/workspace/schools/${schoolId}/staff`);
   await schoolPage.getByRole("heading", { name: "School staff" }).waitFor();
+  await schoolPage.locator("#teacherName").fill(teacherName);
+  await schoolPage.locator("#teacherEmail").fill(teacherEmail);
+  assert.equal(await schoolPage.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  }), true, "the invitation warning is active while duplicate-entry data remains unsaved");
+  await schoolPage.getByRole("button", { name: "Add teacher" }).click();
+  await schoolPage.getByRole("alert").filter({ hasText: "already has the Teacher role" }).waitFor();
+  assert.equal(await schoolPage.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  }), true, "the invitation warning remains active after a rejected submission");
+  assert.equal(await schoolPage.locator("#teacherName").inputValue(), teacherName,
+    "teacher name remains in the invitation form after a duplicate-role rejection");
+  assert.equal(await schoolPage.locator("#teacherEmail").inputValue(), teacherEmail,
+    "teacher email remains in the invitation form after a duplicate-role rejection");
   const staffSearchForm = schoolPage.getByRole("search", { name: "Search school staff" });
   await staffSearchForm.locator("#schoolStaffSearch").fill(teacherEmail);
   await staffSearchForm.locator('button[type="submit"]').click();
@@ -786,9 +814,35 @@ try {
   assert.equal(gradeResult.rowCount, 1);
   const gradeId = gradeResult.rows[0].id;
   await councilPage.getByRole("link", { name: assessmentTitle }).click();
+  const areaForm = councilPage.locator(`#area-${gradeId}`).locator("xpath=ancestor::form");
+  await councilPage.locator(`#area-${gradeId}`).fill("X");
+  await councilPage.locator(`#area-max-${gradeId}`).fill("80");
+  await councilPage.locator(`#area-required-${gradeId}`).uncheck();
+  await waitForBeforeUnload(councilPage, true);
+  await areaForm.evaluate(form => { form.noValidate = true; });
+  await areaForm.getByRole("button", { name: "Add area" }).click();
+  await areaForm.getByRole("alert").filter({ hasText: "valid learning area name" }).waitFor();
+  assert.equal(await councilPage.locator(`#area-${gradeId}`).inputValue(), "X",
+    "learning area name remains after server validation rejects the entry");
+  assert.equal(await councilPage.locator(`#area-max-${gradeId}`).inputValue(), "80",
+    "maximum mark remains after server validation rejects the entry");
+  assert.equal(await councilPage.locator(`#area-required-${gradeId}`).isChecked(), false,
+    "required flag remains after server validation rejects the entry");
+  await waitForBeforeUnload(councilPage, true);
   await councilPage.locator(`#area-${gradeId}`).fill("Mathematics");
-  await councilPage.locator(`#area-${gradeId}`).locator("xpath=following-sibling::button").click();
+  await councilPage.locator(`#area-max-${gradeId}`).fill("100");
+  await councilPage.locator(`#area-required-${gradeId}`).check();
+  await areaForm.getByRole("button", { name: "Add area" }).click();
   await councilPage.getByText("Mathematics", { exact: true }).waitFor();
+  assert.equal(await councilPage.locator(`#area-${gradeId}`).inputValue(), "",
+    "learning area fields clear only after successful persistence");
+  assert.equal(await councilPage.locator(`#area-max-${gradeId}`).inputValue(), "100");
+  assert.equal(await councilPage.locator(`#area-required-${gradeId}`).isChecked(), true);
+  await waitForBeforeUnload(councilPage, false);
+  await councilPage.locator(`#area-${gradeId}`).fill("Temporary unsaved area");
+  await waitForBeforeUnload(councilPage, true);
+  await councilPage.locator(`#area-${gradeId}`).fill("");
+  await waitForBeforeUnload(councilPage, false);
 
   // A council-defined rubric can be created for a draft area even when no verified curriculum source has been loaded.
   const rubricArea = await database.query(
@@ -843,9 +897,36 @@ try {
     ["Reasoning meets", "Reasoning exceeds", "Application meets", "Application exceeds"],
     "removing middle criteria and performance levels must not reassign descriptors to neighbouring rows"
   );
-  await councilPage.locator(`#rubric-reason-${rubricAreaId}`).fill("Council alignment for this assessment");
+  const rubricReason = councilPage.locator(`#rubric-reason-${rubricAreaId}`);
+  await rubricReason.fill("x");
+  assert.equal(await councilPage.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  }), true, "the browser warns before leaving while rubric edits are unsaved");
+  const rubricForm = rubricRow.locator("form");
+  await rubricForm.evaluate((form) => { form.noValidate = true; });
+  await rubricRow.getByRole("button", { name: "Save immutable rubric override" }).click();
+  await rubricRow.getByRole("alert").filter({ hasText: "invalid rubric definition" }).waitFor();
+  assert.equal(await councilPage.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  }), true, "the unsaved-change warning remains after validation failure");
+  assert.equal(await criterionCodes.nth(0).inputValue(), "REASONING",
+    "criterion definitions survive a server-side rubric validation error");
+  assert.equal(await levelCodes.nth(0).inputValue(), "MEETS",
+    "performance levels survive a server-side rubric validation error");
+  assert.equal(await descriptorFields.nth(0).inputValue(), originalDescriptors[0],
+    "criterion-level descriptors survive a server-side rubric validation error");
+  await rubricReason.fill("Council alignment for this assessment");
   await rubricRow.getByRole("button", { name: "Save immutable rubric override" }).click();
   await councilPage.getByText("A new immutable rubric version was saved and audited.", { exact: true }).waitFor();
+  assert.equal(await councilPage.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  }), false, "the unsaved-change warning clears after the rubric is saved");
   const savedRubric = await database.query(
     "SELECT version, source, reason, definition_snapshot FROM public.assessment_learning_area_rubric_version WHERE assessment_learning_area_id = $1 ORDER BY version DESC LIMIT 1",
     [rubricAreaId]
@@ -880,9 +961,23 @@ try {
     return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
   };
   await councilPage.locator("#startsAt").fill(localDateTime(opensAt));
+  await councilPage.locator("#closesAt").fill(localDateTime(opensAt));
+  await waitForBeforeUnload(councilPage, true);
+  await councilPage.getByRole("button", { name: "Save assessment window" }).click();
+  await councilPage.getByRole("alert").filter({ hasText: "Closing must be later than opening" }).waitFor();
+  await waitForBeforeUnload(councilPage, true);
+  assert.equal(await councilPage.locator("#startsAt").inputValue(), localDateTime(opensAt),
+    "assessment opening time remains after server validation rejects the window");
+  assert.equal(await councilPage.locator("#closesAt").inputValue(), localDateTime(opensAt),
+    "assessment closing time remains after server validation rejects the window");
   await councilPage.locator("#closesAt").fill(localDateTime(closesAt));
   await councilPage.getByRole("button", { name: "Save assessment window" }).click();
-  await councilPage.locator("#startsAt").waitFor();
+  await councilPage.getByRole("status").filter({ hasText: "Assessment window saved." }).waitFor();
+  await waitForBeforeUnload(councilPage, false);
+  await councilPage.locator("#startsAt").fill(localDateTime(new Date(opensAt.getTime() + 60_000)));
+  await waitForBeforeUnload(councilPage, true);
+  await councilPage.locator("#startsAt").fill(localDateTime(opensAt));
+  await waitForBeforeUnload(councilPage, false);
 
   const schoolSearchForm = councilPage.getByRole("search", { name: "Search affiliated schools" });
   const schoolSearchInput = schoolSearchForm.locator("#assessmentSchoolSearch");
@@ -1070,6 +1165,19 @@ try {
   await mappingSelects.nth(3).selectOption("A");
   await mappingSelects.nth(4).selectOption("B");
   await mappingSelects.nth(6).selectOption("C");
+  const councilMappingJson = councilPage.locator('input[name="mappingJson"]');
+  const validCouncilMapping = await councilMappingJson.inputValue();
+  const invalidCouncilMapping = JSON.parse(validCouncilMapping);
+  invalidCouncilMapping.sheets[0].participationId = "00000000-0000-4000-8000-000000000001";
+  await councilMappingJson.evaluate((input, value) => { input.value = value; }, JSON.stringify(invalidCouncilMapping));
+  await councilPage.getByRole("button", { name: "Validate and reconcile workbook" }).click();
+  await councilPage.getByRole("alert").filter({ hasText: "school unavailable" }).waitFor();
+  assert.equal(await mappingSelects.nth(0).inputValue(), "INCLUDED", "worksheet classification survives server-side staging rejection");
+  assert.equal(await mappingSelects.nth(1).inputValue(), participationResult.rows[0].id, "participating school selection survives staging rejection");
+  assert.equal(await mappingSelects.nth(2).inputValue(), gradeId, "grade selection survives staging rejection");
+  assert.equal(await mappingSelects.nth(3).inputValue(), "A", "learner identifier mapping survives staging rejection");
+  assert.equal(await mappingSelects.nth(4).inputValue(), "B", "learner name mapping survives staging rejection");
+  await councilMappingJson.evaluate((input, value) => { input.value = value; }, validCouncilMapping);
   await councilPage.getByRole("button", { name: "Validate and reconcile workbook" }).click();
   await councilPage.waitForURL((url) => url.searchParams.get("staged") === "1", { waitUntil: "commit" });
   const commitButton = councilPage.getByRole("button", { name: "Commit all school drafts atomically" });
@@ -1117,8 +1225,39 @@ try {
   await schoolPage.locator("#membershipId").selectOption(teacherMembership.rows[0].id);
   await schoolPage.locator("#areaId").selectOption(learningAreaResult.rows[0].id);
   await schoolPage.locator("#schoolStreamId").selectOption(stream.rows[0].id);
+  assert.equal(await schoolPage.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  }), true, "the browser warns before leaving an unsaved teaching assignment");
   await schoolPage.getByRole("button", { name: "Save teaching assignment" }).click();
   await schoolPage.getByText("Teaching assignment saved.", { exact: false }).waitFor();
+  assert.equal(await schoolPage.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  }), false, "the assignment warning clears after successful creation");
+  await schoolPage.locator("#membershipId").selectOption(teacherMembership.rows[0].id);
+  await schoolPage.locator("#areaId").selectOption(learningAreaResult.rows[0].id);
+  await schoolPage.locator("#schoolStreamId").selectOption(stream.rows[0].id);
+  assert.equal(await schoolPage.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  }), true, "the assignment warning is active before duplicate submission");
+  await schoolPage.getByRole("button", { name: "Save teaching assignment" }).click();
+  await schoolPage.getByRole("alert").filter({ hasText: "already has the selected learning-area" }).waitFor();
+  assert.equal(await schoolPage.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  }), true, "the assignment warning remains active after duplicate rejection");
+  assert.equal(await schoolPage.locator("#membershipId").inputValue(), teacherMembership.rows[0].id,
+    "teacher selection survives a duplicate teaching-assignment rejection");
+  assert.equal(await schoolPage.locator("#areaId").inputValue(), learningAreaResult.rows[0].id,
+    "learning-area selection survives a duplicate teaching-assignment rejection");
+  assert.equal(await schoolPage.locator("#schoolStreamId").inputValue(), stream.rows[0].id,
+    "class-stream selection survives a duplicate teaching-assignment rejection");
   const assignmentSearchForm = schoolPage.getByRole("search", { name: "Search teaching assignments" });
   await assignmentSearchForm.locator("#teachingAssignmentSearch").fill(teacherName);
   await assignmentSearchForm.locator('button[type="submit"]').click();
