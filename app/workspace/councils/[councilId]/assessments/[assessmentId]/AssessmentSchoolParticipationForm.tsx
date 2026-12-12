@@ -115,8 +115,8 @@ export function AssessmentSchoolParticipationForm({
   return (
     <div className="school-participation-workflow">
       <form className="inline-admin-form" method="get" role="search" aria-label="Search affiliated schools" onSubmit={search}>
-        <label htmlFor="schoolSearch">Search affiliated schools by name or official code</label>
-        <input id="schoolSearch" name="schoolSearch" maxLength={100} value={searchValue} onChange={(event) => setSearchValue(event.target.value)} placeholder="Enter school name or code" autoComplete="off" />
+        <label htmlFor="assessmentSchoolSearch">Search affiliated schools by name or official code</label>
+        <input id="assessmentSchoolSearch" name="schoolSearch" maxLength={100} value={searchValue} onChange={(event) => setSearchValue(event.target.value)} placeholder="Enter school name or code" autoComplete="off" />
         <button className="secondary-button" type="submit" disabled={dirty || pending}>Search</button>
         {schoolSearch ? <button className="text-button" type="button" disabled={dirty || pending} onClick={() => { setSearchValue(""); navigate(1, ""); }}>Clear search</button> : null}
       </form>
