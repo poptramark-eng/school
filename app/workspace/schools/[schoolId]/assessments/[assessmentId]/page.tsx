@@ -143,7 +143,7 @@ export default async function SchoolAssessmentPage({
                   {result.learnerIdentifier ? <Link className="text-button" href={"/workspace/schools/" + schoolId + "/assessments/" + assessmentId}>Clear search</Link> : null}
                 </form>
                 <p className="field-hint">Showing {result.learnerTotal === 0 ? 0 : (result.learnerPage - 1) * result.learnerPageSize + 1}–{Math.min(result.learnerPage * result.learnerPageSize, result.learnerTotal)} of {result.learnerTotal} available learners. Search matches learner names or the beginning of learner identifiers.</p>
-                <p className="field-hint">Save the current page&apos;s learner selections before changing the search or page. Unsubmitted checkbox, grade and stream choices are not carried to another page.</p>
+                <p className="field-hint">Save your choices before changing the search or page. If you navigate with unsaved learner, grade or stream choices, you will be asked to confirm discarding them.</p>
                 {result.learners.length ? (
                     <>
                       <AssessmentLearnerSelectionForm
