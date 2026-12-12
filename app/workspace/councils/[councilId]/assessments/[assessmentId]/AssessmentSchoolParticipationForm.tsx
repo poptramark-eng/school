@@ -78,7 +78,8 @@ export function AssessmentSchoolParticipationForm({
     const query = new URLSearchParams();
     if (search.trim()) query.set("schoolSearch", search.trim());
     if (page > 1) query.set("schoolPage", String(page));
-    router.push(query.size ? `${path}?${query.toString()}` : path);
+    const queryString = query.toString();
+    router.push(queryString ? `${path}?${queryString}` : path);
   }
 
   function search(event: FormEvent<HTMLFormElement>) {
