@@ -146,7 +146,10 @@ export function AssessmentLearnerSelectionForm({
                       checked={selection.selected}
                       aria-label={"Select " + learner.displayName}
                       disabled={pending}
-                      onChange={(event) => updateSelection(learner.id, { selected: event.currentTarget.checked })}
+                      onChange={(event) => {
+                        const selected = event.currentTarget.checked;
+                        updateSelection(learner.id, selected ? { selected } : { selected, gradeId: "", streamId: "" });
+                      }}
                     />
                   </td>
                   <td>{learner.learnerIdentifier}</td>
@@ -157,7 +160,7 @@ export function AssessmentLearnerSelectionForm({
                       value={selection.gradeId}
                       required={selection.selected}
                       aria-label={"Assessment grade for " + learner.displayName}
-                      disabled={pending}
+                      disabled={pending || !selection.selected}
                       onChange={(event) => updateSelection(learner.id, { gradeId: event.currentTarget.value })}
                     >
                       <option value="">Choose grade</option>
@@ -169,7 +172,7 @@ export function AssessmentLearnerSelectionForm({
                       name={"stream_" + learner.id}
                       value={selection.streamId}
                       aria-label={"Class stream for " + learner.displayName}
-                      disabled={pending}
+                      disabled={pending || !selection.selected}
                       onChange={(event) => updateSelection(learner.id, { streamId: event.currentTarget.value })}
                     >
                       <option value="">No stream</option>
