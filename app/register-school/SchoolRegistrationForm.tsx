@@ -63,21 +63,21 @@ export function SchoolRegistrationForm() {
       {error ? <p className="form-alert" role="alert">{error}</p> : null}
       <form className="auth-form" onSubmit={submit} onInput={() => setDirty(true)} aria-busy={pending}>
         <label htmlFor="schoolName">Official school name</label>
-        <input id="schoolName" name="schoolName" required minLength={3} maxLength={180} autoComplete="organization" disabled={pending} />
+        <input id="schoolName" name="schoolName" required minLength={3} maxLength={180} autoComplete="organization" disabled={pending} onChange={() => setDirty(true)} />
         <label htmlFor="schoolType">School type</label>
-        <select id="schoolType" name="schoolType" required disabled={pending}>
+        <select id="schoolType" name="schoolType" required disabled={pending} onChange={() => setDirty(true)}>
           <option value="" disabled>Select school type</option>
           <option value="PUBLIC">Public</option>
           <option value="PRIVATE">Private</option>
         </select>
         <label htmlFor="officialCode">Official school code <span className="muted-line">(optional)</span></label>
-        <input id="officialCode" name="officialCode" maxLength={40} autoComplete="off" disabled={pending} />
+        <input id="officialCode" name="officialCode" maxLength={40} autoComplete="off" disabled={pending} onChange={() => setDirty(true)} />
         <label htmlFor="displayName">Your full name</label>
-        <input id="displayName" name="displayName" required minLength={2} maxLength={120} autoComplete="name" disabled={pending} />
+        <input id="displayName" name="displayName" required minLength={2} maxLength={120} autoComplete="name" disabled={pending} onChange={() => setDirty(true)} />
         <label htmlFor="email">Email address</label>
-        <input id="email" name="email" type="email" required maxLength={254} autoComplete="email" disabled={pending} />
+        <input id="email" name="email" type="email" required maxLength={254} autoComplete="email" disabled={pending} onChange={() => setDirty(true)} />
         <label htmlFor="password">Create password</label>
-        <input id="password" name="password" type="password" required minLength={10} maxLength={1024} autoComplete="new-password" disabled={pending} />
+        <input id="password" name="password" type="password" required minLength={10} maxLength={1024} autoComplete="new-password" disabled={pending} onChange={() => setDirty(true)} />
         <p className="field-hint">Your password is cleared after a rejected submission and is never included in the error response.</p>
         <button className="primary-button" type="submit" disabled={pending}>{pending ? "Submitting registration…" : "Submit school registration"}</button>
       </form>
