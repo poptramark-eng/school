@@ -994,7 +994,7 @@ try {
   const selectedSchoolGrade = participationForm.locator(`input[type="checkbox"][value="${councilSchoolId}:${gradeId}"]`);
   await selectedSchoolGrade.waitFor({ state: "visible" });
   await selectedSchoolGrade.check();
-  assert.equal(await schoolSearchForm.getByRole("button", { name: "Search" }).isDisabled(), true,
+  assert.equal(await schoolSearchForm.getByRole("button", { name: "Search", exact: true }).isDisabled(), true,
     "search navigation is blocked while school-grade selections are unsaved");
   await waitForBeforeUnload(councilPage, true);
   await participationForm.evaluate((form) => {
