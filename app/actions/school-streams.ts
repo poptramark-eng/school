@@ -10,11 +10,13 @@ import { parseSchoolStreamInput } from "@/lib/schools/stream-validation";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-export async function createSchoolStream(formData: FormData): Promise<void> {
+export type SchoolStreamCreationResult = { ok: true } | { ok: false; code: string };
+
+export async function createSchoolStream(formData: FormData): Promise<SchoolStreamCreationResult> {
   const schoolId = String(formData.get("schoolId") ?? "");
   const parsed = parseSchoolStreamInput({ code: formData.get("code"), name: formData.get("name") });
-  if (!UUID_PATTERN.test(schoolId)) redirect("/workspace");
-  if (!parsed) redirect("/workspace/schools/" + schoolId + "/streams?error=invalid_input");
+  if (!UUID_PATTERN.test(schoolId)) return { ok: false, code: "invalid_input" };
+  if (!parsed) return { ok: false, code: "invalid_input" };
 
   let authUserId: string | null = null;
   try {
@@ -65,15 +67,17 @@ export async function createSchoolStream(formData: FormData): Promise<void> {
       return "success" as const;
     }, { isolationLevel: "Serializable" });
 
-    revalidatePath("/workspace/schools/" + schoolId);
-    revalidatePath("/workspace/schools/" + schoolId + "/streams");
-    if (outcome === "success") redirect("/workspace/schools/" + schoolId + "/streams?result=created");
-    redirect("/workspace/schools/" + schoolId + "/streams?error=" + outcome);
+    if (outcome === "success") {
+      revalidatePath("/workspace/schools/" + schoolId);
+      revalidatePath("/workspace/schools/" + schoolId + "/streams");
+      return { ok: true };
+    }
+    return { ok: false, code: outcome };
   } catch (caught) {
     if (caught && typeof caught === "object" && "digest" in caught) throw caught;
     const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
     console.error("School stream creation failed", { code: typeof code === "string" ? code : "UNKNOWN" });
-    redirect("/workspace/schools/" + schoolId + "/streams?error=stream_create_failed");
+    return { ok: false, code: "stream_create_failed" };
   } finally {
     await prisma.$disconnect().catch(() => undefined);
   }
