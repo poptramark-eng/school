@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useTransition, type FormEvent } from "react";
+import { useState, useTransition, type FormEvent } from "react";
+import { useUnsavedChangesGuard } from "@/lib/client/use-unsaved-changes-guard";
 import { useRouter } from "next/navigation";
 import { createSchoolStream } from "@/app/actions/school-streams";
 
@@ -20,15 +21,7 @@ export function CreateSchoolStreamForm({ schoolId }: { schoolId: string }) {
   const [pending, startTransition] = useTransition();
   const dirty = Boolean(code.trim() || name.trim());
 
-  useEffect(() => {
-    if (!dirty || pending) return;
-    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", warnBeforeLeaving);
-    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
-  }, [dirty, pending]);
+  useUnsavedChangesGuard(dirty, pending);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
