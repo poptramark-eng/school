@@ -211,6 +211,8 @@ try {
   await platformPage.waitForURL("**/workspace");
   await platformPage.getByRole("link", { name: "Open platform workspace" }).click();
   await platformPage.getByRole("heading", { name: "Platform administration" }).waitFor();
+  const councilAdministratorPanel = platformPage.getByRole("heading", { name: "Council administrator" }).locator("xpath=..");
+  const schoolAdministratorPanel = platformPage.getByRole("heading", { name: "School administrator" }).locator("xpath=..");
   const profileSearchForm = platformPage.getByRole("search", { name: "Search application profiles" });
   await profileSearchForm.locator("#applicationProfileSearch").fill(platformEmail);
   await profileSearchForm.locator('button[type="submit"]').click();
@@ -239,7 +241,7 @@ try {
   await platformPage.locator("#councilInviteEmail").fill(councilAdminEmail);
   await platformPage.locator("#councilInviteReason").fill("Disposable browser E2E council administrator appointment.");
   await platformPage.getByRole("button", { name: "Assign or invite council administrator" }).click();
-  await platformPage.getByRole("status").filter({ hasText: "Existing account assigned. Access is available on the next sign-in." }).waitFor();
+  await councilAdministratorPanel.getByRole("status").filter({ hasText: "Existing account assigned. Access is available on the next sign-in." }).waitFor();
   assert.equal(await platformPage.locator("#councilInviteEmail").inputValue(), "", "successful administrator assignment clears the invitation form");
   await platformPage.locator("#councilInviteOrganisationId").selectOption(councilId);
   await platformPage.locator("#councilInviteName").fill(councilAdminName);
@@ -254,7 +256,7 @@ try {
   await platformPage.locator("#councilInviteEmail").fill(reviewerEmail);
   await platformPage.locator("#councilInviteReason").fill("Independent report reviewer appointment for disposable E2E.");
   await platformPage.getByRole("button", { name: "Assign or invite council administrator" }).click();
-  await platformPage.getByRole("status").filter({ hasText: "Existing account assigned. Access is available on the next sign-in." }).waitFor();
+  await councilAdministratorPanel.getByRole("status").filter({ hasText: "Existing account assigned. Access is available on the next sign-in." }).waitFor();
   assert.equal(await platformPage.locator("#councilInviteEmail").inputValue(), "", "successful second administrator assignment clears the form");
 
   const schoolContext = await browser.newContext();
@@ -543,7 +545,7 @@ try {
   await platformPage.locator("#schoolInviteEmail").fill(reviewerEmail);
   await platformPage.locator("#schoolInviteReason").fill("Disposable browser E2E school administrator appointment.");
   await platformPage.getByRole("button", { name: "Assign or invite school administrator" }).click();
-  await platformPage.getByRole("status").filter({ hasText: "Existing account assigned. Access is available on the next sign-in." }).waitFor();
+  await schoolAdministratorPanel.getByRole("status").filter({ hasText: "Existing account assigned. Access is available on the next sign-in." }).waitFor();
   assert.equal(await platformPage.locator("#schoolInviteEmail").inputValue(), "", "successful school administrator assignment clears the form");
   const schoolAdminMembership = await database.query(
     `SELECT m.status, r.code AS role_code
