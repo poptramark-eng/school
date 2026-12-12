@@ -339,6 +339,17 @@ try {
 
   await platformPage.goto(`${baseUrl}/workspace/platform/geography`);
   await platformPage.getByRole("heading", { name: "Administrative geography" }).waitFor();
+  const geographyCsvInput = platformPage.locator("#geographyCsv");
+  await geographyCsvInput.setInputFiles({ name: "invalid-geography.csv", mimeType: "text/csv", buffer: Buffer.from("not,a,valid,geography,header") });
+  await platformPage.getByRole("heading", { name: "Import preview" }).waitFor();
+  await waitForBeforeUnload(platformPage, true);
+  await geographyCsvInput.setInputFiles([]);
+  await platformPage.locator('section[aria-labelledby="geography-preview-title"]').waitFor({ state: "detached" });
+  await waitForBeforeUnload(platformPage, false);
+  await platformPage.locator("#manual-school-code").fill(schoolCode);
+  await waitForBeforeUnload(platformPage, true);
+  await platformPage.locator("#manual-school-code").fill("");
+  await waitForBeforeUnload(platformPage, false);
   const geographySearchForm = platformPage.getByRole("search", { name: "Search school geography assignments" });
   await geographySearchForm.locator("#geographySchoolSearch").fill(schoolName);
   await geographySearchForm.locator('button[type="submit"]').click();
