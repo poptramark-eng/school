@@ -7,7 +7,7 @@ import { createApplicationPrisma } from "@/lib/db/prisma";
 import type { Prisma } from "@/generated/prisma/client";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
-import { normalizeLearnerIdentifier, parseSchoolLearnerInput } from "@/lib/schools/validation";
+import { enrolSchoolLearnerFromForm, type EnrolSchoolLearnerState } from "@/lib/schools/learner-enrolment-service";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -40,113 +40,16 @@ async function getAuthUserId(): Promise<string | null> {
   }
 }
 
-export async function enrolSchoolLearner(formData: FormData): Promise<void> {
-  const schoolId = String(formData.get("schoolId") ?? "");
-  const parsed = parseSchoolLearnerInput({
-    learnerIdentifier: formData.get("learnerIdentifier"),
-    displayName: formData.get("displayName"),
-    genderCode: formData.get("genderCode")
-  });
-  if (!UUID_PATTERN.test(schoolId) || !parsed) redirect("/workspace?error=invalid_learner");
-  const authUserId = await getAuthUserId();
-  if (!authUserId) redirect("/login");
-
-  const prisma = createApplicationPrisma();
-  try {
-    const outcome = await prisma.$transaction(async (tx) => {
-      const actor = await getActor(authUserId, schoolId, "school.learners.manage", tx);
-      if (!actor) return "forbidden" as const;
-
-      const school = await tx.school.findFirst({ where: { id: schoolId, status: "ACTIVE" }, select: { id: true, name: true } });
-      if (!school) return "school_unavailable" as const;
-
-      const normalizedIdentifier = normalizeLearnerIdentifier(parsed.learnerIdentifier);
-      const today = nairobiToday();
-      let learner = await tx.learner.findUnique({ where: { normalizedIdentifier } });
-      if (learner && learner.displayName.trim().replace(/\s+/g, " ").toLowerCase() !== parsed.displayName.toLowerCase()) {
-        return "identity_conflict" as const;
-      }
-
-      if (!learner) {
-        learner = await tx.learner.create({
-          data: {
-            learnerIdentifier: parsed.learnerIdentifier,
-            normalizedIdentifier,
-            displayName: parsed.displayName,
-            genderCode: parsed.genderCode
-          }
-        });
-      }
-
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended('school_enrolment:' || ${learner.id}::text, 0)) IS NULL AS lock_acquired`;
-
-      const existing = await tx.schoolEnrolment.findMany({
-        where: { learnerId: learner.id, OR: [{ endsOn: null }, { endsOn: { gt: today } }] },
-        select: { id: true, schoolId: true, startsOn: true, status: true }
-      });
-      const recordMissingGender = async () => {
-        if (parsed.genderCode === null) return false;
-        const updated = await tx.learner.updateMany({
-          where: { id: learner.id, genderCode: null },
-          data: { genderCode: parsed.genderCode }
-        });
-        if (updated.count !== 1) return false;
-        await tx.auditEvent.create({
-          data: {
-            actorUserId: actor.id,
-            scopeType: "SCHOOL",
-            scopeId: schoolId,
-            action: "SCHOOL_LEARNER_GENDER_RECORDED",
-            resourceType: "LEARNER",
-            resourceId: learner.id,
-            reason: "School administrator recorded a previously unrecorded learner gender value for assessment reporting.",
-            beforeRef: { genderCode: null },
-            afterRef: { genderCode: parsed.genderCode }
-          }
-        });
-        return true;
-      };
-      const sameSchool = existing.find((item) => item.schoolId === schoolId && item.status === "ACTIVE" && item.startsOn <= today);
-      if (sameSchool) return await recordMissingGender() ? "gender_recorded" as const : "already_enrolled" as const;
-      if (existing.length) return "enrolment_conflict" as const;
-      await recordMissingGender();
-
-      const enrolment = await tx.schoolEnrolment.create({
-        data: { learnerId: learner.id, schoolId, startsOn: today, status: "ACTIVE" }
-      });
-      await tx.auditEvent.create({
-        data: {
-          actorUserId: actor.id,
-          scopeType: "SCHOOL",
-          scopeId: schoolId,
-          action: "SCHOOL_LEARNER_ENROLLED",
-          resourceType: "SCHOOL_ENROLMENT",
-          resourceId: enrolment.id,
-          reason: "School administrator added an existing or new learner identity to the school's active register.",
-          afterRef: { learnerId: learner.id, schoolId, startsOn: today.toISOString().slice(0, 10) }
-        }
-      });
-      return "success" as const;
-    }, { isolationLevel: "Serializable" });
-
+export async function enrolSchoolLearner(formData: FormData): Promise<EnrolSchoolLearnerState> {
+  const result = await enrolSchoolLearnerFromForm(formData);
+  if (result.kind === "success") {
+    const schoolId = String(formData.get("schoolId") ?? "");
     revalidatePath("/workspace/schools/" + schoolId);
     revalidatePath("/workspace/schools/" + schoolId + "/learners");
-    if (outcome === "success" || outcome === "already_enrolled" || outcome === "gender_recorded") {
-      redirect("/workspace/schools/" + schoolId + "/learners?result=" + outcome);
-    }
-    redirect("/workspace/schools/" + schoolId + "/learners?error=" + outcome);
-  } catch (caught) {
-    if (caught && typeof caught === "object" && "digest" in caught) throw caught;
-    const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
-    const meta = caught && typeof caught === "object" && "meta" in caught ? (caught as { meta?: { code?: unknown } }).meta : undefined;
-    console.error("School learner enrolment failed", {
-      code: typeof code === "string" ? code : "UNKNOWN",
-      databaseCode: typeof meta?.code === "string" ? meta.code : "UNKNOWN"
-    });
-    redirect("/workspace/schools/" + schoolId + "/learners?error=enrolment_failed");
-  } finally {
-    await prisma.$disconnect().catch(() => undefined);
+    redirect("/workspace/schools/" + schoolId + "/learners?result=" + result.result);
   }
+  if (result.code === "unauthenticated") redirect("/login");
+  return result;
 }
 
 export async function selectLearnerForAssessment(formData: FormData): Promise<void> {

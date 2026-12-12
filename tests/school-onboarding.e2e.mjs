@@ -587,19 +587,65 @@ try {
   await schoolPage.locator("#displayName").fill(learnerName);
   await schoolPage.locator("#genderCode").selectOption("FEMALE");
   await schoolPage.getByRole("button", { name: "Add to school register" }).click();
+  await schoolPage.waitForTimeout(1500);
+  const learnerFormState = await schoolPage.locator("form.workspace-form").evaluate(form => ({
+    valid: form.checkValidity(),
+    invalidFields: [...form.querySelectorAll(":invalid")].map(field => ({ id: field.id, value: field.value, required: field.required, minLength: field.minLength })),
+    action: form.getAttribute("action"),
+    busy: form.getAttribute("aria-busy"),
+    buttonDisabled: form.querySelector('button[type="submit"]')?.disabled
+  }));
+  const learnerPersistedAfterSubmit = await database.query(
+    "SELECT l.id, l.display_name, count(e.id)::int AS enrolments FROM public.learner l LEFT JOIN public.school_enrolment e ON e.learner_id = l.id WHERE l.normalized_identifier = $1 GROUP BY l.id, l.display_name",
+    [learnerIdentifier.replace(/\\s+/g, "").toUpperCase()]
+  );
+  const learnerFormFeedback = {
+    status: await schoolPage.locator('[role="status"]').allTextContents(),
+    alerts: await schoolPage.locator('[role="alert"]').allTextContents(),
+    button: await schoolPage.getByRole("button").filter({ hasText: /Add to school register|Adding learner/ }).first().innerText(),
+    identifier: await schoolPage.locator("#learnerIdentifier").inputValue(),
+    displayName: await schoolPage.locator("#displayName").inputValue(),
+    form: learnerFormState,
+    persisted: learnerPersistedAfterSubmit.rows,
+    url: schoolPage.url()
+  };
+  console.log("LEARNER_ENROLMENT_FEEDBACK", JSON.stringify(learnerFormFeedback));
+  assert.ok(learnerFormFeedback.status.some(message => message.includes("Learner added to the active school register.")),
+    "learner action should report success; received: " + JSON.stringify(learnerFormFeedback));
   await schoolPage.getByText(learnerIdentifier, { exact: true }).waitFor();
+  assert.equal(await schoolPage.locator("#learnerIdentifier").inputValue(), "",
+    "successful learner enrolment clears the identifier for the next record after confirming success");
+  assert.equal(await schoolPage.locator("#displayName").inputValue(), "",
+    "successful learner enrolment clears the learner name for the next record");
+  assert.equal(await schoolPage.locator("#genderCode").inputValue(), "",
+    "successful learner enrolment clears the optional demographic selection for the next record");
+  const conflictingLearnerName = "Conflicting Learner Name";
+  await schoolPage.locator("#learnerIdentifier").fill(learnerIdentifier);
+  await schoolPage.locator("#displayName").fill(conflictingLearnerName);
+  await schoolPage.locator("#genderCode").selectOption("MALE");
+  await schoolPage.getByRole("button", { name: "Add to school register" }).click();
+  await schoolPage.getByRole("alert").filter({ hasText: "different learner name" }).waitFor();
+  assert.equal(await schoolPage.locator("#learnerIdentifier").inputValue(), learnerIdentifier,
+    "the learner identifier remains in the form after an identity conflict");
+  assert.equal(await schoolPage.locator("#displayName").inputValue(), conflictingLearnerName,
+    "the entered learner name remains in the form after an identity conflict");
+  assert.equal(await schoolPage.locator("#genderCode").inputValue(), "MALE",
+    "the selected optional gender remains in the form after an identity conflict");
   const secondLearnerIdentifier = `LEARNER-${suffix.slice(0, 8)}-B`.toUpperCase();
   const secondLearnerName = "Disposable Manual Correction Candidate";
   await schoolPage.locator("#learnerIdentifier").fill(secondLearnerIdentifier);
+  assert.equal(await schoolPage.locator("#genderCode").inputValue(), "",
+    "changing learner identity clears demographic values selected for the previous identity");
   await schoolPage.locator("#displayName").fill(secondLearnerName);
   await schoolPage.getByRole("button", { name: "Add to school register" }).click();
   await schoolPage.getByText(secondLearnerIdentifier, { exact: true }).waitFor();
-  await schoolPage.locator("#learnerIdentifierSearch").fill(learnerName);
-  await schoolPage.getByRole("button", { name: "Search" }).click();
+  const learnerRegisterSearch = schoolPage.getByRole("search", { name: "Search learner register" });
+  await learnerRegisterSearch.locator("#learnerIdentifierSearch").fill(learnerName);
+  await learnerRegisterSearch.locator('button[type="submit"]').click();
   await schoolPage.waitForURL(url => url.searchParams.get("identifier") === learnerName);
   await schoolPage.getByRole("row").filter({ hasText: learnerIdentifier }).waitFor({ state: "visible" });
-  await schoolPage.locator("#learnerIdentifierSearch").fill(learnerIdentifier);
-  await schoolPage.getByRole("button", { name: "Search" }).click();
+  await learnerRegisterSearch.locator("#learnerIdentifierSearch").fill(learnerIdentifier);
+  await learnerRegisterSearch.locator('button[type="submit"]').click();
   await schoolPage.waitForURL(url => url.searchParams.get("identifier") === learnerIdentifier);
   await schoolPage.getByRole("row").filter({ hasText: learnerIdentifier }).waitFor({ state: "visible" });
   await schoolPage.getByRole("link", { name: "Clear search" }).click();

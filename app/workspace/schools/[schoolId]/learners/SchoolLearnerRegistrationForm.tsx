@@ -1,0 +1,110 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
+
+const errorMessages: Record<string, string> = {
+  invalid_input: "Enter a valid learner identifier and full name.",
+  forbidden: "Your school membership does not permit learner-register management.",
+  school_unavailable: "This school is no longer active.",
+  identity_conflict: "That learner identifier is already associated with a different learner name. Verify the identifier and exact name before continuing.",
+  enrolment_conflict: "This learner has an overlapping active enrolment at another school. Resolve the transfer before enrolling them here.",
+  enrolment_failed: "The learner could not be added. No enrolment was saved; your entries are preserved. Try again or contact support.",
+  unauthenticated: "Your sign-in has expired. Sign in again to continue."
+};
+
+type EnrolmentResponse =
+  | { kind: "success"; result: "success" | "already_enrolled" | "gender_recorded" }
+  | { kind: "error"; code: string };
+
+export function SchoolLearnerRegistrationForm({ schoolId }: { schoolId: string }) {
+  const router = useRouter();
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+  const [learnerIdentifier, setLearnerIdentifier] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [genderCode, setGenderCode] = useState("");
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    setPending(true);
+    setError("");
+    const formData = new FormData(event.currentTarget);
+    try {
+      const response = await fetch("/api/school-learners", { method: "POST", body: formData });
+      const result = await response.json() as EnrolmentResponse;
+      if (response.ok && result.kind === "success") {
+        setLearnerIdentifier("");
+        setDisplayName("");
+        setGenderCode("");
+        router.push("/workspace/schools/" + schoolId + "/learners?result=" + result.result);
+        return;
+      }
+      if (result.kind === "error" && result.code === "unauthenticated") {
+        router.push("/login");
+        return;
+      }
+      setError(errorMessages[result.kind === "error" ? result.code : "enrolment_failed"] ?? errorMessages.enrolment_failed);
+    } catch {
+      setError(errorMessages.enrolment_failed);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <>
+      {error ? <p className="form-alert" role="alert">{error}</p> : null}
+      <form className="workspace-form" onSubmit={submit} aria-busy={pending}>
+        <input type="hidden" name="schoolId" value={schoolId} />
+        <label htmlFor="learnerIdentifier">Learner identifier</label>
+        <input
+          id="learnerIdentifier"
+          name="learnerIdentifier"
+          value={learnerIdentifier}
+          onChange={(event) => {
+            const nextIdentifier = event.currentTarget.value;
+            const normalize = (value: string) => value.replace(/\s+/g, "").toUpperCase();
+            if (normalize(nextIdentifier) !== normalize(learnerIdentifier)) setGenderCode("");
+            setLearnerIdentifier(nextIdentifier);
+          }}
+          required
+          maxLength={64}
+          autoComplete="off"
+          disabled={pending}
+        />
+        <p className="field-hint">Whitespace is removed for matching. Changing the identifier clears the selected gender so one learner’s demographic value is not carried to another record.</p>
+        <label htmlFor="displayName">Learner full name</label>
+        <input
+          id="displayName"
+          name="displayName"
+          value={displayName}
+          onChange={(event) => setDisplayName(event.currentTarget.value)}
+          required
+          minLength={2}
+          maxLength={160}
+          autoComplete="off"
+          disabled={pending}
+        />
+        <label htmlFor="genderCode">Gender <span className="muted-line">(optional)</span></label>
+        <select
+          id="genderCode"
+          name="genderCode"
+          value={genderCode}
+          onChange={(event) => setGenderCode(event.currentTarget.value)}
+          disabled={pending}
+        >
+          <option value="">Not recorded</option>
+          <option value="FEMALE">Female</option>
+          <option value="MALE">Male</option>
+          <option value="OTHER">Other</option>
+        </select>
+        <p className="field-hint">Record only information confirmed by the learner or their authorised representative. Existing recorded values are never overwritten.</p>
+        <button className="primary-button" type="submit" disabled={pending}>
+          {pending ? "Adding learner…" : "Add to school register"}
+        </button>
+      </form>
+    </>
+  );
+}
