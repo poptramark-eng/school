@@ -8,6 +8,8 @@ import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 import { slugifyCouncilName } from "@/lib/schools/registration";
 
+export type PlatformActionResult = { ok: true; message: string } | { ok: false; code: string };
+
 async function platformActor() {
   const supabase = await createSupabaseServerClient();
   const { data: { user }, error } = await supabase.auth.getUser();
@@ -26,22 +28,22 @@ async function platformActor() {
   return { prisma, actor: profile };
 }
 
-export async function createCouncil(formData: FormData): Promise<void> {
+export async function createCouncil(formData: FormData): Promise<PlatformActionResult> {
   const name = String(formData.get("name") ?? "").trim().replace(/\s+/g, " ");
   const slug = slugifyCouncilName(name);
-  if (name.length < 3 || name.length > 160 || slug.length < 3) redirect("/workspace/platform?error=invalid_council");
+  if (name.length < 3 || name.length > 160 || slug.length < 3) return { ok: false, code: "invalid_council" };
   const { prisma } = await platformActor();
   try {
     await prisma.council.create({ data: { name, slug, timezone: "Africa/Nairobi", status: "ACTIVE" } });
     revalidatePath("/workspace");
     revalidatePath("/workspace/platform");
-    redirect("/workspace/platform?councilCreated=1");
+    return { ok: true, message: "council_created" };
   } catch (caught) {
     if (caught && typeof caught === "object" && "digest" in caught) throw caught;
     const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
-    if (code === "P2002") redirect("/workspace/platform?error=council_exists");
+    if (code === "P2002") return { ok: false, code: "council_exists" };
     console.error("Council creation failed", { code: typeof code === "string" ? code : "UNKNOWN" });
-    redirect("/workspace/platform?error=council_create_failed");
+    return { ok: false, code: "council_create_failed" };
   } finally {
     await prisma.$disconnect().catch(() => undefined);
   }
@@ -88,28 +90,28 @@ export async function approveSchoolRegistration(formData: FormData): Promise<voi
   }
 }
 
-export async function affiliateSchoolToCouncil(formData: FormData): Promise<void> {
+export async function affiliateSchoolToCouncil(formData: FormData): Promise<PlatformActionResult> {
   const councilId = String(formData.get("councilId") ?? "");
   const schoolId = String(formData.get("schoolId") ?? "");
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-  if (!uuid.test(councilId) || !uuid.test(schoolId)) redirect("/workspace/platform?error=invalid_affiliation");
+  if (!uuid.test(councilId) || !uuid.test(schoolId)) return { ok: false, code: "invalid_affiliation" };
   const { prisma } = await platformActor();
   try {
     const [council, school] = await Promise.all([
       prisma.council.findFirst({ where: { id: councilId, status: "ACTIVE" }, select: { id: true } }),
       prisma.school.findFirst({ where: { id: schoolId, status: "ACTIVE" }, select: { id: true } })
     ]);
-    if (!council || !school) redirect("/workspace/platform?error=organisation_unavailable");
+    if (!council || !school) return { ok: false, code: "organisation_unavailable" };
     await prisma.councilSchool.create({ data: { councilId, schoolId, status: "ACTIVE" } });
     revalidatePath("/workspace/platform");
     revalidatePath("/workspace/councils/" + councilId);
-    redirect("/workspace/platform?affiliationCreated=1");
+    return { ok: true, message: "affiliation_created" };
   } catch (caught) {
     if (caught && typeof caught === "object" && "digest" in caught) throw caught;
     const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
-    if (code === "P2002") redirect("/workspace/platform?error=affiliation_exists");
+    if (code === "P2002") return { ok: false, code: "affiliation_exists" };
     console.error("School council affiliation failed", { code: typeof code === "string" ? code : "UNKNOWN" });
-    redirect("/workspace/platform?error=affiliation_failed");
+    return { ok: false, code: "affiliation_failed" };
   } finally {
     await prisma.$disconnect().catch(() => undefined);
   }

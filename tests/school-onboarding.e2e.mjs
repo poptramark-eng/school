@@ -211,6 +211,8 @@ try {
   await platformPage.waitForURL("**/workspace");
   await platformPage.getByRole("link", { name: "Open platform workspace" }).click();
   await platformPage.getByRole("heading", { name: "Platform administration" }).waitFor();
+  const councilAdministratorPanel = platformPage.getByRole("heading", { name: "Council administrator" }).locator("xpath=..");
+  const schoolAdministratorPanel = platformPage.getByRole("heading", { name: "School administrator" }).locator("xpath=..");
   const profileSearchForm = platformPage.getByRole("search", { name: "Search application profiles" });
   await profileSearchForm.locator("#applicationProfileSearch").fill(platformEmail);
   await profileSearchForm.locator('button[type="submit"]').click();
@@ -223,7 +225,13 @@ try {
 
   await platformPage.locator("#newCouncilName").fill(councilName);
   await platformPage.getByRole("button", { name: "Create council" }).click();
-  await platformPage.waitForURL("**/workspace/platform?councilCreated=1");
+  await platformPage.getByRole("status").filter({ hasText: "Council created. You can now link schools and appoint its administrator." }).waitFor();
+  assert.equal(await platformPage.locator("#newCouncilName").inputValue(), "", "successful council creation clears the form");
+  await platformPage.locator("#newCouncilName").fill(councilName);
+  await platformPage.getByRole("button", { name: "Create council" }).click();
+  await platformPage.getByRole("alert").filter({ hasText: "A council with that name already exists." }).waitFor();
+  assert.equal(await platformPage.locator("#newCouncilName").inputValue(), councilName, "rejected duplicate council creation retains the entered name");
+  await platformPage.locator("#newCouncilName").fill("");
 
   const councilResult = await database.query("SELECT id FROM public.council WHERE name = $1", [councilName]);
   assert.equal(councilResult.rowCount, 1);
@@ -233,14 +241,23 @@ try {
   await platformPage.locator("#councilInviteEmail").fill(councilAdminEmail);
   await platformPage.locator("#councilInviteReason").fill("Disposable browser E2E council administrator appointment.");
   await platformPage.getByRole("button", { name: "Assign or invite council administrator" }).click();
-  await platformPage.waitForURL("**/workspace/platform?administratorAssigned=1&invitationScope=council");
+  await councilAdministratorPanel.getByRole("status").filter({ hasText: "Existing account assigned. Access is available on the next sign-in." }).waitFor();
+  assert.equal(await platformPage.locator("#councilInviteEmail").inputValue(), "", "successful administrator assignment clears the invitation form");
+  await platformPage.locator("#councilInviteOrganisationId").selectOption(councilId);
+  await platformPage.locator("#councilInviteName").fill(councilAdminName);
+  await platformPage.locator("#councilInviteEmail").fill(councilAdminEmail);
+  await platformPage.locator("#councilInviteReason").fill("Duplicate appointment should be rejected without losing values.");
+  await platformPage.getByRole("button", { name: "Assign or invite council administrator" }).click();
+  await platformPage.getByRole("alert").filter({ hasText: "already has the selected administrator role" }).waitFor();
+  assert.equal(await platformPage.locator("#councilInviteEmail").inputValue(), councilAdminEmail, "rejected duplicate administrator assignment retains the email");
 
   await platformPage.locator("#councilInviteOrganisationId").selectOption(councilId);
   await platformPage.locator("#councilInviteName").fill(reviewerName);
   await platformPage.locator("#councilInviteEmail").fill(reviewerEmail);
   await platformPage.locator("#councilInviteReason").fill("Independent report reviewer appointment for disposable E2E.");
   await platformPage.getByRole("button", { name: "Assign or invite council administrator" }).click();
-  await platformPage.waitForURL("**/workspace/platform?administratorAssigned=1&invitationScope=council");
+  await councilAdministratorPanel.getByRole("status").filter({ hasText: "Existing account assigned. Access is available on the next sign-in." }).waitFor();
+  assert.equal(await platformPage.locator("#councilInviteEmail").inputValue(), "", "successful second administrator assignment clears the form");
 
   const schoolContext = await browser.newContext();
   const schoolPage = await schoolContext.newPage();
@@ -355,6 +372,23 @@ try {
   await platformPage.waitForURL(url => !url.searchParams.has("pendingSchoolSearch"));
   pendingRow = platformPage.getByRole("row").filter({ hasText: schoolName });
   await pendingRow.getByText("Disposable School Administrator", { exact: true }).waitFor();
+  const unsavedCouncilName = `Unsaved council ${suffix.slice(0, 8)}`;
+  await platformPage.locator("#newCouncilName").fill(unsavedCouncilName);
+  await waitForBeforeUnload(platformPage, true);
+  await platformPage.evaluate(() => {
+    window.confirm = (message) => {
+      window.__platformUnsavedPrompt = message;
+      return false;
+    };
+  });
+  await pendingRow.getByRole("button", { name: "Approve school" }).click();
+  assert.equal(
+    await platformPage.evaluate(() => window.__platformUnsavedPrompt),
+    "You have unsaved changes. Continue and discard them?",
+    "submitting another platform form asks before discarding a dirty form"
+  );
+  assert.equal(await platformPage.locator("#newCouncilName").inputValue(), unsavedCouncilName, "cancelled cross-form submission retains the council name");
+  await platformPage.locator("#newCouncilName").fill("");
   await pendingRow.getByRole("button", { name: "Approve school" }).click();
   await platformPage.waitForURL("**/workspace/platform?schoolApproved=1");
 
@@ -387,7 +421,16 @@ try {
   await platformPage.locator("#affiliationCouncilId").selectOption(councilId);
   await platformPage.locator("#affiliationSchoolId").selectOption(schoolId);
   await platformPage.getByRole("button", { name: "Link school to council" }).click();
-  await platformPage.waitForURL("**/workspace/platform?affiliationCreated=1");
+  await platformPage.getByRole("status").filter({ hasText: "School linked to the council." }).waitFor();
+  assert.equal(await platformPage.locator("#affiliationCouncilId").inputValue(), "", "successful affiliation clears the council selection");
+  await platformPage.locator("#affiliationCouncilId").selectOption(councilId);
+  await platformPage.locator("#affiliationSchoolId").selectOption(schoolId);
+  await platformPage.getByRole("button", { name: "Link school to council" }).click();
+  await platformPage.getByRole("alert").filter({ hasText: "already linked to that council" }).waitFor();
+  assert.equal(await platformPage.locator("#affiliationSchoolId").inputValue(), schoolId, "rejected duplicate affiliation retains the school selection");
+  await platformPage.locator("#affiliationCouncilId").selectOption("");
+  await platformPage.locator("#affiliationSchoolId").selectOption("");
+  await waitForBeforeUnload(platformPage, false);
   const affiliationSearchForm = platformPage.getByRole("search", { name: "Search council affiliations" });
   await affiliationSearchForm.locator("#affiliationSearch").fill(schoolName);
   await affiliationSearchForm.locator('button[type="submit"]').click();
@@ -505,7 +548,8 @@ try {
   await platformPage.locator("#schoolInviteEmail").fill(reviewerEmail);
   await platformPage.locator("#schoolInviteReason").fill("Disposable browser E2E school administrator appointment.");
   await platformPage.getByRole("button", { name: "Assign or invite school administrator" }).click();
-  await platformPage.waitForURL("**/workspace/platform?administratorAssigned=1&invitationScope=school");
+  await schoolAdministratorPanel.getByRole("status").filter({ hasText: "Existing account assigned. Access is available on the next sign-in." }).waitFor();
+  assert.equal(await platformPage.locator("#schoolInviteEmail").inputValue(), "", "successful school administrator assignment clears the form");
   const schoolAdminMembership = await database.query(
     `SELECT m.status, r.code AS role_code
      FROM public.membership m
