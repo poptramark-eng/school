@@ -544,7 +544,11 @@ try {
     "learner action should report success; received: " + JSON.stringify(learnerFormFeedback));
   await schoolPage.getByText(learnerIdentifier, { exact: true }).waitFor();
   assert.equal(await schoolPage.locator("#learnerIdentifier").inputValue(), "",
-    "successful learner enrolment clears the form for the next record after confirming success");
+    "successful learner enrolment clears the identifier for the next record after confirming success");
+  assert.equal(await schoolPage.locator("#displayName").inputValue(), "",
+    "successful learner enrolment clears the learner name for the next record");
+  assert.equal(await schoolPage.locator("#genderCode").inputValue(), "",
+    "successful learner enrolment clears the optional demographic selection for the next record");
   const conflictingLearnerName = "Conflicting Learner Name";
   await schoolPage.locator("#learnerIdentifier").fill(learnerIdentifier);
   await schoolPage.locator("#displayName").fill(conflictingLearnerName);
