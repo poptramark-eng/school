@@ -54,6 +54,12 @@ let browser;
 
 async function waitForBeforeUnload(page, expected) {
   await page.waitForFunction((value) => {
+    if (value) {
+      const active = document.activeElement;
+      if (active instanceof HTMLInputElement || active instanceof HTMLSelectElement || active instanceof HTMLTextAreaElement) {
+        active.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    }
     const event = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(event);
     return event.defaultPrevented === value;
@@ -247,6 +253,7 @@ try {
   await schoolPage.locator("#password").fill(adminPassword);
   await schoolPage.locator("form.auth-form").evaluate(form => { form.noValidate = true; });
   await schoolPage.locator("#schoolName").fill("X");
+  await waitForBeforeUnload(schoolPage, true);
   console.log("SCHOOL_REGISTRATION_BEFORE", JSON.stringify({
     schoolName: await schoolPage.locator("#schoolName").inputValue(),
     schoolType: await schoolPage.locator("#schoolType").inputValue(),
@@ -265,6 +272,7 @@ try {
   });
   await schoolPage.getByRole("button", { name: "Submit school registration" }).click();
   await schoolPage.getByRole("alert").filter({ hasText: "Passwords must contain at least 10 characters" }).waitFor();
+  await waitForBeforeUnload(schoolPage, true);
   console.log("SCHOOL_REGISTRATION_RECOVERY", JSON.stringify({
     schoolName: await schoolPage.locator("#schoolName").inputValue(),
     schoolType: await schoolPage.locator("#schoolType").inputValue(),
@@ -286,6 +294,7 @@ try {
   await schoolPage.locator("#password").fill(adminPassword);
   await schoolPage.getByRole("button", { name: "Submit school registration" }).click();
   await schoolPage.waitForURL("**/register-school?submitted=1&verification=not-required");
+  await waitForBeforeUnload(schoolPage, false);
   await schoolPage.getByRole("heading", { name: "Registration submitted" }).waitFor();
   await schoolPage.getByText(/created without an email-verification step/).waitFor();
 
@@ -336,6 +345,17 @@ try {
 
   await platformPage.goto(`${baseUrl}/workspace/platform/geography`);
   await platformPage.getByRole("heading", { name: "Administrative geography" }).waitFor();
+  const geographyCsvInput = platformPage.locator("#geographyCsv");
+  await geographyCsvInput.setInputFiles({ name: "invalid-geography.csv", mimeType: "text/csv", buffer: Buffer.from("not,a,valid,geography,header") });
+  await platformPage.getByRole("heading", { name: "Import preview" }).waitFor();
+  await waitForBeforeUnload(platformPage, true);
+  await geographyCsvInput.setInputFiles([]);
+  await platformPage.locator('section[aria-labelledby="geography-preview-title"]').waitFor({ state: "detached" });
+  await waitForBeforeUnload(platformPage, false);
+  await platformPage.locator("#manual-school-code").fill(schoolCode);
+  await waitForBeforeUnload(platformPage, true);
+  await platformPage.locator("#manual-school-code").fill("");
+  await waitForBeforeUnload(platformPage, false);
   const geographySearchForm = platformPage.getByRole("search", { name: "Search school geography assignments" });
   await geographySearchForm.locator("#geographySchoolSearch").fill(schoolName);
   await geographySearchForm.locator('button[type="submit"]').click();
@@ -516,18 +536,29 @@ try {
   await schoolPage.getByRole("heading", { name: "Class streams" }).waitFor();
   await schoolPage.locator("#streamCode").fill("G7E");
   await schoolPage.locator("#streamName").fill("Grade 7 East");
+  await waitForBeforeUnload(schoolPage, true);
   await schoolPage.getByRole("button", { name: "Add stream" }).click();
   await schoolPage.waitForURL("**/streams?result=created");
+  await waitForBeforeUnload(schoolPage, false);
   await schoolPage.getByRole("cell", { name: "G7E" }).waitFor();
   const stream = await database.query(
     "SELECT id FROM public.school_stream WHERE school_id = $1 AND code = 'G7E'",
     [schoolId]
   );
   assert.equal(stream.rowCount, 1, "stream form persists one school-scoped stream");
+  await schoolPage.locator("#streamCode").fill("G7E");
+  await schoolPage.locator("#streamName").fill("Grade 7 East duplicate");
+  await waitForBeforeUnload(schoolPage, true);
+  await schoolPage.getByRole("button", { name: "Add stream" }).click();
+  await schoolPage.getByRole("alert").filter({ hasText: "already in use at this school" }).waitFor();
+  assert.equal(await schoolPage.locator("#streamCode").inputValue(), "G7E", "duplicate stream code remains available for correction");
+  assert.equal(await schoolPage.locator("#streamName").inputValue(), "Grade 7 East duplicate", "stream name remains available after duplicate rejection");
+  await waitForBeforeUnload(schoolPage, true);
   await schoolPage.locator("#streamCode").fill("G7W");
   await schoolPage.locator("#streamName").fill("Grade 7 West");
   await schoolPage.getByRole("button", { name: "Add stream" }).click();
   await schoolPage.getByRole("cell", { name: "G7W" }).waitFor();
+  await waitForBeforeUnload(schoolPage, false);
   const secondStream = await database.query(
     "SELECT id FROM public.school_stream WHERE school_id = $1 AND code = 'G7W'",
     [schoolId]
@@ -622,6 +653,7 @@ try {
   await schoolPage.locator("#learnerIdentifier").fill(learnerIdentifier);
   await schoolPage.locator("#displayName").fill(learnerName);
   await schoolPage.locator("#genderCode").selectOption("FEMALE");
+  await waitForBeforeUnload(schoolPage, true);
   await schoolPage.getByRole("button", { name: "Add to school register" }).click();
   await schoolPage.waitForTimeout(1500);
   const learnerFormState = await schoolPage.locator("form.workspace-form").evaluate(form => ({
@@ -648,6 +680,7 @@ try {
   console.log("LEARNER_ENROLMENT_FEEDBACK", JSON.stringify(learnerFormFeedback));
   assert.ok(learnerFormFeedback.status.some(message => message.includes("Learner added to the active school register.")),
     "learner action should report success; received: " + JSON.stringify(learnerFormFeedback));
+  await waitForBeforeUnload(schoolPage, false);
   await schoolPage.getByText(learnerIdentifier, { exact: true }).waitFor();
   assert.equal(await schoolPage.locator("#learnerIdentifier").inputValue(), "",
     "successful learner enrolment clears the identifier for the next record after confirming success");
@@ -707,8 +740,13 @@ try {
   await schoolPage.locator("#learnerIdentifier").fill(learnerIdentifier);
   await schoolPage.locator("#displayName").fill(learnerName);
   await schoolPage.locator("#genderCode").selectOption("OTHER");
+  await waitForBeforeUnload(schoolPage, true);
   await schoolPage.getByRole("button", { name: "Add to school register" }).click();
   await schoolPage.getByText("already actively enrolled", { exact: false }).waitFor();
+  await waitForBeforeUnload(schoolPage, false);
+  assert.equal(await schoolPage.locator("#learnerIdentifier").inputValue(), "");
+  assert.equal(await schoolPage.locator("#displayName").inputValue(), "");
+  assert.equal(await schoolPage.locator("#genderCode").inputValue(), "");
   const finalDemographics = await database.query(
     "SELECT learner_identifier, gender_code FROM public.learner WHERE learner_identifier = ANY($1::text[])",
     [[learnerIdentifier, secondLearnerIdentifier]]
@@ -751,9 +789,11 @@ try {
   await councilPage.locator("#assessmentTitle").fill("X");
   await councilPage.locator("#assessmentPeriod").fill("2026 Term 4");
   await councilPage.locator('input[name="gradeCodes"][value="GRADE_7"]').check();
+  await waitForBeforeUnload(councilPage, true);
   await assessmentForm.evaluate(form => { form.noValidate = true; });
   await councilPage.getByRole("button", { name: "Create draft assessment" }).click();
   await councilPage.getByRole("alert").filter({ hasText: "valid assessment title and period" }).waitFor();
+  await waitForBeforeUnload(councilPage, true);
   assert.equal(await councilPage.locator("#assessmentTitle").inputValue(), "X",
     "assessment title remains available for correction after server validation fails");
   assert.equal(await councilPage.locator("#assessmentPeriod").inputValue(), "2026 Term 4",
@@ -763,6 +803,7 @@ try {
   await councilPage.locator("#assessmentTitle").fill(assessmentTitle);
   await councilPage.getByRole("button", { name: "Create draft assessment" }).click();
   await councilPage.getByText(assessmentTitle, { exact: true }).waitFor();
+  await waitForBeforeUnload(councilPage, false);
   const assessmentResult = await database.query("SELECT id FROM public.assessment WHERE council_id = $1 AND title = $2", [councilId, assessmentTitle]);
   assert.equal(assessmentResult.rowCount, 1);
   const assessmentId = assessmentResult.rows[0].id;
