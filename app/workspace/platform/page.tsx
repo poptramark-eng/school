@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
-import { inviteCouncilAdministrator, inviteSchoolAdministrator } from "@/app/actions/platform-invitations";
-import { affiliateSchoolToCouncil, approveSchoolRegistration, createCouncil } from "@/app/actions/platform-organisations";
+import { approveSchoolRegistration } from "@/app/actions/platform-organisations";
 import { getPlatformWorkspace } from "@/lib/authz/platform";
+import { PlatformAdministrationForms } from "./PlatformAdministrationForms";
 
 export const metadata: Metadata = { title: "Platform administration" };
 
@@ -80,15 +80,6 @@ export default async function PlatformWorkspacePage({
           {query.invitationSent === "1" ? <p className="form-notice" role="status">{query.invitationResent === "1" ? "A fresh account setup email has been sent for the existing pending " + (query.invitationScope === "school" ? "school" : "council") + " administrator account. If the previous invitation was already verified, this will be a password setup link." : query.invitationScope === "school" ? "School administrator invitation request submitted." : "Council administrator invitation request submitted."} The email service accepted the request, but this does not confirm delivery to the invitee’s inbox. The invitee must verify the address and set a password before access becomes active.</p> : null}
           {query.error && errorMessages[query.error] ? <p className="form-alert" role="alert">{errorMessages[query.error]}</p> : null}
 
-          <section className="workspace-section" aria-labelledby="council-create-title">
-            <div className="section-heading"><h2 id="council-create-title">Create a council</h2><p>Start a new council workspace</p></div>
-            <form className="admin-form" action={createCouncil}>
-              <label htmlFor="newCouncilName">Council name</label>
-              <input id="newCouncilName" name="name" required minLength={3} maxLength={160} placeholder="e.g. Navakholo Exam Council" />
-              <button className="primary-button" type="submit">Create council</button>
-            </form>
-          </section>
-
           <section className="workspace-section workspace-section--spaced" aria-labelledby="pending-schools-title">
             <div className="section-heading"><h2 id="pending-schools-title">School registrations awaiting approval</h2><p>{result.pendingSchoolCount} pending</p></div>
             <form className="inline-admin-form" method="get" role="search" aria-label="Search pending school registrations">
@@ -122,83 +113,7 @@ export default async function PlatformWorkspacePage({
             ) : null}
           </section>
 
-          <section className="workspace-section workspace-section--spaced" aria-labelledby="affiliation-title">
-            <div className="section-heading"><h2 id="affiliation-title">Link a school to a council</h2><p>Schools may belong to multiple councils</p></div>
-            {result.councils.length && result.schools.length ? (
-              <form className="admin-form" action={affiliateSchoolToCouncil}>
-                <label htmlFor="affiliationCouncilId">Council</label>
-                <select id="affiliationCouncilId" name="councilId" required defaultValue=""><option value="" disabled>Select a council</option>{result.councils.map((council) => <option key={council.id} value={council.id}>{council.name}</option>)}</select>
-                <label htmlFor="affiliationSchoolId">School</label>
-                <select id="affiliationSchoolId" name="schoolId" required defaultValue=""><option value="" disabled>Select a school</option>{result.schools.map((school) => <option key={school.id} value={school.id}>{school.name}{school.officialCode ? " · " + school.officialCode : ""}</option>)}</select>
-                <button className="primary-button" type="submit">Link school to council</button>
-              </form>
-            ) : <p className="empty-state">Create a council and approve a school before linking them.</p>}
-            <form className="inline-admin-form" method="get" role="search" aria-label="Search council affiliations">
-              <label htmlFor="affiliationSearch">Search by council, school or official code</label>
-              <input id="affiliationSearch" name="affiliationSearch" maxLength={100} defaultValue={result.affiliationSearch} placeholder="Enter a council, school or code" autoComplete="off" />
-              <button className="secondary-button" type="submit">Search</button>
-              {result.affiliationSearch ? <Link className="text-button" href="/workspace/platform">Clear search</Link> : null}
-            </form>
-            <p className="field-hint">Showing {result.affiliationCount === 0 ? 0 : (result.affiliationPage - 1) * result.affiliationPageSize + 1}–{Math.min(result.affiliationPage * result.affiliationPageSize, result.affiliationCount)} of {result.affiliationCount} active affiliations.</p>
-            {result.affiliations.length ? (
-              <div className="table-scroll"><table>
-                <thead><tr><th scope="col">Council</th><th scope="col">Affiliated school</th></tr></thead>
-                <tbody>{result.affiliations.map((item) => <tr key={item.id}><th scope="row">{item.councilName}</th><td>{item.schoolName}</td></tr>)}</tbody>
-              </table></div>
-            ) : <p className="empty-state">{result.affiliationSearch ? "No active affiliations match that search." : "No active school affiliations yet."}</p>}
-            {result.affiliationPageCount > 1 ? (
-              <nav className="inline-admin-form" aria-label="Council affiliation pages">
-                {result.affiliationPage > 1 ? <Link className="secondary-button" href={"/workspace/platform?" + new URLSearchParams({ ...(result.affiliationSearch ? { affiliationSearch: result.affiliationSearch } : {}), affiliationPage: String(result.affiliationPage - 1) }).toString()}>Previous</Link> : <span className="muted-line">Previous</span>}
-                <span aria-current="page">Page {result.affiliationPage} of {result.affiliationPageCount}</span>
-                {result.affiliationPage < result.affiliationPageCount ? <Link className="secondary-button" href={"/workspace/platform?" + new URLSearchParams({ ...(result.affiliationSearch ? { affiliationSearch: result.affiliationSearch } : {}), affiliationPage: String(result.affiliationPage + 1) }).toString()}>Next</Link> : <span className="muted-line">Next</span>}
-              </nav>
-            ) : null}
-          </section>
-
-          <section className="workspace-section workspace-section--spaced" aria-labelledby="invitation-title">
-            <div className="section-heading"><h2 id="invitation-title">Assign or invite administrators</h2><p>Email-based access · no Supabase UUID required</p></div>
-            <p className="form-help">Enter the person&apos;s name and email address. Existing active accounts are assigned immediately. New people receive an invitation email. If the same email already has a pending invitation, submit again to send a fresh account setup link without creating another membership.</p>
-            <div className="admin-form-grid">
-              <div>
-                <h3>Council administrator</h3>
-                {result.councils.length > 0 ? (
-                  <form className="admin-form" action={inviteCouncilAdministrator}>
-                    <label htmlFor="councilInviteOrganisationId">Council</label>
-                    <select id="councilInviteOrganisationId" name="organisationId" required defaultValue="">
-                      <option value="" disabled>Select an active council</option>
-                      {result.councils.map((council) => <option key={council.id} value={council.id}>{council.name}</option>)}
-                    </select>
-                    <label htmlFor="councilInviteName">Full name</label>
-                    <input id="councilInviteName" name="displayName" required minLength={2} maxLength={120} autoComplete="name" />
-                    <label htmlFor="councilInviteEmail">Email address</label>
-                    <input id="councilInviteEmail" name="email" type="email" required maxLength={254} autoComplete="email" />
-                    <label htmlFor="councilInviteReason">Invitation reason</label>
-                    <textarea id="councilInviteReason" name="reason" required minLength={8} maxLength={500} rows={3} placeholder="Record the appointment or authority for this access." />
-                    <button className="primary-button" type="submit">Assign or invite council administrator</button>
-                  </form>
-                ) : <p className="empty-state">Create an active council before inviting its administrator.</p>}
-              </div>
-              <div>
-                <h3>School administrator</h3>
-                {result.schools.length > 0 ? (
-                  <form className="admin-form" action={inviteSchoolAdministrator}>
-                    <label htmlFor="schoolInviteOrganisationId">School</label>
-                    <select id="schoolInviteOrganisationId" name="organisationId" required defaultValue="">
-                      <option value="" disabled>Select an active school</option>
-                      {result.schools.map((school) => <option key={school.id} value={school.id}>{school.name}{school.officialCode ? " · " + school.officialCode : ""}</option>)}
-                    </select>
-                    <label htmlFor="schoolInviteName">Full name</label>
-                    <input id="schoolInviteName" name="displayName" required minLength={2} maxLength={120} autoComplete="name" />
-                    <label htmlFor="schoolInviteEmail">Email address</label>
-                    <input id="schoolInviteEmail" name="email" type="email" required maxLength={254} autoComplete="email" />
-                    <label htmlFor="schoolInviteReason">Invitation reason</label>
-                    <textarea id="schoolInviteReason" name="reason" required minLength={8} maxLength={500} rows={3} placeholder="Record the appointment or authority for this access." />
-                    <button className="primary-button" type="submit">Assign or invite school administrator</button>
-                  </form>
-                ) : <p className="empty-state">Approve a school registration before inviting its administrator.</p>}
-              </div>
-            </div>
-          </section>
+          <PlatformAdministrationForms councils={result.councils} schools={result.schools} />
 
           <section className="workspace-section" aria-labelledby="geography-admin-title">
             <div className="section-heading"><h2 id="geography-admin-title">Administrative geography</h2><p>Shared school location hierarchy</p></div>
