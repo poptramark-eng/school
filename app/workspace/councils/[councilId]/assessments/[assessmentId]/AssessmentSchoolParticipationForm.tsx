@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useState, useTransition, type FormEvent } from "react";
+import { useState, useTransition, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { addAssessmentSchools } from "@/app/actions/assessment-configuration";
+import { useUnsavedChangesGuard } from "@/lib/client/use-unsaved-changes-guard";
 
 type School = {
   id: string;
@@ -51,15 +53,11 @@ export function AssessmentSchoolParticipationForm({
   const dirty = [...selectedPairs].some((pair) => !savedPairs.has(pair));
   const path = `/workspace/councils/${councilId}/assessments/${assessmentId}`;
 
-  useEffect(() => {
-    if (!dirty || pending) return;
-    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", warnBeforeLeaving);
-    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
-  }, [dirty, pending]);
+  useUnsavedChangesGuard(dirty, pending, {
+    guardOtherFormSubmissions: true,
+    ignoreFormSelector: ".school-participation-form",
+    message: "You have unsaved school-grade selections. Leave this page and discard them?"
+  });
 
   function togglePair(pair: string, checked: boolean) {
     setSelectedPairs((current) => {
@@ -72,18 +70,17 @@ export function AssessmentSchoolParticipationForm({
     setSaved(false);
   }
 
-  function navigate(page: number, search = searchValue) {
-    if (dirty || pending) return;
+  function hrefForPage(page: number, search = searchValue) {
     const query = new URLSearchParams();
     if (search.trim()) query.set("schoolSearch", search.trim());
     if (page > 1) query.set("schoolPage", String(page));
     const queryString = query.toString();
-    router.push(queryString ? `${path}?${queryString}` : path);
+    return queryString ? `${path}?${queryString}` : path;
   }
 
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    navigate(1, searchValue);
+    if (!pending) router.push(hrefForPage(1, searchValue));
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -118,12 +115,12 @@ export function AssessmentSchoolParticipationForm({
     <div className="school-participation-workflow">
       <form className="inline-admin-form" method="get" role="search" aria-label="Search affiliated schools" onSubmit={search}>
         <label htmlFor="assessmentSchoolSearch">Search affiliated schools by name or official code</label>
-        <input id="assessmentSchoolSearch" name="schoolSearch" maxLength={100} value={searchValue} onChange={(event) => setSearchValue(event.target.value)} placeholder="Enter school name or code" autoComplete="off" />
-        <button className="secondary-button" type="submit" disabled={dirty || pending}>Search</button>
-        {schoolSearch ? <button className="text-button" type="button" disabled={dirty || pending} onClick={() => { setSearchValue(""); navigate(1, ""); }}>Clear search</button> : null}
+        <input id="assessmentSchoolSearch" name="schoolSearch" maxLength={100} value={searchValue} disabled={pending} onChange={(event) => setSearchValue(event.target.value)} placeholder="Enter school name or code" autoComplete="off" />
+        <button className="secondary-button" type="submit" disabled={pending}>Search</button>
+        {schoolSearch ? (pending ? <span className="muted-line">Clear search</span> : <Link className="text-button" href={path}>Clear search</Link>) : null}
       </form>
-      <p className="field-hint">Showing {schools.length ? "matching active affiliated schools" : "no matching active affiliated schools"}. Save selections on this page before changing the search or page.</p>
-      {dirty ? <p className="form-alert" role="status">You have unsaved school-grade selections. Save them before changing the search or page.</p> : null}
+      <p className="field-hint">Showing {schools.length ? "matching active affiliated schools" : "no matching active affiliated schools"}. Save selections on this page before changing the search or page. If you leave with unsaved choices, you will be asked to confirm discarding them.</p>
+      {dirty ? <p className="form-alert" role="status">You have unsaved school-grade selections. Navigation is protected until you save or confirm that you want to discard them.</p> : null}
       <form className="school-participation-form" onSubmit={submit} aria-busy={pending}>
         <input type="hidden" name="councilId" value={councilId} />
         <input type="hidden" name="assessmentId" value={assessmentId} />
@@ -155,9 +152,9 @@ export function AssessmentSchoolParticipationForm({
       </form>
       {schoolPageCount > 1 ? (
         <nav className="inline-admin-form" aria-label="Affiliated school pages">
-          <button className="secondary-button" type="button" disabled={schoolPage <= 1 || dirty || pending} onClick={() => navigate(schoolPage - 1)}>Previous</button>
+          {schoolPage > 1 && !pending ? <Link className="secondary-button" href={hrefForPage(schoolPage - 1)}>Previous</Link> : <span className="muted-line">Previous</span>}
           <span aria-current="page">Page {schoolPage} of {schoolPageCount}</span>
-          <button className="secondary-button" type="button" disabled={schoolPage >= schoolPageCount || dirty || pending} onClick={() => navigate(schoolPage + 1)}>Next</button>
+          {schoolPage < schoolPageCount && !pending ? <Link className="secondary-button" href={hrefForPage(schoolPage + 1)}>Next</Link> : <span className="muted-line">Next</span>}
         </nav>
       ) : null}
     </div>
