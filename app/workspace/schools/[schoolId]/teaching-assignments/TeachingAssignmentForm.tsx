@@ -31,7 +31,11 @@ export function TeachingAssignmentForm({ schoolId, teachers, assessments, stream
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
   const dirty = Boolean(membershipId || areaId || schoolStreamId);
-  useUnsavedChangesGuard(dirty, pending);
+  useUnsavedChangesGuard(dirty, pending, {
+    guardOtherFormSubmissions: true,
+    ignoreFormSelector: ".teaching-assignment-form",
+    message: "You have unsaved teaching assignment choices. Leave this page and discard them?"
+  });
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -58,7 +62,7 @@ export function TeachingAssignmentForm({ schoolId, teachers, assessments, stream
   return (
     <>
       {error ? <p className="form-alert" role="alert">{error}</p> : null}
-      <form className="workspace-form" onSubmit={submit} aria-busy={pending}>
+      <form className="workspace-form teaching-assignment-form" onSubmit={submit} aria-busy={pending}>
         <input type="hidden" name="schoolId" value={schoolId} />
         <label htmlFor="membershipId">Teacher</label>
         <select id="membershipId" name="membershipId" value={membershipId} onChange={event => setMembershipId(event.currentTarget.value)} required disabled={pending}>

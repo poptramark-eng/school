@@ -19,9 +19,13 @@ export function CreateSchoolStreamForm({ schoolId }: { schoolId: string }) {
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
-  const dirty = Boolean(code.trim() || name.trim());
+  const dirty = Boolean(code || name);
 
-  useUnsavedChangesGuard(dirty, pending);
+  useUnsavedChangesGuard(dirty, pending, {
+    guardOtherFormSubmissions: true,
+    ignoreFormSelector: ".create-school-stream-form",
+    message: "You have unsaved class stream details. Leave this page and discard them?"
+  });
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -46,7 +50,7 @@ export function CreateSchoolStreamForm({ schoolId }: { schoolId: string }) {
   }
 
   return (
-    <form className="workspace-form" onSubmit={submit} aria-busy={pending}>
+    <form className="workspace-form create-school-stream-form" onSubmit={submit} aria-busy={pending}>
       <input type="hidden" name="schoolId" value={schoolId} />
       <label htmlFor="streamCode">Stream code</label>
       <input id="streamCode" name="code" value={code} onInput={event => { setError(""); setCode(event.currentTarget.value); }} required minLength={1} maxLength={20} pattern="[A-Za-z0-9][A-Za-z0-9_-]*" placeholder="e.g. G7E" autoComplete="off" disabled={pending} />
