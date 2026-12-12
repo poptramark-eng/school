@@ -509,17 +509,27 @@ try {
   await schoolPage.locator("#streamCode").fill("G7E");
   await schoolPage.locator("#streamName").fill("Grade 7 East");
   await schoolPage.getByRole("button", { name: "Add stream" }).click();
-  await schoolPage.waitForURL("**/streams?result=created");
+  await schoolPage.getByRole("status").filter({ hasText: "Class stream created successfully." }).waitFor();
+  assert.equal(await schoolPage.locator("#streamCode").inputValue(), "", "successful stream creation clears the code for the next entry");
+  assert.equal(await schoolPage.locator("#streamName").inputValue(), "", "successful stream creation clears the name for the next entry");
   await schoolPage.getByRole("cell", { name: "G7E" }).waitFor();
   const stream = await database.query(
     "SELECT id FROM public.school_stream WHERE school_id = $1 AND code = 'G7E'",
     [schoolId]
   );
   assert.equal(stream.rowCount, 1, "stream form persists one school-scoped stream");
+  await schoolPage.locator("#streamCode").fill("G7E");
+  await schoolPage.locator("#streamName").fill("Grade 7 East duplicate");
+  await schoolPage.getByRole("button", { name: "Add stream" }).click();
+  await schoolPage.getByRole("alert").filter({ hasText: "already in use at this school" }).waitFor();
+  assert.equal(await schoolPage.locator("#streamCode").inputValue(), "G7E", "duplicate stream code remains available for correction");
+  assert.equal(await schoolPage.locator("#streamName").inputValue(), "Grade 7 East duplicate", "stream name remains available after duplicate rejection");
   await schoolPage.locator("#streamCode").fill("G7W");
   await schoolPage.locator("#streamName").fill("Grade 7 West");
   await schoolPage.getByRole("button", { name: "Add stream" }).click();
   await schoolPage.getByRole("cell", { name: "G7W" }).waitFor();
+  assert.equal(await schoolPage.locator("#streamCode").inputValue(), "", "corrected stream code clears after successful creation");
+  assert.equal(await schoolPage.locator("#streamName").inputValue(), "", "corrected stream name clears after successful creation");
   const secondStream = await database.query(
     "SELECT id FROM public.school_stream WHERE school_id = $1 AND code = 'G7W'",
     [schoolId]
@@ -764,6 +774,18 @@ try {
   await councilPage.locator(`#area-${gradeId}`).fill("Mathematics");
   await councilPage.locator(`#area-${gradeId}`).locator("xpath=following-sibling::button").click();
   await councilPage.getByText("Mathematics", { exact: true }).waitFor();
+  await councilPage.locator(`#area-${gradeId}`).fill("Mathematics");
+  await councilPage.getByRole("button", { name: "Add area" }).click();
+  await councilPage.getByRole("alert").filter({ hasText: "already exists for this grade" }).waitFor();
+  assert.equal(await councilPage.locator(`#area-${gradeId}`).inputValue(), "Mathematics", "duplicate learning-area name remains available for correction");
+  assert.equal(await councilPage.locator(`#area-max-${gradeId}`).inputValue(), "100", "learning-area maximum mark remains after duplicate rejection");
+  assert.equal(await councilPage.locator(`#area-required-${gradeId}`).isChecked(), true, "learning-area requirement remains after duplicate rejection");
+  await councilPage.locator(`#area-${gradeId}`).fill("Mathematics Extension");
+  await councilPage.getByRole("button", { name: "Add area" }).click();
+  await councilPage.getByText("Mathematics Extension", { exact: true }).waitFor();
+  assert.equal(await councilPage.locator(`#area-${gradeId}`).inputValue(), "", "successful learning-area creation clears the name");
+  assert.equal(await councilPage.locator(`#area-max-${gradeId}`).inputValue(), "100", "successful learning-area creation resets the maximum mark");
+  assert.equal(await councilPage.locator(`#area-required-${gradeId}`).isChecked(), true, "successful learning-area creation restores the default completeness requirement");
 
   // A council-defined rubric can be created for a draft area even when no verified curriculum source has been loaded.
   const rubricArea = await database.query(
@@ -882,9 +904,17 @@ try {
     return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
   };
   await councilPage.locator("#startsAt").fill(localDateTime(opensAt));
+  const invalidClosesAt = new Date(opensAt.getTime() - 60_000);
+  await councilPage.locator("#closesAt").fill(localDateTime(invalidClosesAt));
+  await councilPage.getByRole("button", { name: "Save assessment window" }).click();
+  await councilPage.getByRole("alert").filter({ hasText: "Closing must be later than opening" }).waitFor();
+  assert.equal(await councilPage.locator("#startsAt").inputValue(), localDateTime(opensAt), "opening time remains after rejected window validation");
+  assert.equal(await councilPage.locator("#closesAt").inputValue(), localDateTime(invalidClosesAt), "closing time remains after rejected window validation");
   await councilPage.locator("#closesAt").fill(localDateTime(closesAt));
   await councilPage.getByRole("button", { name: "Save assessment window" }).click();
-  await councilPage.locator("#startsAt").waitFor();
+  await councilPage.getByRole("status").filter({ hasText: "Assessment window saved and audited." }).waitFor();
+  assert.equal(await councilPage.locator("#startsAt").inputValue(), localDateTime(opensAt), "saved opening time remains visible");
+  assert.equal(await councilPage.locator("#closesAt").inputValue(), localDateTime(closesAt), "saved closing time remains visible");
 
   const schoolSearchForm = councilPage.getByRole("search", { name: "Search affiliated schools" });
   const schoolSearchInput = schoolSearchForm.locator("#assessmentSchoolSearch");
