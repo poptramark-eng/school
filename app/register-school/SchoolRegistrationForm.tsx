@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
 const errors: Record<string, string> = {
@@ -21,6 +21,17 @@ export function SchoolRegistrationForm() {
   const router = useRouter();
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [dirty, setDirty] = useState(false);
+
+  useEffect(() => {
+    if (!dirty || pending) return;
+    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warnBeforeLeaving);
+    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
+  }, [dirty, pending]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -33,6 +44,7 @@ export function SchoolRegistrationForm() {
       const response = await fetch("/api/school-registration", { method: "POST", body: formData });
       const result = await response.json() as RegistrationResponse;
       if (response.ok && result.kind === "success") {
+        setDirty(false);
         router.push("/register-school?submitted=1&verification=" + (result.verificationRequired ? "required" : "not-required"));
         return;
       }
@@ -49,7 +61,7 @@ export function SchoolRegistrationForm() {
   return (
     <>
       {error ? <p className="form-alert" role="alert">{error}</p> : null}
-      <form className="auth-form" onSubmit={submit} aria-busy={pending}>
+      <form className="auth-form" onSubmit={submit} onChange={() => setDirty(true)} aria-busy={pending}>
         <label htmlFor="schoolName">Official school name</label>
         <input id="schoolName" name="schoolName" required minLength={3} maxLength={180} autoComplete="organization" disabled={pending} />
         <label htmlFor="schoolType">School type</label>
