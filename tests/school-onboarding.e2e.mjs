@@ -251,6 +251,7 @@ try {
   await schoolPage.locator("#displayName").fill("Disposable School Administrator");
   await schoolPage.locator("#email").fill(adminEmail);
   await schoolPage.locator("#password").fill(adminPassword);
+  await waitForBeforeUnload(schoolPage, true);
   const navigationDialogPromise = schoolPage.waitForEvent("dialog");
   await schoolPage.getByRole("link", { name: "Sign in" }).click();
   const navigationDialog = await navigationDialogPromise;
