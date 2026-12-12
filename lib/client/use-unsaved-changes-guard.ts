@@ -57,7 +57,7 @@ function installListeners() {
   if (listenersInstalled) return;
   window.addEventListener("beforeunload", handleBeforeUnload);
   document.addEventListener("click", handleDocumentClick, true);
-  document.addEventListener("submit", handleOtherFormSubmission, true);
+  window.addEventListener("submit", handleOtherFormSubmission, true);
   listenersInstalled = true;
 }
 
@@ -65,7 +65,7 @@ function removeListeners() {
   if (!listenersInstalled || activeGuards.size > 0) return;
   window.removeEventListener("beforeunload", handleBeforeUnload);
   document.removeEventListener("click", handleDocumentClick, true);
-  document.removeEventListener("submit", handleOtherFormSubmission, true);
+  window.removeEventListener("submit", handleOtherFormSubmission, true);
   listenersInstalled = false;
 }
 
