@@ -1010,7 +1010,7 @@ try {
   assert.equal(await selectedSchoolGrade.isChecked(), true,
     "the selected school-grade pair remains checked after server-side validation rejects a tampered pair");
   await waitForBeforeUnload(councilPage, true);
-  await participationForm.locator('[data-test-invalid-selection="true"]').evaluate((input) => input.remove());
+  await participationForm.locator('[data-test-invalid-selection="true"]').evaluateAll((inputs) => inputs.forEach((input) => input.remove()));
   await participationForm.getByRole("button", { name: "Save school-grade selections" }).click();
   await councilPage.waitForURL((url) => url.searchParams.get("saved") === "schools");
   await waitForBeforeUnload(councilPage, false);
