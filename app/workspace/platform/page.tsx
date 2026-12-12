@@ -115,6 +115,30 @@ export default async function PlatformWorkspacePage({
 
           <PlatformAdministrationForms councils={result.councils} schools={result.schools} />
 
+          <section className="workspace-section workspace-section--spaced" aria-labelledby="active-affiliations-title">
+            <div className="section-heading"><h2 id="active-affiliations-title">Active council affiliations</h2><p>{result.affiliationCount.toLocaleString("en-KE")} active links</p></div>
+            <form className="inline-admin-form" method="get" role="search" aria-label="Search council affiliations">
+              <label htmlFor="affiliationSearch">Search by council, school or official code</label>
+              <input id="affiliationSearch" name="affiliationSearch" maxLength={100} defaultValue={result.affiliationSearch} placeholder="Enter a council, school or code" autoComplete="off" />
+              <button className="secondary-button" type="submit">Search</button>
+              {result.affiliationSearch ? <Link className="text-button" href="/workspace/platform">Clear search</Link> : null}
+            </form>
+            <p className="field-hint">Showing {result.affiliationCount === 0 ? 0 : (result.affiliationPage - 1) * result.affiliationPageSize + 1}–{Math.min(result.affiliationPage * result.affiliationPageSize, result.affiliationCount)} of {result.affiliationCount} active affiliations.</p>
+            {result.affiliations.length ? (
+              <div className="table-scroll"><table>
+                <thead><tr><th scope="col">Council</th><th scope="col">Affiliated school</th></tr></thead>
+                <tbody>{result.affiliations.map((item) => <tr key={item.id}><th scope="row">{item.councilName}</th><td>{item.schoolName}</td></tr>)}</tbody>
+              </table></div>
+            ) : <p className="empty-state">{result.affiliationSearch ? "No active affiliations match that search." : "No active school affiliations yet."}</p>}
+            {result.affiliationPageCount > 1 ? (
+              <nav className="inline-admin-form" aria-label="Council affiliation pages">
+                {result.affiliationPage > 1 ? <Link className="secondary-button" href={"/workspace/platform?" + new URLSearchParams({ ...(result.affiliationSearch ? { affiliationSearch: result.affiliationSearch } : {}), affiliationPage: String(result.affiliationPage - 1) }).toString()}>Previous</Link> : <span className="muted-line">Previous</span>}
+                <span aria-current="page">Page {result.affiliationPage} of {result.affiliationPageCount}</span>
+                {result.affiliationPage < result.affiliationPageCount ? <Link className="secondary-button" href={"/workspace/platform?" + new URLSearchParams({ ...(result.affiliationSearch ? { affiliationSearch: result.affiliationSearch } : {}), affiliationPage: String(result.affiliationPage + 1) }).toString()}>Next</Link> : <span className="muted-line">Next</span>}
+              </nav>
+            ) : null}
+          </section>
+
           <section className="workspace-section" aria-labelledby="geography-admin-title">
             <div className="section-heading"><h2 id="geography-admin-title">Administrative geography</h2><p>Shared school location hierarchy</p></div>
             <p className="form-help">Import and review the Region, County, Subcounty, Zone and Cluster hierarchy and effective-dated school assignments. Assessment-time snapshots remain immutable.</p>
