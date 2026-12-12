@@ -69,9 +69,9 @@ export function AssessmentWindowForm({
       <input type="hidden" name="councilId" value={councilId} />
       <input type="hidden" name="assessmentId" value={assessmentId} />
       <label htmlFor="startsAt">Opens at ({timeZone})</label>
-      <input id="startsAt" name="startsAt" type="datetime-local" required value={startsAt} onChange={(event) => setStartsAt(event.target.value)} disabled={pending} />
+      <input id="startsAt" name="startsAt" type="datetime-local" required value={startsAt} onChange={(event) => { setStartsAt(event.target.value); setSaved(false); }} disabled={pending} />
       <label htmlFor="closesAt">Closes at ({timeZone})</label>
-      <input id="closesAt" name="closesAt" type="datetime-local" required value={closesAt} onChange={(event) => setClosesAt(event.target.value)} disabled={pending} />
+      <input id="closesAt" name="closesAt" type="datetime-local" required value={closesAt} onChange={(event) => { setClosesAt(event.target.value); setSaved(false); }} disabled={pending} />
       {error ? <p className="form-alert" role="alert">{error}</p> : null}
       {saved ? <p className="form-notice" role="status">Assessment window saved.</p> : null}
       <button className="primary-button" type="submit" disabled={pending || !dirty}>{pending ? "Saving assessment window…" : "Save assessment window"}</button>
