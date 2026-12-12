@@ -100,6 +100,7 @@ function fromCatalogue(source: RubricCatalogueOption | undefined) {
 export function RubricOverrideEditor(props: Props) {
   const router = useRouter();
   const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
   const [pending, startTransition] = useTransition();
   const firstSource = props.catalogue[0];
   const [sourceId, setSourceId] = useState(firstSource?.id ?? "");
@@ -110,11 +111,11 @@ export function RubricOverrideEditor(props: Props) {
   const [levels, setLevels] = useState<Level[]>(initial.levels);
   const [descriptors, setDescriptors] = useState<DescriptorMap>(initial.descriptors);
   const [bands, setBands] = useState<NumericBand[]>(initial.bands);
-  const dirty = sourceId !== (firstSource?.id ?? "") || title !== initial.title || reason.length > 0 ||
+  const dirty = !saved && (sourceId !== (firstSource?.id ?? "") || title !== initial.title || reason.length > 0 ||
     JSON.stringify(criteria) !== JSON.stringify(initial.criteria) ||
     JSON.stringify(levels) !== JSON.stringify(initial.levels) ||
     JSON.stringify(descriptors) !== JSON.stringify(initial.descriptors) ||
-    JSON.stringify(bands) !== JSON.stringify(initial.bands);
+    JSON.stringify(bands) !== JSON.stringify(initial.bands));
 
   useEffect(() => {
     if (!dirty || pending) return;
@@ -154,6 +155,7 @@ export function RubricOverrideEditor(props: Props) {
       try {
         const result = await createAssessmentRubricOverride(formData);
         if (result.ok) {
+          setSaved(true);
           router.push("/workspace/councils/" + props.councilId + "/assessments/" + props.assessmentId + "?saved=rubric");
           return;
         }
