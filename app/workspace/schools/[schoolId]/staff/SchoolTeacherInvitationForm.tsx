@@ -26,7 +26,7 @@ export function SchoolTeacherInvitationForm({ schoolId }: { schoolId: string }) 
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
-  const dirty = displayName.trim().length > 0 || email.trim().length > 0;
+  const dirty = Boolean(displayName || email);
   useUnsavedChangesGuard(dirty, pending, {
     guardOtherFormSubmissions: true,
     ignoreFormSelector: ".school-teacher-invitation-form",
