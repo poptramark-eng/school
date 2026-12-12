@@ -52,6 +52,14 @@ const database = new pg.Client({ connectionString: databaseUrl, connectionTimeou
 const authUserIds = [];
 let browser;
 
+async function waitForBeforeUnload(page, expected) {
+  await page.waitForFunction((value) => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented === value;
+  }, expected, { timeout: 5000 });
+}
+
 function escapeXml(value) {
   return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
@@ -765,6 +773,7 @@ try {
   await councilPage.locator(`#area-${gradeId}`).fill("X");
   await councilPage.locator(`#area-max-${gradeId}`).fill("80");
   await councilPage.locator(`#area-required-${gradeId}`).uncheck();
+  await waitForBeforeUnload(councilPage, true);
   await areaForm.evaluate(form => { form.noValidate = true; });
   await areaForm.getByRole("button", { name: "Add area" }).click();
   await areaForm.getByRole("alert").filter({ hasText: "valid learning area name" }).waitFor();
@@ -774,6 +783,7 @@ try {
     "maximum mark remains after server validation rejects the entry");
   assert.equal(await councilPage.locator(`#area-required-${gradeId}`).isChecked(), false,
     "required flag remains after server validation rejects the entry");
+  await waitForBeforeUnload(councilPage, true);
   await councilPage.locator(`#area-${gradeId}`).fill("Mathematics");
   await areaForm.getByRole("button", { name: "Add area" }).click();
   await councilPage.getByText("Mathematics", { exact: true }).waitFor();
@@ -781,6 +791,7 @@ try {
     "learning area fields clear only after successful persistence");
   assert.equal(await councilPage.locator(`#area-max-${gradeId}`).inputValue(), "100");
   assert.equal(await councilPage.locator(`#area-required-${gradeId}`).isChecked(), true);
+  await waitForBeforeUnload(councilPage, false);
 
   // A council-defined rubric can be created for a draft area even when no verified curriculum source has been loaded.
   const rubricArea = await database.query(
@@ -900,8 +911,10 @@ try {
   };
   await councilPage.locator("#startsAt").fill(localDateTime(opensAt));
   await councilPage.locator("#closesAt").fill(localDateTime(opensAt));
+  await waitForBeforeUnload(councilPage, true);
   await councilPage.getByRole("button", { name: "Save assessment window" }).click();
   await councilPage.getByRole("alert").filter({ hasText: "Closing must be later than opening" }).waitFor();
+  await waitForBeforeUnload(councilPage, true);
   assert.equal(await councilPage.locator("#startsAt").inputValue(), localDateTime(opensAt),
     "assessment opening time remains after server validation rejects the window");
   assert.equal(await councilPage.locator("#closesAt").inputValue(), localDateTime(opensAt),
@@ -909,6 +922,7 @@ try {
   await councilPage.locator("#closesAt").fill(localDateTime(closesAt));
   await councilPage.getByRole("button", { name: "Save assessment window" }).click();
   await councilPage.getByRole("status").filter({ hasText: "Assessment window saved." }).waitFor();
+  await waitForBeforeUnload(councilPage, false);
 
   const schoolSearchForm = councilPage.getByRole("search", { name: "Search affiliated schools" });
   const schoolSearchInput = schoolSearchForm.locator("#assessmentSchoolSearch");
