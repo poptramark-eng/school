@@ -690,6 +690,24 @@ try {
     "teacher email remains in the invitation form after a duplicate-role rejection");
   const staffSearchForm = schoolPage.getByRole("search", { name: "Search school staff" });
   await staffSearchForm.locator("#schoolStaffSearch").fill(teacherEmail);
+  let teacherInvitationSearchWarning = "";
+  schoolPage.once("dialog", async (dialog) => {
+    teacherInvitationSearchWarning = dialog.message();
+    await dialog.dismiss();
+  });
+  const staffSearchUrl = schoolPage.url();
+  await staffSearchForm.locator('button[type="submit"]').click();
+  assert.match(teacherInvitationSearchWarning, /unsaved teacher invitation details/i,
+    "staff search warns before discarding an unsaved teacher invitation");
+  assert.equal(schoolPage.url(), staffSearchUrl,
+    "cancelling staff search keeps the invitation page");
+  assert.equal(await schoolPage.locator("#teacherName").inputValue(), teacherName,
+    "cancelling staff search preserves the unsaved teacher name");
+  assert.equal(await schoolPage.locator("#teacherEmail").inputValue(), teacherEmail,
+    "cancelling staff search preserves the unsaved teacher email");
+  await schoolPage.locator("#teacherName").fill("");
+  await schoolPage.locator("#teacherEmail").fill("");
+  await waitForBeforeUnload(schoolPage, false);
   await staffSearchForm.locator('button[type="submit"]').click();
   await schoolPage.waitForURL(url => url.searchParams.get("staffSearch") === teacherEmail);
   await schoolPage.getByRole("row").filter({ hasText: teacherEmail }).waitFor({ state: "visible" });
