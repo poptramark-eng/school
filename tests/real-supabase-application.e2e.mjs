@@ -222,16 +222,15 @@ try {
   await actorPage.locator("#councilInviteEmail").fill(targetEmail);
   await actorPage.locator("#councilInviteReason").fill("Disposable authenticated application E2E verification");
   await actorPage.getByRole("button", { name: "Assign or invite council administrator" }).click();
-  await actorPage.waitForURL("**/workspace/platform?administratorAssigned=1&invitationScope=council");
-  await actorPage.getByRole("status").filter({ hasText: "existing account was assigned" }).waitFor();
+  await actorPage.getByRole("status").filter({ hasText: "Existing account assigned. Access is available on the next sign-in." }).waitFor();
+  assert.equal(await actorPage.locator("#councilInviteEmail").inputValue(), "", "successful council administrator assignment clears the form");
 
   await actorPage.locator("#councilInviteOrganisationId").selectOption(councilId);
   await actorPage.locator("#councilInviteName").fill("Disposable Invited User");
   await actorPage.locator("#councilInviteEmail").fill(inviteeEmail);
   await actorPage.locator("#councilInviteReason").fill("Disposable invitation lifecycle E2E verification");
   await actorPage.getByRole("button", { name: "Assign or invite council administrator" }).click();
-  await actorPage.waitForURL("**/workspace/platform?invitationSent=1&invitationScope=council");
-  await actorPage.getByRole("status").filter({ hasText: /council administrator invitation request submitted/i }).waitFor();
+  await actorPage.getByRole("status").filter({ hasText: "The email service accepted the invitation request. This does not confirm delivery to the recipient's inbox." }).waitFor();
 
   const inviteRecord = await database.query(
     `SELECT i.id AS invitation_id, i.auth_user_id, i.membership_id, m.status
@@ -257,8 +256,7 @@ try {
   await actorPage.locator("#councilInviteEmail").fill(inviteeEmail);
   await actorPage.locator("#councilInviteReason").fill("Resend the pending council administrator setup link.");
   await actorPage.getByRole("button", { name: "Assign or invite council administrator" }).click();
-  await actorPage.waitForURL("**/workspace/platform?invitationSent=1&invitationScope=council&invitationResent=1");
-  await actorPage.getByRole("status").filter({ hasText: /fresh account setup email has been sent/i }).waitFor();
+  await actorPage.getByRole("status").filter({ hasText: "The email service accepted the invitation request. This does not confirm delivery to the recipient's inbox." }).waitFor();
   const councilInvitationCount = await database.query(
     "SELECT count(*)::int AS count FROM public.identity_invitation WHERE normalized_email = $1 AND council_id = $2 AND scope = 'COUNCIL'",
     [inviteeEmail.toLowerCase(), councilId]
@@ -348,8 +346,7 @@ try {
   await actorPage.locator("#schoolInviteEmail").fill(schoolInviteeEmail);
   await actorPage.locator("#schoolInviteReason").fill("Disposable school administrator invitation lifecycle E2E.");
   await actorPage.getByRole("button", { name: "Assign or invite school administrator" }).click();
-  await actorPage.waitForURL("**/workspace/platform?invitationSent=1&invitationScope=school");
-  await actorPage.getByRole("status").filter({ hasText: /school administrator invitation request submitted/i }).waitFor();
+  await actorPage.getByRole("status").filter({ hasText: "The email service accepted the invitation request. This does not confirm delivery to the recipient's inbox." }).waitFor();
 
   const schoolInviteRecord = await database.query(
     `SELECT i.id AS invitation_id, i.auth_user_id, i.membership_id, m.status
@@ -384,8 +381,7 @@ try {
   await actorPage.locator("#schoolInviteEmail").fill(schoolInviteeEmail);
   await actorPage.locator("#schoolInviteReason").fill("Resend the pending school administrator setup link.");
   await actorPage.getByRole("button", { name: "Assign or invite school administrator" }).click();
-  await actorPage.waitForURL("**/workspace/platform?invitationSent=1&invitationScope=school&invitationResent=1");
-  await actorPage.getByRole("status").filter({ hasText: /fresh account setup email has been sent/i }).waitFor();
+  await actorPage.getByRole("status").filter({ hasText: "The email service accepted the invitation request. This does not confirm delivery to the recipient's inbox." }).waitFor();
   const schoolInvitationCount = await database.query(
     "SELECT count(*)::int AS count FROM public.identity_invitation WHERE normalized_email = $1 AND school_id = $2 AND scope = 'SCHOOL'",
     [schoolInviteeEmail.toLowerCase(), schoolId]
