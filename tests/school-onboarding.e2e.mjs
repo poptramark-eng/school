@@ -715,7 +715,13 @@ try {
   await waitForBeforeUnload(schoolPage, true);
   await schoolPage.getByRole("button", { name: "Add to school register" }).click();
   await schoolPage.getByText("already actively enrolled", { exact: false }).waitFor();
-  await waitForBeforeUnload(schoolPage, true);
+  await waitForBeforeUnload(schoolPage, false);
+  assert.equal(await schoolPage.locator("#learnerIdentifier").inputValue(), "",
+    "the already-enrolled no-op clears the completed entry so the next learner can be entered");
+  assert.equal(await schoolPage.locator("#displayName").inputValue(), "",
+    "the already-enrolled no-op clears the completed learner name");
+  assert.equal(await schoolPage.locator("#genderCode").inputValue(), "",
+    "the already-enrolled no-op clears the optional demographic selection");
   const finalDemographics = await database.query(
     "SELECT learner_identifier, gender_code FROM public.learner WHERE learner_identifier = ANY($1::text[])",
     [[learnerIdentifier, secondLearnerIdentifier]]
