@@ -70,16 +70,17 @@ export function AssessmentLearnerSelectionForm({
   });
 
   function updateSelection(learnerId: string, patch: Partial<Selection>) {
-    setSelections((current) => ({
-      ...current,
-      [learnerId]: {
-        selected: false,
-        gradeId: "",
-        streamId: "",
-        ...current[learnerId],
-        ...patch
-      }
-    }));
+    setSelections((current) => {
+      const previous = current[learnerId];
+      return {
+        ...current,
+        [learnerId]: {
+          selected: patch.selected ?? previous?.selected ?? false,
+          gradeId: patch.gradeId ?? previous?.gradeId ?? "",
+          streamId: patch.streamId ?? previous?.streamId ?? ""
+        }
+      };
+    });
     setError("");
     setSavedCount(null);
   }
