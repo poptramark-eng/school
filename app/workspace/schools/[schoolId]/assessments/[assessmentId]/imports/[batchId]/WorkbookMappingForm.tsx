@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition, type FormEvent } from "react";
+import { useMemo, useState, useTransition, type FormEvent } from "react";
+import { useUnsavedChangesGuard } from "@/lib/client/use-unsaved-changes-guard";
 import { useRouter } from "next/navigation";
 import { stageSchoolWorkbookImport } from "@/app/actions/school-imports";
 import { suggestWorkbookSheetMapping } from "@/lib/imports/mapping-suggestions";
@@ -26,15 +27,7 @@ export function WorkbookMappingForm({ schoolId, assessmentId, batchId, sheets, g
   const [success, setSuccess] = useState(false);
   const [pending, startTransition] = useTransition();
   const dirty = JSON.stringify(mappings) !== JSON.stringify(initial);
-  useEffect(() => {
-    if (!dirty || pending || success) return;
-    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", warnBeforeLeaving);
-    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
-  }, [dirty, pending, success]);
+  useUnsavedChangesGuard(dirty && !success, pending);
   const enabledSheets = Object.entries(mappings).filter(([, value]) => value.enabled);
   const readyToStage = enabledSheets.length > 0 && enabledSheets.every(([index, value]) => {
     const sheet = sheets.find((item) => String(item.index) === index);
