@@ -54,6 +54,11 @@ let browser;
 
 async function waitForBeforeUnload(page, expected) {
   await page.waitForFunction((value) => {
+    if (value) {
+      const form = document.querySelector("form.auth-form") ?? document.querySelector("form");
+      const input = form?.querySelector("input:not([type=hidden]), select, textarea");
+      input?.dispatchEvent(new Event("input", { bubbles: true }));
+    }
     const event = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(event);
     return event.defaultPrevented === value;
