@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
-import { addAssessmentLearningArea, addAssessmentSchools, configureAssessment, saveAssessmentWindow } from "@/app/actions/assessment-configuration";
+import { addAssessmentSchools, configureAssessment } from "@/app/actions/assessment-configuration";
+import { AssessmentWindowForm } from "./AssessmentWindowForm";
+import { AssessmentLearningAreaForm } from "./AssessmentLearningAreaForm";
 import { selectAssessmentCurriculumRubric } from "@/app/actions/assessment-rubrics";
 import { RubricOverrideEditor } from "./RubricOverrideEditor";
 import { getCouncilAssessmentWorkspace } from "@/lib/assessments/server";
@@ -171,14 +173,13 @@ export default async function AssessmentConfigurationPage({
                 <div className="section-heading"><h2 id="window-title">Assessment window</h2><p>Required before configuration</p></div>
                 <div className="admin-form-wrap">
                   <p className="form-help">Choose when the assessment is scheduled to open and close. These dates do not open submissions; a separate authorised lifecycle action will do that later.</p>
-                  <form className="admin-form" action={saveAssessmentWindow}>
-                    <input type="hidden" name="councilId" value={councilId} /><input type="hidden" name="assessmentId" value={assessmentId} />
-                    <label htmlFor="startsAt">Opens at ({result.council.timezone})</label>
-                    <input id="startsAt" name="startsAt" type="datetime-local" required defaultValue={localDateTime(result.assessment.startsAt, result.council.timezone)} />
-                    <label htmlFor="closesAt">Closes at ({result.council.timezone})</label>
-                    <input id="closesAt" name="closesAt" type="datetime-local" required defaultValue={localDateTime(result.assessment.closesAt, result.council.timezone)} />
-                    <button className="primary-button" type="submit">Save assessment window</button>
-                  </form>
+                  <AssessmentWindowForm
+                    councilId={councilId}
+                    assessmentId={assessmentId}
+                    timeZone={result.council.timezone}
+                    initialStartsAt={localDateTime(result.assessment.startsAt, result.council.timezone)}
+                    initialClosesAt={localDateTime(result.assessment.closesAt, result.council.timezone)}
+                  />
                 </div>
               </section>
 
@@ -194,16 +195,7 @@ export default async function AssessmentConfigurationPage({
                           {grade.areas.map((area) => <tr key={area.id}><th scope="row">{area.name}</th><td>{area.code}</td><td>{area.maxMark}</td><td>{area.required ? "Yes" : "No"}</td></tr>)}
                         </tbody></table></div>
                       ) : <p className="empty-state">No learning areas have been added for this grade.</p>}
-                      <form className="inline-admin-form" action={addAssessmentLearningArea}>
-                        <input type="hidden" name="councilId" value={councilId} /><input type="hidden" name="assessmentId" value={assessmentId} /><input type="hidden" name="gradeId" value={grade.id} />
-                        <label htmlFor={`area-${grade.id}`}>Add learning area</label>
-                        <input id={`area-${grade.id}`} name="name" required minLength={2} maxLength={100} placeholder="Enter approved learning area name" />
-                        <label htmlFor={`area-max-${grade.id}`}>Maximum mark</label>
-                        <input id={`area-max-${grade.id}`} name="maxMark" type="number" min="0.001" max="99999.999" step="0.001" defaultValue="100" required />
-                        <label htmlFor={`area-required-${grade.id}`}>Completeness requirement</label>
-                        <label><input id={`area-required-${grade.id}`} name="required" type="checkbox" defaultChecked /> Required for assessment completeness</label>
-                        <button className="secondary-button" type="submit">Add area</button>
-                      </form>
+                      <AssessmentLearningAreaForm councilId={councilId} assessmentId={assessmentId} gradeId={grade.id} />
                     </section>
                   ))}
                 </div>
