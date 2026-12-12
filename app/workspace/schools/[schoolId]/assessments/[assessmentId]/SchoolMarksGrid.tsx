@@ -121,6 +121,7 @@ export function SchoolMarksGrid({
 
     useUnsavedChangesGuard(dirty, pending, {
     guardOtherFormSubmissions: true,
+    ignoreFormSelector: `.marks-grid-form[data-grade-id="${gradeId}"][data-stream-id="${streamId ?? "none"}"][data-batch-label="${batchLabel}"]`,
     message: "You have unsaved marks. Leave this page and discard your changes?"
   });
 
@@ -135,7 +136,7 @@ export function SchoolMarksGrid({
       <p className="field-hint">
         Move through the cells with Tab and Shift+Tab. Choose a mark state for each learning area; recorded zero is a valid numeric mark. Save applies every changed cell in this batch together.
       </p>
-      <form onSubmit={handleSubmit} className="marks-grid-form" data-grade-id={gradeId} data-stream-id={streamId ?? "none"}>
+      <form onSubmit={handleSubmit} className="marks-grid-form" data-grade-id={gradeId} data-stream-id={streamId ?? "none"} data-batch-label={batchLabel}>
         <input type="hidden" name="schoolId" value={schoolId} />
         <input type="hidden" name="assessmentId" value={assessmentId} />
         <input type="hidden" name="participationId" value={participationId} />
