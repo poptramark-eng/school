@@ -223,7 +223,6 @@ export default async function AssessmentConfigurationPage({
                           schoolName: school.schoolName,
                           officialCode: school.officialCode,
                           participationStatus: participation?.status ?? null,
-                          existingGradeIds: participation?.grades.map((item) => item.assessmentGradeId) ?? []
                         };
                       })}
                       grades={result.assessment.grades.map((grade) => ({ id: grade.id, gradeLabel: grade.gradeLabel }))}
@@ -283,7 +282,6 @@ export default async function AssessmentConfigurationPage({
                         schoolName: school.schoolName,
                         officialCode: school.officialCode,
                         participationStatus: participation?.status ?? null,
-                        existingGradeIds: participation?.grades.map((item) => item.assessmentGradeId) ?? []
                       };
                     })}
                     grades={result.assessment.grades.map((grade) => ({ id: grade.id, gradeLabel: grade.gradeLabel }))}
