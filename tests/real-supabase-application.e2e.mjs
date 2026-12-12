@@ -257,7 +257,7 @@ try {
   await actorPage.locator("#councilInviteEmail").fill(inviteeEmail);
   await actorPage.locator("#councilInviteReason").fill("Resend the pending council administrator setup link.");
   await actorPage.getByRole("button", { name: "Assign or invite council administrator" }).click();
-  await actorPage.getByRole("status").filter({ hasText: "The email service accepted the invitation request. This does not confirm delivery to the recipient's inbox." }).waitFor();
+  await councilAdministratorPanel.getByRole("status").filter({ hasText: "The email service accepted the invitation request. This does not confirm delivery to the recipient's inbox." }).waitFor();
   const councilInvitationCount = await database.query(
     "SELECT count(*)::int AS count FROM public.identity_invitation WHERE normalized_email = $1 AND council_id = $2 AND scope = 'COUNCIL'",
     [inviteeEmail.toLowerCase(), councilId]
