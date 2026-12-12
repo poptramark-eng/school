@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useTransition, type FormEvent } from "react";
+import { useState, useTransition, type FormEvent } from "react";
+import { useUnsavedChangesGuard } from "@/lib/client/use-unsaved-changes-guard";
 import { createCouncilAssessment, type CreateCouncilAssessmentState } from "@/app/actions/assessments";
 import { ASSESSMENT_GRADE_OPTIONS } from "@/lib/assessments/validation";
 
@@ -20,15 +21,7 @@ export function CreateCouncilAssessmentForm({ councilId }: { councilId: string }
   const [gradeCodes, setGradeCodes] = useState<string[]>([]);
   const dirty = Boolean(title.trim() || periodLabel.trim() || gradeCodes.length);
 
-  useEffect(() => {
-    if (!dirty || pending) return;
-    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", warnBeforeLeaving);
-    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
-  }, [dirty, pending]);
+  useUnsavedChangesGuard(dirty, pending);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
