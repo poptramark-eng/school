@@ -94,7 +94,7 @@ export async function createCouncilWorkbookUpload(input: {
   }
 }
 
-export async function stageCouncilWorkbookImport(formData: FormData): Promise<void> {
+export async function stageCouncilWorkbookImport(formData: FormData): Promise<{ ok: true } | { ok: false; code: string }> {
   const councilId = String(formData.get("councilId") ?? "");
   const assessmentId = String(formData.get("assessmentId") ?? "");
   const batchId = String(formData.get("batchId") ?? "");
@@ -102,7 +102,7 @@ export async function stageCouncilWorkbookImport(formData: FormData): Promise<vo
   type SheetMapping = CouncilWorkbookSheetMapping;
   const mappingValidation = validateCouncilWorkbookMappingPayload(mappingText, XLSX_LIMITS);
   if (!mappingValidation.ok) {
-    redirect("/workspace/councils/" + councilId + "/assessments/" + assessmentId + "/imports/" + batchId + "?error=invalid_mapping");
+    return { ok: false, code: "invalid_mapping" };
   }
   const { sheets: mappings, ignoredSheetIndexes } = mappingValidation.value;
 
@@ -489,12 +489,12 @@ export async function stageCouncilWorkbookImport(formData: FormData): Promise<vo
       return "success";
     }, { isolationLevel: "Serializable", timeout: 60_000 });
     revalidatePath("/workspace/councils/" + councilId + "/assessments/" + assessmentId + "/imports/" + batchId);
-    if (outcome === "success") redirect("/workspace/councils/" + councilId + "/assessments/" + assessmentId + "/imports/" + batchId + "?staged=1");
-    redirect("/workspace/councils/" + councilId + "/assessments/" + assessmentId + "/imports/" + batchId + "?error=" + outcome);
+    if (outcome === "success") return { ok: true };
+    return { ok: false, code: outcome };
   } catch (error) {
     if (error && typeof error === "object" && "digest" in error) throw error;
     console.error("Council workbook staging failed", { code: error && typeof error === "object" ? (error as { code?: string }).code : "UNKNOWN" });
-    redirect("/workspace/councils/" + councilId + "/assessments/" + assessmentId + "/imports/" + batchId + "?error=staging_failed");
+    return { ok: false, code: "staging_failed" };
   } finally { await prisma.$disconnect().catch(() => undefined); }
 }
 
