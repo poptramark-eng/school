@@ -794,7 +794,7 @@ try {
   );
   assert.equal(rubricArea.rowCount, 1);
   const rubricAreaId = rubricArea.rows[0].id;
-  const rubricRow = councilPage.getByRole("row").filter({ hasText: "Mathematics" });
+  const rubricRow = councilPage.getByRole("row").filter({ hasText: "Mathematics · MATHEMATICS" });
   await rubricRow.getByText("Create council override", { exact: true }).click();
   await councilPage.locator(`#rubric-title-${rubricAreaId}`).fill("Council Mathematics Rubric");
   const criterionCodes = rubricRow.locator('input[name="criterionCode"]');
