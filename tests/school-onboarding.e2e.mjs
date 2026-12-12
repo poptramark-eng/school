@@ -251,6 +251,13 @@ try {
   await schoolPage.locator("#displayName").fill("Disposable School Administrator");
   await schoolPage.locator("#email").fill(adminEmail);
   await schoolPage.locator("#password").fill(adminPassword);
+  const navigationDialogPromise = schoolPage.waitForEvent("dialog");
+  await schoolPage.getByRole("link", { name: "Sign in" }).click();
+  const navigationDialog = await navigationDialogPromise;
+  assert.equal(navigationDialog.type(), "confirm", "client-side navigation asks before discarding unsaved registration data");
+  await navigationDialog.dismiss();
+  assert.equal(new URL(schoolPage.url()).pathname, "/register-school", "dismissing the navigation warning keeps the user on the registration form");
+  assert.equal(await schoolPage.locator("#schoolName").inputValue(), schoolName, "dismissing navigation preserves entered school details");
   await schoolPage.locator("form.auth-form").evaluate(form => { form.noValidate = true; });
   await schoolPage.locator("#schoolName").fill("X");
   await waitForBeforeUnload(schoolPage, true);
