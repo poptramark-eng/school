@@ -971,7 +971,7 @@ try {
   await mappingSelects.nth(3).selectOption("A");
   await mappingSelects.nth(4).selectOption("B");
   await mappingSelects.nth(6).selectOption("C");
-  const councilMappingJson = mappingSection.locator('input[name="mappingJson"]');
+  const councilMappingJson = councilPage.locator('input[name="mappingJson"]');
   const validCouncilMapping = await councilMappingJson.inputValue();
   const invalidCouncilMapping = JSON.parse(validCouncilMapping);
   invalidCouncilMapping.sheets[0].participationId = "00000000-0000-4000-8000-000000000001";
