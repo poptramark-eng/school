@@ -65,8 +65,9 @@ export async function selectLearnerForAssessment(formData: FormData): Promise<vo
   if (!authUserId) redirect("/login");
 
   const prisma = createApplicationPrisma();
+  let outcome: CandidateSelectionOutcome;
   try {
-    const outcome = await prisma.$transaction(async (tx) => {
+    outcome = await prisma.$transaction(async (tx) => {
       const actor = await getActor(authUserId, schoolId, "school.assessments.candidates.manage", tx);
       if (!actor) return "forbidden" as const;
       const now = new Date();
@@ -163,6 +164,17 @@ export async function selectLearnerForAssessment(formData: FormData): Promise<vo
 export type CandidateSelectionResult =
   | { ok: true; count: number }
   | { ok: false; code: string };
+
+type CandidateSelectionOutcome =
+  | { kind: "forbidden" }
+  | { kind: "school_unavailable" }
+  | { kind: "assessment_unavailable" }
+  | { kind: "candidate_selection_locked" }
+  | { kind: "grade_unavailable" }
+  | { kind: "learner_not_enrolled" }
+  | { kind: "stream_unavailable" }
+  | { kind: "already_selected" }
+  | { kind: "success"; count: number };
 
 export async function selectLearnersForAssessment(formData: FormData): Promise<CandidateSelectionResult> {
   const schoolId = String(formData.get("schoolId") ?? "");
@@ -302,9 +314,6 @@ export async function selectLearnersForAssessment(formData: FormData): Promise<C
       return { kind: "success" as const, count: candidates.length };
     }, { isolationLevel: "Serializable", maxWait: 10_000, timeout: 20_000 });
 
-    if (outcome.kind !== "success") return { ok: false, code: outcome.kind };
-    revalidatePath("/workspace/schools/" + schoolId + "/assessments/" + assessmentId);
-    return { ok: true, count: outcome.count };
   } catch (caught) {
     if (caught && typeof caught === "object" && "digest" in caught) throw caught;
     const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
@@ -313,4 +322,12 @@ export async function selectLearnersForAssessment(formData: FormData): Promise<C
   } finally {
     await prisma.$disconnect().catch(() => undefined);
   }
+
+  if (outcome.kind !== "success") return { ok: false, code: outcome.kind };
+  try {
+    revalidatePath("/workspace/schools/" + schoolId + "/assessments/" + assessmentId);
+  } catch {
+    console.error("Assessment candidate selection committed but path revalidation failed.");
+  }
+  return { ok: true, count: outcome.count };
 }
