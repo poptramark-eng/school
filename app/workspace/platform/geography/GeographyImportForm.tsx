@@ -210,7 +210,7 @@ export function GeographyImportForm() {
     <div className="admin-form-wrap">
       <p className="form-help">Upload one row per active school. The importer matches school_code to the registered official code, validates all five hierarchy levels, and records effective dates. Existing assignments that overlap a later change are end-dated at the new valid_from date. Each file is limited to 250 school rows. The CSV is processed in memory and is not retained as an uploaded file.</p>
       <p><a className="text-button" href="/templates/school-geography-import.csv" download>Download CSV template</a></p>
-      <form action={formAction} className="admin-form" data-local-feedback="true" onInput={() => setManualDirty(true)}>
+      <form action={formAction} className="admin-form" data-local-feedback="true">
         <label htmlFor="geographyCsv">Geography CSV file</label>
         <input id="geographyCsv" name="file" type="file" accept=".csv,text/csv" required onChange={(event) => void inspectFile(event.currentTarget.files?.[0])} />
         {preview ? (
