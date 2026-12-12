@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
-import { addAssessmentSchools, configureAssessment } from "@/app/actions/assessment-configuration";
+import { configureAssessment } from "@/app/actions/assessment-configuration";
 import { AssessmentWindowForm } from "./AssessmentWindowForm";
 import { AssessmentLearningAreaForm } from "./AssessmentLearningAreaForm";
+import { AssessmentSchoolParticipationForm } from "./AssessmentSchoolParticipationForm";
 import { selectAssessmentCurriculumRubric } from "@/app/actions/assessment-rubrics";
 import { RubricOverrideEditor } from "./RubricOverrideEditor";
 import { getCouncilAssessmentWorkspace } from "@/lib/assessments/server";
@@ -210,37 +211,26 @@ export default async function AssessmentConfigurationPage({
                 <div className="section-heading"><h2 id="schools-title">Participating schools and grade eligibility</h2><p>Active council affiliations only</p></div>
                 <div className="admin-form-wrap">
                   <p className="form-help">Select the grade levels each affiliated school will participate in. Existing selections are retained; this step adds eligible school-grade pairs. No email or external invitation is sent at this stage.</p>
-                  <form className="inline-admin-form" method="get" role="search" aria-label="Search affiliated schools">
-                    <label htmlFor="assessmentSchoolSearch">Search by school name or official code</label>
-                    <input id="assessmentSchoolSearch" name="schoolSearch" maxLength={100} defaultValue={result.schoolSearch} placeholder="Enter a school name or official code" autoComplete="off" />
-                    <button className="secondary-button" type="submit">Search</button>
-                    {result.schoolSearch ? <Link className="text-button" href={`/workspace/councils/${councilId}/assessments/${assessmentId}`}>Clear search</Link> : null}
-                  </form>
-                  <p className="field-hint">Showing {result.schoolsTotal === 0 ? 0 : (result.schoolsPage - 1) * result.schoolsPageSize + 1}–{Math.min(result.schoolsPage * result.schoolsPageSize, result.schoolsTotal)} of {result.schoolsTotal} matching active affiliated schools. Save selections on this page before changing the search or page.</p>
                   {result.schools.length && result.assessment.grades.length ? (
-                    <form className="school-participation-form" action={addAssessmentSchools}>
-                      <input type="hidden" name="councilId" value={councilId} /><input type="hidden" name="assessmentId" value={assessmentId} />
-                      {result.preservedSchoolGradePairs.map((pair) => <input key={pair.councilSchoolId + ":" + pair.assessmentGradeId} type="hidden" name="schoolGradePairs" value={pair.councilSchoolId + ":" + pair.assessmentGradeId} />)}
-                      {result.schools.map((school) => {
+                    <AssessmentSchoolParticipationForm
+                      key={result.schoolSearch + ":" + result.preservedSchoolGradePairs.map((pair) => pair.councilSchoolId + ":" + pair.assessmentGradeId).sort().join("|")}
+                      councilId={councilId}
+                      assessmentId={assessmentId}
+                      schools={result.schools.map((school) => {
                         const participation = result.assessment.participations.find((item) => item.councilSchoolId === school.id);
-                        const existingGrades = new Set(participation?.grades.map((item) => item.assessmentGradeId) ?? []);
-                        const closedParticipation = participation?.status === "DECLINED" || participation?.status === "WITHDRAWN";
-                        return <fieldset className="school-grade-fieldset" key={school.id}><legend>{school.schoolName}{school.officialCode ? ` · ${school.officialCode}` : ""}{closedParticipation ? " · " + participation?.status.toLowerCase() : ""}</legend><div className="grade-options">
-                          {result.assessment.grades.map((grade) => {
-                            const selected = existingGrades.has(grade.id);
-                            return <label className="grade-option" key={grade.id}><input type="checkbox" name="schoolGradePairs" value={`${school.id}:${grade.id}`} defaultChecked={selected} disabled={selected || closedParticipation} /><span>{grade.gradeLabel}{selected ? " · added" : ""}</span></label>;
-                          })}
-                        </div></fieldset>;
+                        return {
+                          id: school.id,
+                          schoolName: school.schoolName,
+                          officialCode: school.officialCode,
+                          participationStatus: participation?.status ?? null,
+                        };
                       })}
-                      {result.schoolsPageCount > 1 ? (
-                        <nav className="inline-admin-form" aria-label="Affiliated school pages">
-                          {result.schoolsPage > 1 ? <Link className="secondary-button" href={"/workspace/councils/" + councilId + "/assessments/" + assessmentId + "?" + new URLSearchParams({ ...(result.schoolSearch ? { schoolSearch: result.schoolSearch } : {}), schoolPage: String(result.schoolsPage - 1) }).toString()}>Previous</Link> : <span className="muted-line">Previous</span>}
-                          <span aria-current="page">Page {result.schoolsPage} of {result.schoolsPageCount}</span>
-                          {result.schoolsPage < result.schoolsPageCount ? <Link className="secondary-button" href={"/workspace/councils/" + councilId + "/assessments/" + assessmentId + "?" + new URLSearchParams({ ...(result.schoolSearch ? { schoolSearch: result.schoolSearch } : {}), schoolPage: String(result.schoolsPage + 1) }).toString()}>Next</Link> : <span className="muted-line">Next</span>}
-                        </nav>
-                      ) : null}
-                      <button className="primary-button" type="submit">Save school-grade selections</button>
-                    </form>
+                      grades={result.assessment.grades.map((grade) => ({ id: grade.id, gradeLabel: grade.gradeLabel }))}
+                      existingPairs={result.preservedSchoolGradePairs.map((pair) => pair.councilSchoolId + ":" + pair.assessmentGradeId)}
+                      schoolPage={result.schoolsPage}
+                      schoolPageCount={result.schoolsPageCount}
+                      schoolSearch={result.schoolSearch}
+                    />
                   ) : <p className="empty-state">{result.schoolSearch ? "No active affiliated schools match that name or official code." : "At least one active affiliated school and one assessment grade are required."}</p>}
                   {result.assessment.participations.length ? (
                     <div className="table-scroll participation-summary"><table><thead><tr><th scope="col">Participating school</th><th scope="col">Participation status</th><th scope="col">Eligible grades</th></tr></thead><tbody>
@@ -281,21 +271,25 @@ export default async function AssessmentConfigurationPage({
                 </tbody></table></div>
                 <p className="form-help">A declined or withdrawn school cannot be silently reactivated. Add another active affiliated school to replace any missing grade coverage. If an already accepted school is assigned an additional grade, its response is reset to INVITED so it must accept the updated scope again.</p>
                 {result.canConfigure && result.schools.length && result.assessment.grades.length ? (
-                  <form className="school-participation-form" action={addAssessmentSchools}>
-                    <input type="hidden" name="councilId" value={councilId} /><input type="hidden" name="assessmentId" value={assessmentId} />
-                    {result.schools.map((school) => {
+                  <AssessmentSchoolParticipationForm
+                    key={result.schoolSearch + ":" + result.preservedSchoolGradePairs.map((pair) => pair.councilSchoolId + ":" + pair.assessmentGradeId).sort().join("|")}
+                    councilId={councilId}
+                    assessmentId={assessmentId}
+                    schools={result.schools.map((school) => {
                       const participation = result.assessment.participations.find((item) => item.councilSchoolId === school.id);
-                      const existingGrades = new Set(participation?.grades.map((item) => item.assessmentGradeId) ?? []);
-                      const closedParticipation = participation?.status === "DECLINED" || participation?.status === "WITHDRAWN";
-                      return <fieldset className="school-grade-fieldset" key={school.id}><legend>{school.schoolName}{school.officialCode ? " · " + school.officialCode : ""}{closedParticipation ? " · " + participation?.status.toLowerCase() : ""}</legend><div className="grade-options">
-                        {result.assessment.grades.map((grade) => {
-                          const selected = existingGrades.has(grade.id);
-                          return <label className="grade-option" key={grade.id}><input type="checkbox" name="schoolGradePairs" value={`${school.id}:${grade.id}`} defaultChecked={selected} disabled={selected || closedParticipation} /><span>{grade.gradeLabel}{selected ? " · added" : ""}</span></label>;
-                        })}
-                      </div></fieldset>;
+                      return {
+                        id: school.id,
+                        schoolName: school.schoolName,
+                        officialCode: school.officialCode,
+                        participationStatus: participation?.status ?? null,
+                      };
                     })}
-                    <button className="primary-button" type="submit">Add school-grade selections</button>
-                  </form>
+                    grades={result.assessment.grades.map((grade) => ({ id: grade.id, gradeLabel: grade.gradeLabel }))}
+                    existingPairs={result.preservedSchoolGradePairs.map((pair) => pair.councilSchoolId + ":" + pair.assessmentGradeId)}
+                    schoolPage={result.schoolsPage}
+                    schoolPageCount={result.schoolsPageCount}
+                    schoolSearch={result.schoolSearch}
+                  />
                 ) : <p className="empty-state">You do not have permission to configure school participation, or no active affiliated schools and grades are available.</p>}
               </div>
             </section>
