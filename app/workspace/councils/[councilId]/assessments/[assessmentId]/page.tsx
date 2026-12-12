@@ -272,21 +272,26 @@ export default async function AssessmentConfigurationPage({
                 </tbody></table></div>
                 <p className="form-help">A declined or withdrawn school cannot be silently reactivated. Add another active affiliated school to replace any missing grade coverage. If an already accepted school is assigned an additional grade, its response is reset to INVITED so it must accept the updated scope again.</p>
                 {result.canConfigure && result.schools.length && result.assessment.grades.length ? (
-                  <form className="school-participation-form" action={addAssessmentSchools}>
-                    <input type="hidden" name="councilId" value={councilId} /><input type="hidden" name="assessmentId" value={assessmentId} />
-                    {result.schools.map((school) => {
+                  <AssessmentSchoolParticipationForm
+                    key={result.schoolSearch + ":" + result.preservedSchoolGradePairs.map((pair) => pair.councilSchoolId + ":" + pair.assessmentGradeId).sort().join("|")}
+                    councilId={councilId}
+                    assessmentId={assessmentId}
+                    schools={result.schools.map((school) => {
                       const participation = result.assessment.participations.find((item) => item.councilSchoolId === school.id);
-                      const existingGrades = new Set(participation?.grades.map((item) => item.assessmentGradeId) ?? []);
-                      const closedParticipation = participation?.status === "DECLINED" || participation?.status === "WITHDRAWN";
-                      return <fieldset className="school-grade-fieldset" key={school.id}><legend>{school.schoolName}{school.officialCode ? " · " + school.officialCode : ""}{closedParticipation ? " · " + participation?.status.toLowerCase() : ""}</legend><div className="grade-options">
-                        {result.assessment.grades.map((grade) => {
-                          const selected = existingGrades.has(grade.id);
-                          return <label className="grade-option" key={grade.id}><input type="checkbox" name="schoolGradePairs" value={`${school.id}:${grade.id}`} defaultChecked={selected} disabled={selected || closedParticipation} /><span>{grade.gradeLabel}{selected ? " · added" : ""}</span></label>;
-                        })}
-                      </div></fieldset>;
+                      return {
+                        id: school.id,
+                        schoolName: school.schoolName,
+                        officialCode: school.officialCode,
+                        participationStatus: participation?.status ?? null,
+                        existingGradeIds: participation?.grades.map((item) => item.assessmentGradeId) ?? []
+                      };
                     })}
-                    <button className="primary-button" type="submit">Add school-grade selections</button>
-                  </form>
+                    grades={result.assessment.grades.map((grade) => ({ id: grade.id, gradeLabel: grade.gradeLabel }))}
+                    existingPairs={result.preservedSchoolGradePairs.map((pair) => pair.councilSchoolId + ":" + pair.assessmentGradeId)}
+                    schoolPage={result.schoolsPage}
+                    schoolPageCount={result.schoolsPageCount}
+                    schoolSearch={result.schoolSearch}
+                  />
                 ) : <p className="empty-state">You do not have permission to configure school participation, or no active affiliated schools and grades are available.</p>}
               </div>
             </section>
