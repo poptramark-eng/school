@@ -21,7 +21,11 @@ export function CreateCouncilAssessmentForm({ councilId }: { councilId: string }
   const [gradeCodes, setGradeCodes] = useState<string[]>([]);
   const dirty = Boolean(title.trim() || periodLabel.trim() || gradeCodes.length);
 
-  useUnsavedChangesGuard(dirty, pending);
+  useUnsavedChangesGuard(dirty, pending, {
+    guardOtherFormSubmissions: true,
+    ignoreFormSelector: ".create-council-assessment-form",
+    message: "You have an unsaved assessment draft. Leave this page and discard it?"
+  });
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -36,7 +40,7 @@ export function CreateCouncilAssessmentForm({ councilId }: { councilId: string }
   return (
     <>
       {state.kind === "error" ? <p className="form-alert" role="alert">{errorMessages[state.code] ?? errorMessages.assessment_create_failed}</p> : null}
-      <form className="admin-form" onSubmit={submit} aria-busy={pending}>
+      <form className="admin-form create-council-assessment-form" onSubmit={submit} aria-busy={pending}>
         <input type="hidden" name="councilId" value={councilId} />
         <label htmlFor="assessmentTitle">Assessment title</label>
         <input id="assessmentTitle" name="title" value={title} onChange={event => setTitle(event.currentTarget.value)} required minLength={3} maxLength={120} placeholder="e.g. Term 1 Assessment" disabled={pending} />

@@ -36,7 +36,11 @@ export function AssessmentLearningAreaForm({
   const [pending, startTransition] = useTransition();
   const dirty = Boolean(name) || maxMark !== "100" || !required;
 
-  useUnsavedChangesGuard(dirty, pending);
+  useUnsavedChangesGuard(dirty, pending, {
+    guardOtherFormSubmissions: true,
+    ignoreFormSelector: ".assessment-learning-area-form-" + gradeId,
+    message: "You have an unsaved learning area. Leave this page and discard it?"
+  });
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -63,7 +67,7 @@ export function AssessmentLearningAreaForm({
   }
 
   return (
-    <form className="inline-admin-form" onSubmit={submit} aria-busy={pending}>
+    <form className={"inline-admin-form assessment-learning-area-form assessment-learning-area-form-" + gradeId} onSubmit={submit} aria-busy={pending}>
       <input type="hidden" name="councilId" value={councilId} />
       <input type="hidden" name="assessmentId" value={assessmentId} />
       <input type="hidden" name="gradeId" value={gradeId} />

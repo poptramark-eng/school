@@ -36,7 +36,11 @@ export function AssessmentWindowForm({
   const [pending, startTransition] = useTransition();
   const dirty = startsAt !== savedStartsAt || closesAt !== savedClosesAt;
 
-  useUnsavedChangesGuard(dirty, pending);
+  useUnsavedChangesGuard(dirty, pending, {
+    guardOtherFormSubmissions: true,
+    ignoreFormSelector: ".assessment-window-form",
+    message: "You have unsaved assessment window changes. Leave this page and discard them?"
+  });
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -62,7 +66,7 @@ export function AssessmentWindowForm({
   }
 
   return (
-    <form className="admin-form" onSubmit={submit} aria-busy={pending}>
+    <form className="admin-form assessment-window-form" onSubmit={submit} aria-busy={pending}>
       <input type="hidden" name="councilId" value={councilId} />
       <input type="hidden" name="assessmentId" value={assessmentId} />
       <label htmlFor="startsAt">Opens at ({timeZone})</label>

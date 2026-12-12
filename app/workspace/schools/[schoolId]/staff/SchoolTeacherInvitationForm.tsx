@@ -27,7 +27,11 @@ export function SchoolTeacherInvitationForm({ schoolId }: { schoolId: string }) 
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
   const dirty = displayName.trim().length > 0 || email.trim().length > 0;
-  useUnsavedChangesGuard(dirty, pending);
+  useUnsavedChangesGuard(dirty, pending, {
+    guardOtherFormSubmissions: true,
+    ignoreFormSelector: ".school-teacher-invitation-form",
+    message: "You have unsaved teacher invitation details. Leave this page and discard them?"
+  });
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -53,7 +57,7 @@ export function SchoolTeacherInvitationForm({ schoolId }: { schoolId: string }) 
   return (
     <>
       {error ? <p className="form-alert" role="alert">{error}</p> : null}
-      <form className="workspace-form" onSubmit={submit} aria-busy={pending}>
+      <form className="workspace-form school-teacher-invitation-form" onSubmit={submit} aria-busy={pending}>
         <input type="hidden" name="schoolId" value={schoolId} />
         <label htmlFor="teacherName">Teacher full name</label>
         <input id="teacherName" name="displayName" value={displayName} onChange={event => setDisplayName(event.currentTarget.value)} required minLength={2} maxLength={120} autoComplete="name" disabled={pending} />

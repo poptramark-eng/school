@@ -16,7 +16,11 @@ export function SchoolWorkbookUpload({ schoolId, assessmentId }: { schoolId: str
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
-  useUnsavedChangesGuard(Boolean(file), busy);
+  useUnsavedChangesGuard(Boolean(file), false, {
+    guardOtherFormSubmissions: true,
+    ignoreFormSelector: ".school-workbook-upload-form",
+    message: "You have a selected or uploading workbook. Leave this page and discard the current upload?"
+  });
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -72,7 +76,7 @@ export function SchoolWorkbookUpload({ schoolId, assessmentId }: { schoolId: str
   }
 
   return (
-    <form className="admin-form" onSubmit={submit}>
+    <form className="admin-form school-workbook-upload-form" onSubmit={submit}>
       <label htmlFor="school-workbook-file">Excel workbook (.xlsx)</label>
       <input id="school-workbook-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         onChange={(event) => setFile(event.target.files?.[0] ?? null)} disabled={busy} required />
