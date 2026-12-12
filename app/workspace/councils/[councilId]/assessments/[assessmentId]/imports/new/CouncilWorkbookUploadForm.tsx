@@ -59,6 +59,7 @@ export function CouncilWorkbookUploadForm({ councilId, assessmentId }:{ councilI
         setError(completed.error.replaceAll("_"," "));
         return;
       }
+      setFile(null);
       router.push("/workspace/councils/"+councilId+"/assessments/"+assessmentId+"/imports/"+completed.batchId);
       router.refresh();
     } catch {
