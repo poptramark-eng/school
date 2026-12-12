@@ -2,8 +2,19 @@
 
 import { useEffect, useRef } from "react";
 
-const activeGuards = new Set<symbol>();
+type GuardOptions = {
+  guardOtherFormSubmissions?: boolean;
+  message?: string;
+};
+
+const DEFAULT_MESSAGE = "You have unsaved changes. Leave this page and discard them?";
+const activeGuards = new Map<symbol, string>();
+const activeSubmissionGuards = new Map<symbol, string>();
 let listenersInstalled = false;
+
+function firstMessage(guards: Map<symbol, string>, fallback = DEFAULT_MESSAGE) {
+  return guards.values().next().value ?? fallback;
+}
 
 function handleBeforeUnload(event: BeforeUnloadEvent) {
   if (activeGuards.size === 0) return;
@@ -22,10 +33,18 @@ function handleDocumentClick(event: MouseEvent) {
   const current = new URL(window.location.href);
   if (destination.origin === current.origin && destination.pathname === current.pathname && destination.search === current.search) return;
 
-  const confirmed = window.confirm("You have unsaved changes. Leave this page and discard them?");
-  if (!confirmed) {
+  if (!window.confirm(firstMessage(activeGuards))) {
     event.preventDefault();
     event.stopPropagation();
+  }
+}
+
+function handleOtherFormSubmission(event: SubmitEvent) {
+  if (activeSubmissionGuards.size === 0 || event.defaultPrevented) return;
+  if (!(event.target instanceof HTMLFormElement) || event.target.matches("form.marks-grid-form")) return;
+  if (!window.confirm(firstMessage(activeSubmissionGuards, "You have unsaved marks. Save them or discard them before submitting another form?"))) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
   }
 }
 
@@ -33,6 +52,7 @@ function installListeners() {
   if (listenersInstalled) return;
   window.addEventListener("beforeunload", handleBeforeUnload);
   document.addEventListener("click", handleDocumentClick, true);
+  document.addEventListener("submit", handleOtherFormSubmission, true);
   listenersInstalled = true;
 }
 
@@ -40,18 +60,23 @@ function removeListeners() {
   if (!listenersInstalled || activeGuards.size > 0) return;
   window.removeEventListener("beforeunload", handleBeforeUnload);
   document.removeEventListener("click", handleDocumentClick, true);
+  document.removeEventListener("submit", handleOtherFormSubmission, true);
   listenersInstalled = false;
 }
 
-export function useUnsavedChangesGuard(dirty: boolean, pending = false) {
+export function useUnsavedChangesGuard(dirty: boolean, pending = false, options: GuardOptions = {}) {
   const token = useRef(Symbol("unsaved-form"));
+  const message = options.message ?? DEFAULT_MESSAGE;
+  const guardOtherFormSubmissions = options.guardOtherFormSubmissions ?? false;
   useEffect(() => {
     if (!dirty || pending) return;
-    activeGuards.add(token.current);
+    activeGuards.set(token.current, message);
+    if (guardOtherFormSubmissions) activeSubmissionGuards.set(token.current, message);
     installListeners();
     return () => {
       activeGuards.delete(token.current);
+      activeSubmissionGuards.delete(token.current);
       removeListeners();
     };
-  }, [dirty, pending]);
+  }, [dirty, pending, message, guardOtherFormSubmissions]);
 }
