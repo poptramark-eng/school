@@ -30,8 +30,10 @@ export function AssessmentWindowForm({
   const [closesAt, setClosesAt] = useState(initialClosesAt);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
+  const [savedStartsAt, setSavedStartsAt] = useState(initialStartsAt);
+  const [savedClosesAt, setSavedClosesAt] = useState(initialClosesAt);
   const [pending, startTransition] = useTransition();
-  const dirty = startsAt !== initialStartsAt || closesAt !== initialClosesAt;
+  const dirty = startsAt !== savedStartsAt || closesAt !== savedClosesAt;
 
   useEffect(() => {
     if (!dirty || pending) return;
@@ -53,6 +55,8 @@ export function AssessmentWindowForm({
       try {
         const result = await saveAssessmentWindow(formData);
         if (result.ok) {
+          setSavedStartsAt(startsAt);
+          setSavedClosesAt(closesAt);
           setSaved(true);
           router.refresh();
         } else {
