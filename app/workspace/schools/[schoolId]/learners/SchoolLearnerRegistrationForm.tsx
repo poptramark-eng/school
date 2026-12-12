@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
+import { useUnsavedChangesGuard } from "@/lib/client/use-unsaved-changes-guard";
 
 const errorMessages: Record<string, string> = {
   invalid_input: "Enter a valid learner identifier and full name.",
@@ -26,15 +27,7 @@ export function SchoolLearnerRegistrationForm({ schoolId }: { schoolId: string }
   const [genderCode, setGenderCode] = useState("");
   const dirty = Boolean(learnerIdentifier || displayName || genderCode);
 
-  useEffect(() => {
-    if (!dirty || pending) return;
-    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", warnBeforeLeaving);
-    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
-  }, [dirty, pending]);
+  useUnsavedChangesGuard(dirty, pending);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
