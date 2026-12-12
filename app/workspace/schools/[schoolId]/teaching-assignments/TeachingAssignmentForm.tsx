@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useTransition, type FormEvent } from "react";
+import { useState, useTransition, type FormEvent } from "react";
+import { useUnsavedChangesGuard } from "@/lib/client/use-unsaved-changes-guard";
 import { useRouter } from "next/navigation";
 import { createSchoolTeacherAssignment } from "@/app/actions/school-teaching-assignments";
 
@@ -30,15 +31,7 @@ export function TeachingAssignmentForm({ schoolId, teachers, assessments, stream
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
   const dirty = Boolean(membershipId || areaId || schoolStreamId);
-  useEffect(() => {
-    if (!dirty || pending) return;
-    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", warnBeforeLeaving);
-    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
-  }, [dirty, pending]);
+  useUnsavedChangesGuard(dirty, pending);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
