@@ -9,7 +9,6 @@ type School = {
   schoolName: string;
   officialCode: string | null;
   participationStatus: string | null;
-  existingGradeIds: string[];
 };
 type Grade = { id: string; gradeLabel: string };
 
