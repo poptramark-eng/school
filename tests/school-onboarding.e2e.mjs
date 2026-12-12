@@ -949,10 +949,30 @@ try {
     "school-code search value is included in the form submission payload");
   await schoolSearchForm.evaluate(form => form.requestSubmit());
   await councilPage.waitForURL(url => url.searchParams.get("schoolSearch") === schoolCode);
-  await councilPage.locator(`input[name="schoolGradePairs"][value="${councilSchoolId}:${gradeId}"]`).waitFor({ state: "visible" });
-  await councilPage.locator(`input[name="schoolGradePairs"][value="${councilSchoolId}:${gradeId}"]`).check();
-  await councilPage.getByRole("button", { name: "Save school-grade selections" }).click();
-  await councilPage.waitForURL("**?saved=schools");
+  const participationForm = councilPage.locator("form.school-participation-form");
+  const selectedSchoolGrade = participationForm.locator(`input[type="checkbox"][value="${councilSchoolId}:${gradeId}"]`);
+  await selectedSchoolGrade.waitFor({ state: "visible" });
+  await selectedSchoolGrade.check();
+  assert.equal(await schoolSearchForm.getByRole("button", { name: "Search" }).isDisabled(), true,
+    "search navigation is blocked while school-grade selections are unsaved");
+  await waitForBeforeUnload(councilPage, true);
+  await participationForm.evaluate((form) => {
+    const invalid = document.createElement("input");
+    invalid.type = "hidden";
+    invalid.name = "schoolGradePairs";
+    invalid.value = "00000000-0000-4000-8000-000000000001:00000000-0000-4000-8000-000000000002";
+    invalid.dataset.testInvalidSelection = "true";
+    form.append(invalid);
+  });
+  await participationForm.getByRole("button", { name: "Save school-grade selections" }).click();
+  await participationForm.getByRole("alert").filter({ hasText: "no longer valid" }).waitFor();
+  assert.equal(await selectedSchoolGrade.isChecked(), true,
+    "the selected school-grade pair remains checked after server-side validation rejects a tampered pair");
+  await waitForBeforeUnload(councilPage, true);
+  await participationForm.locator('[data-test-invalid-selection="true"]').evaluate((input) => input.remove());
+  await participationForm.getByRole("button", { name: "Save school-grade selections" }).click();
+  await councilPage.waitForURL((url) => url.searchParams.get("saved") === "schools");
+  await waitForBeforeUnload(councilPage, false);
   const participationSection = councilPage.getByRole("heading", { name: "Participating schools and grade eligibility" }).locator("xpath=ancestor::section");
   await participationSection.getByRole("rowheader", { name: schoolName }).waitFor();
   await councilPage.getByRole("button", { name: "Validate and mark as configured" }).click();
