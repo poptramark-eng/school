@@ -19,7 +19,7 @@ async function getAuthUserId(): Promise<string | null> {
   }
 }
 
-export async function createSchoolTeacherAssignment(formData: FormData): Promise<void> {
+export async function createSchoolTeacherAssignment(formData: FormData): Promise<{ ok: true } | { ok: false; code: string }> {
   const schoolId = String(formData.get("schoolId") ?? "");
   const membershipId = String(formData.get("membershipId") ?? "");
   const areaId = String(formData.get("areaId") ?? "");
@@ -27,7 +27,7 @@ export async function createSchoolTeacherAssignment(formData: FormData): Promise
   const schoolStreamId = rawStreamId || null;
   if (![schoolId, membershipId, areaId].every((value) => UUID.test(value)) ||
       (schoolStreamId !== null && !UUID.test(schoolStreamId))) {
-    redirect("/workspace/schools/" + schoolId + "/teaching-assignments?error=invalid_input");
+    return { ok: false, code: "invalid_input" };
   }
   const authUserId = await getAuthUserId();
   if (!authUserId) redirect("/login");
@@ -116,12 +116,12 @@ export async function createSchoolTeacherAssignment(formData: FormData): Promise
 
     revalidatePath("/workspace/schools/" + schoolId + "/teaching-assignments");
     revalidatePath("/workspace/schools/" + schoolId + "/staff");
-    if (outcome === "success") redirect("/workspace/schools/" + schoolId + "/teaching-assignments?result=assigned");
-    redirect("/workspace/schools/" + schoolId + "/teaching-assignments?error=" + outcome);
+    if (outcome === "success") return { ok: true };
+    return { ok: false, code: outcome };
   } catch (error) {
     if (error && typeof error === "object" && "digest" in error) throw error;
     console.error("School teaching assignment failed", { code: error && typeof error === "object" ? (error as { code?: string }).code : "UNKNOWN" });
-    redirect("/workspace/schools/" + schoolId + "/teaching-assignments?error=assignment_failed");
+    return { ok: false, code: "assignment_failed" };
   } finally {
     await prisma.$disconnect().catch(() => undefined);
   }

@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
-import { createSchoolTeacherAssignment, deactivateSchoolTeacherAssignment } from "@/app/actions/school-teaching-assignments";
+import { deactivateSchoolTeacherAssignment } from "@/app/actions/school-teaching-assignments";
+import { TeachingAssignmentForm } from "./TeachingAssignmentForm";
 import { getSchoolTeachingAssignmentsWorkspace } from "@/lib/schools/teaching-assignments";
 
 export const metadata: Metadata = { title: "Teaching assignments" };
@@ -62,32 +63,7 @@ export default async function SchoolTeachingAssignmentsPage({
           <section className="workspace-section" aria-labelledby="new-assignment-title">
             <div className="section-heading"><h2 id="new-assignment-title">New assignment</h2><p>{result.teachers.length} active teachers</p></div>
             {result.teachers.length && result.assessments.some((assessment) => assessment.grades.some((grade) => grade.areas.length)) ? (
-              <form className="workspace-form" action={createSchoolTeacherAssignment}>
-                <input type="hidden" name="schoolId" value={schoolId} />
-                <label htmlFor="membershipId">Teacher</label>
-                <select id="membershipId" name="membershipId" required defaultValue="">
-                  <option value="" disabled>Select a teacher</option>
-                  {result.teachers.map((teacher) => <option key={teacher.membershipId} value={teacher.membershipId}>{teacher.name}{teacher.email ? " · " + teacher.email : ""}</option>)}
-                </select>
-                <label htmlFor="areaId">Assessment learning area</label>
-                <select id="areaId" name="areaId" required defaultValue="">
-                  <option value="" disabled>Select a learning area</option>
-                  {result.assessments.map((assessment) => (
-                    assessment.grades.map((grade) => (
-                      <optgroup key={assessment.id + ":" + grade.id} label={assessment.title + " · " + grade.label}>
-                        {grade.areas.map((area) => <option key={area.id} value={area.id}>{area.code} — {area.name}</option>)}
-                      </optgroup>
-                    ))
-                  ))}
-                </select>
-                <label htmlFor="schoolStreamId">Class stream</label>
-                <select id="schoolStreamId" name="schoolStreamId" defaultValue="">
-                  <option value="">All streams</option>
-                  {result.streams.map((stream) => <option key={stream.id} value={stream.id}>{stream.name} ({stream.code})</option>)}
-                </select>
-                <p className="field-hint">A teacher can receive multiple learning-area assignments. A stream-specific assignment takes effect only for candidates in that stream.</p>
-                <button className="primary-button" type="submit">Save teaching assignment</button>
-              </form>
+              <TeachingAssignmentForm schoolId={schoolId} teachers={result.teachers} assessments={result.assessments} streams={result.streams} />
             ) : (
               <p className="empty-state">Add an active teacher and accept an assessment with configured learning areas before creating teaching assignments.</p>
             )}
