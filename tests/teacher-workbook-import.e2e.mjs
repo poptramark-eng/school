@@ -103,7 +103,7 @@ export async function runTeacherWorkbookImportE2E({
   await mappingSelects.nth(4).selectOption("C");
   assert.equal(await mappingSection.locator("select").nth(4).inputValue(), "C",
     "the assigned learning-area row maps to the workbook's Mathematics/optional-area column");
-  const schoolMappingJson = mappingSection.locator('input[name="mappingJson"]');
+  const schoolMappingJson = teacherPage.locator('input[name="mappingJson"]');
   const validSchoolMapping = await schoolMappingJson.inputValue();
   const invalidSchoolMapping = JSON.parse(validSchoolMapping);
   invalidSchoolMapping.sheets[0].gradeId = "00000000-0000-4000-8000-000000000001";
