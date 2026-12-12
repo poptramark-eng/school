@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore, useTransition, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { stageCouncilWorkbookImport } from "@/app/actions/council-imports";
 
 type Area = { id:string; code:string; name:string; maxMark:string; required:boolean };
@@ -23,6 +24,9 @@ export function CouncilWorkbookMappingForm({councilId,assessmentId,batchId,sheet
     } satisfies Mapping];
   })),[sheets]);
   const [mappings,setMappings]=useState<Record<string,Mapping>>(initial);
+  const router=useRouter();
+  const [error,setError]=useState("");
+  const [pending,startTransition]=useTransition();
   const hydrated=useSyncExternalStore(()=>()=>{},()=>true,()=>false);
   const entries=Object.entries(mappings);
   const included=entries.filter(([,value])=>value.classification==="INCLUDED");
@@ -49,12 +53,27 @@ export function CouncilWorkbookMappingForm({councilId,assessmentId,batchId,sheet
     ...(value.gradeCodeColumn?{gradeCodeColumn:value.gradeCodeColumn}:{}),
     areas:Object.entries(value.areaColumns).map(([areaId,column])=>({areaId,column}))
   }))});
+  function submit(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();
+    if(pending||!readyToStage)return;
+    setError("");
+    const formData=new FormData(event.currentTarget);
+    startTransition(async()=>{
+      const result=await stageCouncilWorkbookImport(formData);
+      if(result.ok){
+        router.push("/workspace/councils/"+councilId+"/assessments/"+assessmentId+"/imports/"+batchId+"?staged=1");
+        router.refresh();
+        return;
+      }
+      setError(result.code);
+    });
+  }
   function change(index:number,patch:Partial<Mapping>){
     setMappings(current=>({...current,[String(index)]:{...current[String(index)],...patch}}));
   }
 
   return (
-    <form action={stageCouncilWorkbookImport} className="workspace-section workspace-section--spaced" data-hydrated={hydrated?"true":"false"}>
+    <form onSubmit={submit} className="workspace-section workspace-section--spaced" data-hydrated={hydrated?"true":"false"} aria-busy={pending}>
       <input type="hidden" name="councilId" value={councilId}/>
       <input type="hidden" name="assessmentId" value={assessmentId}/>
       <input type="hidden" name="batchId" value={batchId}/>
@@ -97,7 +116,8 @@ export function CouncilWorkbookMappingForm({councilId,assessmentId,batchId,sheet
       })}
       <p className="field-hint">Learners are matched only within the mapped school and grade using their registered learner identifier. Names are used for mismatch warnings, never as an automatic identity key. Every unresolved duplicate or mismatch blocks commit.</p>
       <p className="field-hint">{allClassified?"All visible worksheets are classified.":"Classify every visible worksheet before continuing."} {allClassified&&!readyToStage?"Complete the school, grade, learner identifier, header/data rows and every required learning-area column. Each source column can be mapped only once.":""}</p>
-      <button className="primary-button" type="submit" disabled={!readyToStage}>Validate and reconcile workbook</button>
+      {error?<p className="form-alert" role="alert">The council workbook could not be staged ({error.replaceAll("_"," ")}). Your worksheet classifications and mappings are preserved. Correct the mapping or try again.</p>:null}
+      <button className="primary-button" type="submit" disabled={!readyToStage||pending}>{pending?"Validating and reconciling…":"Validate and reconcile workbook"}</button>
     </form>
   );
 }
