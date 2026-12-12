@@ -33,7 +33,7 @@ export function AssessmentLearningAreaForm({
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [pending, startTransition] = useTransition();
-  const dirty = Boolean(name.trim()) || maxMark !== "100" || !required;
+  const dirty = Boolean(name) || maxMark !== "100" || !required;
 
   useEffect(() => {
     if (!dirty || pending) return;
@@ -76,11 +76,11 @@ export function AssessmentLearningAreaForm({
       <input type="hidden" name="gradeId" value={gradeId} />
       <p className="field-hint">Adding an area to {gradeLabel}.</p>
       <label htmlFor={`area-${gradeId}`}>Add learning area</label>
-      <input id={`area-${gradeId}`} name="name" required minLength={2} maxLength={100} placeholder="Enter approved learning area name" value={name} onChange={(event) => setName(event.target.value)} disabled={pending} />
+      <input id={`area-${gradeId}`} name="name" required minLength={2} maxLength={100} placeholder="Enter approved learning area name" value={name} onChange={(event) => { setName(event.target.value); setSaved(false); }} disabled={pending} />
       <label htmlFor={`area-max-${gradeId}`}>Maximum mark</label>
-      <input id={`area-max-${gradeId}`} name="maxMark" type="number" min="0.001" max="99999.999" step="0.001" value={maxMark} onChange={(event) => setMaxMark(event.target.value)} required disabled={pending} />
+      <input id={`area-max-${gradeId}`} name="maxMark" type="number" min="0.001" max="99999.999" step="0.001" value={maxMark} onChange={(event) => { setMaxMark(event.target.value); setSaved(false); }} required disabled={pending} />
       <label htmlFor={`area-required-${gradeId}`}>Completeness requirement</label>
-      <label><input id={`area-required-${gradeId}`} name="required" type="checkbox" checked={required} onChange={(event) => setRequired(event.target.checked)} disabled={pending} /> Required for assessment completeness</label>
+      <label><input id={`area-required-${gradeId}`} name="required" type="checkbox" checked={required} onChange={(event) => { setRequired(event.target.checked); setSaved(false); }} disabled={pending} /> Required for assessment completeness</label>
       {error ? <p className="form-alert" role="alert">{error}</p> : null}
       {saved ? <p className="form-notice" role="status">Learning area saved.</p> : null}
       <button className="secondary-button" type="submit" disabled={pending || !dirty}>{pending ? "Adding learning area…" : "Add area"}</button>
