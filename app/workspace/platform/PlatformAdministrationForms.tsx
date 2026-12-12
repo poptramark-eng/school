@@ -50,7 +50,7 @@ export function PlatformAdministrationForms({ councils, schools }: Props) {
     schoolInvite: Object.values(schoolInvite).some((value) => value.trim().length > 0)
   };
   const hasDirty = Object.values(dirty).some(Boolean);
-  useUnsavedChangesGuard(hasDirty, false, { guardOtherFormSubmissions: true, ignoreFormSelector: "form.platform-recoverable-form" });
+  useUnsavedChangesGuard(hasDirty, false, { guardOtherFormSubmissions: true, ignoreFormSelector: "form.platform-recoverable-form", message: "You have unsaved changes. Continue and discard them?" });
 
 
   function clearFeedback(key: string) { setFeedback((current) => { const next = { ...current }; delete next[key]; return next; }); }
