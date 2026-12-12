@@ -160,7 +160,11 @@ export async function selectLearnerForAssessment(formData: FormData): Promise<vo
 }
 
 
-export async function selectLearnersForAssessment(formData: FormData): Promise<void> {
+export type CandidateSelectionResult =
+  | { ok: true; count: number }
+  | { ok: false; code: string };
+
+export async function selectLearnersForAssessment(formData: FormData): Promise<CandidateSelectionResult> {
   const schoolId = String(formData.get("schoolId") ?? "");
   const assessmentId = String(formData.get("assessmentId") ?? "");
   const learnerIds = formData.getAll("learnerIds").map((value) => String(value));
@@ -170,9 +174,13 @@ export async function selectLearnersForAssessment(formData: FormData): Promise<v
     schoolStreamId: String(formData.get("stream_" + learnerId) ?? "") || null
   }));
 
+  if (!UUID_PATTERN.test(schoolId) || !UUID_PATTERN.test(assessmentId)) {
+    return { ok: false, code: "invalid_candidate_batch" };
+  }
+  if (selections.length > 500) {
+    return { ok: false, code: "candidate_batch_too_large" };
+  }
   if (
-    !UUID_PATTERN.test(schoolId) ||
-    !UUID_PATTERN.test(assessmentId) ||
     selections.length === 0 ||
     new Set(learnerIds).size !== learnerIds.length ||
     selections.some((item) =>
@@ -181,10 +189,7 @@ export async function selectLearnersForAssessment(formData: FormData): Promise<v
       (item.schoolStreamId !== null && !UUID_PATTERN.test(item.schoolStreamId))
     )
   ) {
-    redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "?error=invalid_candidate_batch");
-  }
-  if (selections.length > 500) {
-    redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "?error=candidate_batch_too_large");
+    return { ok: false, code: "invalid_candidate_batch" };
   }
 
   const authUserId = await getAuthUserId();
@@ -297,16 +302,14 @@ export async function selectLearnersForAssessment(formData: FormData): Promise<v
       return { kind: "success" as const, count: candidates.length };
     }, { isolationLevel: "Serializable", maxWait: 10_000, timeout: 20_000 });
 
+    if (outcome.kind !== "success") return { ok: false, code: outcome.kind };
     revalidatePath("/workspace/schools/" + schoolId + "/assessments/" + assessmentId);
-    if (outcome.kind === "success") {
-      redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "?candidate=bulk_success&count=" + outcome.count);
-    }
-    redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "?error=" + outcome.kind);
+    return { ok: true, count: outcome.count };
   } catch (caught) {
     if (caught && typeof caught === "object" && "digest" in caught) throw caught;
     const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
     console.error("Bulk assessment candidate selection failed", { code: typeof code === "string" ? code : "UNKNOWN" });
-    redirect("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "?error=candidate_selection_failed");
+    return { ok: false, code: "candidate_selection_failed" };
   } finally {
     await prisma.$disconnect().catch(() => undefined);
   }
