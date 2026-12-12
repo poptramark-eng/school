@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createBrowserClient } from "@supabase/ssr";
 import { createSchoolWorkbookUpload, completeSchoolWorkbookUpload } from "@/app/actions/school-imports";
@@ -14,6 +14,16 @@ export function SchoolWorkbookUpload({ schoolId, assessmentId }: { schoolId: str
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!file || busy) return;
+    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warnBeforeLeaving);
+    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
+  }, [file, busy]);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -56,6 +66,7 @@ export function SchoolWorkbookUpload({ schoolId, assessmentId }: { schoolId: str
           "The workbook is invalid or could not be registered.");
       }
       setMessage("Workbook received. Opening its worksheet preview…");
+      setFile(null);
       router.push("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "/imports/" + completed.batchId);
       router.refresh();
     } catch (caught) {
