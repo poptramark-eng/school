@@ -52,6 +52,14 @@ const database = new pg.Client({ connectionString: databaseUrl, connectionTimeou
 const authUserIds = [];
 let browser;
 
+async function waitForBeforeUnload(page, expected) {
+  await page.waitForFunction((value) => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented === value;
+  }, expected, { timeout: 5000 });
+}
+
 function escapeXml(value) {
   return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
@@ -737,28 +745,16 @@ try {
   const areaForm = areaNameInput.locator("xpath=ancestor::form");
   await areaForm.evaluate(form => { form.noValidate = true; });
   await areaNameInput.fill("X");
-  assert.equal(await councilPage.evaluate(() => {
-    const event = new Event("beforeunload", { cancelable: true });
-    window.dispatchEvent(event);
-    return event.defaultPrevented;
-  }), true, "the browser warns before leaving unsaved learning-area configuration");
+  await waitForBeforeUnload(councilPage, true);
   await areaForm.getByRole("button", { name: "Add area" }).click();
   await areaForm.getByRole("alert").filter({ hasText: "approved learning-area name" }).waitFor();
   assert.equal(await areaNameInput.inputValue(), "X", "the learning-area name is preserved after validation rejection");
   assert.equal(await areaForm.locator('input[name="maxMark"]').inputValue(), "100", "the maximum mark is preserved after validation rejection");
-  assert.equal(await councilPage.evaluate(() => {
-    const event = new Event("beforeunload", { cancelable: true });
-    window.dispatchEvent(event);
-    return event.defaultPrevented;
-  }), true, "the unsaved learning-area warning remains after validation rejection");
+  await waitForBeforeUnload(councilPage, true);
   await areaNameInput.fill("Mathematics");
   await areaForm.getByRole("button", { name: "Add area" }).click();
   await councilPage.getByText("Mathematics", { exact: true }).waitFor();
-  assert.equal(await councilPage.evaluate(() => {
-    const event = new Event("beforeunload", { cancelable: true });
-    window.dispatchEvent(event);
-    return event.defaultPrevented;
-  }), false, "the learning-area warning clears after successful creation");
+  await waitForBeforeUnload(councilPage, false);
 
   // A council-defined rubric can be created for a draft area even when no verified curriculum source has been loaded.
   const rubricArea = await database.query(
@@ -851,31 +847,19 @@ try {
   };
   await councilPage.locator("#startsAt").fill(localDateTime(new Date(closesAt.getTime() + 60_000)));
   await councilPage.locator("#closesAt").fill(localDateTime(closesAt));
-  assert.equal(await councilPage.evaluate(() => {
-    const event = new Event("beforeunload", { cancelable: true });
-    window.dispatchEvent(event);
-    return event.defaultPrevented;
-  }), true, "the browser warns before leaving an unsaved assessment window");
+  await waitForBeforeUnload(councilPage, true);
   await councilPage.getByRole("button", { name: "Save assessment window" }).click();
   await councilPage.getByRole("alert").filter({ hasText: "Closing must be later than opening" }).waitFor();
   assert.equal(await councilPage.locator("#startsAt").inputValue(), localDateTime(new Date(closesAt.getTime() + 60_000)),
     "the opening date is preserved after invalid-window rejection");
   assert.equal(await councilPage.locator("#closesAt").inputValue(), localDateTime(closesAt),
     "the closing date is preserved after invalid-window rejection");
-  assert.equal(await councilPage.evaluate(() => {
-    const event = new Event("beforeunload", { cancelable: true });
-    window.dispatchEvent(event);
-    return event.defaultPrevented;
-  }), true, "the assessment-window warning remains after validation rejection");
+  await waitForBeforeUnload(councilPage, true);
   await councilPage.locator("#startsAt").fill(localDateTime(opensAt));
   await councilPage.locator("#closesAt").fill(localDateTime(closesAt));
   await councilPage.getByRole("button", { name: "Save assessment window" }).click();
   await councilPage.waitForURL(url => url.searchParams.get("saved") === "window");
-  assert.equal(await councilPage.evaluate(() => {
-    const event = new Event("beforeunload", { cancelable: true });
-    window.dispatchEvent(event);
-    return event.defaultPrevented;
-  }), false, "the assessment-window warning clears after successful save");
+  await waitForBeforeUnload(councilPage, false);
 
   const schoolSearchForm = councilPage.getByRole("search", { name: "Search affiliated schools" });
   const schoolSearchInput = schoolSearchForm.locator("#assessmentSchoolSearch");
