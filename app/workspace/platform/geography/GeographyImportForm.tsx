@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
+import { useUnsavedChangesGuard } from "@/lib/client/use-unsaved-changes-guard";
 import { importSchoolGeography } from "@/app/actions/geography";
 import { GEOGRAPHY_IMPORT_HEADERS, getGeographyCsvPreview, parseGeographyCsv, type GeographyImportRow } from "@/lib/geography/import";
 import { INITIAL_GEOGRAPHY_IMPORT_STATE } from "@/lib/geography/import-state";
@@ -154,15 +155,7 @@ export function GeographyImportForm() {
   const dirty = previewDirty || manualDirty || Boolean(regionCode || countyCode || subcountyCode || regionInput || countyInput || subcountyInput);
 
 
-  useEffect(() => {
-    if (!dirty || pending) return;
-    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", warnBeforeLeaving);
-    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
-  }, [dirty, pending]);
+  useUnsavedChangesGuard(dirty, pending);
 
   const selectedRegion = KENYA_REGIONS.find((item) => item.code === regionCode);
   const selectedCounty = KENYA_COUNTIES.find((item) => item.code === countyCode);
