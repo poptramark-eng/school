@@ -372,7 +372,7 @@ try {
     1,
     "the school invitation action creates one pending invitation and membership; observed records: " + JSON.stringify(schoolInviteDiagnostics.rows)
   );
-  assert.equal(schoolInviteRecord.rows[0].status, "INVITED");
+  assert.equal(schoolInviteRecord.rows[0].membership_status, "INVITED");
   const schoolInvitationSentAudit = await database.query(
     "SELECT count(*)::int AS count FROM public.audit_event WHERE resource_id = $1 AND action = 'IDENTITY_INVITATION_SENT'",
     [schoolInviteRecord.rows[0].invitation_id]
