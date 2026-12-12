@@ -818,9 +818,36 @@ try {
     ["Reasoning meets", "Reasoning exceeds", "Application meets", "Application exceeds"],
     "removing middle criteria and performance levels must not reassign descriptors to neighbouring rows"
   );
-  await councilPage.locator(`#rubric-reason-${rubricAreaId}`).fill("Council alignment for this assessment");
+  const rubricReason = councilPage.locator(`#rubric-reason-${rubricAreaId}`);
+  await rubricReason.fill("x");
+  assert.equal(await councilPage.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  }), true, "the browser warns before leaving while rubric edits are unsaved");
+  const rubricForm = rubricRow.locator("form");
+  await rubricForm.evaluate((form) => { form.noValidate = true; });
+  await rubricRow.getByRole("button", { name: "Save immutable rubric override" }).click();
+  await rubricRow.getByRole("alert").filter({ hasText: "invalid rubric definition" }).waitFor();
+  assert.equal(await councilPage.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  }), true, "the unsaved-change warning remains after validation failure");
+  assert.equal(await criterionCodes.nth(0).inputValue(), "REASONING",
+    "criterion definitions survive a server-side rubric validation error");
+  assert.equal(await levelCodes.nth(0).inputValue(), "MEETS",
+    "performance levels survive a server-side rubric validation error");
+  assert.equal(await descriptorFields.nth(0).inputValue(), originalDescriptors[0],
+    "criterion-level descriptors survive a server-side rubric validation error");
+  await rubricReason.fill("Council alignment for this assessment");
   await rubricRow.getByRole("button", { name: "Save immutable rubric override" }).click();
   await councilPage.getByText("A new immutable rubric version was saved and audited.", { exact: true }).waitFor();
+  assert.equal(await councilPage.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  }), false, "the unsaved-change warning clears after the rubric is saved");
   const savedRubric = await database.query(
     "SELECT version, source, reason, definition_snapshot FROM public.assessment_learning_area_rubric_version WHERE assessment_learning_area_id = $1 ORDER BY version DESC LIMIT 1",
     [rubricAreaId]

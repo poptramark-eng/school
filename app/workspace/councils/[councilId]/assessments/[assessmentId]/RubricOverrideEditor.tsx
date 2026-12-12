@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState, useTransition, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { createAssessmentRubricOverride } from "@/app/actions/assessment-rubrics";
 
 type Criterion = {
@@ -97,6 +98,10 @@ function fromCatalogue(source: RubricCatalogueOption | undefined) {
 }
 
 export function RubricOverrideEditor(props: Props) {
+  const router = useRouter();
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+  const [pending, startTransition] = useTransition();
   const firstSource = props.catalogue[0];
   const [sourceId, setSourceId] = useState(firstSource?.id ?? "");
   const initial = fromCatalogue(firstSource);
@@ -106,6 +111,21 @@ export function RubricOverrideEditor(props: Props) {
   const [levels, setLevels] = useState<Level[]>(initial.levels);
   const [descriptors, setDescriptors] = useState<DescriptorMap>(initial.descriptors);
   const [bands, setBands] = useState<NumericBand[]>(initial.bands);
+  const dirty = !saved && (sourceId !== (firstSource?.id ?? "") || title !== initial.title || reason.length > 0 ||
+    JSON.stringify(criteria) !== JSON.stringify(initial.criteria) ||
+    JSON.stringify(levels) !== JSON.stringify(initial.levels) ||
+    JSON.stringify(descriptors) !== JSON.stringify(initial.descriptors) ||
+    JSON.stringify(bands) !== JSON.stringify(initial.bands));
+
+  useEffect(() => {
+    if (!dirty || pending) return;
+    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warnBeforeLeaving);
+    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
+  }, [dirty, pending]);
 
   const changeSource = (id: string) => {
     setSourceId(id);
@@ -126,12 +146,32 @@ export function RubricOverrideEditor(props: Props) {
   const fieldId = (section: string, index: number, field: string) =>
     `rubric-${props.assessmentLearningAreaId}-${section}-${index}-${field}`;
 
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    setError("");
+    const formData = new FormData(event.currentTarget);
+    startTransition(async () => {
+      try {
+        const result = await createAssessmentRubricOverride(formData);
+        if (result.ok) {
+          setSaved(true);
+          router.push("/workspace/councils/" + props.councilId + "/assessments/" + props.assessmentId + "?saved=rubric");
+          return;
+        }
+        setError(result.code);
+      } catch {
+        setError("rubric_save_failed");
+      }
+    });
+  }
+
   return (
     <details className="admin-form-wrap">
       <summary className="secondary-button">Create council override</summary>
       <div className="admin-form-wrap">
         <p className="form-help">A council override creates a new immutable rubric version for this draft learning area. It never edits the official curriculum source or changes marks already recorded.</p>
-        <form className="admin-form" action={createAssessmentRubricOverride}>
+        <form className="admin-form" onSubmit={submit} aria-busy={pending}>
           <input type="hidden" name="councilId" value={props.councilId} />
           <input type="hidden" name="assessmentId" value={props.assessmentId} />
           <input type="hidden" name="assessmentLearningAreaId" value={props.assessmentLearningAreaId} />
@@ -211,7 +251,8 @@ export function RubricOverrideEditor(props: Props) {
 
           <label htmlFor={`rubric-reason-${props.assessmentLearningAreaId}`}>Reason for override</label>
           <textarea id={`rubric-reason-${props.assessmentLearningAreaId}`} name="reason" value={reason} onChange={(event) => setReason(event.target.value)} minLength={5} maxLength={1000} rows={3} placeholder="Explain why the council needs to adapt or define this rubric." required />
-          <button className="primary-button" type="submit">Save immutable rubric override</button>
+          {error ? <p className="form-alert" role="alert">The rubric could not be saved ({error.replaceAll("_", " ")}). Your criteria, descriptors and numeric bands are preserved. Review the details and try again.</p> : null}
+          <button className="primary-button" type="submit" disabled={pending}>{pending ? "Saving rubric…" : "Save immutable rubric override"}</button>
         </form>
       </div>
     </details>
