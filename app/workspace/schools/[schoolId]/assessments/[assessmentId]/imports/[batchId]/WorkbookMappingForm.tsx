@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useTransition, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { stageSchoolWorkbookImport } from "@/app/actions/school-imports";
 import { suggestWorkbookSheetMapping } from "@/lib/imports/mapping-suggestions";
 
@@ -20,6 +21,20 @@ export function WorkbookMappingForm({ schoolId, assessmentId, batchId, sheets, g
     } satisfies SheetMapping];
   })), [sheets, grades]);
   const [mappings, setMappings] = useState<Record<string, SheetMapping>>(initial);
+  const router = useRouter();
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const dirty = JSON.stringify(mappings) !== JSON.stringify(initial);
+  useEffect(() => {
+    if (!dirty || pending || success) return;
+    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warnBeforeLeaving);
+    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
+  }, [dirty, pending, success]);
   const enabledSheets = Object.entries(mappings).filter(([, value]) => value.enabled);
   const readyToStage = enabledSheets.length > 0 && enabledSheets.every(([index, value]) => {
     const sheet = sheets.find((item) => String(item.index) === index);
@@ -42,11 +57,32 @@ export function WorkbookMappingForm({ schoolId, assessmentId, batchId, sheets, g
     dataEndRow: value.dataEndRow || undefined,
     areas: Object.entries(value.areaColumns).map(([areaId, column]) => ({ areaId, column }))
   })) });
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending || !readyToStage) return;
+    setError("");
+    setSuccess(false);
+    const formData = new FormData(event.currentTarget);
+    startTransition(async () => {
+      try {
+        const result = await stageSchoolWorkbookImport(formData);
+        if (result.ok) {
+          setSuccess(true);
+          router.refresh();
+          return;
+        }
+        setError(result.code);
+      } catch {
+        setError("staging_failed");
+      }
+    });
+  }
+
   function change(index: number, patch: Partial<SheetMapping>) {
     setMappings((current) => ({ ...current, [String(index)]: { ...current[String(index)], ...patch } }));
   }
   return (
-    <form action={stageSchoolWorkbookImport} className="workspace-section workspace-section--spaced">
+    <form onSubmit={submit} className="workspace-section workspace-section--spaced" aria-busy={pending}>
       <input type="hidden" name="schoolId" value={schoolId} />
       <input type="hidden" name="assessmentId" value={assessmentId} />
       <input type="hidden" name="batchId" value={batchId} />
@@ -105,7 +141,9 @@ export function WorkbookMappingForm({ schoolId, assessmentId, batchId, sheets, g
       })}
       <p className="field-hint">Formula cells use their cached workbook values. Required learning areas must be mapped. A unique learner identifier is preferred; if the workbook has none, the system matches an exact learner name only when the match is unique. Duplicate names require manual confirmation. Use the last-row field to exclude worksheet summaries.</p>
       <p className="field-hint">{enabledSheets.length === 0 ? "Include at least one worksheet." : readyToStage ? "All included worksheets have valid mappings." : "Complete every included worksheet: choose its grade, valid header and data rows, a learner identifier or name, and all required learning-area columns. Do not map one source column more than once."}</p>
-      <button className="primary-button" type="submit" disabled={!readyToStage}>Validate and stage workbook</button>
+      {error ? <p className="form-alert" role="alert">The workbook could not be staged ({error.replaceAll("_", " ")}). Your worksheet mappings are preserved. Correct the mapping or try again.</p> : null}
+      {success ? <p className="form-notice" role="status">Workbook staging completed. Refreshing the reconciliation review…</p> : null}
+      <button className="primary-button" type="submit" disabled={!readyToStage || pending}>{pending ? "Validating and staging…" : "Validate and stage workbook"}</button>
     </form>
   );
 }

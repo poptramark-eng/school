@@ -103,10 +103,43 @@ export async function runTeacherWorkbookImportE2E({
   await mappingSelects.nth(4).selectOption("C");
   assert.equal(await mappingSection.locator("select").nth(4).inputValue(), "C",
     "the assigned learning-area row maps to the workbook's Mathematics/optional-area column");
+  assert.equal(await teacherPage.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  }), true, "the browser warns before leaving while workbook mappings are unsaved");
+  const schoolMappingJson = teacherPage.locator('input[name="mappingJson"]');
+  const validSchoolMapping = await schoolMappingJson.inputValue();
+  const invalidSchoolMapping = JSON.parse(validSchoolMapping);
+  invalidSchoolMapping.sheets[0].gradeId = "00000000-0000-4000-8000-000000000001";
+  await schoolMappingJson.evaluate((input, value) => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    setter?.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  }, JSON.stringify(invalidSchoolMapping));
+  assert.match(await schoolMappingJson.inputValue(), /00000000-0000-4000-8000-000000000001/,
+    "the invalid server-side test mapping is present in the submitted form data");
+  await teacherPage.getByRole("button", { name: "Validate and stage workbook" }).click();
+  await teacherPage.getByRole("alert").filter({ hasText: "no selected candidates for grade" }).waitFor();
+  assert.equal(await mappingSection.locator("select").nth(0).inputValue(), gradeId,
+    "grade selection survives server-side workbook staging rejection");
+  assert.equal(await mappingSection.locator("select").nth(1).inputValue(), "A",
+    "learner identifier mapping survives server-side workbook staging rejection");
+  assert.equal(await mappingSection.locator("select").nth(2).inputValue(), "B",
+    "learner name mapping survives server-side workbook staging rejection");
+  assert.equal(await mappingSection.locator("select").nth(4).inputValue(), "C",
+    "learning-area mapping survives server-side workbook staging rejection");
+  await schoolMappingJson.evaluate((input, value) => { input.value = value; }, validSchoolMapping);
   await teacherPage.getByRole("button", { name: "Validate and stage workbook" }).click();
 
   const commitButton = teacherPage.getByRole("button", { name: "Commit validated results to draft revision" });
   await commitButton.waitFor({ timeout: 30_000 });
+  assert.equal(await teacherPage.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  }), false, "the unsaved-workbook warning clears after successful staging");
   const staged = await database.query(
     `SELECT b.status, sf.uploaded_by, sc.identity_status, sr.mark_state, sr.numeric_mark::text AS numeric_mark
      FROM public.import_batch b
