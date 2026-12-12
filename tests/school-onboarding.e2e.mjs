@@ -759,6 +759,24 @@ try {
     "the entered learner name remains in the form after an identity conflict");
   assert.equal(await schoolPage.locator("#genderCode").inputValue(), "MALE",
     "the selected optional gender remains in the form after an identity conflict");
+  const learnerRegisterSearch = schoolPage.getByRole("search", { name: "Search learner register" });
+  let learnerSearchWarning = "";
+  schoolPage.once("dialog", async (dialog) => {
+    learnerSearchWarning = dialog.message();
+    await dialog.dismiss();
+  });
+  const learnerRegisterUrl = schoolPage.url();
+  await learnerRegisterSearch.locator("#learnerIdentifierSearch").fill(learnerName);
+  await learnerRegisterSearch.locator('button[type="submit"]').click();
+  assert.match(learnerSearchWarning, /unsaved learner details/i,
+    "search submission warns before discarding an unsaved learner registration");
+  assert.equal(schoolPage.url(), learnerRegisterUrl,
+    "cancelling learner search keeps the current register page");
+  assert.equal(await schoolPage.locator("#learnerIdentifier").inputValue(), learnerIdentifier,
+    "cancelling learner search preserves the conflicting learner identifier");
+  assert.equal(await schoolPage.locator("#displayName").inputValue(), conflictingLearnerName,
+    "cancelling learner search preserves the entered learner name");
+  await waitForBeforeUnload(schoolPage, true);
   const secondLearnerIdentifier = `LEARNER-${suffix.slice(0, 8)}-B`.toUpperCase();
   const secondLearnerName = "Disposable Manual Correction Candidate";
   await schoolPage.locator("#learnerIdentifier").fill(secondLearnerIdentifier);
@@ -768,7 +786,6 @@ try {
   await schoolPage.locator("#displayName").fill(secondLearnerName);
   await schoolPage.getByRole("button", { name: "Add to school register" }).click();
   await schoolPage.getByText(secondLearnerIdentifier, { exact: true }).waitFor();
-  const learnerRegisterSearch = schoolPage.getByRole("search", { name: "Search learner register" });
   await learnerRegisterSearch.locator("#learnerIdentifierSearch").fill(learnerName);
   await learnerRegisterSearch.locator('button[type="submit"]').click();
   await schoolPage.waitForURL(url => url.searchParams.get("identifier") === learnerName);
@@ -960,7 +977,18 @@ try {
     window.dispatchEvent(event);
     return event.defaultPrevented;
   }), true, "the browser warns before leaving while rubric edits are unsaved");
-  const rubricForm = rubricRow.locator("form");
+  let rubricNavigationWarning = "";
+  councilPage.once("dialog", async (dialog) => {
+    rubricNavigationWarning = dialog.message();
+    await dialog.dismiss();
+  });
+  const rubricPageUrl = councilPage.url();
+  await councilPage.getByRole("link", { name: "Back to council workspace" }).click();
+  assert.match(rubricNavigationWarning, /unsaved rubric changes/i,
+    "in-app navigation warns before discarding rubric edits");
+  assert.equal(councilPage.url(), rubricPageUrl, "cancelling rubric navigation keeps the current assessment page");
+  assert.equal(await rubricReason.inputValue(), "x", "cancelling rubric navigation preserves the reason and other edits");
+  const rubricForm = rubricRow.locator("form.assessment-rubric-override-form");
   await rubricForm.evaluate((form) => { form.noValidate = true; });
   await rubricRow.getByRole("button", { name: "Save immutable rubric override" }).click();
   await rubricRow.getByRole("alert").filter({ hasText: "invalid rubric definition" }).waitFor();
@@ -1053,8 +1081,21 @@ try {
   const selectedSchoolGrade = participationForm.locator(`input[type="checkbox"][value="${councilSchoolId}:${gradeId}"]`);
   await selectedSchoolGrade.waitFor({ state: "visible" });
   await selectedSchoolGrade.check();
-  assert.equal(await schoolSearchForm.getByRole("button", { name: "Search", exact: true }).isDisabled(), true,
-    "search navigation is blocked while school-grade selections are unsaved");
+  assert.equal(await schoolSearchForm.getByRole("button", { name: "Search", exact: true }).isDisabled(), false,
+    "search remains available while unsaved school-grade selections are protected by a confirmation");
+  let participationNavigationWarning = "";
+  councilPage.once("dialog", async (dialog) => {
+    participationNavigationWarning = dialog.message();
+    await dialog.dismiss();
+  });
+  const participationUrlBeforeSearch = councilPage.url();
+  await schoolSearchForm.getByRole("button", { name: "Search", exact: true }).click();
+  assert.match(participationNavigationWarning, /unsaved school-grade selections/i,
+    "search navigation asks before discarding unsaved school-grade selections");
+  assert.equal(councilPage.url(), participationUrlBeforeSearch,
+    "cancelling the search confirmation keeps the current participation page");
+  assert.equal(await selectedSchoolGrade.isChecked(), true,
+    "cancelling search keeps the unsaved school-grade choice");
   await waitForBeforeUnload(councilPage, true);
   await participationForm.evaluate((form) => {
     const invalid = document.createElement("input");
