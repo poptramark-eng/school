@@ -43,8 +43,9 @@ function handleDocumentClick(event: MouseEvent) {
 
 function handleOtherFormSubmission(event: SubmitEvent) {
   if (activeSubmissionGuards.size === 0 || event.defaultPrevented) return;
-  if (!(event.target instanceof HTMLFormElement)) return;
-  const guards = [...activeSubmissionGuards.values()].filter((guard) => !event.target.matches(guard.ignoreFormSelector));
+  const form = event.target;
+  if (!(form instanceof HTMLFormElement)) return;
+  const guards = [...activeSubmissionGuards.values()].filter((guard) => !form.matches(guard.ignoreFormSelector));
   if (!guards.length) return;
   if (!window.confirm(guards[0].message)) {
     event.preventDefault();
