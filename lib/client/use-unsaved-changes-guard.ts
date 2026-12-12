@@ -20,7 +20,7 @@ function handleDocumentClick(event: MouseEvent) {
 
   const destination = new URL(link.href, window.location.href);
   const current = new URL(window.location.href);
-  if (destination.href === current.href) return;
+  if (destination.origin === current.origin && destination.pathname === current.pathname && destination.search === current.search) return;
 
   const confirmed = window.confirm("You have unsaved changes. Leave this page and discard them?");
   if (!confirmed) {
