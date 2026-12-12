@@ -19,11 +19,10 @@ function invitationRedirectUrl(invitationId: string): string {
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-export async function inviteSchoolTeacher(formData: FormData): Promise<void> {
+export async function inviteSchoolTeacher(formData: FormData): Promise<{ ok: true; result: "invited" | "added" } | { ok: false; code: string }> {
   const schoolId = String(formData.get("schoolId") ?? "");
   const parsed = parseSchoolTeacherInput({ displayName: formData.get("displayName"), email: formData.get("email") });
-  if (!UUID_PATTERN.test(schoolId)) redirect("/workspace");
-  if (!parsed) redirect("/workspace/schools/" + schoolId + "/staff?error=invalid_input");
+  if (!UUID_PATTERN.test(schoolId) || !parsed) return { ok: false, code: "invalid_input" };
 
   const supabase = await createSupabaseServerClient();
   const { data: { user }, error } = await supabase.auth.getUser();
@@ -34,23 +33,23 @@ export async function inviteSchoolTeacher(formData: FormData): Promise<void> {
   let identityInvitationId: string | null = null;
   try {
     const actor = await findAccessProfile(prisma, user.id);
-    if (!actor || actor.status !== "ACTIVE") redirect("/workspace/schools/" + schoolId + "/staff?error=forbidden");
+    if (!actor || actor.status !== "ACTIVE") return { ok: false, code: "forbidden" };
     const context = resolveAccessContext(toAccessUser(actor), { type: "SCHOOL", schoolId });
     if (!context || !hasPermission(context, "school.staff.manage")) {
-      redirect("/workspace/schools/" + schoolId + "/staff?error=forbidden");
+      return { ok: false, code: "forbidden" };
     }
 
     const school = await prisma.school.findFirst({ where: { id: schoolId, status: "ACTIVE" }, select: { id: true, name: true } });
-    if (!school) redirect("/workspace/schools/" + schoolId + "/staff?error=school_unavailable");
+    if (!school) return { ok: false, code: "school_unavailable" };
     const role = await prisma.role.findUnique({ where: { code: "SCHOOL_TEACHER" }, select: { id: true } });
-    if (!role) redirect("/workspace/schools/" + schoolId + "/staff?error=setup_unavailable");
+    if (!role) return { ok: false, code: "setup_unavailable" };
 
     const matchingProfiles = await prisma.appUser.findMany({
       where: { emailSnapshot: { equals: parsed.email, mode: "insensitive" } },
       take: 2,
       select: { id: true, authUserId: true, displayName: true, status: true }
     });
-    if (matchingProfiles.length > 1) redirect("/workspace/schools/" + schoolId + "/staff?error=ambiguous_profile");
+    if (matchingProfiles.length > 1) return { ok: false, code: "ambiguous_profile" };
     const profile = matchingProfiles[0] ?? null;
     let createdAuthIdentity = false;
 
@@ -75,12 +74,12 @@ export async function inviteSchoolTeacher(formData: FormData): Promise<void> {
             });
           }
         }
-        redirect("/workspace/schools/" + schoolId + "/staff?error=" + getInvitationFailureCode(invited.error));
+        return { ok: false, code: getInvitationFailureCode(invited.error) };
       }
       invitedAuthUserId = invited.data.user.id;
       createdAuthIdentity = true;
     } else if (profile.status !== "ACTIVE") {
-      redirect("/workspace/schools/" + schoolId + "/staff?error=profile_inactive");
+      return { ok: false, code: "profile_inactive" };
     }
 
     const outcome = await prisma.$transaction(async (tx) => {
@@ -170,9 +169,9 @@ export async function inviteSchoolTeacher(formData: FormData): Promise<void> {
       revalidatePath("/workspace");
       revalidatePath("/workspace/schools/" + schoolId);
       revalidatePath("/workspace/schools/" + schoolId + "/staff");
-      redirect("/workspace/schools/" + schoolId + "/staff?result=" + outcome);
+      return { ok: true, result: outcome };
     }
-    redirect("/workspace/schools/" + schoolId + "/staff?error=" + outcome);
+    return { ok: false, code: outcome };
   } catch (caught) {
     if (caught && typeof caught === "object" && "digest" in caught) throw caught;
     if (invitedAuthUserId) {
@@ -187,7 +186,7 @@ export async function inviteSchoolTeacher(formData: FormData): Promise<void> {
     }
     const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
     console.error("School teacher invitation failed", { code: typeof code === "string" ? code : "UNKNOWN" });
-    redirect("/workspace/schools/" + schoolId + "/staff?error=invite_failed");
+    return { ok: false, code: "invite_failed" };
   } finally {
     await prisma.$disconnect().catch(() => undefined);
   }
