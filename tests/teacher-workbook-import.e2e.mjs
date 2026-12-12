@@ -109,7 +109,7 @@ export async function runTeacherWorkbookImportE2E({
   invalidSchoolMapping.sheets[0].gradeId = "00000000-0000-4000-8000-000000000001";
   await schoolMappingJson.evaluate((input, value) => { input.value = value; }, JSON.stringify(invalidSchoolMapping));
   await teacherPage.getByRole("button", { name: "Validate and stage workbook" }).click();
-  await teacherPage.getByRole("alert").filter({ hasText: "grade unavailable" }).waitFor();
+  await teacherPage.getByRole("alert").filter({ hasText: "no selected candidates for grade" }).waitFor();
   assert.equal(await mappingSection.locator("select").nth(0).inputValue(), gradeId,
     "grade selection survives server-side workbook staging rejection");
   assert.equal(await mappingSection.locator("select").nth(1).inputValue(), "A",
