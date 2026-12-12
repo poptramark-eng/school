@@ -103,6 +103,22 @@ export async function runTeacherWorkbookImportE2E({
   await mappingSelects.nth(4).selectOption("C");
   assert.equal(await mappingSection.locator("select").nth(4).inputValue(), "C",
     "the assigned learning-area row maps to the workbook's Mathematics/optional-area column");
+  const schoolMappingJson = mappingSection.locator('input[name="mappingJson"]');
+  const validSchoolMapping = await schoolMappingJson.inputValue();
+  const invalidSchoolMapping = JSON.parse(validSchoolMapping);
+  invalidSchoolMapping.sheets[0].gradeId = "00000000-0000-4000-8000-000000000001";
+  await schoolMappingJson.evaluate((input, value) => { input.value = value; }, JSON.stringify(invalidSchoolMapping));
+  await teacherPage.getByRole("button", { name: "Validate and stage workbook" }).click();
+  await teacherPage.getByRole("alert").filter({ hasText: "grade unavailable" }).waitFor();
+  assert.equal(await mappingSection.locator("select").nth(0).inputValue(), gradeId,
+    "grade selection survives server-side workbook staging rejection");
+  assert.equal(await mappingSection.locator("select").nth(1).inputValue(), "A",
+    "learner identifier mapping survives server-side workbook staging rejection");
+  assert.equal(await mappingSection.locator("select").nth(2).inputValue(), "B",
+    "learner name mapping survives server-side workbook staging rejection");
+  assert.equal(await mappingSection.locator("select").nth(4).inputValue(), "C",
+    "learning-area mapping survives server-side workbook staging rejection");
+  await schoolMappingJson.evaluate((input, value) => { input.value = value; }, validSchoolMapping);
   await teacherPage.getByRole("button", { name: "Validate and stage workbook" }).click();
 
   const commitButton = teacherPage.getByRole("button", { name: "Commit validated results to draft revision" });
