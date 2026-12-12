@@ -19,7 +19,7 @@ export function CreateSchoolStreamForm({ schoolId }: { schoolId: string }) {
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
-  const dirty = Boolean(code.trim() || name.trim());
+  const dirty = Boolean(code || name);
 
   useUnsavedChangesGuard(dirty, pending, {
     guardOtherFormSubmissions: true,
