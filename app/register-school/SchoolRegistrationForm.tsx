@@ -61,7 +61,7 @@ export function SchoolRegistrationForm() {
   return (
     <>
       {error ? <p className="form-alert" role="alert">{error}</p> : null}
-      <form className="auth-form" onSubmit={submit} onChange={() => setDirty(true)} aria-busy={pending}>
+      <form className="auth-form" onSubmit={submit} onInput={() => setDirty(true)} aria-busy={pending}>
         <label htmlFor="schoolName">Official school name</label>
         <input id="schoolName" name="schoolName" required minLength={3} maxLength={180} autoComplete="organization" disabled={pending} />
         <label htmlFor="schoolType">School type</label>
