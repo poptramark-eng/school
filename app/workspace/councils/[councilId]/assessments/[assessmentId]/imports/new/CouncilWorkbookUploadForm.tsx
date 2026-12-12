@@ -18,6 +18,16 @@ export function CouncilWorkbookUploadForm({ councilId, assessmentId }:{ councilI
 
   useEffect(()=>{const frame=window.requestAnimationFrame(()=>setHydrated(true));return()=>window.cancelAnimationFrame(frame);},[]);
 
+  useEffect(()=>{
+    if(!file||busy)return;
+    const warnBeforeLeaving=(event:BeforeUnloadEvent)=>{
+      event.preventDefault();
+      event.returnValue="";
+    };
+    window.addEventListener("beforeunload",warnBeforeLeaving);
+    return ()=>window.removeEventListener("beforeunload",warnBeforeLeaving);
+  },[file,busy]);
+
   async function submit(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
