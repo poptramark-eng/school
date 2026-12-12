@@ -345,8 +345,9 @@ try {
   await actorPage.locator("#schoolInviteName").fill(schoolInviteeName);
   await actorPage.locator("#schoolInviteEmail").fill(schoolInviteeEmail);
   await actorPage.locator("#schoolInviteReason").fill("Disposable school administrator invitation lifecycle E2E.");
+  const schoolAdministratorPanel = actorPage.getByRole("heading", { name: "School administrator" }).locator("xpath=..");
   await actorPage.getByRole("button", { name: "Assign or invite school administrator" }).click();
-  await actorPage.getByRole("status").filter({ hasText: "The email service accepted the invitation request. This does not confirm delivery to the recipient's inbox." }).waitFor();
+  await schoolAdministratorPanel.getByRole("status").filter({ hasText: "The email service accepted the invitation request. This does not confirm delivery to the recipient's inbox." }).waitFor();
 
   const schoolInviteRecord = await database.query(
     `SELECT i.id AS invitation_id, i.auth_user_id, i.membership_id, m.status
@@ -381,7 +382,7 @@ try {
   await actorPage.locator("#schoolInviteEmail").fill(schoolInviteeEmail);
   await actorPage.locator("#schoolInviteReason").fill("Resend the pending school administrator setup link.");
   await actorPage.getByRole("button", { name: "Assign or invite school administrator" }).click();
-  await actorPage.getByRole("status").filter({ hasText: "The email service accepted the invitation request. This does not confirm delivery to the recipient's inbox." }).waitFor();
+  await schoolAdministratorPanel.getByRole("status").filter({ hasText: "The email service accepted the invitation request. This does not confirm delivery to the recipient's inbox." }).waitFor();
   const schoolInvitationCount = await database.query(
     "SELECT count(*)::int AS count FROM public.identity_invitation WHERE normalized_email = $1 AND school_id = $2 AND scope = 'SCHOOL'",
     [schoolInviteeEmail.toLowerCase(), schoolId]
