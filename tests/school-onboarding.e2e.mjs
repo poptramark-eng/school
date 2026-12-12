@@ -1378,6 +1378,27 @@ try {
     "class-stream selection survives a duplicate teaching-assignment rejection");
   const assignmentSearchForm = schoolPage.getByRole("search", { name: "Search teaching assignments" });
   await assignmentSearchForm.locator("#teachingAssignmentSearch").fill(teacherName);
+  let assignmentSearchWarning = "";
+  schoolPage.once("dialog", async (dialog) => {
+    assignmentSearchWarning = dialog.message();
+    await dialog.dismiss();
+  });
+  const assignmentSearchUrl = schoolPage.url();
+  await assignmentSearchForm.locator('button[type="submit"]').click();
+  assert.match(assignmentSearchWarning, /unsaved teaching assignment choices/i,
+    "assignment search warns before discarding an unsaved teaching assignment");
+  assert.equal(schoolPage.url(), assignmentSearchUrl,
+    "cancelling assignment search keeps the current teaching assignments page");
+  assert.equal(await schoolPage.locator("#membershipId").inputValue(), teacherMembership.rows[0].id,
+    "cancelling assignment search preserves the selected teacher");
+  assert.equal(await schoolPage.locator("#areaId").inputValue(), learningAreaResult.rows[0].id,
+    "cancelling assignment search preserves the selected learning area");
+  assert.equal(await schoolPage.locator("#schoolStreamId").inputValue(), stream.rows[0].id,
+    "cancelling assignment search preserves the selected class stream");
+  await schoolPage.locator("#membershipId").selectOption("");
+  await schoolPage.locator("#areaId").selectOption("");
+  await schoolPage.locator("#schoolStreamId").selectOption("");
+  await waitForBeforeUnload(schoolPage, false);
   await assignmentSearchForm.locator('button[type="submit"]').click();
   await schoolPage.waitForURL(url => url.searchParams.get("assignmentSearch") === teacherName);
   await schoolPage.getByRole("row").filter({ hasText: teacherName }).filter({ hasText: "Mathematics" }).waitFor({ state: "visible" });
