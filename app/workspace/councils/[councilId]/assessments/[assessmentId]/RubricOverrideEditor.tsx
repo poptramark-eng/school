@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, type FormEvent } from "react";
+import { useEffect, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createAssessmentRubricOverride } from "@/app/actions/assessment-rubrics";
 
@@ -110,6 +110,21 @@ export function RubricOverrideEditor(props: Props) {
   const [levels, setLevels] = useState<Level[]>(initial.levels);
   const [descriptors, setDescriptors] = useState<DescriptorMap>(initial.descriptors);
   const [bands, setBands] = useState<NumericBand[]>(initial.bands);
+  const dirty = sourceId !== (firstSource?.id ?? "") || title !== initial.title || reason.length > 0 ||
+    JSON.stringify(criteria) !== JSON.stringify(initial.criteria) ||
+    JSON.stringify(levels) !== JSON.stringify(initial.levels) ||
+    JSON.stringify(descriptors) !== JSON.stringify(initial.descriptors) ||
+    JSON.stringify(bands) !== JSON.stringify(initial.bands);
+
+  useEffect(() => {
+    if (!dirty || pending) return;
+    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warnBeforeLeaving);
+    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
+  }, [dirty, pending]);
 
   const changeSource = (id: string) => {
     setSourceId(id);
