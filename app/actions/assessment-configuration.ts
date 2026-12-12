@@ -113,7 +113,7 @@ export async function saveAssessmentWindow(formData: FormData): Promise<{ ok: tr
   } finally { await prisma.$disconnect().catch(() => undefined); }
 }
 
-export async function addAssessmentSchools(formData: FormData): Promise<void> {
+export async function addAssessmentSchools(formData: FormData): Promise<{ ok: true; unchanged?: boolean } | { ok: false; code: string }> {
   const councilId = String(formData.get("councilId") ?? "");
   const assessmentId = String(formData.get("assessmentId") ?? "");
   if (![councilId, assessmentId].every((id) => UUID_PATTERN.test(id))) redirect("/workspace?error=invalid_participation");
@@ -176,13 +176,16 @@ export async function addAssessmentSchools(formData: FormData): Promise<void> {
       });
       return "success" as const;
     }, { isolationLevel: "Serializable" });
-    if (outcome === "success" || outcome === "no_changes") { revalidatePath(`/workspace/councils/${councilId}/assessments/${assessmentId}`); redirect(assessmentPath(councilId, assessmentId, outcome === "success" ? "saved=schools" : "saved=unchanged")); }
-    redirect(assessmentPath(councilId, assessmentId, "error=" + outcome));
+    if (outcome === "success" || outcome === "no_changes") {
+      revalidatePath(`/workspace/councils/${councilId}/assessments/${assessmentId}`);
+      return outcome === "no_changes" ? { ok: true, unchanged: true } : { ok: true };
+    }
+    return { ok: false, code: outcome };
   } catch (caught) {
     if (caught && typeof caught === "object" && "digest" in caught) throw caught;
     const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
     console.error("Assessment school participation update failed", { code: typeof code === "string" ? code : "UNKNOWN" });
-    redirect(assessmentPath(councilId, assessmentId, "error=save_failed"));
+    return { ok: false, code: "save_failed" };
   } finally { await prisma.$disconnect().catch(() => undefined); }
 }
 
