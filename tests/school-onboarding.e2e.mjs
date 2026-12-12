@@ -1094,7 +1094,7 @@ try {
   await schoolPage.getByRole("heading", { name: assessmentTitle }).waitFor();
   const learnerSelectionSection = schoolPage.locator('section[aria-labelledby="candidate-title"]');
   await schoolPage.getByText("Showing 1–50 of 51 available learners.", { exact: false }).waitFor();
-  await schoolPage.getByText("Save the current page's learner selections before changing the search or page.", { exact: false }).waitFor();
+  await schoolPage.getByText("If you navigate with unsaved learner, grade or stream choices, you will be asked to confirm discarding them.", { exact: false }).waitFor();
   const candidateSearch = learnerSelectionSection.getByRole("search", { name: "Search available assessment learners" });
   await candidateSearch.locator("#assessmentLearnerIdentifier").fill(learnerName);
   await candidateSearch.getByRole("button", { name: "Search" }).click();
