@@ -27,7 +27,11 @@ export function SchoolLearnerRegistrationForm({ schoolId }: { schoolId: string }
   const [genderCode, setGenderCode] = useState("");
   const dirty = Boolean(learnerIdentifier || displayName || genderCode);
 
-  useUnsavedChangesGuard(dirty, pending);
+  useUnsavedChangesGuard(dirty, pending, {
+    guardOtherFormSubmissions: true,
+    ignoreFormSelector: ".school-learner-registration-form",
+    message: "You have unsaved learner details. Leave this page and discard them?"
+  });
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -60,7 +64,7 @@ export function SchoolLearnerRegistrationForm({ schoolId }: { schoolId: string }
   return (
     <>
       {error ? <p className="form-alert" role="alert">{error}</p> : null}
-      <form className="workspace-form" onSubmit={submit} aria-busy={pending}>
+      <form className="workspace-form school-learner-registration-form" onSubmit={submit} aria-busy={pending}>
         <input type="hidden" name="schoolId" value={schoolId} />
         <label htmlFor="learnerIdentifier">Learner identifier</label>
         <input
