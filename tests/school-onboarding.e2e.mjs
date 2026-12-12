@@ -252,12 +252,13 @@ try {
   await schoolPage.locator("#email").fill(adminEmail);
   await schoolPage.locator("#password").fill(adminPassword);
   await waitForBeforeUnload(schoolPage, true);
-  const navigationDialogPromise = schoolPage.waitForEvent("dialog").then(async navigationDialog => {
-    assert.equal(navigationDialog.type(), "confirm", "client-side navigation asks before discarding unsaved registration data");
-    await navigationDialog.dismiss();
+  let navigationDialogType = "";
+  schoolPage.once("dialog", (dialog) => {
+    navigationDialogType = dialog.type();
+    void dialog.dismiss();
   });
-  await schoolPage.getByRole("link", { name: "Sign in" }).click();
-  await navigationDialogPromise;
+  await schoolPage.getByRole("link", { name: "Sign in" }).click({ timeout: 10000 });
+  assert.equal(navigationDialogType, "confirm", "client-side navigation asks before discarding unsaved registration data");
   assert.equal(new URL(schoolPage.url()).pathname, "/register-school", "dismissing the navigation warning keeps the user on the registration form");
   assert.equal(await schoolPage.locator("#schoolName").inputValue(), schoolName, "dismissing navigation preserves entered school details");
   await schoolPage.locator("form.auth-form").evaluate(form => { form.noValidate = true; });
