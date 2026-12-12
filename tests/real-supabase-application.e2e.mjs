@@ -217,12 +217,13 @@ try {
   await geographyPage.getByRole("option", { name: "Navakholo" }).click();
   assert.equal(await subcountyInput.inputValue(), "Navakholo", "selecting a subcounty fills its input");
   await geographyPage.close();
+  const councilAdministratorPanel = actorPage.getByRole("heading", { name: "Council administrator" }).locator("xpath=..");
   await actorPage.locator("#councilInviteOrganisationId").selectOption(councilId);
   await actorPage.locator("#councilInviteName").fill(targetName);
   await actorPage.locator("#councilInviteEmail").fill(targetEmail);
   await actorPage.locator("#councilInviteReason").fill("Disposable authenticated application E2E verification");
   await actorPage.getByRole("button", { name: "Assign or invite council administrator" }).click();
-  await actorPage.getByRole("status").filter({ hasText: "Existing account assigned. Access is available on the next sign-in." }).waitFor();
+  await councilAdministratorPanel.getByRole("status").filter({ hasText: "Existing account assigned. Access is available on the next sign-in." }).waitFor();
   assert.equal(await actorPage.locator("#councilInviteEmail").inputValue(), "", "successful council administrator assignment clears the form");
 
   await actorPage.locator("#councilInviteOrganisationId").selectOption(councilId);
@@ -230,7 +231,7 @@ try {
   await actorPage.locator("#councilInviteEmail").fill(inviteeEmail);
   await actorPage.locator("#councilInviteReason").fill("Disposable invitation lifecycle E2E verification");
   await actorPage.getByRole("button", { name: "Assign or invite council administrator" }).click();
-  await actorPage.getByRole("status").filter({ hasText: "The email service accepted the invitation request. This does not confirm delivery to the recipient's inbox." }).waitFor();
+  await councilAdministratorPanel.getByRole("status").filter({ hasText: "The email service accepted the invitation request. This does not confirm delivery to the recipient's inbox." }).waitFor();
 
   const inviteRecord = await database.query(
     `SELECT i.id AS invitation_id, i.auth_user_id, i.membership_id, m.status
