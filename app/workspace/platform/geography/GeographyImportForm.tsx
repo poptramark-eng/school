@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { importSchoolGeography } from "@/app/actions/geography";
 import { GEOGRAPHY_IMPORT_HEADERS, getGeographyCsvPreview, parseGeographyCsv, type GeographyImportRow } from "@/lib/geography/import";
 import { INITIAL_GEOGRAPHY_IMPORT_STATE } from "@/lib/geography/import-state";
@@ -138,7 +138,10 @@ function SearchableSelect({
 }
 
 export function GeographyImportForm() {
-  const [state, formAction, pending] = useActionState(importSchoolGeography, INITIAL_GEOGRAPHY_IMPORT_STATE);
+  const [state, setState] = useState(INITIAL_GEOGRAPHY_IMPORT_STATE);
+  const [pending, startTransition] = useTransition();
+  const csvFormRef = useRef<HTMLFormElement>(null);
+  const manualFormRef = useRef<HTMLFormElement>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [regionCode, setRegionCode] = useState("");
   const [countyCode, setCountyCode] = useState("");
@@ -150,19 +153,6 @@ export function GeographyImportForm() {
   const [manualDirty, setManualDirty] = useState(false);
   const dirty = previewDirty || manualDirty || Boolean(regionCode || countyCode || subcountyCode || regionInput || countyInput || subcountyInput);
 
-  useEffect(() => {
-    if (state.status === "success") {
-      setPreviewDirty(false);
-      setManualDirty(false);
-      setPreview(null);
-      setRegionCode("");
-      setCountyCode("");
-      setSubcountyCode("");
-      setRegionInput("");
-      setCountyInput("");
-      setSubcountyInput("");
-    }
-  }, [state.status]);
 
   useEffect(() => {
     if (!dirty || pending) return;
@@ -184,6 +174,27 @@ export function GeographyImportForm() {
   const subcountyOptions = KENYA_SUBCOUNTIES
     .filter((item) => item.countyCode === countyCode)
     .map((item) => ({ value: item.code, label: item.name }));
+
+  function submitImport(formData: FormData) {
+    if (pending) return;
+    startTransition(async () => {
+      const result = await importSchoolGeography(state, formData);
+      setState(result);
+      if (result.status === "success") {
+        setPreviewDirty(false);
+        setManualDirty(false);
+        setPreview(null);
+        setRegionCode("");
+        setCountyCode("");
+        setSubcountyCode("");
+        setRegionInput("");
+        setCountyInput("");
+        setSubcountyInput("");
+        csvFormRef.current?.reset();
+        manualFormRef.current?.reset();
+      }
+    });
+  }
 
   async function inspectFile(file: File | undefined) {
     setPreviewDirty(Boolean(file));
@@ -217,7 +228,7 @@ export function GeographyImportForm() {
     <div className="admin-form-wrap">
       <p className="form-help">Upload one row per active school. The importer matches school_code to the registered official code, validates all five hierarchy levels, and records effective dates. Existing assignments that overlap a later change are end-dated at the new valid_from date. Each file is limited to 250 school rows. The CSV is processed in memory and is not retained as an uploaded file.</p>
       <p><a className="text-button" href="/templates/school-geography-import.csv" download>Download CSV template</a></p>
-      <form action={formAction} className="admin-form" data-local-feedback="true">
+      <form ref={csvFormRef} className="admin-form" data-local-feedback="true" onSubmit={(event) => { event.preventDefault(); submitImport(new FormData(event.currentTarget)); }}>
         <label htmlFor="geographyCsv">Geography CSV file</label>
         <input id="geographyCsv" name="file" type="file" accept=".csv,text/csv" required onChange={(event) => void inspectFile(event.currentTarget.files?.[0])} />
         {preview ? (
@@ -265,7 +276,7 @@ export function GeographyImportForm() {
       <section className="workspace-section workspace-section--spaced" aria-labelledby="manual-geography-title">
         <div className="section-heading"><h3 id="manual-geography-title">Enter one school manually</h3><p>One school and its five-level path</p></div>
         <p className="form-help">Use this when a school needs an initial assignment or a correction without preparing a CSV. The same server-side checks, effective-date rules and audit logging apply. The location lists contain 47 counties and 301 national-government administrative sub-counties. Region choices are the eight former provinces, retained only as legacy groupings; zones and clusters remain council-defined.</p>
-        <form className="admin-form" onInput={(event) => {
+        <form ref={manualFormRef} className="admin-form" onInput={(event) => {
           const values = new FormData(event.currentTarget);
           setManualDirty([...values.entries()].some(([key, value]) => key !== "source_version" && String(value).trim().length > 0));
         }} onSubmit={(event) => {
@@ -280,7 +291,7 @@ export function GeographyImportForm() {
           ].join("\n");
           const payload = new FormData();
           payload.set("file", new File([csv], "manual-school-geography.csv", { type: "text/csv" }));
-          formAction(payload);
+          submitImport(payload);
         }}>
           <label htmlFor="manual-school-code">Registered school code</label>
           <input id="manual-school-code" name="school_code" required maxLength={64} />
