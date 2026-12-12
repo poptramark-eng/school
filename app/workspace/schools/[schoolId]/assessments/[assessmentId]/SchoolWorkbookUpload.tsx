@@ -66,6 +66,7 @@ export function SchoolWorkbookUpload({ schoolId, assessmentId }: { schoolId: str
           "The workbook is invalid or could not be registered.");
       }
       setMessage("Workbook received. Opening its worksheet preview…");
+      setFile(null);
       router.push("/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "/imports/" + completed.batchId);
       router.refresh();
     } catch (caught) {
