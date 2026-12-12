@@ -148,12 +148,19 @@ export function GeographyImportForm() {
   const [subcountyInput, setSubcountyInput] = useState("");
   const [previewDirty, setPreviewDirty] = useState(false);
   const [manualDirty, setManualDirty] = useState(false);
-  const dirty = previewDirty || manualDirty;
+  const dirty = previewDirty || manualDirty || Boolean(regionCode || countyCode || subcountyCode || regionInput || countyInput || subcountyInput);
 
   useEffect(() => {
     if (state.status === "success") {
       setPreviewDirty(false);
       setManualDirty(false);
+      setPreview(null);
+      setRegionCode("");
+      setCountyCode("");
+      setSubcountyCode("");
+      setRegionInput("");
+      setCountyInput("");
+      setSubcountyInput("");
     }
   }, [state.status]);
 
