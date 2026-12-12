@@ -372,6 +372,7 @@ try {
   await pendingRow.getByText("Disposable School Administrator", { exact: true }).waitFor();
   const unsavedCouncilName = `Unsaved council ${suffix.slice(0, 8)}`;
   await platformPage.locator("#newCouncilName").fill(unsavedCouncilName);
+  await waitForBeforeUnload(platformPage, true);
   await platformPage.evaluate(() => {
     window.confirm = (message) => {
       window.__platformUnsavedPrompt = message;
