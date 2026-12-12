@@ -792,6 +792,10 @@ try {
   assert.equal(await councilPage.locator(`#area-max-${gradeId}`).inputValue(), "100");
   assert.equal(await councilPage.locator(`#area-required-${gradeId}`).isChecked(), true);
   await waitForBeforeUnload(councilPage, false);
+  await councilPage.locator(`#area-${gradeId}`).fill("Temporary unsaved area");
+  await waitForBeforeUnload(councilPage, true);
+  await councilPage.locator(`#area-${gradeId}`).fill("");
+  await waitForBeforeUnload(councilPage, false);
 
   // A council-defined rubric can be created for a draft area even when no verified curriculum source has been loaded.
   const rubricArea = await database.query(
@@ -922,6 +926,10 @@ try {
   await councilPage.locator("#closesAt").fill(localDateTime(closesAt));
   await councilPage.getByRole("button", { name: "Save assessment window" }).click();
   await councilPage.getByRole("status").filter({ hasText: "Assessment window saved." }).waitFor();
+  await waitForBeforeUnload(councilPage, false);
+  await councilPage.locator("#startsAt").fill(localDateTime(new Date(opensAt.getTime() + 60_000)));
+  await waitForBeforeUnload(councilPage, true);
+  await councilPage.locator("#startsAt").fill(localDateTime(opensAt));
   await waitForBeforeUnload(councilPage, false);
 
   const schoolSearchForm = councilPage.getByRole("search", { name: "Search affiliated schools" });
