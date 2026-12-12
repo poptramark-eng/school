@@ -73,11 +73,11 @@ export function AssessmentLearningAreaForm(props: Props) {
       <input type="hidden" name="assessmentId" value={props.assessmentId} />
       <input type="hidden" name="gradeId" value={props.gradeId} />
       <label htmlFor={`area-${props.gradeId}`}>Add learning area</label>
-      <input id={`area-${props.gradeId}`} name="name" value={name} onChange={(event) => { setName(event.target.value); setSaved(false); }} required minLength={2} maxLength={100} placeholder="Enter approved learning area name" disabled={pending} />
+      <input id={`area-${props.gradeId}`} name="name" value={name} onChange={(event) => { setName(event.target.value); setSaved(false); setError(""); }} required minLength={2} maxLength={100} placeholder="Enter approved learning area name" disabled={pending} />
       <label htmlFor={`area-max-${props.gradeId}`}>Maximum mark</label>
-      <input id={`area-max-${props.gradeId}`} name="maxMark" type="number" min="0.001" max="99999.999" step="0.001" value={maxMark} onChange={(event) => { setMaxMark(event.target.value); setSaved(false); }} required disabled={pending} />
+      <input id={`area-max-${props.gradeId}`} name="maxMark" type="number" min="0.001" max="99999.999" step="0.001" value={maxMark} onChange={(event) => { setMaxMark(event.target.value); setSaved(false); setError(""); }} required disabled={pending} />
       <label htmlFor={`area-required-${props.gradeId}`}>Completeness requirement</label>
-      <label><input id={`area-required-${props.gradeId}`} name="required" type="checkbox" checked={required} onChange={(event) => { setRequired(event.target.checked); setSaved(false); }} disabled={pending} /> Required for assessment completeness</label>
+      <label><input id={`area-required-${props.gradeId}`} name="required" type="checkbox" checked={required} onChange={(event) => { setRequired(event.target.checked); setSaved(false); setError(""); }} disabled={pending} /> Required for assessment completeness</label>
       {error ? <p className="form-alert" role="alert">{error}</p> : null}
       {saved ? <p className="form-notice" role="status">Learning area saved and audited.</p> : null}
       <button className="secondary-button" type="submit" disabled={pending}>{pending ? "Adding learning area…" : "Add area"}</button>
