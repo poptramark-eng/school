@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useTransition, type FormEvent } from "react";
+import { useState, useTransition, type FormEvent } from "react";
+import { useUnsavedChangesGuard } from "@/lib/client/use-unsaved-changes-guard";
 import { useRouter } from "next/navigation";
 import { addAssessmentLearningArea } from "@/app/actions/assessment-configuration";
 
@@ -35,15 +36,7 @@ export function AssessmentLearningAreaForm({
   const [pending, startTransition] = useTransition();
   const dirty = Boolean(name) || maxMark !== "100" || !required;
 
-  useEffect(() => {
-    if (!dirty || pending) return;
-    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", warnBeforeLeaving);
-    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
-  }, [dirty, pending]);
+  useUnsavedChangesGuard(dirty, pending);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
