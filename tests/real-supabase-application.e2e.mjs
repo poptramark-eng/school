@@ -350,15 +350,28 @@ try {
   await actorPage.getByRole("button", { name: "Assign or invite school administrator" }).click();
   await schoolAdministratorPanel.getByRole("status").filter({ hasText: "The email service accepted the invitation request. This does not confirm delivery to the recipient's inbox." }).waitFor();
 
-  const schoolInviteRecord = await database.query(
-    `SELECT i.id AS invitation_id, i.auth_user_id, i.membership_id, m.status
+  const schoolInviteDiagnostics = await database.query(
+    `SELECT i.id AS invitation_id, i.scope, i.school_id, i.council_id, i.status AS invitation_status,
+            i.membership_id, m.status AS membership_status
      FROM public.identity_invitation i
-     JOIN public.membership m ON m.id = i.membership_id
-     WHERE i.normalized_email = $1 AND i.school_id = $2 AND i.scope = 'SCHOOL' AND i.status = 'PENDING'
-     ORDER BY i.created_at DESC LIMIT 1`,
-    [schoolInviteeEmail.toLowerCase(), schoolId]
+     LEFT JOIN public.membership m ON m.id = i.membership_id
+     WHERE i.normalized_email = $1
+     ORDER BY i.created_at DESC`,
+    [schoolInviteeEmail.toLowerCase()]
   );
-  assert.equal(schoolInviteRecord.rowCount, 1, "the school invitation action creates one pending invitation and membership");
+  const schoolInviteRecord = {
+    rowCount: schoolInviteDiagnostics.rows.filter((row) =>
+      row.scope === "SCHOOL" && row.school_id === schoolId && row.invitation_status === "PENDING" && row.membership_id
+    ).length,
+    rows: schoolInviteDiagnostics.rows.filter((row) =>
+      row.scope === "SCHOOL" && row.school_id === schoolId && row.invitation_status === "PENDING" && row.membership_id
+    )
+  };
+  assert.equal(
+    schoolInviteRecord.rowCount,
+    1,
+    "the school invitation action creates one pending invitation and membership; observed records: " + JSON.stringify(schoolInviteDiagnostics.rows)
+  );
   assert.equal(schoolInviteRecord.rows[0].status, "INVITED");
   const schoolInvitationSentAudit = await database.query(
     "SELECT count(*)::int AS count FROM public.audit_event WHERE resource_id = $1 AND action = 'IDENTITY_INVITATION_SENT'",
