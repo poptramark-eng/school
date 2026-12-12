@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
-import { createSchoolStream, setSchoolStreamStatus } from "@/app/actions/school-streams";
+import { setSchoolStreamStatus } from "@/app/actions/school-streams";
+import { SchoolStreamForm } from "./SchoolStreamForm";
 import { getSchoolStreamsWorkspace } from "@/lib/schools/stream-workspace";
 
 export const metadata: Metadata = { title: "School class streams" };
@@ -60,15 +61,7 @@ export default async function SchoolStreamsPage({
           {result.canManage ? (
             <section className="workspace-section" aria-labelledby="create-stream-title">
               <div className="section-heading"><h2 id="create-stream-title">Add a class stream</h2><p>For example: Grade 7 East</p></div>
-              <form className="workspace-form" action={createSchoolStream}>
-                <input type="hidden" name="schoolId" value={schoolId} />
-                <label htmlFor="streamCode">Stream code</label>
-                <input id="streamCode" name="code" required minLength={1} maxLength={20} pattern="[A-Za-z0-9][A-Za-z0-9_-]*" placeholder="e.g. G7E" autoComplete="off" />
-                <p className="field-hint">Use a short identifier such as G7E, G7W or 8N.</p>
-                <label htmlFor="streamName">Stream name</label>
-                <input id="streamName" name="name" required minLength={2} maxLength={80} placeholder="e.g. Grade 7 East" />
-                <button className="primary-button" type="submit">Add stream</button>
-              </form>
+              <SchoolStreamForm schoolId={schoolId} />
             </section>
           ) : null}
           <section className="workspace-section workspace-section--spaced" aria-labelledby="streams-title">
