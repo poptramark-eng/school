@@ -237,6 +237,45 @@ try {
   await schoolPage.locator("#displayName").fill("Disposable School Administrator");
   await schoolPage.locator("#email").fill(adminEmail);
   await schoolPage.locator("#password").fill(adminPassword);
+  await schoolPage.locator("form.auth-form").evaluate(form => { form.noValidate = true; });
+  await schoolPage.locator("#schoolName").fill("X");
+  console.log("SCHOOL_REGISTRATION_BEFORE", JSON.stringify({
+    schoolName: await schoolPage.locator("#schoolName").inputValue(),
+    schoolType: await schoolPage.locator("#schoolType").inputValue(),
+    officialCode: await schoolPage.locator("#officialCode").inputValue(),
+    displayName: await schoolPage.locator("#displayName").inputValue(),
+    email: await schoolPage.locator("#email").inputValue()
+  }));
+  schoolPage.on("request", request => {
+    if (request.url().includes("/api/school-registration")) console.log("SCHOOL_REGISTRATION_REQUEST", request.method(), request.url());
+  });
+  schoolPage.on("framenavigated", frame => {
+    if (frame === schoolPage.mainFrame()) console.log("SCHOOL_REGISTRATION_NAVIGATION", frame.url());
+  });
+  schoolPage.on("response", response => {
+    if (response.url().includes("/api/school-registration")) console.log("SCHOOL_REGISTRATION_RESPONSE", response.status(), response.url());
+  });
+  await schoolPage.getByRole("button", { name: "Submit school registration" }).click();
+  await schoolPage.getByRole("alert").filter({ hasText: "Passwords must contain at least 10 characters" }).waitFor();
+  console.log("SCHOOL_REGISTRATION_RECOVERY", JSON.stringify({
+    schoolName: await schoolPage.locator("#schoolName").inputValue(),
+    schoolType: await schoolPage.locator("#schoolType").inputValue(),
+    officialCode: await schoolPage.locator("#officialCode").inputValue(),
+    displayName: await schoolPage.locator("#displayName").inputValue(),
+    email: await schoolPage.locator("#email").inputValue(),
+    password: await schoolPage.locator("#password").inputValue(),
+    url: schoolPage.url(),
+    busy: await schoolPage.locator("form.auth-form").getAttribute("aria-busy"),
+    alert: await schoolPage.getByRole("alert").allTextContents()
+  }));
+  assert.equal(await schoolPage.locator("#schoolName").inputValue(), "X",
+    "school name remains available for correction after rejected registration");
+  assert.equal(await schoolPage.locator("#email").inputValue(), adminEmail,
+    "administrator email remains available for correction after rejected registration");
+  assert.equal(await schoolPage.locator("#password").inputValue(), "",
+    "password is cleared after a rejected registration and is never retained");
+  await schoolPage.locator("#schoolName").fill(schoolName);
+  await schoolPage.locator("#password").fill(adminPassword);
   await schoolPage.getByRole("button", { name: "Submit school registration" }).click();
   await schoolPage.waitForURL("**/register-school?submitted=1&verification=not-required");
   await schoolPage.getByRole("heading", { name: "Registration submitted" }).waitFor();
