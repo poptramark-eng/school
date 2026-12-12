@@ -5,12 +5,13 @@ import { useEffect, useRef } from "react";
 type GuardOptions = {
   guardOtherFormSubmissions?: boolean;
   message?: string;
+  ignoreFormSelector?: string;
 };
 
 // A single shared listener set prevents stacked prompts when multiple forms are dirty.
 const DEFAULT_MESSAGE = "You have unsaved changes. Leave this page and discard them?";
 const activeGuards = new Map<symbol, string>();
-const activeSubmissionGuards = new Map<symbol, string>();
+const activeSubmissionGuards = new Map<symbol, { message: string; ignoreFormSelector: string }>();
 let listenersInstalled = false;
 
 function firstMessage(guards: Map<symbol, string>, fallback = DEFAULT_MESSAGE) {
@@ -42,8 +43,10 @@ function handleDocumentClick(event: MouseEvent) {
 
 function handleOtherFormSubmission(event: SubmitEvent) {
   if (activeSubmissionGuards.size === 0 || event.defaultPrevented) return;
-  if (!(event.target instanceof HTMLFormElement) || event.target.matches("form.marks-grid-form")) return;
-  if (!window.confirm(firstMessage(activeSubmissionGuards, "You have unsaved marks. Save them or discard them before submitting another form?"))) {
+  if (!(event.target instanceof HTMLFormElement)) return;
+  const guards = [...activeSubmissionGuards.values()].filter((guard) => !event.target.matches(guard.ignoreFormSelector));
+  if (!guards.length) return;
+  if (!window.confirm(guards[0].message)) {
     event.preventDefault();
     event.stopImmediatePropagation();
   }
@@ -69,15 +72,16 @@ export function useUnsavedChangesGuard(dirty: boolean, pending = false, options:
   const token = useRef(Symbol("unsaved-form"));
   const message = options.message ?? DEFAULT_MESSAGE;
   const guardOtherFormSubmissions = options.guardOtherFormSubmissions ?? false;
+  const ignoreFormSelector = options.ignoreFormSelector ?? "form.marks-grid-form";
   useEffect(() => {
     if (!dirty || pending) return;
     activeGuards.set(token.current, message);
-    if (guardOtherFormSubmissions) activeSubmissionGuards.set(token.current, message);
+    if (guardOtherFormSubmissions) activeSubmissionGuards.set(token.current, { message, ignoreFormSelector });
     installListeners();
     return () => {
       activeGuards.delete(token.current);
       activeSubmissionGuards.delete(token.current);
       removeListeners();
     };
-  }, [dirty, pending, message, guardOtherFormSubmissions]);
+  }, [dirty, pending, message, guardOtherFormSubmissions, ignoreFormSelector]);
 }
