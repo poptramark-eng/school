@@ -52,6 +52,14 @@ const database = new pg.Client({ connectionString: databaseUrl, connectionTimeou
 const authUserIds = [];
 let browser;
 
+async function waitForBeforeUnload(page, expected) {
+  await page.waitForFunction((value) => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented === value;
+  }, expected, { timeout: 5000 });
+}
+
 function escapeXml(value) {
   return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
@@ -239,11 +247,7 @@ try {
   await schoolPage.locator("#password").fill(adminPassword);
   await schoolPage.locator("form.auth-form").evaluate(form => { form.noValidate = true; });
   await schoolPage.locator("#schoolName").fill("X");
-  assert.equal(await schoolPage.evaluate(() => {
-    const event = new Event("beforeunload", { cancelable: true });
-    window.dispatchEvent(event);
-    return event.defaultPrevented;
-  }), true, "the browser warns before leaving an incomplete school registration");
+  await waitForBeforeUnload(schoolPage, true);
   console.log("SCHOOL_REGISTRATION_BEFORE", JSON.stringify({
     schoolName: await schoolPage.locator("#schoolName").inputValue(),
     schoolType: await schoolPage.locator("#schoolType").inputValue(),
@@ -262,11 +266,7 @@ try {
   });
   await schoolPage.getByRole("button", { name: "Submit school registration" }).click();
   await schoolPage.getByRole("alert").filter({ hasText: "Passwords must contain at least 10 characters" }).waitFor();
-  assert.equal(await schoolPage.evaluate(() => {
-    const event = new Event("beforeunload", { cancelable: true });
-    window.dispatchEvent(event);
-    return event.defaultPrevented;
-  }), true, "the registration warning remains after a rejected submission");
+  await waitForBeforeUnload(schoolPage, true);
   console.log("SCHOOL_REGISTRATION_RECOVERY", JSON.stringify({
     schoolName: await schoolPage.locator("#schoolName").inputValue(),
     schoolType: await schoolPage.locator("#schoolType").inputValue(),
@@ -288,11 +288,7 @@ try {
   await schoolPage.locator("#password").fill(adminPassword);
   await schoolPage.getByRole("button", { name: "Submit school registration" }).click();
   await schoolPage.waitForURL("**/register-school?submitted=1&verification=not-required");
-  assert.equal(await schoolPage.evaluate(() => {
-    const event = new Event("beforeunload", { cancelable: true });
-    window.dispatchEvent(event);
-    return event.defaultPrevented;
-  }), false, "the registration warning clears after successful submission");
+  await waitForBeforeUnload(schoolPage, false);
   await schoolPage.getByRole("heading", { name: "Registration submitted" }).waitFor();
   await schoolPage.getByText(/created without an email-verification step/).waitFor();
 
@@ -601,11 +597,7 @@ try {
   await schoolPage.locator("#learnerIdentifier").fill(learnerIdentifier);
   await schoolPage.locator("#displayName").fill(learnerName);
   await schoolPage.locator("#genderCode").selectOption("FEMALE");
-  assert.equal(await schoolPage.evaluate(() => {
-    const event = new Event("beforeunload", { cancelable: true });
-    window.dispatchEvent(event);
-    return event.defaultPrevented;
-  }), true, "the browser warns before leaving an unsaved learner registration");
+  await waitForBeforeUnload(schoolPage, true);
   await schoolPage.getByRole("button", { name: "Add to school register" }).click();
   await schoolPage.waitForTimeout(1500);
   const learnerFormState = await schoolPage.locator("form.workspace-form").evaluate(form => ({
@@ -632,11 +624,7 @@ try {
   console.log("LEARNER_ENROLMENT_FEEDBACK", JSON.stringify(learnerFormFeedback));
   assert.ok(learnerFormFeedback.status.some(message => message.includes("Learner added to the active school register.")),
     "learner action should report success; received: " + JSON.stringify(learnerFormFeedback));
-  assert.equal(await schoolPage.evaluate(() => {
-    const event = new Event("beforeunload", { cancelable: true });
-    window.dispatchEvent(event);
-    return event.defaultPrevented;
-  }), false, "the learner warning clears after successful enrolment");
+  await waitForBeforeUnload(schoolPage, false);
   await schoolPage.getByText(learnerIdentifier, { exact: true }).waitFor();
   assert.equal(await schoolPage.locator("#learnerIdentifier").inputValue(), "",
     "successful learner enrolment clears the identifier for the next record after confirming success");
@@ -695,18 +683,10 @@ try {
   await schoolPage.locator("#learnerIdentifier").fill(learnerIdentifier);
   await schoolPage.locator("#displayName").fill(learnerName);
   await schoolPage.locator("#genderCode").selectOption("OTHER");
-  assert.equal(await schoolPage.evaluate(() => {
-    const event = new Event("beforeunload", { cancelable: true });
-    window.dispatchEvent(event);
-    return event.defaultPrevented;
-  }), true, "the learner warning is active before a duplicate-enrolment attempt");
+  await waitForBeforeUnload(schoolPage, true);
   await schoolPage.getByRole("button", { name: "Add to school register" }).click();
   await schoolPage.getByText("already actively enrolled", { exact: false }).waitFor();
-  assert.equal(await schoolPage.evaluate(() => {
-    const event = new Event("beforeunload", { cancelable: true });
-    window.dispatchEvent(event);
-    return event.defaultPrevented;
-  }), true, "learner details remain protected after a rejected duplicate enrolment");
+  await waitForBeforeUnload(schoolPage, true);
   const finalDemographics = await database.query(
     "SELECT learner_identifier, gender_code FROM public.learner WHERE learner_identifier = ANY($1::text[])",
     [[learnerIdentifier, secondLearnerIdentifier]]
@@ -749,19 +729,11 @@ try {
   await councilPage.locator("#assessmentTitle").fill("X");
   await councilPage.locator("#assessmentPeriod").fill("2026 Term 4");
   await councilPage.locator('input[name="gradeCodes"][value="GRADE_7"]').check();
-  assert.equal(await councilPage.evaluate(() => {
-    const event = new Event("beforeunload", { cancelable: true });
-    window.dispatchEvent(event);
-    return event.defaultPrevented;
-  }), true, "the browser warns before leaving an incomplete assessment configuration");
+  await waitForBeforeUnload(councilPage, true);
   await assessmentForm.evaluate(form => { form.noValidate = true; });
   await councilPage.getByRole("button", { name: "Create draft assessment" }).click();
   await councilPage.getByRole("alert").filter({ hasText: "valid assessment title and period" }).waitFor();
-  assert.equal(await councilPage.evaluate(() => {
-    const event = new Event("beforeunload", { cancelable: true });
-    window.dispatchEvent(event);
-    return event.defaultPrevented;
-  }), true, "the assessment warning remains after server validation rejects the form");
+  await waitForBeforeUnload(councilPage, true);
   assert.equal(await councilPage.locator("#assessmentTitle").inputValue(), "X",
     "assessment title remains available for correction after server validation fails");
   assert.equal(await councilPage.locator("#assessmentPeriod").inputValue(), "2026 Term 4",
@@ -771,11 +743,7 @@ try {
   await councilPage.locator("#assessmentTitle").fill(assessmentTitle);
   await councilPage.getByRole("button", { name: "Create draft assessment" }).click();
   await councilPage.getByText(assessmentTitle, { exact: true }).waitFor();
-  assert.equal(await councilPage.evaluate(() => {
-    const event = new Event("beforeunload", { cancelable: true });
-    window.dispatchEvent(event);
-    return event.defaultPrevented;
-  }), false, "the assessment warning clears after successful creation");
+  await waitForBeforeUnload(councilPage, false);
   const assessmentResult = await database.query("SELECT id FROM public.assessment WHERE council_id = $1 AND title = $2", [councilId, assessmentTitle]);
   assert.equal(assessmentResult.rowCount, 1);
   const assessmentId = assessmentResult.rows[0].id;
