@@ -1222,33 +1222,17 @@ try {
   await schoolPage.locator("#membershipId").selectOption(teacherMembership.rows[0].id);
   await schoolPage.locator("#areaId").selectOption(learningAreaResult.rows[0].id);
   await schoolPage.locator("#schoolStreamId").selectOption(stream.rows[0].id);
-  assert.equal(await schoolPage.evaluate(() => {
-    const event = new Event("beforeunload", { cancelable: true });
-    window.dispatchEvent(event);
-    return event.defaultPrevented;
-  }), true, "the browser warns before leaving an unsaved teaching assignment");
+  await waitForBeforeUnload(schoolPage, true);
   await schoolPage.getByRole("button", { name: "Save teaching assignment" }).click();
   await schoolPage.getByText("Teaching assignment saved.", { exact: false }).waitFor();
-  assert.equal(await schoolPage.evaluate(() => {
-    const event = new Event("beforeunload", { cancelable: true });
-    window.dispatchEvent(event);
-    return event.defaultPrevented;
-  }), false, "the assignment warning clears after successful creation");
+  await waitForBeforeUnload(schoolPage, false);
   await schoolPage.locator("#membershipId").selectOption(teacherMembership.rows[0].id);
   await schoolPage.locator("#areaId").selectOption(learningAreaResult.rows[0].id);
   await schoolPage.locator("#schoolStreamId").selectOption(stream.rows[0].id);
-  assert.equal(await schoolPage.evaluate(() => {
-    const event = new Event("beforeunload", { cancelable: true });
-    window.dispatchEvent(event);
-    return event.defaultPrevented;
-  }), true, "the assignment warning is active before duplicate submission");
+  await waitForBeforeUnload(schoolPage, true);
   await schoolPage.getByRole("button", { name: "Save teaching assignment" }).click();
   await schoolPage.getByRole("alert").filter({ hasText: "already has the selected learning-area" }).waitFor();
-  assert.equal(await schoolPage.evaluate(() => {
-    const event = new Event("beforeunload", { cancelable: true });
-    window.dispatchEvent(event);
-    return event.defaultPrevented;
-  }), true, "the assignment warning remains active after duplicate rejection");
+  await waitForBeforeUnload(schoolPage, true);
   assert.equal(await schoolPage.locator("#membershipId").inputValue(), teacherMembership.rows[0].id,
     "teacher selection survives a duplicate teaching-assignment rejection");
   assert.equal(await schoolPage.locator("#areaId").inputValue(), learningAreaResult.rows[0].id,
