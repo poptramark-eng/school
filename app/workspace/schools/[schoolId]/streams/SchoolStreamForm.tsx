@@ -63,10 +63,10 @@ export function SchoolStreamForm({ schoolId }: { schoolId: string }) {
     <form className="workspace-form" onSubmit={submit} aria-busy={pending}>
       <input type="hidden" name="schoolId" value={schoolId} />
       <label htmlFor="streamCode">Stream code</label>
-      <input id="streamCode" name="code" value={code} onChange={(event) => { setCode(event.target.value); setSaved(false); }} required minLength={1} maxLength={20} pattern="[A-Za-z0-9][A-Za-z0-9_-]*" placeholder="e.g. G7E" autoComplete="off" disabled={pending} />
+      <input id="streamCode" name="code" value={code} onChange={(event) => { setCode(event.target.value); setSaved(false); setError(""); }} required minLength={1} maxLength={20} pattern="[A-Za-z0-9][A-Za-z0-9_-]*" placeholder="e.g. G7E" autoComplete="off" disabled={pending} />
       <p className="field-hint">Use a short identifier such as G7E, G7W or 8N.</p>
       <label htmlFor="streamName">Stream name</label>
-      <input id="streamName" name="name" value={name} onChange={(event) => { setName(event.target.value); setSaved(false); }} required minLength={2} maxLength={80} placeholder="e.g. Grade 7 East" disabled={pending} />
+      <input id="streamName" name="name" value={name} onChange={(event) => { setName(event.target.value); setSaved(false); setError(""); }} required minLength={2} maxLength={80} placeholder="e.g. Grade 7 East" disabled={pending} />
       {error ? <p className="form-alert" role="alert">{error}</p> : null}
       {saved ? <p className="form-notice" role="status">Class stream created successfully.</p> : null}
       <button className="primary-button" type="submit" disabled={pending}>{pending ? "Adding stream…" : "Add stream"}</button>
