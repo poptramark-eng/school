@@ -233,18 +233,18 @@ export async function selectAssessmentCurriculumRubric(formData: FormData): Prom
     if (caught && typeof caught === "object" && "digest" in caught) throw caught;
     const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
     console.error("Curriculum rubric selection failed", { code: typeof code === "string" ? code : "UNKNOWN" });
-    redirect(rubricPath(councilId, assessmentId, "error=rubric_save_failed"));
+    return { ok: false, code: "rubric_save_failed" };
   } finally {
     await prisma.$disconnect().catch(() => undefined);
   }
 }
 
-export async function createAssessmentRubricOverride(formData: FormData): Promise<void> {
+export async function createAssessmentRubricOverride(formData: FormData): Promise<{ ok: true } | { ok: false; code: string }> {
   const councilId = String(formData.get("councilId") ?? "");
   const assessmentId = String(formData.get("assessmentId") ?? "");
   const areaId = String(formData.get("assessmentLearningAreaId") ?? "");
   const baseRubricId = String(formData.get("baseCurriculumRubricVersionId") ?? "");
-  if (![councilId, assessmentId, areaId].every((id) => UUID_PATTERN.test(id)) || (baseRubricId && !UUID_PATTERN.test(baseRubricId))) redirect("/workspace?error=invalid_rubric");
+  if (![councilId, assessmentId, areaId].every((id) => UUID_PATTERN.test(id)) || (baseRubricId && !UUID_PATTERN.test(baseRubricId))) return { ok: false, code: "invalid_rubric" };
   const userId = await authenticatedUserId();
   if (!userId) redirect("/login");
 
@@ -300,9 +300,9 @@ export async function createAssessmentRubricOverride(formData: FormData): Promis
     }, { isolationLevel: "Serializable" });
     if (outcome === "success") {
       revalidatePath(`/workspace/councils/${councilId}/assessments/${assessmentId}`);
-      redirect(rubricPath(councilId, assessmentId, "saved=rubric"));
+      return { ok: true };
     }
-    redirect(rubricPath(councilId, assessmentId, "error=" + outcome));
+    return { ok: false, code: outcome };
   } catch (caught) {
     if (caught && typeof caught === "object" && "digest" in caught) throw caught;
     const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
