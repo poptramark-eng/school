@@ -744,7 +744,19 @@ try {
     ["Reasoning meets", "Reasoning exceeds", "Application meets", "Application exceeds"],
     "removing middle criteria and performance levels must not reassign descriptors to neighbouring rows"
   );
-  await councilPage.locator(`#rubric-reason-${rubricAreaId}`).fill("Council alignment for this assessment");
+  const rubricReason = councilPage.locator(`#rubric-reason-${rubricAreaId}`);
+  await rubricReason.fill("x");
+  const rubricForm = rubricRow.locator("form");
+  await rubricForm.evaluate((form) => { form.noValidate = true; });
+  await rubricRow.getByRole("button", { name: "Save immutable rubric override" }).click();
+  await rubricRow.getByRole("alert").filter({ hasText: "invalid rubric definition" }).waitFor();
+  assert.equal(await criterionCodes.nth(0).inputValue(), "REASONING",
+    "criterion definitions survive a server-side rubric validation error");
+  assert.equal(await levelCodes.nth(0).inputValue(), "MEETS",
+    "performance levels survive a server-side rubric validation error");
+  assert.equal(await descriptorFields.nth(0).inputValue(), originalDescriptors[0],
+    "criterion-level descriptors survive a server-side rubric validation error");
+  await rubricReason.fill("Council alignment for this assessment");
   await rubricRow.getByRole("button", { name: "Save immutable rubric override" }).click();
   await councilPage.getByText("A new immutable rubric version was saved and audited.", { exact: true }).waitFor();
   const savedRubric = await database.query(
