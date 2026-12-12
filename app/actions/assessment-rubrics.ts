@@ -233,7 +233,7 @@ export async function selectAssessmentCurriculumRubric(formData: FormData): Prom
     if (caught && typeof caught === "object" && "digest" in caught) throw caught;
     const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
     console.error("Curriculum rubric selection failed", { code: typeof code === "string" ? code : "UNKNOWN" });
-    return { ok: false, code: "rubric_save_failed" };
+    redirect(rubricPath(councilId, assessmentId, "error=rubric_save_failed"));
   } finally {
     await prisma.$disconnect().catch(() => undefined);
   }
