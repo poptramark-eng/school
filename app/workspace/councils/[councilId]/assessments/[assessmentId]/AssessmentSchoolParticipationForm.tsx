@@ -103,7 +103,9 @@ export function AssessmentSchoolParticipationForm({
           setSaved(true);
           const query = new URLSearchParams(window.location.search);
           query.set("saved", result.unchanged ? "unchanged" : "schools");
-          router.push(`${path}?${query.toString()}`);
+          const nextUrl = `${path}?${query.toString()}`;
+          if (nextUrl === window.location.pathname + window.location.search) router.refresh();
+          else router.push(nextUrl);
           return;
         }
         setError(errors[result.code] ?? errors.save_failed);
