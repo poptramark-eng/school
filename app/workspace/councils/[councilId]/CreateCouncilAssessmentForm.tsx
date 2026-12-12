@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, type FormEvent } from "react";
+import { useEffect, useState, useTransition, type FormEvent } from "react";
 import { createCouncilAssessment, type CreateCouncilAssessmentState } from "@/app/actions/assessments";
 import { ASSESSMENT_GRADE_OPTIONS } from "@/lib/assessments/validation";
 
@@ -18,6 +18,17 @@ export function CreateCouncilAssessmentForm({ councilId }: { councilId: string }
   const [title, setTitle] = useState("");
   const [periodLabel, setPeriodLabel] = useState("");
   const [gradeCodes, setGradeCodes] = useState<string[]>([]);
+  const dirty = Boolean(title.trim() || periodLabel.trim() || gradeCodes.length);
+
+  useEffect(() => {
+    if (!dirty || pending) return;
+    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warnBeforeLeaving);
+    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
+  }, [dirty, pending]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
