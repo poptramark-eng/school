@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition, type FormEvent } from "react";
+import { useEffect, useMemo, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { stageSchoolWorkbookImport } from "@/app/actions/school-imports";
 import { suggestWorkbookSheetMapping } from "@/lib/imports/mapping-suggestions";
@@ -25,6 +25,16 @@ export function WorkbookMappingForm({ schoolId, assessmentId, batchId, sheets, g
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
   const [pending, startTransition] = useTransition();
+  const dirty = JSON.stringify(mappings) !== JSON.stringify(initial);
+  useEffect(() => {
+    if (!dirty || pending || success) return;
+    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warnBeforeLeaving);
+    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
+  }, [dirty, pending, success]);
   const enabledSheets = Object.entries(mappings).filter(([, value]) => value.enabled);
   const readyToStage = enabledSheets.length > 0 && enabledSheets.every(([index, value]) => {
     const sheet = sheets.find((item) => String(item.index) === index);
@@ -54,13 +64,17 @@ export function WorkbookMappingForm({ schoolId, assessmentId, batchId, sheets, g
     setSuccess(false);
     const formData = new FormData(event.currentTarget);
     startTransition(async () => {
-      const result = await stageSchoolWorkbookImport(formData);
-      if (result.ok) {
-        setSuccess(true);
-        router.refresh();
-        return;
+      try {
+        const result = await stageSchoolWorkbookImport(formData);
+        if (result.ok) {
+          setSuccess(true);
+          router.refresh();
+          return;
+        }
+        setError(result.code);
+      } catch {
+        setError("staging_failed");
       }
-      setError(result.code);
     });
   }
 
