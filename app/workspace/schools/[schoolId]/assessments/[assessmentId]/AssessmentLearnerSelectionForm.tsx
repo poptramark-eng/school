@@ -26,7 +26,7 @@ const errors: Record<string, string> = {
   candidate_selection_locked: "Learner selection is locked because draft result intake has already started.",
   grade_unavailable: "One or more selected grades are no longer available for this assessment. Your choices are preserved; review the grade assignments.",
   learner_not_enrolled: "One or more learners no longer have an active enrolment at this school. Refresh the register and review your choices.",
-  stream_unavailable: "One or more selected class streams are no longer active at this school. Refresh the stream list and review your choices.",
+  stream_unavailable: "One or more selected class streams are no longer active at this school. Choose an active stream; your learner and grade choices are preserved.",
   already_selected: "At least one selected learner already belongs to this assessment. Refresh the page to update the available list; your remaining choices are preserved.",
   invalid_candidate_batch: "Choose at least one learner and assign every selected learner to an accepted assessment grade.",
   candidate_batch_too_large: "Select no more than 500 learners in one batch.",
