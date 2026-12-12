@@ -35,6 +35,9 @@ export function SchoolLearnerRegistrationForm({ schoolId }: { schoolId: string }
       const response = await fetch("/api/school-learners", { method: "POST", body: formData });
       const result = await response.json() as EnrolmentResponse;
       if (response.ok && result.kind === "success") {
+        setLearnerIdentifier("");
+        setDisplayName("");
+        setGenderCode("");
         router.push("/workspace/schools/" + schoolId + "/learners?result=" + result.result);
         return;
       }
