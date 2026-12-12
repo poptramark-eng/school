@@ -786,6 +786,8 @@ try {
     "required flag remains after server validation rejects the entry");
   await waitForBeforeUnload(councilPage, true);
   await councilPage.locator(`#area-${gradeId}`).fill("Mathematics");
+  await councilPage.locator(`#area-max-${gradeId}`).fill("100");
+  await councilPage.locator(`#area-required-${gradeId}`).check();
   await areaForm.getByRole("button", { name: "Add area" }).click();
   await councilPage.getByText("Mathematics", { exact: true }).waitFor();
   assert.equal(await councilPage.locator(`#area-${gradeId}`).inputValue(), "",
