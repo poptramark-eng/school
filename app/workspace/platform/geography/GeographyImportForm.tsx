@@ -196,6 +196,12 @@ export function GeographyImportForm() {
     });
   }
 
+  function updateManualDirty(form: HTMLFormElement | null) {
+    if (!form) return;
+    const values = new FormData(form);
+    setManualDirty([...values.entries()].some(([key, value]) => key !== "source_version" && String(value).trim().length > 0));
+  }
+
   async function inspectFile(file: File | undefined) {
     setPreviewDirty(Boolean(file));
     setPreview(null);
@@ -294,16 +300,16 @@ export function GeographyImportForm() {
           submitImport(payload);
         }}>
           <label htmlFor="manual-school-code">Registered school code</label>
-          <input id="manual-school-code" name="school_code" required maxLength={64} />
+          <input id="manual-school-code" name="school_code" required maxLength={64} onChange={(event) => updateManualDirty(event.currentTarget.form)} />
           <label htmlFor="manual-school-name">Registered school name (optional check)</label>
-          <input id="manual-school-name" name="school_name" maxLength={160} />
+          <input id="manual-school-name" name="school_name" maxLength={160} onChange={(event) => updateManualDirty(event.currentTarget.form)} />
           <label htmlFor="manual-source-version">Geography source version</label>
           <input id="manual-source-version" value={KENYA_GEOGRAPHY_SOURCE_VERSION} readOnly aria-label="Geography source version" />
           <input type="hidden" name="source_version" value={KENYA_GEOGRAPHY_SOURCE_VERSION} />
           <label htmlFor="manual-valid-from">Effective from</label>
-          <input id="manual-valid-from" name="valid_from" type="date" required />
+          <input id="manual-valid-from" name="valid_from" type="date" required onChange={(event) => updateManualDirty(event.currentTarget.form)} />
           <label htmlFor="manual-valid-to">Effective until (optional, exclusive)</label>
-          <input id="manual-valid-to" name="valid_to" type="date" />
+          <input id="manual-valid-to" name="valid_to" type="date" onChange={(event) => updateManualDirty(event.currentTarget.form)} />
           <SearchableSelect
             id="manual-region"
             label="Region (former province grouping)"
@@ -377,17 +383,17 @@ export function GeographyImportForm() {
           <fieldset className="school-grade-fieldset">
             <legend>Zone</legend>
             <label htmlFor="manual-zone-code">Code</label>
-            <input id="manual-zone-code" name="zone_code" required maxLength={64} />
+            <input id="manual-zone-code" name="zone_code" required maxLength={64} onChange={(event) => updateManualDirty(event.currentTarget.form)} />
             <label htmlFor="manual-zone-name">Name</label>
-            <input id="manual-zone-name" name="zone_name" required maxLength={120} />
+            <input id="manual-zone-name" name="zone_name" required maxLength={120} onChange={(event) => updateManualDirty(event.currentTarget.form)} />
             <p className="field-hint">Zones are council-defined groups within a subcounty.</p>
           </fieldset>
           <fieldset className="school-grade-fieldset">
             <legend>Cluster</legend>
             <label htmlFor="manual-cluster-code">Code</label>
-            <input id="manual-cluster-code" name="cluster_code" required maxLength={64} />
+            <input id="manual-cluster-code" name="cluster_code" required maxLength={64} onChange={(event) => updateManualDirty(event.currentTarget.form)} />
             <label htmlFor="manual-cluster-name">Name</label>
-            <input id="manual-cluster-name" name="cluster_name" required maxLength={120} />
+            <input id="manual-cluster-name" name="cluster_name" required maxLength={120} onChange={(event) => updateManualDirty(event.currentTarget.form)} />
             <p className="field-hint">Clusters are council-defined groups within a zone.</p>
           </fieldset>
           <button className="secondary-button" type="submit" disabled={pending || !regionCode || !countyCode || !subcountyCode}>
