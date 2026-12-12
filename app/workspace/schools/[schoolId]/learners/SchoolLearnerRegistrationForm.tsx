@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 const errorMessages: Record<string, string> = {
   invalid_input: "Enter a valid learner identifier and full name.",
@@ -24,6 +24,17 @@ export function SchoolLearnerRegistrationForm({ schoolId }: { schoolId: string }
   const [learnerIdentifier, setLearnerIdentifier] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [genderCode, setGenderCode] = useState("");
+  const dirty = Boolean(learnerIdentifier || displayName || genderCode);
+
+  useEffect(() => {
+    if (!dirty || pending) return;
+    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warnBeforeLeaving);
+    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
+  }, [dirty, pending]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
