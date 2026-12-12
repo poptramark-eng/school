@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore, useTransition, type FormEvent } from "react";
+import { useMemo, useState, useSyncExternalStore, useTransition, type FormEvent } from "react";
+import { useUnsavedChangesGuard } from "@/lib/client/use-unsaved-changes-guard";
 import { useRouter } from "next/navigation";
 import { stageCouncilWorkbookImport } from "@/app/actions/council-imports";
 
@@ -28,15 +29,7 @@ export function CouncilWorkbookMappingForm({councilId,assessmentId,batchId,sheet
   const [error,setError]=useState("");
   const [pending,startTransition]=useTransition();
   const dirty=JSON.stringify(mappings)!==JSON.stringify(initial);
-  useEffect(()=>{
-    if(!dirty||pending)return;
-    const warnBeforeLeaving=(event:BeforeUnloadEvent)=>{
-      event.preventDefault();
-      event.returnValue="";
-    };
-    window.addEventListener("beforeunload",warnBeforeLeaving);
-    return ()=>window.removeEventListener("beforeunload",warnBeforeLeaving);
-  },[dirty,pending]);
+  useUnsavedChangesGuard(dirty, pending);
   const hydrated=useSyncExternalStore(()=>()=>{},()=>true,()=>false);
   const entries=Object.entries(mappings);
   const included=entries.filter(([,value])=>value.classification==="INCLUDED");

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { useUnsavedChangesGuard } from "@/lib/client/use-unsaved-changes-guard";
 import { useRouter } from "next/navigation";
 import { createCouncilWorkbookUpload, completeCouncilWorkbookUpload } from "@/app/actions/council-imports";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -18,15 +19,7 @@ export function CouncilWorkbookUploadForm({ councilId, assessmentId }:{ councilI
 
   useEffect(()=>{const frame=window.requestAnimationFrame(()=>setHydrated(true));return()=>window.cancelAnimationFrame(frame);},[]);
 
-  useEffect(()=>{
-    if(!file||busy)return;
-    const warnBeforeLeaving=(event:BeforeUnloadEvent)=>{
-      event.preventDefault();
-      event.returnValue="";
-    };
-    window.addEventListener("beforeunload",warnBeforeLeaving);
-    return ()=>window.removeEventListener("beforeunload",warnBeforeLeaving);
-  },[file,busy]);
+  useUnsavedChangesGuard(Boolean(file), busy);
 
   async function submit(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();

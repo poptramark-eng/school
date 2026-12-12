@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useUnsavedChangesGuard } from "@/lib/client/use-unsaved-changes-guard";
 import { useRouter } from "next/navigation";
 import { createBrowserClient } from "@supabase/ssr";
 import { createSchoolWorkbookUpload, completeSchoolWorkbookUpload } from "@/app/actions/school-imports";
@@ -15,15 +16,7 @@ export function SchoolWorkbookUpload({ schoolId, assessmentId }: { schoolId: str
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    if (!file || busy) return;
-    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", warnBeforeLeaving);
-    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
-  }, [file, busy]);
+  useUnsavedChangesGuard(Boolean(file), busy);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
