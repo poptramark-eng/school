@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
-import { inviteSchoolTeacher, reissueSchoolTeacherInvitation } from "@/app/actions/school-staff";
+import { reissueSchoolTeacherInvitation } from "@/app/actions/school-staff";
+import { SchoolTeacherInvitationForm } from "./SchoolTeacherInvitationForm";
 import { getSchoolStaffWorkspace } from "@/lib/schools/staff-workspace";
 
 export const metadata: Metadata = { title: "School staff" };
@@ -93,15 +94,7 @@ export default async function SchoolStaffPage({
           {result.canManage ? (
             <section className="workspace-section" aria-labelledby="invite-teacher-title">
               <div className="section-heading"><h2 id="invite-teacher-title">Add a teacher</h2><p>Invite by email</p></div>
-              <form className="workspace-form" action={inviteSchoolTeacher}>
-                <input type="hidden" name="schoolId" value={schoolId} />
-                <label htmlFor="teacherName">Teacher full name</label>
-                <input id="teacherName" name="displayName" required minLength={2} maxLength={120} autoComplete="name" />
-                <label htmlFor="teacherEmail">Teacher email address</label>
-                <input id="teacherEmail" name="email" type="email" required maxLength={254} autoComplete="email" />
-                <p className="field-hint">If the email already belongs to an application account, the existing account is linked to this school. Otherwise, the system requests an invitation email. The teacher must accept it and set a password before school access becomes active.</p>
-                <button className="primary-button" type="submit">Add teacher</button>
-              </form>
+              <SchoolTeacherInvitationForm schoolId={schoolId} />
             </section>
           ) : null}
           {result.canManage ? (
