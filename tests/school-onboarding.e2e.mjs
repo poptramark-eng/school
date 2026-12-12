@@ -428,6 +428,9 @@ try {
   await platformPage.getByRole("button", { name: "Link school to council" }).click();
   await platformPage.getByRole("alert").filter({ hasText: "already linked to that council" }).waitFor();
   assert.equal(await platformPage.locator("#affiliationSchoolId").inputValue(), schoolId, "rejected duplicate affiliation retains the school selection");
+  await platformPage.locator("#affiliationCouncilId").selectOption("");
+  await platformPage.locator("#affiliationSchoolId").selectOption("");
+  await waitForBeforeUnload(platformPage, false);
   const affiliationSearchForm = platformPage.getByRole("search", { name: "Search council affiliations" });
   await affiliationSearchForm.locator("#affiliationSearch").fill(schoolName);
   await affiliationSearchForm.locator('button[type="submit"]').click();
