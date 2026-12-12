@@ -7,6 +7,7 @@ type GuardOptions = {
   message?: string;
 };
 
+// A single shared listener set prevents stacked prompts when multiple forms are dirty.
 const DEFAULT_MESSAGE = "You have unsaved changes. Leave this page and discard them?";
 const activeGuards = new Map<symbol, string>();
 const activeSubmissionGuards = new Map<symbol, string>();
