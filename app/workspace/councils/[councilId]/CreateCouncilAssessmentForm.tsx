@@ -19,7 +19,7 @@ export function CreateCouncilAssessmentForm({ councilId }: { councilId: string }
   const [title, setTitle] = useState("");
   const [periodLabel, setPeriodLabel] = useState("");
   const [gradeCodes, setGradeCodes] = useState<string[]>([]);
-  const dirty = Boolean(title.trim() || periodLabel.trim() || gradeCodes.length);
+  const dirty = Boolean(title || periodLabel || gradeCodes.length);
 
   useUnsavedChangesGuard(dirty, pending, {
     guardOtherFormSubmissions: true,
