@@ -541,8 +541,18 @@ try {
   await schoolPage.getByRole("heading", { name: "Staff and teachers" }).waitFor();
   await schoolPage.locator("#teacherName").fill(teacherName);
   await schoolPage.locator("#teacherEmail").fill(teacherEmail);
+  assert.equal(await schoolPage.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  }), true, "the browser warns before leaving an unsaved teacher invitation");
   await schoolPage.getByRole("button", { name: "Add teacher" }).click();
   await schoolPage.waitForURL("**/staff?result=added");
+  assert.equal(await schoolPage.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  }), false, "the invitation warning clears after successful teacher creation");
   await schoolPage.getByRole("cell", { name: teacherEmail }).waitFor();
   await schoolPage.getByRole("main").getByRole("link", { name: "Teaching assignments", exact: true }).waitFor();
   await schoolPage.getByText(/Without an assignment, the teacher cannot enter marks for an assessment/).waitFor();
@@ -564,8 +574,18 @@ try {
   await schoolPage.getByRole("heading", { name: "School staff" }).waitFor();
   await schoolPage.locator("#teacherName").fill(teacherName);
   await schoolPage.locator("#teacherEmail").fill(teacherEmail);
+  assert.equal(await schoolPage.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  }), true, "the invitation warning is active while duplicate-entry data remains unsaved");
   await schoolPage.getByRole("button", { name: "Add teacher" }).click();
   await schoolPage.getByRole("alert").filter({ hasText: "already has the Teacher role" }).waitFor();
+  assert.equal(await schoolPage.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  }), true, "the invitation warning remains active after a rejected submission");
   assert.equal(await schoolPage.locator("#teacherName").inputValue(), teacherName,
     "teacher name remains in the invitation form after a duplicate-role rejection");
   assert.equal(await schoolPage.locator("#teacherEmail").inputValue(), teacherEmail,
@@ -1026,13 +1046,33 @@ try {
   await schoolPage.locator("#membershipId").selectOption(teacherMembership.rows[0].id);
   await schoolPage.locator("#areaId").selectOption(learningAreaResult.rows[0].id);
   await schoolPage.locator("#schoolStreamId").selectOption(stream.rows[0].id);
+  assert.equal(await schoolPage.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  }), true, "the browser warns before leaving an unsaved teaching assignment");
   await schoolPage.getByRole("button", { name: "Save teaching assignment" }).click();
   await schoolPage.getByText("Teaching assignment saved.", { exact: false }).waitFor();
+  assert.equal(await schoolPage.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  }), false, "the assignment warning clears after successful creation");
   await schoolPage.locator("#membershipId").selectOption(teacherMembership.rows[0].id);
   await schoolPage.locator("#areaId").selectOption(learningAreaResult.rows[0].id);
   await schoolPage.locator("#schoolStreamId").selectOption(stream.rows[0].id);
+  assert.equal(await schoolPage.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  }), true, "the assignment warning is active before duplicate submission");
   await schoolPage.getByRole("button", { name: "Save teaching assignment" }).click();
   await schoolPage.getByRole("alert").filter({ hasText: "already has the selected learning-area" }).waitFor();
+  assert.equal(await schoolPage.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  }), true, "the assignment warning remains active after duplicate rejection");
   assert.equal(await schoolPage.locator("#membershipId").inputValue(), teacherMembership.rows[0].id,
     "teacher selection survives a duplicate teaching-assignment rejection");
   assert.equal(await schoolPage.locator("#areaId").inputValue(), learningAreaResult.rows[0].id,
