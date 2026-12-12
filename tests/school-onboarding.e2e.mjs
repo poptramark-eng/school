@@ -530,18 +530,29 @@ try {
   await schoolPage.getByRole("heading", { name: "Class streams" }).waitFor();
   await schoolPage.locator("#streamCode").fill("G7E");
   await schoolPage.locator("#streamName").fill("Grade 7 East");
+  await waitForBeforeUnload(schoolPage, true);
   await schoolPage.getByRole("button", { name: "Add stream" }).click();
   await schoolPage.waitForURL("**/streams?result=created");
+  await waitForBeforeUnload(schoolPage, false);
   await schoolPage.getByRole("cell", { name: "G7E" }).waitFor();
   const stream = await database.query(
     "SELECT id FROM public.school_stream WHERE school_id = $1 AND code = 'G7E'",
     [schoolId]
   );
   assert.equal(stream.rowCount, 1, "stream form persists one school-scoped stream");
+  await schoolPage.locator("#streamCode").fill("G7E");
+  await schoolPage.locator("#streamName").fill("Grade 7 East duplicate");
+  await waitForBeforeUnload(schoolPage, true);
+  await schoolPage.getByRole("button", { name: "Add stream" }).click();
+  await schoolPage.getByRole("alert").filter({ hasText: "already in use at this school" }).waitFor();
+  assert.equal(await schoolPage.locator("#streamCode").inputValue(), "G7E", "duplicate stream code remains available for correction");
+  assert.equal(await schoolPage.locator("#streamName").inputValue(), "Grade 7 East duplicate", "stream name remains available after duplicate rejection");
+  await waitForBeforeUnload(schoolPage, true);
   await schoolPage.locator("#streamCode").fill("G7W");
   await schoolPage.locator("#streamName").fill("Grade 7 West");
   await schoolPage.getByRole("button", { name: "Add stream" }).click();
   await schoolPage.getByRole("cell", { name: "G7W" }).waitFor();
+  await waitForBeforeUnload(schoolPage, false);
   const secondStream = await database.query(
     "SELECT id FROM public.school_stream WHERE school_id = $1 AND code = 'G7W'",
     [schoolId]
