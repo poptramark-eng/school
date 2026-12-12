@@ -562,6 +562,14 @@ try {
 
   await schoolPage.goto(`${baseUrl}/workspace/schools/${schoolId}/staff`);
   await schoolPage.getByRole("heading", { name: "School staff" }).waitFor();
+  await schoolPage.locator("#teacherName").fill(teacherName);
+  await schoolPage.locator("#teacherEmail").fill(teacherEmail);
+  await schoolPage.getByRole("button", { name: "Add teacher" }).click();
+  await schoolPage.getByRole("alert").filter({ hasText: "already has the Teacher role" }).waitFor();
+  assert.equal(await schoolPage.locator("#teacherName").inputValue(), teacherName,
+    "teacher name remains in the invitation form after a duplicate-role rejection");
+  assert.equal(await schoolPage.locator("#teacherEmail").inputValue(), teacherEmail,
+    "teacher email remains in the invitation form after a duplicate-role rejection");
   const staffSearchForm = schoolPage.getByRole("search", { name: "Search school staff" });
   await staffSearchForm.locator("#schoolStaffSearch").fill(teacherEmail);
   await staffSearchForm.locator('button[type="submit"]').click();
@@ -1020,6 +1028,17 @@ try {
   await schoolPage.locator("#schoolStreamId").selectOption(stream.rows[0].id);
   await schoolPage.getByRole("button", { name: "Save teaching assignment" }).click();
   await schoolPage.getByText("Teaching assignment saved.", { exact: false }).waitFor();
+  await schoolPage.locator("#membershipId").selectOption(teacherMembership.rows[0].id);
+  await schoolPage.locator("#areaId").selectOption(learningAreaResult.rows[0].id);
+  await schoolPage.locator("#schoolStreamId").selectOption(stream.rows[0].id);
+  await schoolPage.getByRole("button", { name: "Save teaching assignment" }).click();
+  await schoolPage.getByRole("alert").filter({ hasText: "already has the selected learning-area" }).waitFor();
+  assert.equal(await schoolPage.locator("#membershipId").inputValue(), teacherMembership.rows[0].id,
+    "teacher selection survives a duplicate teaching-assignment rejection");
+  assert.equal(await schoolPage.locator("#areaId").inputValue(), learningAreaResult.rows[0].id,
+    "learning-area selection survives a duplicate teaching-assignment rejection");
+  assert.equal(await schoolPage.locator("#schoolStreamId").inputValue(), stream.rows[0].id,
+    "class-stream selection survives a duplicate teaching-assignment rejection");
   const assignmentSearchForm = schoolPage.getByRole("search", { name: "Search teaching assignments" });
   await assignmentSearchForm.locator("#teachingAssignmentSearch").fill(teacherName);
   await assignmentSearchForm.locator('button[type="submit"]').click();
