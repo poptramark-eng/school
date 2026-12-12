@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { importSchoolGeography } from "@/app/actions/geography";
 import { GEOGRAPHY_IMPORT_HEADERS, getGeographyCsvPreview, parseGeographyCsv, type GeographyImportRow } from "@/lib/geography/import";
 import { INITIAL_GEOGRAPHY_IMPORT_STATE } from "@/lib/geography/import-state";
@@ -146,6 +146,26 @@ export function GeographyImportForm() {
   const [regionInput, setRegionInput] = useState("");
   const [countyInput, setCountyInput] = useState("");
   const [subcountyInput, setSubcountyInput] = useState("");
+  const [previewDirty, setPreviewDirty] = useState(false);
+  const [manualDirty, setManualDirty] = useState(false);
+  const dirty = previewDirty || manualDirty;
+
+  useEffect(() => {
+    if (state.status === "success") {
+      setPreviewDirty(false);
+      setManualDirty(false);
+    }
+  }, [state.status]);
+
+  useEffect(() => {
+    if (!dirty || pending) return;
+    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warnBeforeLeaving);
+    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
+  }, [dirty, pending]);
 
   const selectedRegion = KENYA_REGIONS.find((item) => item.code === regionCode);
   const selectedCounty = KENYA_COUNTIES.find((item) => item.code === countyCode);
@@ -159,6 +179,7 @@ export function GeographyImportForm() {
     .map((item) => ({ value: item.code, label: item.name }));
 
   async function inspectFile(file: File | undefined) {
+    setPreviewDirty(Boolean(file));
     setPreview(null);
     if (!file) return;
     if (!file.name.toLowerCase().endsWith(".csv") || file.size === 0 || file.size > 1 * 1024 * 1024) {
@@ -189,7 +210,7 @@ export function GeographyImportForm() {
     <div className="admin-form-wrap">
       <p className="form-help">Upload one row per active school. The importer matches school_code to the registered official code, validates all five hierarchy levels, and records effective dates. Existing assignments that overlap a later change are end-dated at the new valid_from date. Each file is limited to 250 school rows. The CSV is processed in memory and is not retained as an uploaded file.</p>
       <p><a className="text-button" href="/templates/school-geography-import.csv" download>Download CSV template</a></p>
-      <form action={formAction} className="admin-form" data-local-feedback="true">
+      <form action={formAction} className="admin-form" data-local-feedback="true" onInput={() => setManualDirty(true)}>
         <label htmlFor="geographyCsv">Geography CSV file</label>
         <input id="geographyCsv" name="file" type="file" accept=".csv,text/csv" required onChange={(event) => void inspectFile(event.currentTarget.files?.[0])} />
         {preview ? (
@@ -237,7 +258,10 @@ export function GeographyImportForm() {
       <section className="workspace-section workspace-section--spaced" aria-labelledby="manual-geography-title">
         <div className="section-heading"><h3 id="manual-geography-title">Enter one school manually</h3><p>One school and its five-level path</p></div>
         <p className="form-help">Use this when a school needs an initial assignment or a correction without preparing a CSV. The same server-side checks, effective-date rules and audit logging apply. The location lists contain 47 counties and 301 national-government administrative sub-counties. Region choices are the eight former provinces, retained only as legacy groupings; zones and clusters remain council-defined.</p>
-        <form className="admin-form" onSubmit={(event) => {
+        <form className="admin-form" onInput={(event) => {
+          const values = new FormData(event.currentTarget);
+          setManualDirty([...values.entries()].some(([key, value]) => key !== "source_version" && String(value).trim().length > 0));
+        }} onSubmit={(event) => {
           event.preventDefault();
           const values = new FormData(event.currentTarget);
           const csv = [
