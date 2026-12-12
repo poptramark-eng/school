@@ -138,7 +138,7 @@ export function AssessmentSchoolParticipationForm({
                   const persisted = savedPairs.has(pair);
                   return (
                     <label className="grade-option" key={grade.id}>
-                      <input type="checkbox" checked={selected} disabled={persisted || closed || pending} onChange={(event) => togglePair(pair, event.target.checked)} />
+                      <input type="checkbox" value={pair} checked={selected} disabled={persisted || closed || pending} onChange={(event) => togglePair(pair, event.target.checked)} />
                       <span>{grade.gradeLabel}{persisted ? " · added" : ""}</span>
                     </label>
                   );
