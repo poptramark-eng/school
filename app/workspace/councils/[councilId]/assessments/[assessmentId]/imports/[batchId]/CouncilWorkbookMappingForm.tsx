@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore, useTransition, type FormEvent } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { stageCouncilWorkbookImport } from "@/app/actions/council-imports";
 
@@ -27,6 +27,16 @@ export function CouncilWorkbookMappingForm({councilId,assessmentId,batchId,sheet
   const router=useRouter();
   const [error,setError]=useState("");
   const [pending,startTransition]=useTransition();
+  const dirty=JSON.stringify(mappings)!==JSON.stringify(initial);
+  useEffect(()=>{
+    if(!dirty||pending)return;
+    const warnBeforeLeaving=(event:BeforeUnloadEvent)=>{
+      event.preventDefault();
+      event.returnValue="";
+    };
+    window.addEventListener("beforeunload",warnBeforeLeaving);
+    return ()=>window.removeEventListener("beforeunload",warnBeforeLeaving);
+  },[dirty,pending]);
   const hydrated=useSyncExternalStore(()=>()=>{},()=>true,()=>false);
   const entries=Object.entries(mappings);
   const included=entries.filter(([,value])=>value.classification==="INCLUDED");
@@ -59,13 +69,17 @@ export function CouncilWorkbookMappingForm({councilId,assessmentId,batchId,sheet
     setError("");
     const formData=new FormData(event.currentTarget);
     startTransition(async()=>{
-      const result=await stageCouncilWorkbookImport(formData);
-      if(result.ok){
-        router.push("/workspace/councils/"+councilId+"/assessments/"+assessmentId+"/imports/"+batchId+"?staged=1");
-        router.refresh();
-        return;
+      try {
+        const result=await stageCouncilWorkbookImport(formData);
+        if(result.ok){
+          router.push("/workspace/councils/"+councilId+"/assessments/"+assessmentId+"/imports/"+batchId+"?staged=1");
+          router.refresh();
+          return;
+        }
+        setError(result.code);
+      } catch {
+        setError("staging_failed");
       }
-      setError(result.code);
     });
   }
   function change(index:number,patch:Partial<Mapping>){
