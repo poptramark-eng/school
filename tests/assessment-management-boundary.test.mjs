@@ -32,7 +32,8 @@ test("assessment transport adapters consume only the public module contract", ()
   for (const [path, symbol] of [
     ["../app/actions/assessment-configuration.ts", "parseAssessmentWindow"],
     ["../app/actions/assessment-lifecycle.ts", "getAssessmentOpenBlocker"],
-    ["../app/actions/assessments.ts", "parseCreateAssessmentInput"]
+    ["../app/actions/assessments.ts", "parseCreateAssessmentInput"],
+    ["../app/actions/assessment-lifecycle.ts", "buildSchoolGeographySnapshot"]
   ]) {
     const source = read(path);
     assert.ok(source.includes(symbol));
