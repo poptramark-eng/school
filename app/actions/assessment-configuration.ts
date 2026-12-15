@@ -123,15 +123,15 @@ export async function addAssessmentSchools(formData: FormData): Promise<{ ok: tr
   try {
     const outcome = await prisma.$transaction(async (tx) => {
       const actor = await findAccessProfile(tx, userId);
-      if (!actor || actor.status !== "ACTIVE") return "forbidden" as const;
+      if (!actor || actor.status !== "ACTIVE") return { kind: "error" as const, code: "forbidden" as const };
       const context = resolveAccessContext(toAccessUser(actor), { type: "COUNCIL", councilId });
-      if (!context || !hasPermission(context, CONFIGURE_PERMISSION)) return "forbidden" as const;
+      if (!context || !hasPermission(context, CONFIGURE_PERMISSION)) return { kind: "error" as const, code: "forbidden" as const };
       const assessment = await tx.assessment.findFirst({
         where: { id: assessmentId, councilId },
         select: { id: true, status: true, grades: { where: { status: "ACTIVE" }, select: { id: true } } }
       });
-      if (!assessment) return "not_found" as const;
-      if (assessment.status !== "DRAFT" && assessment.status !== "CONFIGURED") return "locked" as const;
+      if (!assessment) return { kind: "error" as const, code: "not_found" as const };
+      if (assessment.status !== "DRAFT" && assessment.status !== "CONFIGURED") return { kind: "error" as const, code: "locked" as const };
 
       const now = new Date();
       const affiliations = await tx.councilSchool.findMany({
@@ -146,7 +146,7 @@ export async function addAssessmentSchools(formData: FormData): Promise<{ ok: tr
       const selections = rawSelections.length
         ? parseSchoolGradeSelections(rawSelections, new Set(activeSchoolIds), new Set(assessment.grades.map((grade) => grade.id)))
         : [];
-      if (!selections) return "invalid_selection" as const;
+      if (!selections) return { kind: "error" as const, code: "invalid_selection" as const };
 
       const existingParticipations = activeSchoolIds.length ? await tx.assessmentSchool.findMany({
         where: { assessmentId, councilSchoolId: { in: activeSchoolIds } },
@@ -166,7 +166,7 @@ export async function addAssessmentSchools(formData: FormData): Promise<{ ok: tr
       const closedSchoolIds = new Set(existingParticipations
         .filter((item) => item.status === "DECLINED" || item.status === "WITHDRAWN")
         .map((item) => item.councilSchoolId));
-      if (selections.some((item) => closedSchoolIds.has(item.councilSchoolId))) return "participation_conflict" as const;
+      if (selections.some((item) => closedSchoolIds.has(item.councilSchoolId))) return { kind: "error" as const, code: "participation_conflict" as const };
 
       const participationIds = existingParticipations.map((item) => item.id);
       const [candidateRows, importRows] = participationIds.length ? await Promise.all([
@@ -196,14 +196,13 @@ export async function addAssessmentSchools(formData: FormData): Promise<{ ok: tr
         protectedSchoolIds,
         protectedPairKeys
       });
-      if (!scopePlan.ok) return scopePlan.blocker;
+      if (!scopePlan.ok) return { kind: "error" as const, code: scopePlan.blocker };
       const { added, removed } = scopePlan.plan;
-      if (!added.length && !removed.length) return "no_changes" as const;
+      if (!added.length && !removed.length) return { kind: "unchanged" as const };
 
       const changedSchoolIds = new Set([...added, ...removed].map((item) => item.councilSchoolId));
-      if ([...changedSchoolIds].some((schoolId) => closedSchoolIds.has(schoolId))) return "participation_conflict" as const;
+      if ([...changedSchoolIds].some((schoolId) => closedSchoolIds.has(schoolId))) return { kind: "error" as const, code: "participation_conflict" as const };
 
-      const now = new Date();
       const resetParticipations: Array<{ id: string; previousStatus: string }> = [];
       const participationIdBySchool = new Map<string, string>();
       for (const schoolId of changedSchoolIds) {
@@ -273,17 +272,17 @@ export async function addAssessmentSchools(formData: FormData): Promise<{ ok: tr
       };
     }, { isolationLevel: "Serializable" });
 
-    if (typeof outcome === "object" && outcome.kind === "success") {
+    if (outcome.kind === "success") {
       revalidatePath(`/workspace/councils/${councilId}`);
       revalidatePath(`/workspace/councils/${councilId}/assessments/${assessmentId}`);
       for (const schoolId of outcome.schoolIds) revalidatePath(`/workspace/schools/${schoolId}`);
       return { ok: true };
     }
-    if (outcome === "no_changes") {
+    if (outcome.kind === "unchanged") {
       revalidatePath(`/workspace/councils/${councilId}/assessments/${assessmentId}`);
       return { ok: true, unchanged: true };
     }
-    return { ok: false, code: outcome };
+    return { ok: false, code: outcome.code };
   } catch (caught) {
     if (caught && typeof caught === "object" && "digest" in caught) throw caught;
     const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
