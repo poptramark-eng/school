@@ -6,10 +6,10 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
-import { buildConsolidationSnapshot, type ConsolidationCandidateInput, type ConsolidationMarkState } from "@/lib/assessments/consolidation";
-import { buildAssessmentAnalytics, type AnalyticsBand } from "@/lib/assessments/analytics";
+import { buildConsolidationSnapshot, type ConsolidationCandidateInput, type ConsolidationMarkState } from "@/lib/modules/reporting-publication";
+import { buildAssessmentAnalytics, type AnalyticsBand } from "@/lib/modules/reporting-publication";
 import type { Prisma } from "@/generated/prisma/client";
-import { calculateSnapshotHash } from "@/lib/assessments/snapshot-hash";
+import { calculateSnapshotHash } from "@/lib/modules/reporting-publication";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
