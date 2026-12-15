@@ -1292,7 +1292,7 @@ try {
     [assessmentId, councilSchoolId, grade8Id]
   );
   await database.query(
-    "UPDATE public.assessment_school SET status = 'ACCEPTED', accepted_at = now() WHERE assessment_id = $1 AND council_school_id = $2",
+    "UPDATE public.assessment_school SET status = 'INVITED', accepted_at = NULL WHERE assessment_id = $1 AND council_school_id = $2",
     [assessmentId, councilSchoolId]
   );
   const restoredSchoolGrade = await database.query(
