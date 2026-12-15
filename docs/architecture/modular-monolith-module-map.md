@@ -169,6 +169,15 @@ These are initial boundary extractions, not complete domain modules. Council/sch
 - Added focused policy tests and architecture checks for the public API, adapter, application imports and framework/persistence independence.
 - Candidate selection, submission revisions, mark persistence, transaction boundaries and audit writes remain in their current application services; this extraction does not move or alter them.
 
+## Implementation progress — Assessment Management extraction
+
+- Added `lib/modules/assessment-management/domain/configuration.ts` for council-local assessment windows, learning-area normalisation/scoring, school-grade selection and configuration completeness.
+- Added `domain/lifecycle.ts` for assessment opening and closing blocker policies.
+- Added `domain/validation.ts` for the supported Grade 1–9 options, assessment creation input and deterministic slug generation.
+- Added the module public API and kept the old `lib/assessments/{configuration,lifecycle,validation}.ts` paths as compatibility adapters.
+- Updated assessment creation, configuration and lifecycle server actions to consume the public module API.
+- Added focused policy tests and boundary checks. Authorization, Prisma queries, transactions, geography snapshot locking, audit writes and state transitions remain in the outer application actions.
+- No schema, migration, production data or deployment changes.
 
 ## Implementation progress — Competency & Rubric Governance extraction
 
