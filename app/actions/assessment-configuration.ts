@@ -139,7 +139,7 @@ export async function addAssessmentSchools(formData: FormData): Promise<{ ok: tr
           councilId, status: "ACTIVE", school: { status: "ACTIVE" },
           AND: [{ OR: [{ startsAt: null }, { startsAt: { lte: now } }] }, { OR: [{ endsAt: null }, { endsAt: { gt: now } }] }]
         },
-        select: { id: true }
+        select: { id: true, schoolId: true }
       });
       const activeSchoolIds = affiliations.map((item) => item.id);
       const rawSelections = formData.getAll("schoolGradePairs");
@@ -267,13 +267,21 @@ export async function addAssessmentSchools(formData: FormData): Promise<{ ok: tr
           }
         }
       });
-      return "success" as const;
+      return {
+        kind: "success" as const,
+        schoolIds: affiliations.filter((item) => changedSchoolIds.has(item.id)).map((item) => item.schoolId)
+      };
     }, { isolationLevel: "Serializable" });
 
-    if (outcome === "success" || outcome === "no_changes") {
+    if (typeof outcome === "object" && outcome.kind === "success") {
       revalidatePath(`/workspace/councils/${councilId}`);
       revalidatePath(`/workspace/councils/${councilId}/assessments/${assessmentId}`);
-      return outcome === "no_changes" ? { ok: true, unchanged: true } : { ok: true };
+      for (const schoolId of outcome.schoolIds) revalidatePath(`/workspace/schools/${schoolId}`);
+      return { ok: true };
+    }
+    if (outcome === "no_changes") {
+      revalidatePath(`/workspace/councils/${councilId}/assessments/${assessmentId}`);
+      return { ok: true, unchanged: true };
     }
     return { ok: false, code: outcome };
   } catch (caught) {
