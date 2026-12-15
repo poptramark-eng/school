@@ -991,6 +991,7 @@ model CurriculumRubricVersion {
 
 model CurriculumRubricSourceRightsReview {
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reviewSequence BigInt @unique @default(autoincrement()) @map("review_sequence")
   curriculumRubricVersionId String @map("curriculum_rubric_version_id") @db.Uuid
   status CurriculumSourceRightsStatus
   evidenceReference String @map("evidence_reference")
@@ -1000,7 +1001,7 @@ model CurriculumRubricSourceRightsReview {
   reviewedAt DateTime @default(now()) @map("reviewed_at") @db.Timestamptz(6)
   source CurriculumRubricVersion @relation(fields:[curriculumRubricVersionId], references:[id], onDelete:Restrict)
   reviewer AppUser @relation("CurriculumRubricRightsReviewer", fields:[reviewedBy], references:[id], onDelete:Restrict)
-  @@index([curriculumRubricVersionId, reviewedAt, id], map: "curriculum_rubric_rights_latest_idx")
+  @@index([curriculumRubricVersionId, reviewSequence], map: "curriculum_rubric_rights_latest_idx")
   @@map("curriculum_rubric_source_rights_review")
 }
 
