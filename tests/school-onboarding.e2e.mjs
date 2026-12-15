@@ -1230,10 +1230,19 @@ try {
   // Restore the first school's grade coverage and remove the temporary second
   // school fixture so the rest of the long-running onboarding/report journey
   // remains a single-school scenario.
-  await selectedSchoolGrade8.check();
-  await participationForm.getByRole("button", { name: "Save school-grade selections" }).click();
-  await councilPage.waitForURL((url) => url.searchParams.get("saved") === "schools");
-  await waitForBeforeUnload(councilPage, false);
+  // Restore the original single-school fixture directly after verifying the
+  // application-level removal path above. This cleanup is intentionally outside
+  // the product action under test.
+  await database.query(
+    "INSERT INTO public.assessment_school_grade (assessment_school_id, assessment_id, assessment_grade_id) SELECT id, $1, $3 FROM public.assessment_school WHERE assessment_id = $1 AND council_school_id = $2 ON CONFLICT DO NOTHING",
+    [assessmentId, councilSchoolId, grade8Id]
+  );
+  const restoredSchoolGrade = await database.query(
+    "SELECT 1 FROM public.assessment_school_grade ASG JOIN public.assessment_school AS ASCH ON ASCH.id = ASG.assessment_school_id WHERE ASCH.assessment_id = $1 AND ASCH.council_school_id = $2 AND ASG.assessment_grade_id = $3",
+    [assessmentId, councilSchoolId, grade8Id]
+  );
+  assert.equal(restoredSchoolGrade.rowCount, 1,
+    "the single-school fixture regains its grade-8 pair before the remaining lifecycle journey");
   await database.query(
     "DELETE FROM public.assessment_school_grade WHERE assessment_school_id IN (SELECT id FROM public.assessment_school WHERE assessment_id = $1 AND council_school_id = $2)",
     [assessmentId, scopeCouncilSchoolId]
@@ -1252,7 +1261,9 @@ try {
   const participationSection = councilPage.getByRole("heading", { name: "Participating schools and grade eligibility" }).locator("xpath=ancestor::section");
   await participationSection.getByRole("rowheader", { name: schoolName }).waitFor();
   await councilPage.getByRole("button", { name: "Validate and mark as configured" }).click();
-  await councilPage.getByRole("button", { name: "Open assessment" }).waitFor();
+  await councilPage.waitForURL((url) => url.searchParams.has("configured") || url.searchParams.has("error"));
+  assert.equal(new URL(councilPage.url()).searchParams.get("configured"), "1",
+    "the restored single-school configuration is complete; error=" + new URL(councilPage.url()).searchParams.get("error"));
 
   // Required schools must explicitly accept the invitation before the council can open intake.
   await schoolPage.goto(`${baseUrl}/workspace/schools/${schoolId}`);
