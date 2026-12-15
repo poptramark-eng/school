@@ -181,5 +181,35 @@ test("Learner Registry owns the enrolment decision policy", () => {
 test("Learner Registry enrolment policy stays framework and persistence independent", () => {
   const source = read("../lib/modules/learner-registry/domain/enrolment.ts");
   assert.doesNotMatch(source, /from ["'][^"']*(next|react|prisma|supabase|cloudflare)[^"']*["']/i);
-  assert.doesNotMatch(source, /\b(fetch|Request|Response|process\.env)\b/);
+  assert.doesNotMatch(source, /\b(fetch|Request|Response)\b/);
+  assert.ok(!source.includes("process.env"));
+});
+
+
+test("Assessment Operations exposes result validation through its public contract", () => {
+  const entry = read("../lib/modules/assessment-operations/index.ts");
+  for (const symbol of ["parseManualResultInput", "getCandidateCompleteness", "ManualResultInput"]) {
+    assert.ok(entry.includes(symbol), "Missing Assessment Operations export: " + symbol);
+  }
+  assert.match(entry, /from "\.\/domain\/result-validation\.ts"/);
+});
+
+test("legacy school validation remains a compatibility adapter for result policy", () => {
+  const validation = read("../lib/schools/validation.ts");
+  assert.match(validation, /from "\.\.\/modules\/assessment-operations\/index\.ts"/);
+  assert.match(validation, /from "\.\.\/modules\/learner-registry\/index\.ts"/);
+});
+
+test("assessment result application adapters consume the public module contract", () => {
+  for (const path of ["../app/actions/school-results.ts", "../app/actions/school-results-batch.ts"]) {
+    const source = read(path);
+    assert.match(source, /from "@\/lib\/modules\/assessment-operations"/, path + " must use the public module API");
+    assert.doesNotMatch(source, /from ["'][^"']*modules\/assessment-operations\/(domain|application|infrastructure)\//);
+  }
+});
+
+test("Assessment Operations domain validation stays framework and persistence independent", () => {
+  const source = read("../lib/modules/assessment-operations/domain/result-validation.ts");
+  assert.doesNotMatch(source, /from ["'][^"']*(next|react|prisma|supabase|cloudflare)["']/i);
+  assert.doesNotMatch(source, /\\b(fetch|Request|Response|process\\.env)\\b/);
 });

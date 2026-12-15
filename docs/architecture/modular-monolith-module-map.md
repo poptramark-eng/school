@@ -158,3 +158,13 @@ These are initial boundary extractions, not complete domain modules. Council/sch
 - No new auth provider, replacement of Supabase Auth or change to tenant/role semantics.
 - No table rename, schema split, migration, data backfill or production data operation in the foundation step.
 - No merge to `main` or deployment from this architecture branch.
+
+
+## Implementation progress — Assessment Operations extraction
+
+- Added `lib/modules/assessment-operations/domain/result-validation.ts` for pure manual-result parsing and candidate completeness policy, preserving the existing validation rules.
+- Added `lib/modules/assessment-operations/index.ts` as the module public API.
+- Updated single-result and batch-result server actions to import through the public API.
+- Kept `lib/schools/validation.ts` as a compatibility adapter for existing Learner Registry and Assessment Operations imports.
+- Added focused policy tests and architecture checks for the public API, adapter, application imports and framework/persistence independence.
+- Candidate selection, submission revisions, mark persistence, transaction boundaries and audit writes remain in their current application services; this extraction does not move or alter them.
