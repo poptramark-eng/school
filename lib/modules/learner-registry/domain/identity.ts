@@ -28,6 +28,6 @@ export function parseSchoolLearnerInput(input: {
 
 /** Compare identity display names using the same normalisation as enrolment. */
 export function learnerNamesMatch(existingName: string, suppliedName: string): boolean {
-  return existingName.trim().replace(/\s+/g, " ").toLocaleLowerCase("en") ===
-    suppliedName.trim().replace(/\s+/g, " ").toLocaleLowerCase("en");
+  return existingName.trim().replace(/\s+/g, " ").toLowerCase() ===
+    suppliedName.trim().replace(/\s+/g, " ").toLowerCase();
 }
