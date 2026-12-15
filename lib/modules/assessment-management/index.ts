@@ -13,6 +13,7 @@ export {
   isAssessmentConfigurationComplete,
   getAssessmentConfigurationReopenBlocker,
   planAssessmentSchoolGradeScopeChange,
+  planAssessmentSchoolWithdrawal,
   parseAssessmentLearningAreaScoring
 } from "./domain/configuration.ts";
 export type {
@@ -21,7 +22,10 @@ export type {
   AssessmentLearningAreaScoring,
   AssessmentConfigurationReopenBlocker,
   AssessmentSchoolGradeScopeBlocker,
-  AssessmentSchoolGradeScopePlan
+  AssessmentSchoolGradeScopePlan,
+  AssessmentSchoolWithdrawalParticipant,
+  AssessmentSchoolWithdrawalBlocker,
+  AssessmentSchoolWithdrawalPlan
 } from "./domain/configuration.ts";
 
 export {

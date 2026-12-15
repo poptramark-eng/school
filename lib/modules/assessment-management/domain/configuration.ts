@@ -171,3 +171,60 @@ export function planAssessmentSchoolGradeScopeChange(input: {
 
   return { ok: true, plan: { added, removed } };
 }
+
+
+export type AssessmentSchoolWithdrawalParticipant = {
+  councilSchoolId: string;
+  status: string;
+  gradeIds: readonly string[];
+  affiliationActive: boolean;
+  schoolActive: boolean;
+};
+
+export type AssessmentSchoolWithdrawalBlocker =
+  | "not_editable"
+  | "participation_not_active"
+  | "scope_in_use"
+  | "last_school"
+  | "grade_without_school";
+
+export type AssessmentSchoolWithdrawalPlan = {
+  remainingSchoolIds: string[];
+};
+
+/**
+ * Plans a pre-opening withdrawal without deleting participation, grade,
+ * candidate, submission or import history. The persistence adapter must
+ * enforce the protected-record flags inside the same transaction.
+ */
+export function planAssessmentSchoolWithdrawal(input: {
+  status: string;
+  targetCouncilSchoolId: string;
+  gradeIds: readonly string[];
+  participants: readonly AssessmentSchoolWithdrawalParticipant[];
+  hasCandidates: boolean;
+  hasSubmission: boolean;
+  hasImports: boolean;
+}): { ok: true; plan: AssessmentSchoolWithdrawalPlan } | { ok: false; blocker: AssessmentSchoolWithdrawalBlocker } {
+  if (input.status !== "DRAFT" && input.status !== "CONFIGURED") {
+    return { ok: false, blocker: "not_editable" };
+  }
+  const target = input.participants.find((item) => item.councilSchoolId === input.targetCouncilSchoolId);
+  if (!target || !["INVITED", "ACCEPTED", "ACTIVE"].includes(target.status)) {
+    return { ok: false, blocker: "participation_not_active" };
+  }
+  if (input.hasCandidates || input.hasSubmission || input.hasImports) {
+    return { ok: false, blocker: "scope_in_use" };
+  }
+  const remaining = input.participants.filter((item) =>
+    item.councilSchoolId !== input.targetCouncilSchoolId &&
+    ["INVITED", "ACCEPTED", "ACTIVE"].includes(item.status) &&
+    item.affiliationActive &&
+    item.schoolActive
+  );
+  if (!remaining.length) return { ok: false, blocker: "last_school" };
+  if (input.gradeIds.some((gradeId) => !remaining.some((item) => item.gradeIds.includes(gradeId)))) {
+    return { ok: false, blocker: "grade_without_school" };
+  }
+  return { ok: true, plan: { remainingSchoolIds: remaining.map((item) => item.councilSchoolId) } };
+}
