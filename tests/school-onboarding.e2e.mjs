@@ -1194,7 +1194,7 @@ try {
   );
   assert.equal(correctedScience.rows[0].name, "Integrated Science");
   assert.equal(correctedScience.rows[0].code, "INTEGRATED_SCIENCE");
-  assert.equal(correctedScience.rows[0].max_mark, "90");
+  assert.equal(correctedScience.rows[0].max_mark, "90.000");
   assert.equal(correctedScience.rows[0].required, false);
 
   await councilPage.getByRole("button", { name: "Validate and mark as configured" }).click();
