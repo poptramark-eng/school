@@ -129,7 +129,7 @@ async function findVerifiedCurriculumRubric(tx: Parameters<Parameters<ReturnType
         include: { descriptors: { include: { criterion: { select: { code: true } } } } }
       },
       numericBands: { orderBy: { displayOrder: "asc" } },
-      rightsReviews: { orderBy: [{ reviewedAt: "desc" }, { id: "desc" }], take: 1, select: { status: true, evidenceReference: true, reviewedAt: true } }
+      rightsReviews: { orderBy: { reviewSequence: "desc" }, take: 1, select: { status: true, evidenceReference: true, reviewedAt: true, reviewSequence: true } }
     }
   });
 }
