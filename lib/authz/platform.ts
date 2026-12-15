@@ -1,7 +1,7 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { Prisma } from "@/generated/prisma/client";
 import { createApplicationPrisma } from "@/lib/db/prisma";
-import { hasPermission, resolveAccessContext } from "@/lib/modules/identity-access/domain/access";
+import { hasPermission, resolveAccessContext } from "@/lib/modules/identity-access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 import { getSchoolLearnerPageCount, parseSchoolLearnerPage, SCHOOL_LEARNER_PAGE_SIZE } from "@/lib/schools/learner-pagination";
 
