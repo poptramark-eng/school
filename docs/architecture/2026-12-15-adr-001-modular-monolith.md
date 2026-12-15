@@ -1,7 +1,7 @@
 # ADR-001: Adopt a modular monolith for the School assessment platform
 
 - **Date:** 2026-12-15
-- **Status:** Accepted for implementation on `architecture/modular-monolith-foundation`
+- **Status:** Accepted; modular-monolith foundation merged to `main` on 2026-12-15; incremental module extraction in progress
 - **Scope:** `poptramark-eng/school`
 - **Decision owner:** Product owner
 
@@ -100,6 +100,28 @@ Every migration step must preserve behaviour and be independently reviewable. Av
 - Maintain transaction boundaries for audit + state transitions and import commits.
 - No network calls from domain logic.
 - No new runtime dependency, database, queue, microservice or deployment target is introduced by this decision.
+
+## Architecture characteristics and fitness functions
+
+The architecture is evaluated against explicit characteristics rather than treating the folder structure as proof of modularity.
+
+### Primary characteristics
+
+- **Modularity and change isolation:** a domain change should be contained within its owning module and its explicit consumers.
+- **Correctness and data integrity:** tenant, assessment, mark, revision, publication and import invariants remain protected by database constraints and transaction tests.
+- **Security:** authorization remains fail-closed and scoped at the server-side use-case boundary; module APIs do not bypass tenant checks.
+- **Operability:** one Worker and one PostgreSQL database remain straightforward to build, deploy, observe and recover.
+- **Cost efficiency:** no extra runtime, network hop, database, queue or event platform is introduced without measured need.
+
+### Fitness functions
+
+- Module boundary tests enforce public entry points and prohibit cross-module imports into internal implementation folders.
+- Domain tests verify policy invariants without requiring Next.js, Prisma or Cloudflare runtime dependencies.
+- CI verifies type safety, application and Worker builds, database integrity/concurrency/recovery, and authenticated Worker/browser workflows.
+- The production workflow deploys only after successful mainline CI, then verifies public routes. The deployed Worker version is read back from Cloudflare after deployment.
+- Do not invent numeric performance or availability thresholds before collecting a representative baseline. Add thresholds only when tied to an observed user or operational requirement.
+
+These checks are evolutionary guardrails: they should be updated when the architecture or measured quality requirements change, not bypassed to make a migration pass.
 
 ## Acceptance criteria for the foundation
 
