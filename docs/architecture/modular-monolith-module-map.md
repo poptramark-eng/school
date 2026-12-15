@@ -85,7 +85,7 @@ The exact folder names can be adjusted to the existing code style during extract
 | Target module | Existing code to migrate behind module contracts | Ownership notes |
 |---|---|---|
 | Identity & Access | `lib/auth/`, `lib/authz/`, `app/actions/auth.ts`, invitation and platform-user actions | Owns principal resolution, membership/role/capability rules and invitation lifecycle. Supabase remains identity provider, not the application profile store. |
-| Organisations & Geography | `lib/geography/`, relevant organisation/platform actions, school registration and stream workflows | Owns councils, schools, affiliations, streams and official geography. Keep learner enrolment in Learner Registry. |
+| Organisations & Geography | `lib/modules/organisations-geography/domain/` (extracted); `lib/geography/import-state.ts` and `app/actions/geography.ts` remain outer adapters; organisation/platform actions and school registration/stream workflows remain to be extracted | Owns councils, schools, affiliations, streams and official geography. The first extracted slice owns the controlled Kenya reference, geography assignment planning, immutable geography snapshots and pure CSV validation. Keep learner enrolment in Learner Registry. |
 | Learner Registry | `lib/schools/learner-*.ts`, learner registration/enrolment services, learner-related actions | Owns stable learner identity, school enrolment history and duplicate/transfer rules. |
 | CBE Curriculum | curriculum catalogue and reference data to be introduced; existing grade/learning-area references are currently embedded in assessment configuration | Owns authoritative versioned grade/learning-area catalogue, source provenance and effective dates. Do not infer school offerings from national catalogue presence. |
 | Competency & Rubric Governance | `lib/assessments/rubrics.ts`, `app/actions/assessment-rubrics.ts`, curriculum rubric schema/migration and source inventory | Owns rubric provenance, versioning, verification and council overrides. It consumes curriculum contracts; it must not become the curriculum catalogue itself. |
@@ -126,6 +126,16 @@ This inventory is a starting point. Each move must inspect imports, callers, tra
 | AuditEvent | Audit & Operations (append-only shared capability) |
 
 This is an ownership convention, not a request to split tables or alter foreign keys now. Cross-domain relationships remain explicit and relational.
+
+## Implementation progress — 2026-12-15
+
+### Extracted module slices
+
+- **Identity & Access:** `lib/modules/identity-access/domain/access.ts` and public `index.ts`. Existing `lib/authz/access.ts` remains a deprecated compatibility adapter; current authorization server/repository/platform adapters consume the public module API.
+- **Organisations & Geography:** `lib/modules/organisations-geography/domain/` and public `index.ts`. Extracted the effective-dated assignment planner, versioned geography snapshot builder, pure CSV parser/preview and existing controlled Kenya reference data. The old `lib/geography/*.ts` paths are compatibility adapters.
+- **Transport/orchestration remains outside the modules:** `app/actions/geography.ts` calls the public module contract but retains authentication, authorization, Prisma transactions, school resolution, advisory locks and audit/commit orchestration. `lib/geography/import-state.ts` remains UI/server-action state, not domain logic.
+
+These are initial boundary extractions, not complete domain modules. Council/school persistence and learner lifecycle remain in legacy application services until their contracts and transaction ownership are extracted deliberately.
 
 ## Extraction sequence
 
