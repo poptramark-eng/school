@@ -7,7 +7,7 @@ import { createApplicationPrisma } from "@/lib/db/prisma";
 import type { Prisma } from "@/generated/prisma/client";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
-import { buildCriterionScopedRubric, hasSameCriterionScope, validateNumericRubricBands, validateRubricDescriptors, type RubricCriterion, type RubricPerformanceLevel, type RubricDescriptor, type RubricNumericBand } from "@/lib/assessments/rubrics";
+import { buildCriterionScopedRubric, hasSameCriterionScope, validateNumericRubricBands, validateRubricDescriptors, type RubricCriterion, type RubricPerformanceLevel, type RubricDescriptor, type RubricNumericBand } from "@/lib/modules/competency-rubrics";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const CODE_PATTERN = /^[A-Z0-9][A-Z0-9_-]{0,31}$/;
