@@ -1845,7 +1845,7 @@ try {
   await submissionRow.getByRole("button", { name: "Verify" }).click();
   await councilPage.getByRole("button", { name: "Accept submission" }).waitFor();
   await councilPage.getByRole("button", { name: "Accept submission" }).click();
-  await councilPage.getByText("accepted", { exact: true }).waitFor();
+  await submissionRow.getByRole("cell", { name: "accepted", exact: true }).waitFor();
 
   // Closing is time-gated. Advance the disposable test assessment deadline after all intake work.
   await database.query("UPDATE public.assessment SET closes_at = now() - interval '1 second' WHERE id = $1", [assessmentId]);
