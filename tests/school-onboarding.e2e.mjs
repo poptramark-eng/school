@@ -943,6 +943,13 @@ try {
   await councilPage.getByText("Mathematics", { exact: true }).waitFor();
   assert.equal(await councilPage.locator(`#area-${gradeId}`).inputValue(), "",
     "learning area fields clear only after successful persistence");
+
+  const grade8AreaForm = councilPage.locator(`#area-${grade8Id}`).locator("xpath=ancestor::form");
+  await councilPage.locator(`#area-${grade8Id}`).fill("Science");
+  await councilPage.locator(`#area-max-${grade8Id}`).fill("100");
+  await councilPage.locator(`#area-required-${grade8Id}`).check();
+  await grade8AreaForm.getByRole("button", { name: "Add area" }).click();
+  await councilPage.getByText("Science", { exact: true }).waitFor();
   assert.equal(await councilPage.locator(`#area-max-${gradeId}`).inputValue(), "100");
   assert.equal(await councilPage.locator(`#area-required-${gradeId}`).isChecked(), true);
   await waitForBeforeUnload(councilPage, false);
