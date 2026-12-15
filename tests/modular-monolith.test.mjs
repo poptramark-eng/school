@@ -73,3 +73,55 @@ test("Identity & Access domain policy stays framework and persistence independen
   assert.match(domain, /export function resolveAccessContext/);
   assert.match(domain, /export function hasPermission/);
 });
+
+test("Organisations & Geography exposes the domain capabilities through one public contract", () => {
+  const entry = read("../lib/modules/organisations-geography/index.ts");
+  for (const symbol of [
+    "planGeographyAssignment",
+    "buildSchoolGeographySnapshot",
+    "GEOGRAPHY_LEVELS",
+    "parseGeographyCsv",
+    "getGeographyCsvPreview",
+    "KENYA_GEOGRAPHY_SOURCE_VERSION",
+    "KENYA_REGIONS",
+    "KENYA_COUNTIES",
+    "KENYA_SUBCOUNTIES"
+  ]) {
+    assert.ok(entry.includes(symbol), "Missing Organisations & Geography export: " + symbol);
+  }
+  assert.match(entry, /from "\.\/domain\/assignment-plan\.ts"/);
+  assert.match(entry, /from "\.\/domain\/snapshot\.ts"/);
+  assert.match(entry, /from "\.\/domain\/import\.ts"/);
+  assert.match(entry, /from "\.\/domain\/kenya-reference\.ts"/);
+});
+
+test("geography legacy imports remain thin compatibility adapters", () => {
+  for (const path of [
+    "../lib/geography/assignment-plan.ts",
+    "../lib/geography/snapshot.ts",
+    "../lib/geography/import.ts",
+    "../lib/geography/kenya-reference.ts"
+  ]) {
+    const adapter = read(path);
+    assert.match(adapter, /@deprecated/);
+    assert.ok(adapter.includes('../modules/organisations-geography/index.ts'), path + " must re-export the public module API");
+  }
+});
+
+test("geography application action uses the public module contract", () => {
+  const action = read("../app/actions/geography.ts");
+  assert.match(action, /from "@\/lib\/modules\/organisations-geography"/);
+  assert.doesNotMatch(action, /from ["'][^"']*lib\/geography\/(assignment-plan|snapshot|import)/);
+});
+
+test("Organisations & Geography domain stays framework and persistence independent", () => {
+  for (const path of [
+    "../lib/modules/organisations-geography/domain/assignment-plan.ts",
+    "../lib/modules/organisations-geography/domain/snapshot.ts",
+    "../lib/modules/organisations-geography/domain/import.ts",
+    "../lib/modules/organisations-geography/domain/kenya-reference.ts"
+  ]) {
+    const source = read(path);
+    assert.doesNotMatch(source, /from ["'][^"']*(next|react|prisma|supabase|cloudflare)[^"']*["']/i, path);
+  }
+});
