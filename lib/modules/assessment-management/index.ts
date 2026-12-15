@@ -12,13 +12,16 @@ export {
   parseSchoolGradeSelections,
   isAssessmentConfigurationComplete,
   getAssessmentConfigurationReopenBlocker,
+  planAssessmentSchoolGradeScopeChange,
   parseAssessmentLearningAreaScoring
 } from "./domain/configuration.ts";
 export type {
   AssessmentWindow,
   SchoolGradeSelection,
   AssessmentLearningAreaScoring,
-  AssessmentConfigurationReopenBlocker
+  AssessmentConfigurationReopenBlocker,
+  AssessmentSchoolGradeScopeBlocker,
+  AssessmentSchoolGradeScopePlan
 } from "./domain/configuration.ts";
 
 export {
