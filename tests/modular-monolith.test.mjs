@@ -125,3 +125,45 @@ test("Organisations & Geography domain stays framework and persistence independe
     assert.doesNotMatch(source, /from ["'][^"']*(next|react|prisma|supabase|cloudflare)[^"']*["']/i, path);
   }
 });
+
+test("Learner Registry exposes identity and register pagination contracts", () => {
+  const entry = read("../lib/modules/learner-registry/index.ts");
+  for (const symbol of [
+    "normalizeLearnerIdentifier",
+    "parseSchoolLearnerInput",
+    "learnerNamesMatch",
+    "SCHOOL_LEARNER_PAGE_SIZE",
+    "parseSchoolLearnerPage",
+    "getSchoolLearnerPageCount"
+  ]) {
+    assert.ok(entry.includes(symbol), "Missing Learner Registry export: " + symbol);
+  }
+  assert.match(entry, /from "\.\/domain\/identity\.ts"/);
+  assert.match(entry, /from "\.\/domain\/pagination\.ts"/);
+});
+
+test("legacy learner identity and pagination paths remain compatibility adapters", () => {
+  const validation = read("../lib/schools/validation.ts");
+  assert.match(validation, /from "\.\.\/modules\/learner-registry\/index\.ts"/);
+  const pagination = read("../lib/schools/learner-pagination.ts");
+  assert.match(pagination, /@deprecated/);
+  assert.ok(pagination.includes('../modules/learner-registry/index.ts'));
+});
+
+test("learner application services consume the public module contract", () => {
+  for (const path of ["../lib/schools/learner-enrolment-service.ts", "../lib/schools/learner-workspace.ts"]) {
+    const source = read(path);
+    assert.match(source, /from "@\/lib\/modules\/learner-registry"/, path + " must use the module public API");
+    assert.doesNotMatch(source, /from ["'][^"']*modules\/learner-registry\/(domain|application|infrastructure)\//);
+  }
+});
+
+test("Learner Registry domain stays framework and persistence independent", () => {
+  for (const path of [
+    "../lib/modules/learner-registry/domain/identity.ts",
+    "../lib/modules/learner-registry/domain/pagination.ts"
+  ]) {
+    const source = read(path);
+    assert.doesNotMatch(source, /from ["'][^"']*(next|react|prisma|supabase|cloudflare)[^"']*["']/i, path);
+  }
+});
