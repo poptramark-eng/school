@@ -6,7 +6,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
-import { isAssessmentConfigurationComplete, normaliseLearningArea, parseAssessmentLearningAreaScoring, parseAssessmentWindow, parseSchoolGradeSelections } from "@/lib/modules/assessment-management";
+import { getAssessmentConfigurationReopenBlocker, isAssessmentConfigurationComplete, normaliseLearningArea, parseAssessmentLearningAreaScoring, parseAssessmentWindow, parseSchoolGradeSelections } from "@/lib/modules/assessment-management";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const CONFIGURE_PERMISSION = "council.assessments.configure";
@@ -240,5 +240,108 @@ export async function configureAssessment(formData: FormData): Promise<void> {
     const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
     console.error("Assessment configuration transition failed", { code: typeof code === "string" ? code : "UNKNOWN" });
     redirect(assessmentPath(councilId, assessmentId, "error=save_failed"));
+  } finally { await prisma.$disconnect().catch(() => undefined); }
+}
+
+
+export async function reopenAssessmentConfiguration(formData: FormData): Promise<void> {
+  const councilId = String(formData.get("councilId") ?? "");
+  const assessmentId = String(formData.get("assessmentId") ?? "");
+  if (![councilId, assessmentId].every((id) => UUID_PATTERN.test(id))) redirect("/workspace?error=invalid_assessment");
+  const userId = await authenticatedUserId();
+  if (!userId) redirect("/login");
+  const prisma = createApplicationPrisma();
+  try {
+    const outcome = await prisma.$transaction(async (tx) => {
+      const actor = await findAccessProfile(tx, userId);
+      if (!actor || actor.status !== "ACTIVE") return "forbidden" as const;
+      const context = resolveAccessContext(toAccessUser(actor), { type: "COUNCIL", councilId });
+      if (!context || !hasPermission(context, CONFIGURE_PERMISSION)) return "forbidden" as const;
+
+      const assessment = await tx.assessment.findFirst({
+        where: { id: assessmentId, councilId },
+        select: {
+          id: true,
+          status: true,
+          participations: {
+            select: {
+              id: true,
+              status: true,
+              acceptedAt: true,
+              submission: { select: { id: true } }
+            }
+          }
+        }
+      });
+      if (!assessment) return "not_found" as const;
+
+      const pendingImportCount = await tx.importBatch.count({
+        where: { assessmentId, status: { notIn: ["COMMITTED", "FAILED", "REJECTED"] } }
+      });
+      const blocker = getAssessmentConfigurationReopenBlocker({
+        status: assessment.status,
+        hasSubmission: assessment.participations.some((participation) => participation.submission !== null),
+        hasPendingImport: pendingImportCount > 0
+      });
+      if (blocker) return blocker;
+
+      const now = new Date();
+      const acceptedParticipations = assessment.participations.filter(
+        (participation) => participation.status === "ACCEPTED" || participation.status === "ACTIVE"
+      );
+      const changed = await tx.assessment.updateMany({
+        where: { id: assessmentId, councilId, status: "CONFIGURED" },
+        data: { status: "DRAFT" }
+      });
+      if (changed.count !== 1) return "not_configured" as const;
+
+      const reset = await tx.assessmentSchool.updateMany({
+        where: { assessmentId, status: { in: ["ACCEPTED", "ACTIVE"] } },
+        data: { status: "INVITED", invitedAt: now, acceptedAt: null }
+      });
+      if (reset.count !== acceptedParticipations.length) {
+        throw new Error("assessment_configuration_reopen_conflict");
+      }
+
+      await tx.auditEvent.create({
+        data: {
+          actorUserId: actor.id,
+          scopeType: "COUNCIL",
+          scopeId: councilId,
+          action: "ASSESSMENT_CONFIGURATION_REOPENED",
+          resourceType: "ASSESSMENT",
+          resourceId: assessmentId,
+          reason: "Council administrator reopened a configured assessment before submission or pending import activity. Accepted school responses were reset so schools must accept the revised configuration again; no external email was sent.",
+          beforeRef: {
+            status: "CONFIGURED",
+            acceptedParticipations: acceptedParticipations.map((participation) => ({
+              assessmentSchoolId: participation.id,
+              status: participation.status,
+              acceptedAt: participation.acceptedAt?.toISOString() ?? null
+            }))
+          },
+          afterRef: {
+            status: "DRAFT",
+            resetParticipationCount: reset.count,
+            resetParticipationIds: acceptedParticipations.map((participation) => participation.id),
+            invitationDelivery: "NOT_SENT"
+          }
+        }
+      });
+      return "success" as const;
+    }, { isolationLevel: "Serializable" });
+
+    if (outcome === "success") {
+      revalidatePath(`/workspace/councils/${councilId}`);
+      revalidatePath(`/workspace/councils/${councilId}/assessments/${assessmentId}`);
+      redirect(assessmentPath(councilId, assessmentId, "reopened=1"));
+    }
+    redirect(assessmentPath(councilId, assessmentId, "error=" + outcome));
+  } catch (caught) {
+    if (caught && typeof caught === "object" && "digest" in caught) throw caught;
+    const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
+    const message = caught instanceof Error ? caught.message : "";
+    console.error("Assessment configuration reopen failed", { code: typeof code === "string" ? code : message || "UNKNOWN" });
+    redirect(assessmentPath(councilId, assessmentId, "error=" + (message === "assessment_configuration_reopen_conflict" ? "reopen_conflict" : "reopen_failed")));
   } finally { await prisma.$disconnect().catch(() => undefined); }
 }
