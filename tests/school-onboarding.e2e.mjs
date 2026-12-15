@@ -1268,6 +1268,14 @@ try {
   assert.equal(reopenAudit.rowCount, 1, "reopening configuration is recorded in the append-only audit log");
   assert.equal(reopenAudit.rows[0].after_ref.invitationDelivery, "NOT_SENT");
 
+  // The second fixture school has no browser identity in this journey. Simulate
+  // its renewed acceptance so the open transition still verifies all required
+  // participating-school acknowledgements.
+  await database.query(
+    "UPDATE public.assessment_school SET status = 'ACCEPTED', accepted_at = now() WHERE assessment_id = $1 AND council_school_id = $2",
+    [assessmentId, scopeCouncilSchoolId]
+  );
+
   await councilPage.getByText("Edit Science", { exact: true }).click();
   await councilPage.locator(`#edit-area-name-${scienceAreaId}`).fill("Integrated Science");
   await councilPage.locator(`#edit-area-max-${scienceAreaId}`).fill("90");
