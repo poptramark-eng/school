@@ -111,7 +111,7 @@ test("geography legacy imports remain thin compatibility adapters", () => {
 test("geography application action uses the public module contract", () => {
   const action = read("../app/actions/geography.ts");
   assert.match(action, /from "@\/lib\/modules\/organisations-geography"/);
-  assert.doesNotMatch(action, /from ["\'][^"\']*lib\\/geography\\/(?:assignment-plan|snapshot|import)(?:\\.ts)?["\']/);
+  assert.doesNotMatch(action, /from ["'][^"']*lib\/geography\/(?:assignment-plan|snapshot|import)(?:\.ts)?["']/);
 });
 
 test("Organisations & Geography domain stays framework and persistence independent", () => {
