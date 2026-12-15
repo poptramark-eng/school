@@ -128,9 +128,15 @@ async function findVerifiedCurriculumRubric(tx: Parameters<Parameters<ReturnType
         orderBy: { displayOrder: "asc" },
         include: { descriptors: { include: { criterion: { select: { code: true } } } } }
       },
-      numericBands: { orderBy: { displayOrder: "asc" } }
+      numericBands: { orderBy: { displayOrder: "asc" } },
+      rightsReviews: { orderBy: [{ reviewedAt: "desc" }, { id: "desc" }], take: 1, select: { status: true, evidenceReference: true, reviewedAt: true } }
     }
   });
+}
+
+function hasReusableSourceRights(source: NonNullable<Awaited<ReturnType<typeof findVerifiedCurriculumRubric>>>): boolean {
+  const status = source.rightsReviews[0]?.status;
+  return status === "PERMISSION_GRANTED" || status === "OPEN_LICENSE";
 }
 
 function curriculumSnapshot(source: NonNullable<Awaited<ReturnType<typeof findVerifiedCurriculumRubric>>>, selected: NonNullable<ReturnType<typeof buildCriterionScopedRubric>>) {
@@ -179,6 +185,7 @@ export async function selectAssessmentCurriculumRubric(formData: FormData): Prom
       if (target.kind !== "ready") return target.kind;
       const source = await findVerifiedCurriculumRubric(tx, rubricId, target.grade.gradeCode, target.area.code);
       if (!source) return "rubric_source_unavailable" as const;
+      if (!hasReusableSourceRights(source)) return "rubric_source_rights_unapproved" as const;
       const sourceDescriptors: RubricDescriptor[] = source.performanceLevels.flatMap((level) => level.descriptors.map((item) => ({
         criterionCode: item.criterion.code, performanceLevelCode: level.code, descriptor: item.descriptor
       })));
@@ -263,6 +270,7 @@ export async function createAssessmentRubricOverride(formData: FormData): Promis
         ? await findVerifiedCurriculumRubric(tx, baseRubricId, target.grade.gradeCode, target.area.code)
         : null;
       if (baseRubricId && !source) return "rubric_source_unavailable" as const;
+      if (source && !hasReusableSourceRights(source)) return "rubric_source_rights_unapproved" as const;
 
       const latest = await tx.assessmentLearningAreaRubricVersion.findFirst({
         where: { assessmentLearningAreaId: areaId }, orderBy: { version: "desc" }, select: { version: true }
