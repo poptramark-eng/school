@@ -142,11 +142,16 @@ export async function addAssessmentSchools(formData: FormData): Promise<{ ok: tr
         select: { id: true, schoolId: true }
       });
       const activeSchoolIds = affiliations.map((item) => item.id);
+      const visibleSchoolIds = formData.getAll("visibleCouncilSchoolIds").map(String);
+      const visibleSchoolSet = new Set(visibleSchoolIds);
+      if (visibleSchoolSet.size !== visibleSchoolIds.length || visibleSchoolIds.some((id) => !activeSchoolIds.includes(id))) {
+        return { kind: "error" as const, code: "invalid_selection" as const };
+      }
       const rawSelections = formData.getAll("schoolGradePairs");
-      const selections = rawSelections.length
-        ? parseSchoolGradeSelections(rawSelections, new Set(activeSchoolIds), new Set(assessment.grades.map((grade) => grade.id)))
+      const pageSelections = rawSelections.length
+        ? parseSchoolGradeSelections(rawSelections, visibleSchoolSet, new Set(assessment.grades.map((grade) => grade.id)))
         : [];
-      if (!selections) return { kind: "error" as const, code: "invalid_selection" as const };
+      if (!pageSelections) return { kind: "error" as const, code: "invalid_selection" as const };
 
       const existingParticipations = activeSchoolIds.length ? await tx.assessmentSchool.findMany({
         where: { assessmentId, councilSchoolId: { in: activeSchoolIds } },
@@ -163,6 +168,12 @@ export async function addAssessmentSchools(formData: FormData): Promise<{ ok: tr
           councilSchoolId: item.councilSchoolId,
           assessmentGradeId: grade.assessmentGradeId
         })));
+      // The form is paginated/searchable. A save is a replacement only for the
+      // schools explicitly displayed in that form; preserve every other page.
+      const selections = [
+        ...currentPairs.filter((pair) => !visibleSchoolSet.has(pair.councilSchoolId)),
+        ...pageSelections
+      ];
       const closedSchoolIds = new Set(existingParticipations
         .filter((item) => item.status === "DECLINED" || item.status === "WITHDRAWN")
         .map((item) => item.councilSchoolId));
