@@ -3,7 +3,9 @@
  *
  * Owns rubric provenance types, criterion scoping, descriptor integrity,
  * numeric-band validation, resolution and explicit council override policy.
- * It does not ingest or distribute curriculum descriptor content.
+ * It does not fetch or ingest external curriculum source material. Callers must
+ * enforce source-rights constraints before persisting or reproducing descriptors;
+ * the existing override helper clones descriptor arrays as part of its policy.
  */
 export {
   buildCriterionScopedRubric,
