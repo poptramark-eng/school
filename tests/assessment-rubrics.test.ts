@@ -8,6 +8,7 @@ import {
   resolveAssessmentRubric,
   validateNumericRubricBands,
   validateRubricDescriptors,
+  isCurriculumSourceRightsApproved,
   type RubricDefinition
 } from "../lib/modules/competency-rubrics/index.ts";
 
@@ -150,4 +151,15 @@ test("only treats an identical explicit criterion scope as an unchanged selectio
   assert.equal(hasSameCriterionScope({ schemaVersion: 2, scope: { mode: "ALL_CRITERIA", criterionCodes: scope } }, scope), false);
   assert.equal(hasSameCriterionScope({ schemaVersion: 1, criteria: [] }, scope), false);
   assert.equal(hasSameCriterionScope(null, scope), false);
+});
+
+
+test("requires explicit permission or an open licence before curriculum descriptor reuse", () => {
+  assert.equal(isCurriculumSourceRightsApproved("PERMISSION_GRANTED"), true);
+  assert.equal(isCurriculumSourceRightsApproved("OPEN_LICENSE"), true);
+  assert.equal(isCurriculumSourceRightsApproved("NOT_REVIEWED"), false);
+  assert.equal(isCurriculumSourceRightsApproved("PERMISSION_REQUIRED"), false);
+  assert.equal(isCurriculumSourceRightsApproved("RESTRICTED_REFERENCE_ONLY"), false);
+  assert.equal(isCurriculumSourceRightsApproved(null), false);
+  assert.equal(isCurriculumSourceRightsApproved(undefined), false);
 });
