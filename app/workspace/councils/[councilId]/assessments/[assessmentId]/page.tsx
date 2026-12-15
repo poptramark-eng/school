@@ -8,6 +8,7 @@ import { ReopenAssessmentConfigurationForm } from "./ReopenAssessmentConfigurati
 import { AssessmentLearningAreaForm } from "./AssessmentLearningAreaForm";
 import { AssessmentLearningAreaEditForm } from "./AssessmentLearningAreaEditForm";
 import { AssessmentSchoolParticipationForm } from "./AssessmentSchoolParticipationForm";
+import { AssessmentSchoolWithdrawalForm } from "./AssessmentSchoolWithdrawalForm";
 import { selectAssessmentCurriculumRubric } from "@/app/actions/assessment-rubrics";
 import { RubricOverrideEditor } from "./RubricOverrideEditor";
 import { getCouncilAssessmentWorkspace } from "@/lib/assessments/server";
@@ -175,6 +176,26 @@ export default async function AssessmentConfigurationPage({
           {query.review === "success" ? <p className="form-notice" role="status">Council submission review action saved and audited.</p> : null}
           {query.saved ? <p className="form-notice" role="status">{query.saved === "area" ? "Learning area saved." : query.saved === "window" ? "Assessment window saved." : query.saved === "unchanged" ? "No new school-grade selections were needed; existing selections remain unchanged." : query.saved === "rubric" ? "A new immutable rubric version was saved and audited." : query.saved === "rubric_unchanged" ? "This curriculum rubric version is already selected." : "Participating school-grade selections saved."}</p> : null}
           {query.error && messages[query.error] ? <p className="form-alert" role="alert">{messages[query.error]}</p> : null}
+
+          {result.canConfigure && (result.assessment.status === "DRAFT" || result.assessment.status === "CONFIGURED") && result.assessment.participations.some((item) => ["INVITED", "ACCEPTED", "ACTIVE"].includes(item.status)) ? (
+            <section className="workspace-section workspace-section--spaced" aria-labelledby="withdraw-school-title">
+              <div className="section-heading"><h2 id="withdraw-school-title">Withdraw a participating school</h2><p>Pre-opening correction · audited and non-destructive</p></div>
+              <div className="admin-form-wrap">
+                <p className="form-help">Use this only when a school must leave the assessment entirely. This is available before opening, only when other active schools continue to cover every assessment grade, and only before the school has candidates, submissions or imports. The participation and its historical grade links are retained; no records are deleted and no email is sent.</p>
+                {result.assessment.participations.filter((item) => ["INVITED", "ACCEPTED", "ACTIVE"].includes(item.status)).map((item) => (
+                  <AssessmentSchoolWithdrawalForm
+                    key={item.id}
+                    councilId={councilId}
+                    assessmentId={assessmentId}
+                    councilSchoolId={item.councilSchoolId}
+                    schoolName={item.schoolName}
+                    status={item.status}
+                    gradeCount={item.grades.length}
+                  />
+                ))}
+              </div>
+            </section>
+          ) : null}
           {result.assessment.status === "DRAFT" && result.canConfigure ? (
             <>
               <section className="workspace-section workspace-section--spaced" aria-labelledby="window-title">

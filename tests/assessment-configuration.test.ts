@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getAssessmentOpenBlocker } from "../lib/assessments/lifecycle.ts";
-import { getAssessmentConfigurationReopenBlocker, planAssessmentSchoolGradeScopeChange } from "../lib/modules/assessment-management/index.ts";
+import { getAssessmentConfigurationReopenBlocker, planAssessmentSchoolGradeScopeChange, planAssessmentSchoolWithdrawal } from "../lib/modules/assessment-management/index.ts";
 import { isAssessmentConfigurationComplete, normaliseLearningArea, parseAssessmentLearningAreaScoring, parseAssessmentWindow, parseCouncilLocalDateTime, parseSchoolGradeSelections } from "../lib/assessments/configuration.ts";
 
 test("parses council-local date times to UTC instants", () => {
@@ -189,4 +189,61 @@ test("school-grade scope correction blocks changes after opening or when protect
     ],
     protectedPairKeys: new Set(["s1:g8"])
   }), { ok: false, blocker: "scope_in_use" });
+});
+
+
+test("whole-school withdrawal preserves coverage and returns the remaining schools", () => {
+  const participants = [
+    { councilSchoolId: "s1", status: "ACCEPTED", requiredSubmission: true, gradeIds: ["g1", "g2"], affiliationActive: true, schoolActive: true },
+    { councilSchoolId: "s2", status: "INVITED", requiredSubmission: true, gradeIds: ["g1"], affiliationActive: true, schoolActive: true },
+    { councilSchoolId: "s3", status: "ACTIVE", requiredSubmission: true, gradeIds: ["g2"], affiliationActive: true, schoolActive: true }
+  ];
+  assert.deepEqual(planAssessmentSchoolWithdrawal({
+    status: "CONFIGURED", targetCouncilSchoolId: "s1", gradeIds: ["g1", "g2"],
+    participants, hasCandidates: false, hasSubmission: false, hasImports: false
+  }), { ok: true, plan: { remainingSchoolIds: ["s2", "s3"] } });
+});
+
+test("whole-school withdrawal is blocked if it would leave an assessment grade uncovered", () => {
+  assert.deepEqual(planAssessmentSchoolWithdrawal({
+    status: "DRAFT", targetCouncilSchoolId: "s1", gradeIds: ["g1", "g2"],
+    participants: [
+      { councilSchoolId: "s1", status: "INVITED", requiredSubmission: true, gradeIds: ["g1", "g2"], affiliationActive: true, schoolActive: true },
+      { councilSchoolId: "s2", status: "ACTIVE", requiredSubmission: true, gradeIds: ["g1"], affiliationActive: true, schoolActive: true }
+    ],
+    hasCandidates: false, hasSubmission: false, hasImports: false
+  }), { ok: false, blocker: "grade_without_school" });
+});
+
+test("whole-school withdrawal blocks the last school, protected records and post-opening changes", () => {
+  const participant = { councilSchoolId: "s1", status: "ACCEPTED", requiredSubmission: true, gradeIds: ["g1"], affiliationActive: true, schoolActive: true };
+  const base = { targetCouncilSchoolId: "s1", gradeIds: ["g1"], participants: [participant] };
+  assert.deepEqual(planAssessmentSchoolWithdrawal({ ...base, status: "DRAFT", hasCandidates: false, hasSubmission: false, hasImports: false }), { ok: false, blocker: "last_school" });
+  assert.deepEqual(planAssessmentSchoolWithdrawal({ ...base, status: "DRAFT", hasCandidates: true, hasSubmission: false, hasImports: false }), { ok: false, blocker: "scope_in_use" });
+  assert.deepEqual(planAssessmentSchoolWithdrawal({ ...base, status: "CONFIGURED", hasCandidates: false, hasSubmission: true, hasImports: false }), { ok: false, blocker: "scope_in_use" });
+  assert.deepEqual(planAssessmentSchoolWithdrawal({ ...base, status: "OPEN", hasCandidates: false, hasSubmission: false, hasImports: false }), { ok: false, blocker: "not_editable" });
+});
+
+test("whole-school withdrawal does not count inactive affiliations or schools as replacement coverage", () => {
+  assert.deepEqual(planAssessmentSchoolWithdrawal({
+    status: "DRAFT", targetCouncilSchoolId: "s1", gradeIds: ["g1"],
+    participants: [
+      { councilSchoolId: "s1", status: "ACTIVE", requiredSubmission: true, gradeIds: ["g1"], affiliationActive: true, schoolActive: true },
+      { councilSchoolId: "s2", status: "ACTIVE", requiredSubmission: true, gradeIds: ["g1"], affiliationActive: false, schoolActive: true },
+      { councilSchoolId: "s3", status: "ACCEPTED", requiredSubmission: true, gradeIds: ["g1"], affiliationActive: true, schoolActive: false }
+    ],
+    hasCandidates: false, hasSubmission: false, hasImports: false
+  }), { ok: false, blocker: "last_school" });
+});
+
+
+test("optional schools do not satisfy required assessment-grade coverage for withdrawal", () => {
+  assert.deepEqual(planAssessmentSchoolWithdrawal({
+    status: "DRAFT", targetCouncilSchoolId: "s1", gradeIds: ["g1"],
+    participants: [
+      { councilSchoolId: "s1", status: "ACCEPTED", requiredSubmission: true, gradeIds: ["g1"], affiliationActive: true, schoolActive: true },
+      { councilSchoolId: "s2", status: "ACCEPTED", requiredSubmission: false, gradeIds: ["g1"], affiliationActive: true, schoolActive: true }
+    ],
+    hasCandidates: false, hasSubmission: false, hasImports: false
+  }), { ok: false, blocker: "last_school" });
 });
