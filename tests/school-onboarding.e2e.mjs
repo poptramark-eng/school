@@ -883,6 +883,7 @@ try {
   await councilPage.locator("#assessmentTitle").fill("X");
   await councilPage.locator("#assessmentPeriod").fill("2026 Term 4");
   await councilPage.locator('input[name="gradeCodes"][value="GRADE_7"]').check();
+  await councilPage.locator('input[name="gradeCodes"][value="GRADE_8"]').check();
   await waitForBeforeUnload(councilPage, true);
   await assessmentForm.evaluate(form => { form.noValidate = true; });
   await councilPage.getByRole("button", { name: "Create draft assessment" }).click();
@@ -904,6 +905,9 @@ try {
   const gradeResult = await database.query("SELECT id FROM public.assessment_grade WHERE assessment_id = $1 AND grade_code = 'GRADE_7'", [assessmentId]);
   assert.equal(gradeResult.rowCount, 1);
   const gradeId = gradeResult.rows[0].id;
+  const grade8Result = await database.query("SELECT id FROM public.assessment_grade WHERE assessment_id = $1 AND grade_code = 'GRADE_8'", [assessmentId]);
+  assert.equal(grade8Result.rowCount, 1);
+  const grade8Id = grade8Result.rows[0].id;
   await councilPage.getByRole("link", { name: assessmentTitle }).click();
   const areaForm = councilPage.locator(`#area-${gradeId}`).locator("xpath=ancestor::form");
   await councilPage.locator(`#area-${gradeId}`).fill("X");
