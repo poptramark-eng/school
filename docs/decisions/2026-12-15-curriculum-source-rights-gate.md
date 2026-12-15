@@ -8,6 +8,7 @@ Content verification does not establish legal permission to reproduce source des
 
 ## Decision
 - Record rights decisions separately from content verification in an append-only source-rights review history.
+- Order review decisions with a database-generated monotonic `review_sequence`; transaction timestamps can tie and UUIDs do not encode chronology.
 - A source with no review is NOT_REVIEWED.
 - Only the latest PERMISSION_GRANTED or OPEN_LICENSE decision permits descriptors to be copied into an assessment snapshot or used as an override base.
 - PERMISSION_REQUIRED, RESTRICTED_REFERENCE_ONLY, NOT_REVIEWED and missing decisions fail closed.
