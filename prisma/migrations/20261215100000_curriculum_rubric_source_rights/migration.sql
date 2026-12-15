@@ -2,13 +2,15 @@ CREATE TYPE curriculum_source_rights_status AS ENUM ('NOT_REVIEWED','PERMISSION_
 CREATE TABLE curriculum_rubric_source_rights_review (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
  review_sequence bigserial NOT NULL UNIQUE,
- curriculum_rubric_version_id uuid NOT NULL REFERENCES curriculum_rubric_version(id) ON DELETE RESTRICT ON UPDATE CASCADE,
+ curriculum_rubric_version_id uuid NOT NULL,
  status curriculum_source_rights_status NOT NULL,
  evidence_reference text NOT NULL CHECK (length(btrim(evidence_reference)) BETWEEN 1 AND 500),
  evidence_url text CHECK (evidence_url IS NULL OR (length(btrim(evidence_url)) BETWEEN 1 AND 2048 AND evidence_url ~ '^https://')),
  notes text CHECK (notes IS NULL OR length(notes) <= 2000),
  reviewed_by uuid NOT NULL REFERENCES app_user(id) ON DELETE RESTRICT ON UPDATE CASCADE,
- reviewed_at timestamptz(6) NOT NULL DEFAULT now()
+ reviewed_at timestamptz(6) NOT NULL DEFAULT now(),
+ CONSTRAINT curriculum_rubric_source_rights_review_curriculum_rubric_v_fkey
+   FOREIGN KEY (curriculum_rubric_version_id) REFERENCES curriculum_rubric_version(id) ON DELETE RESTRICT ON UPDATE CASCADE
 );
 CREATE INDEX curriculum_rubric_rights_latest_idx ON curriculum_rubric_source_rights_review (curriculum_rubric_version_id, review_sequence);
 CREATE OR REPLACE FUNCTION guard_curriculum_rubric_source_rights_review_immutable()
