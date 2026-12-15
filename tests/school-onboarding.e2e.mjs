@@ -969,6 +969,12 @@ try {
   await councilPage.locator(`#area-${gradeId}`).fill("");
   await waitForBeforeUnload(councilPage, false);
 
+  // Restore the fixture's original Mathematics area before the rubric scenario.
+  await councilPage.locator(`#area-${gradeId}`).fill("Mathematics");
+  await areaForm.getByRole("button", { name: "Add area" }).click();
+  await councilPage.getByText("Mathematics", { exact: true }).waitFor();
+  await waitForBeforeUnload(councilPage, false);
+
   // A council-defined rubric can be created for a draft area even when no verified curriculum source has been loaded.
   const rubricArea = await database.query(
     "SELECT id FROM public.assessment_learning_area WHERE assessment_grade_id = $1 AND name = 'Mathematics'",
