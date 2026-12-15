@@ -1210,7 +1210,7 @@ try {
   assert.equal(correctedParticipation.rows[0].accepted_at, null,
     "changing an accepted school's grade scope clears its prior acceptance timestamp");
   const scopeAudit = await database.query(
-    "SELECT after_ref FROM public.audit_event WHERE resource_type = 'ASSESSMENT' AND resource_id = $1 AND action = 'ASSESSMENT_SCHOOL_SCOPE_UPDATED' ORDER BY created_at DESC LIMIT 1",
+    "SELECT after_ref FROM public.audit_event WHERE resource_type = 'ASSESSMENT' AND resource_id = $1 AND action = 'ASSESSMENT_SCHOOL_SCOPE_UPDATED' ORDER BY occurred_at DESC LIMIT 1",
     [assessmentId]
   );
   assert.equal(scopeAudit.rowCount, 1, "school-grade scope correction is audited");
