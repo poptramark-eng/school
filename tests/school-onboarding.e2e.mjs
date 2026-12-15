@@ -930,6 +930,17 @@ try {
   assert.equal(await councilPage.locator(`#area-max-${gradeId}`).inputValue(), "100");
   assert.equal(await councilPage.locator(`#area-required-${gradeId}`).isChecked(), true);
   await waitForBeforeUnload(councilPage, false);
+
+  await councilPage.locator(`#area-${gradeId}`).fill("Science");
+  await councilPage.locator(`#area-required-${gradeId}`).uncheck();
+  await areaForm.getByRole("button", { name: "Add area" }).click();
+  await councilPage.getByText("Science", { exact: true }).waitFor();
+  const scienceArea = await database.query(
+    "SELECT id FROM public.assessment_learning_area WHERE assessment_grade_id = $1 AND name = 'Science'",
+    [gradeId]
+  );
+  assert.equal(scienceArea.rowCount, 1);
+  const scienceAreaId = scienceArea.rows[0].id;
   await councilPage.locator(`#area-${gradeId}`).fill("Temporary unsaved area");
   await waitForBeforeUnload(councilPage, true);
   await councilPage.locator(`#area-${gradeId}`).fill("");
@@ -1141,6 +1152,50 @@ try {
   await schoolPage.getByRole("rowheader", { name: "Signed-in member" }).waitFor();
   const invitationRow = schoolPage.getByRole("row").filter({ hasText: assessmentTitle });
   await invitationRow.getByRole("button", { name: "Accept" }).click();
+  await schoolPage.getByText("The school accepted the assessment invitation.", { exact: false }).waitFor();
+
+  let reopenConfirmation = "";
+  councilPage.once("dialog", async (dialog) => {
+    reopenConfirmation = dialog.message();
+    await dialog.accept();
+  });
+  await councilPage.getByRole("button", { name: "Reopen configuration" }).click();
+  assert.match(reopenConfirmation, /accepted schools will be returned to invited/i);
+  await councilPage.waitForURL((url) => url.searchParams.get("reopened") === "1");
+  await councilPage.getByRole("status").filter({ hasText: "Accepted schools have been returned to INVITED" }).waitFor();
+  const reopenedAssessment = await database.query(
+    "SELECT status FROM public.assessment WHERE id = $1",
+    [assessmentId]
+  );
+  assert.equal(reopenedAssessment.rows[0].status, "DRAFT");
+  const reopenedParticipation = await database.query(
+    "SELECT status, accepted_at FROM public.assessment_school WHERE assessment_id = $1 AND council_school_id = $2",
+    [assessmentId, councilSchoolId]
+  );
+  assert.equal(reopenedParticipation.rows[0].status, "INVITED");
+  assert.equal(reopenedParticipation.rows[0].accepted_at, null,
+    "reopening configuration clears the previous school acceptance timestamp");
+
+  await councilPage.getByText("Edit Science", { exact: true }).click();
+  await councilPage.locator(`#edit-area-name-${scienceAreaId}`).fill("Integrated Science");
+  await councilPage.locator(`#edit-area-max-${scienceAreaId}`).fill("90");
+  const scienceEditForm = councilPage.locator(`form.assessment-learning-area-edit-form-${scienceAreaId}`);
+  await scienceEditForm.getByRole("button", { name: "Save correction" }).click();
+  await scienceEditForm.getByRole("status").filter({ hasText: "Learning area updated." }).waitFor();
+  const correctedScience = await database.query(
+    "SELECT code, name, max_mark::text AS max_mark, required FROM public.assessment_learning_area WHERE id = $1",
+    [scienceAreaId]
+  );
+  assert.equal(correctedScience.rows[0].name, "Integrated Science");
+  assert.equal(correctedScience.rows[0].code, "INTEGRATED_SCIENCE");
+  assert.equal(correctedScience.rows[0].max_mark, "90");
+  assert.equal(correctedScience.rows[0].required, false);
+
+  await councilPage.getByRole("button", { name: "Validate and mark as configured" }).click();
+  await councilPage.getByRole("button", { name: "Open assessment" }).waitFor();
+  await schoolPage.goto(`${baseUrl}/workspace/schools/${schoolId}`);
+  const renewedInvitationRow = schoolPage.getByRole("row").filter({ hasText: assessmentTitle });
+  await renewedInvitationRow.getByRole("button", { name: "Accept" }).click();
   await schoolPage.getByText("The school accepted the assessment invitation.", { exact: false }).waitFor();
 
   await councilPage.getByRole("button", { name: "Open assessment" }).click();
