@@ -10,3 +10,4 @@ export type { WorkbookPreviewSheet, WorkbookMappingSuggestion } from "./domain/m
 export { candidateGradeScopeKey, candidateScopeKey, classifyDuplicateSourceRow, findCrossSchoolIdentityConflictRows, findDuplicateSourceRowConflicts, hasCompleteSheetClassification } from "./domain/council-reconciliation.ts";
 export type { CouncilIdentityRow, CouncilSourceRowSignature } from "./domain/council-reconciliation.ts";
 export { isLearningAreaAssigned } from "./domain/teacher-scope.ts";
+export type { TeachingAssignmentScope } from "./domain/teacher-scope.ts";

@@ -10,7 +10,8 @@ import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 
 import { validateCouncilWorkbookMappingPayload, snapshotCouncilSourceCell, councilWorkbookStagingLimitExceeded, isCouncilWorkbookCommitRetry, runAuthorizedCouncilImportTransaction, type CouncilWorkbookSheetMapping } from "@/lib/imports/council-workbook-workflow";
 
-import { normalizeLearnerIdentifier, getCandidateCompleteness } from "@/lib/modules/learner-registry";
+import { normalizeLearnerIdentifier } from "@/lib/modules/learner-registry";
+import { getCandidateCompleteness } from "@/lib/modules/assessment-operations";
 import { parseXlsxWorkbook, XLSX_LIMITS, parseWorkbookMark, candidateGradeScopeKey, candidateScopeKey, findCrossSchoolIdentityConflictRows, findDuplicateSourceRowConflicts, hasCompleteSheetClassification } from "@/lib/modules/intake-imports";
 
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
