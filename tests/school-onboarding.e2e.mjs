@@ -1221,7 +1221,7 @@ try {
   // Removing the final grade from a participating school remains blocked.
   await selectedSchoolGrade.uncheck();
   await participationForm.getByRole("button", { name: "Save school-grade selections" }).click();
-  await participationForm.getByRole("alert").filter({ hasText: "Keep at least one school-grade pair" }).waitFor();
+  await participationForm.getByRole("alert").filter({ hasText: "Each currently participating school must retain at least one eligible grade" }).waitFor();
   assert.equal(await selectedSchoolGrade.isChecked(), false,
     "a rejected final-grade removal preserves the user's local selection for correction");
   await selectedSchoolGrade.check();
