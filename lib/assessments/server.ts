@@ -128,8 +128,8 @@ export async function getCouncilAssessmentWorkspace(councilId: string, assessmen
       ] },
       orderBy: [{ gradeCode: "asc" }, { learningAreaCode: "asc" }, { version: "desc" }],
       select: { id: true, gradeCode: true, learningAreaCode: true, version: true,
-        rightsReviews: { orderBy: [{ reviewedAt: "desc" }, { id: "desc" }], take: 1,
-          select: { status: true, evidenceReference: true, reviewedAt: true } } }
+        rightsReviews: { orderBy: { reviewSequence: "desc" }, take: 1,
+          select: { status: true, evidenceReference: true, reviewedAt: true, reviewSequence: true } } }
     }) : [];
     const rightsClearedRubricIds = rubricMetadata.filter((rubric) =>
       ["PERMISSION_GRANTED", "OPEN_LICENSE"].includes(rubric.rightsReviews[0]?.status ?? "NOT_REVIEWED")
