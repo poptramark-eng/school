@@ -1,6 +1,6 @@
 /**
  * @deprecated Transitional compatibility adapter.
  * New code should import the public Identity & Access module API from
- * "@/lib/modules/identity-access".
+ * "../modules/identity-access/index.ts".
  */
-export * from "@/lib/modules/identity-access";
+export * from "../modules/identity-access/index.ts";
