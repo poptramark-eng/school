@@ -62,6 +62,7 @@ test("every selected learner must have a current active enrolment at the school"
 
 test("selected streams must be active while an unstreamed candidate remains valid", () => {
   assert.equal(validateCandidateSelectionStreamEligibility(selections, [streamA]), null);
+  assert.equal(validateCandidateSelectionStreamEligibility([selections[1]], []), null);
   assert.equal(validateCandidateSelectionStreamEligibility(selections, []), "stream_unavailable");
 });
 
