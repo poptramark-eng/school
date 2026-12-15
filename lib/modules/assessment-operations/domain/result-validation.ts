@@ -12,12 +12,12 @@ export function parseManualResultInput(input: {
   const rawMark = String(input.numericMark ?? "").trim();
 
   if (markState === "RECORDED") {
-    if (!rawMark || !/^\\d+(?:\\.\\d{1,3})?$/.test(rawMark)) return null;
+    if (!rawMark || !/^\d+(?:\.\d{1,3})?$/.test(rawMark)) return null;
     const numericMark = Number(rawMark);
     const maxMark = Number(input.maxMark);
     if (!Number.isFinite(numericMark) || !Number.isFinite(maxMark)) return null;
     if (numericMark < 0 || numericMark > maxMark) return null;
-    return { markState, numericMark: numericMark.toFixed(3).replace(/\\.?(0+)$/, "") };
+    return { markState, numericMark: numericMark.toFixed(3).replace(/\.?(0+)$/, "") };
   }
 
   if (markState === "MISSING" || markState === "EXEMPT" || markState === "NOT_ASSESSED") {
