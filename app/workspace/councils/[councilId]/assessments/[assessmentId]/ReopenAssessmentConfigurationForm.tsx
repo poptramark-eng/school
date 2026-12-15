@@ -1,6 +1,7 @@
 "use client";
 
 import { useFormStatus } from "react-dom";
+import type { FormEvent } from "react";
 import { reopenAssessmentConfiguration } from "@/app/actions/assessment-configuration";
 
 function SubmitButton() {
@@ -19,7 +20,7 @@ export function ReopenAssessmentConfigurationForm({
   councilId: string;
   assessmentId: string;
 }) {
-  function confirmReopen(event: React.FormEvent<HTMLFormElement>) {
+  function confirmReopen(event: FormEvent<HTMLFormElement>) {
     const accepted = window.confirm(
       "Reopen this assessment's configuration? Accepted schools will be returned to INVITED and must accept the revised configuration again. No email will be sent. This is only available before submissions or pending imports exist."
     );
