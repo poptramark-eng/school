@@ -91,3 +91,23 @@ export function parseAssessmentLearningAreaScoring(input: {
   if (typeof input.required !== "boolean") return null;
   return { maxMark: numericMaxMark.toFixed(3).replace(/0+$/, "").replace(/[.]$/, ""), required: input.required };
 }
+
+export type AssessmentConfigurationReopenBlocker =
+  | "not_configured"
+  | "submission_exists"
+  | "pending_imports";
+
+/**
+ * Reopening is a recovery transition only before any school has started
+ * submission or an import batch is still being processed.
+ */
+export function getAssessmentConfigurationReopenBlocker(input: {
+  status: string;
+  hasSubmission: boolean;
+  hasPendingImport: boolean;
+}): AssessmentConfigurationReopenBlocker | null {
+  if (input.status !== "CONFIGURED") return "not_configured";
+  if (input.hasSubmission) return "submission_exists";
+  if (input.hasPendingImport) return "pending_imports";
+  return null;
+}

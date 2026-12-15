@@ -11,12 +11,14 @@ export {
   normaliseLearningArea,
   parseSchoolGradeSelections,
   isAssessmentConfigurationComplete,
+  getAssessmentConfigurationReopenBlocker,
   parseAssessmentLearningAreaScoring
 } from "./domain/configuration.ts";
 export type {
   AssessmentWindow,
   SchoolGradeSelection,
-  AssessmentLearningAreaScoring
+  AssessmentLearningAreaScoring,
+  AssessmentConfigurationReopenBlocker
 } from "./domain/configuration.ts";
 
 export {

@@ -4,7 +4,9 @@ import { notFound, redirect } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
 import { configureAssessment } from "@/app/actions/assessment-configuration";
 import { AssessmentWindowForm } from "./AssessmentWindowForm";
+import { ReopenAssessmentConfigurationForm } from "./ReopenAssessmentConfigurationForm";
 import { AssessmentLearningAreaForm } from "./AssessmentLearningAreaForm";
+import { AssessmentLearningAreaEditForm } from "./AssessmentLearningAreaEditForm";
 import { AssessmentSchoolParticipationForm } from "./AssessmentSchoolParticipationForm";
 import { selectAssessmentCurriculumRubric } from "@/app/actions/assessment-rubrics";
 import { RubricOverrideEditor } from "./RubricOverrideEditor";
@@ -33,7 +35,11 @@ const messages: Record<string, string> = {
   participation_conflict: "A selected school previously declined or withdrew from this assessment. Its participation cannot be silently reactivated.",
   invalid_window: "Enter valid opening and closing date-times in the council timezone. Closing must be later than opening.",
   configuration_incomplete: "Configuration is incomplete. Every assessment grade needs at least one learning area, every participating school needs at least one selected grade, every assessment grade must be covered by a school, and an assessment window is required.",
-  not_configured: "Only a configured assessment can be opened.",
+  not_configured: "This assessment is no longer configured. Refresh the page and review its current state.",
+  submission_exists: "Configuration cannot be reopened because a school submission or draft results already exist. Use the submission correction workflow instead.",
+  pending_imports: "Configuration cannot be reopened while a workbook import is pending. Complete or reject the import first.",
+  reopen_conflict: "The assessment changed while configuration was being reopened. Refresh and try again.",
+  reopen_failed: "The assessment configuration could not be reopened. No success was recorded; try again.",
   outside_window: "The assessment can only be opened during its scheduled window. It must have reached its opening time and remain before its closing time.",
   no_required_schools: "At least one required participating school is needed before opening.",
   inactive_affiliation: "A required participating school or its council affiliation is no longer active.",
@@ -62,7 +68,7 @@ const messages: Record<string, string> = {
 
 export default async function AssessmentConfigurationPage({
   params, searchParams
-}: { params: Promise<{ councilId: string; assessmentId: string }>; searchParams: Promise<{ error?: string; saved?: string; configured?: string; opened?: string; closed?: string; review?: string; schoolPage?: string; schoolSearch?: string }> }) {
+}: { params: Promise<{ councilId: string; assessmentId: string }>; searchParams: Promise<{ error?: string; saved?: string; configured?: string; opened?: string; closed?: string; reopened?: string; review?: string; schoolPage?: string; schoolSearch?: string }> }) {
   const [{ councilId, assessmentId }, query] = await Promise.all([params, searchParams]);
   const result = await getCouncilAssessmentWorkspace(councilId, assessmentId, { schoolPage: query.schoolPage, schoolSearch: query.schoolSearch });
   if (result.kind === "unauthenticated") redirect("/login");
@@ -163,6 +169,7 @@ export default async function AssessmentConfigurationPage({
             ))}
           </section>
           {query.configured === "1" ? <p className="form-notice" role="status">Assessment configuration is complete. The assessment remains closed and has not been opened.</p> : null}
+          {query.reopened === "1" ? <p className="form-notice" role="status">Assessment configuration reopened. Accepted schools have been returned to INVITED and must accept the revised configuration again. No email was sent.</p> : null}
           {query.opened === "1" ? <p className="form-notice" role="status">Assessment opened. The transition and readiness checks have been recorded in the council audit log.</p> : null}
           {query.closed === "1" ? <p className="form-notice" role="status">Assessment closed to further submissions. Existing school submission states were preserved and the closure was recorded in the council audit log.</p> : null}
           {query.review === "success" ? <p className="form-notice" role="status">Council submission review action saved and audited.</p> : null}
@@ -196,6 +203,15 @@ export default async function AssessmentConfigurationPage({
                           {grade.areas.map((area) => <tr key={area.id}><th scope="row">{area.name}</th><td>{area.code}</td><td>{area.maxMark}</td><td>{area.required ? "Yes" : "No"}</td></tr>)}
                         </tbody></table></div>
                       ) : <p className="empty-state">No learning areas have been added for this grade.</p>}
+                      {grade.areas.map((area) => (
+                        <AssessmentLearningAreaEditForm
+                          key={area.id}
+                          councilId={councilId}
+                          assessmentId={assessmentId}
+                          gradeId={grade.id}
+                          area={{ id: area.id, name: area.name, code: area.code, maxMark: String(area.maxMark), required: area.required }}
+                        />
+                      ))}
                       <AssessmentLearningAreaForm
                         councilId={councilId}
                         assessmentId={assessmentId}
@@ -250,6 +266,15 @@ export default async function AssessmentConfigurationPage({
             </>
           ) : result.assessment.status === "CONFIGURED" ? (
             <>
+            {result.canConfigure ? (
+              <section className="workspace-section workspace-section--spaced" aria-labelledby="reopen-configuration-title">
+                <div className="section-heading"><h2 id="reopen-configuration-title">Correct assessment configuration</h2><p>Controlled recovery before submissions begin</p></div>
+                <div className="admin-form-wrap">
+                  <p className="form-help">If the configured dates, learning areas or school-grade scope need correction, reopen the assessment as a draft. Every accepted or active school response will reset to INVITED, so schools must accept the revised configuration again. This sends no email and is unavailable after a school submission or while an import is pending.</p>
+                  <ReopenAssessmentConfigurationForm councilId={councilId} assessmentId={assessmentId} />
+                </div>
+              </section>
+            ) : null}
             <section className="workspace-section workspace-section--spaced" aria-labelledby="open-assessment-title">
               <div className="section-heading"><h2 id="open-assessment-title">Open assessment</h2><p>Explicit lifecycle transition</p></div>
               <div className="admin-form-wrap">
