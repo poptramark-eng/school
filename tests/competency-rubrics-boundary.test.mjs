@@ -38,5 +38,5 @@ test("rubric governance documents provenance and does not imply descriptor redis
   assert.match(inventory, /Rights status/);
   assert.match(inventory, /Do not copy, paraphrase at scale, OCR, cache, or redistribute KICD rubric descriptor tables/);
   const moduleApi = read("../lib/modules/competency-rubrics/index.ts");
-  assert.match(moduleApi, /does not ingest or distribute curriculum descriptor content/);
+  assert.match(moduleApi, /enforce source-rights constraints before persisting or reproducing descriptors/);
 });
