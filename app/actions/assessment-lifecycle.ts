@@ -6,7 +6,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
-import { getAssessmentCloseBlocker, getAssessmentOpenBlocker } from "@/lib/assessments/lifecycle";
+import { getAssessmentCloseBlocker, getAssessmentOpenBlocker } from "@/lib/modules/assessment-management";
 import { buildSchoolGeographySnapshot, GEOGRAPHY_LEVELS } from "@/lib/geography/snapshot";
 import type { Prisma } from "@/generated/prisma/client";
 
