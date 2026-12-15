@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildConsolidationSnapshot, type ConsolidationCandidateInput } from "../lib/assessments/consolidation.ts";
+import { buildConsolidationSnapshot, type ConsolidationCandidateInput } from "../lib/modules/reporting-publication/index.ts";
 
 const area = (id: string, markState: "RECORDED" | "MISSING" | "EXEMPT" | "NOT_ASSESSED" | "INVALID", numericMark: string | null, required = true) => ({
   id, code: id, name: id, required, maxMark: "100.000", markState, numericMark

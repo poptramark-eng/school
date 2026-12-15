@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildSchoolGradeAnalytics } from "../lib/schools/results-analytics.ts";
+import { buildSchoolGradeAnalytics } from "../lib/modules/reporting-publication/index.ts";
 
 const area = (id: string, markState: string, numericMark: number | null) => ({
   id, code: id.toUpperCase(), name: id, maxMark: 100, markState, numericMark
@@ -75,7 +75,7 @@ test("legacy snapshots do not invent gender or stream attributes that were not c
 
 
 test("learning-area rankings sort best to worst and give tied marks the same rank", async () => {
-  const { buildLearningAreaRankings } = await import("../lib/assessments/learning-area-rankings.ts");
+  const { buildLearningAreaRankings } = await import("../lib/modules/reporting-publication/index.ts");
   const rankings = buildLearningAreaRankings([
     { candidateId: "a", candidateNumber: "001", learnerName: "Amina", areas: [{ id: "math", code: "MAT", name: "Mathematics", markState: "RECORDED", numericMark: 95 }] },
     { candidateId: "b", candidateNumber: "002", learnerName: "Brian", areas: [{ id: "math", code: "MAT", name: "Mathematics", markState: "RECORDED", numericMark: 90 }] },

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildAssessmentAnalytics, type AnalyticsCandidate, type AnalyticsRules } from "../lib/assessments/analytics.ts";
+import { buildAssessmentAnalytics, type AnalyticsCandidate, type AnalyticsRules } from "../lib/modules/reporting-publication/index.ts";
 const rules: AnalyticsRules = {
   scaleMin: 1, scaleMax: 8,
   gradeBands: [

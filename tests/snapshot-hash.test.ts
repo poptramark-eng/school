@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { calculateSnapshotHash, canonicalSnapshotPayload, isSupportedSnapshotHashVersion } from "../lib/assessments/snapshot-hash.ts";
+import { calculateSnapshotHash, canonicalSnapshotPayload, isSupportedSnapshotHashVersion } from "../lib/modules/reporting-publication/index.ts";
 
 const manifest = { assessmentId: "assessment-1", snapshotHashVersion: 2 };
 const rows = [
