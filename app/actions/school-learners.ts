@@ -8,6 +8,13 @@ import type { Prisma } from "@/generated/prisma/client";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 import { enrolSchoolLearnerFromForm, type EnrolSchoolLearnerState } from "@/lib/schools/learner-enrolment-service";
+import {
+  validateCandidateSelectionBatchInput,
+  validateCandidateSelectionGradeEligibility,
+  validateCandidateSelectionEnrolmentEligibility,
+  validateCandidateSelectionStreamEligibility,
+  validateNoExistingCandidateSelection
+} from "@/lib/modules/assessment-operations";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -185,23 +192,8 @@ export async function selectLearnersForAssessment(formData: FormData): Promise<C
     schoolStreamId: String(formData.get("stream_" + learnerId) ?? "") || null
   }));
 
-  if (!UUID_PATTERN.test(schoolId) || !UUID_PATTERN.test(assessmentId)) {
-    return { ok: false, code: "invalid_candidate_batch" };
-  }
-  if (selections.length > 500) {
-    return { ok: false, code: "candidate_batch_too_large" };
-  }
-  if (
-    selections.length === 0 ||
-    new Set(learnerIds).size !== learnerIds.length ||
-    selections.some((item) =>
-      !UUID_PATTERN.test(item.learnerId) ||
-      !UUID_PATTERN.test(item.assessmentGradeId) ||
-      (item.schoolStreamId !== null && !UUID_PATTERN.test(item.schoolStreamId))
-    )
-  ) {
-    return { ok: false, code: "invalid_candidate_batch" };
-  }
+  const inputError = validateCandidateSelectionBatchInput(schoolId, assessmentId, selections);
+  if (inputError) return { ok: false, code: inputError };
 
   const authUserId = await getAuthUserId();
   if (!authUserId) redirect("/login");
@@ -243,14 +235,16 @@ export async function selectLearnersForAssessment(formData: FormData): Promise<C
       if (participation.submission) return { kind: "candidate_selection_locked" as const };
 
       const selectedGradeIds = [...new Set(selections.map((item) => item.assessmentGradeId))];
-      const allowedGradeIds = new Set(participation.grades.map((grade) => grade.assessmentGradeId));
-      if (selectedGradeIds.some((gradeId) => !allowedGradeIds.has(gradeId))) return { kind: "grade_unavailable" as const };
-
       const activeGrades = await tx.assessmentGrade.findMany({
         where: { id: { in: selectedGradeIds }, assessmentId, status: "ACTIVE" },
         select: { id: true }
       });
-      if (activeGrades.length !== selectedGradeIds.length) return { kind: "grade_unavailable" as const };
+      const gradeError = validateCandidateSelectionGradeEligibility(
+        selections,
+        participation.grades.map((grade) => grade.assessmentGradeId),
+        activeGrades.map((grade) => grade.id)
+      );
+      if (gradeError) return { kind: gradeError };
 
       const todayEnrolments = await tx.schoolEnrolment.findMany({
         where: {
@@ -262,7 +256,11 @@ export async function selectLearnersForAssessment(formData: FormData): Promise<C
         },
         select: { learnerId: true, learner: { select: { displayName: true } } }
       });
-      if (todayEnrolments.length !== learnerIds.length) return { kind: "learner_not_enrolled" as const };
+      const enrolmentError = validateCandidateSelectionEnrolmentEligibility(
+        selections,
+        todayEnrolments.map((item) => item.learnerId)
+      );
+      if (enrolmentError) return { kind: enrolmentError };
 
       const selectedStreamIds = [...new Set(selections.flatMap((item) => item.schoolStreamId ? [item.schoolStreamId] : []))];
       if (selectedStreamIds.length) {
@@ -270,14 +268,22 @@ export async function selectLearnersForAssessment(formData: FormData): Promise<C
           where: { id: { in: selectedStreamIds }, schoolId, status: "ACTIVE" },
           select: { id: true }
         });
-        if (activeStreams.length !== selectedStreamIds.length) return { kind: "stream_unavailable" as const };
+        const streamError = validateCandidateSelectionStreamEligibility(
+          selections,
+          activeStreams.map((stream) => stream.id)
+        );
+        if (streamError) return { kind: streamError };
       }
 
       const existingCandidates = await tx.assessmentCandidate.findMany({
         where: { assessmentSchoolId: participation.id, learnerId: { in: learnerIds } },
         select: { learnerId: true }
       });
-      if (existingCandidates.length) return { kind: "already_selected" as const };
+      const duplicateError = validateNoExistingCandidateSelection(
+        selections,
+        existingCandidates.map((candidate) => candidate.learnerId)
+      );
+      if (duplicateError) return { kind: duplicateError };
 
       const namesByLearnerId = new Map(todayEnrolments.map((item) => [item.learnerId, item.learner.displayName]));
       const candidates = selections.map((item) => ({
