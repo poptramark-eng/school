@@ -7,7 +7,7 @@ import {
   type AccessScope,
   type AccessUser,
   type ActiveAccessContext
-} from "@/lib/authz/access";
+} from "@/lib/modules/identity-access/domain/access";
 
 export const COUNCIL_WORKSPACE_READ = "council.workspace.read";
 export const SCHOOL_WORKSPACE_READ = "school.workspace.read";
