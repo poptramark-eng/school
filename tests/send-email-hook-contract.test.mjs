@@ -6,6 +6,14 @@ const source = await readFile(
   new URL("../supabase/functions/send-email/index.ts", import.meta.url),
   "utf8",
 );
+const supabaseConfig = await readFile(
+  new URL("../supabase/config.toml", import.meta.url),
+  "utf8",
+);
+const releaseWorkflow = await readFile(
+  new URL("../.github/workflows/deploy-send-email.yml", import.meta.url),
+  "utf8",
+);
 
 test("successful Supabase Send Email Hook responses include JSON Content-Type", () => {
   assert.match(
@@ -59,4 +67,17 @@ test("invitation emails use the organisation and role supplied by the provisioni
   assert.ok(source.includes("vars.role_name = invitation.roleName"));
   assert.ok(!source.includes('vars.organisation_name = "your organisation"'));
   assert.ok(!source.includes('vars.role_name = "invited member"'));
+});
+
+test("send-email retains its webhook-owned authentication configuration", () => {
+  assert.match(supabaseConfig, /\[functions\.send-email\]\s+verify_jwt = false/);
+});
+
+test("production release is manually confirmed and deploys only send-email", () => {
+  assert.match(releaseWorkflow, /workflow_dispatch:/);
+  assert.match(releaseWorkflow, /confirm_production_deploy/);
+  assert.match(releaseWorkflow, /inputs\.confirm_production_deploy == 'yes'/);
+  assert.match(releaseWorkflow, /functions deploy send-email --project-ref/);
+  assert.doesNotMatch(releaseWorkflow, /functions deploy\s+--project-ref/);
+  assert.match(releaseWorkflow, /SUPABASE_ACCESS_TOKEN/);
 });
