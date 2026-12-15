@@ -6,7 +6,8 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
-import { parseManualResultInput, normalizeLearnerIdentifier, getCandidateCompleteness } from "@/lib/modules/assessment-operations";
+import { parseManualResultInput, getCandidateCompleteness } from "@/lib/modules/assessment-operations";
+import { normalizeLearnerIdentifier } from "@/lib/modules/learner-registry";
 import { parseXlsxWorkbook, XLSX_LIMITS, type WorkbookCell, parseWorkbookMark, resolveWorkbookIdentity, isLearningAreaAssigned } from "@/lib/modules/intake-imports";
 
 
