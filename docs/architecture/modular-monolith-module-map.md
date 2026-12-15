@@ -1,0 +1,146 @@
+# Modular monolith — current module map and migration guide
+
+**Date:** 2026-12-15  
+**Status:** Accepted target structure; current code locations below are an inventory, not proof that boundaries are already enforced.  
+**Related decision:** [ADR-001 — Adopt a modular monolith](./2026-12-15-adr-001-modular-monolith.md)
+
+## Architecture at a glance
+
+```mermaid
+flowchart TB
+  UI[Pages / UI] --> T[Transport adapters: Server Actions / Route Handlers]
+  T --> APP[Application use cases]
+  subgraph Modules[Domain modules in one process]
+    IAM[Identity & Access]
+    ORG[Organisations & Geography]
+    LR[Learner Registry]
+    CBE[CBE Curriculum]
+    RG[Competency & Rubric Governance]
+    AM[Assessment Management]
+    AO[Assessment Operations]
+    IN[Intake & Imports]
+    RP[Reporting & Publication]
+  end
+  APP --> IAM
+  APP --> ORG
+  APP --> LR
+  APP --> CBE
+  APP --> RG
+  APP --> AM
+  APP --> AO
+  APP --> IN
+  APP --> RP
+  IAM --> DB[(Shared PostgreSQL)]
+  ORG --> DB
+  LR --> DB
+  CBE --> DB
+  RG --> DB
+  AM --> DB
+  AO --> DB
+  IN --> DB
+  RP --> DB
+  X[Shared kernel: transaction, clock, IDs, errors, logging] -.-> Modules
+```
+
+All modules run in the same application process and deploy together. The diagram is a logical target, not a claim that these boundaries are fully implemented today.
+
+## Target code layout
+
+The repository currently uses `app/` for UI/transport and `lib/` for domain services. Do not relocate everything at once. The target layout is:
+
+```text
+app/
+  (workspaces)/...                 # UI and route composition
+  actions/                          # temporary transport adapters; migrate by capability
+  api/                              # HTTP transport adapters
+src/                                # optional future root only if adopted consistently
+lib/
+  modules/
+    identity-access/
+      contracts/                    # public application interfaces
+      application/                  # use cases and orchestration
+      domain/                       # invariants, policies, value objects
+      infrastructure/               # Prisma repositories and external adapters
+      index.ts                      # public module API only
+    organisations-geography/
+    learner-registry/
+    cbe-curriculum/
+    competency-rubrics/
+    assessment-management/
+    assessment-operations/
+    intake-imports/
+    reporting-publication/
+  shared/
+    application/                    # transaction boundary, clock, IDs
+    domain/                         # Result and base errors only where truly generic
+    infrastructure/                 # Prisma client, logger, correlation
+prisma/
+  schema.prisma                     # physical schema remains shared initially
+```
+
+The exact folder names can be adjusted to the existing code style during extraction. Do not introduce an extra `src/` root merely for convention; `lib/modules` is the preferred low-churn destination for this repository.
+
+## Current implementation inventory
+
+| Target module | Existing code to migrate behind module contracts | Ownership notes |
+|---|---|---|
+| Identity & Access | `lib/auth/`, `lib/authz/`, `app/actions/auth.ts`, invitation and platform-user actions | Owns principal resolution, membership/role/capability rules and invitation lifecycle. Supabase remains identity provider, not the application profile store. |
+| Organisations & Geography | `lib/geography/`, relevant organisation/platform actions, school registration and stream workflows | Owns councils, schools, affiliations, streams and official geography. Keep learner enrolment in Learner Registry. |
+| Learner Registry | `lib/schools/learner-*.ts`, learner registration/enrolment services, learner-related actions | Owns stable learner identity, school enrolment history and duplicate/transfer rules. |
+| CBE Curriculum | curriculum catalogue and reference data to be introduced; existing grade/learning-area references are currently embedded in assessment configuration | Owns authoritative versioned grade/learning-area catalogue, source provenance and effective dates. Do not infer school offerings from national catalogue presence. |
+| Competency & Rubric Governance | `lib/assessments/rubrics.ts`, `app/actions/assessment-rubrics.ts`, curriculum rubric schema/migration and source inventory | Owns rubric provenance, versioning, verification and council overrides. It consumes curriculum contracts; it must not become the curriculum catalogue itself. |
+| Assessment Management | `lib/assessments/configuration.ts`, `lib/assessments/lifecycle.ts`, assessment configuration/lifecycle actions | Owns council assessment setup, grade/learning-area configuration, dates, participation scope and lifecycle invariants. |
+| Assessment Operations | `lib/schools/assessment-workspace.ts`, `lib/schools/results-*.ts`, submission/candidate workflows and relevant actions | Owns candidate selection, result entry, submission revisions, verification and acceptance. |
+| Intake & Imports | `lib/imports/`, `lib/schools/*import*`, council/school import actions | Owns source-file lineage, parsing, staging, validation, reconciliation and atomic import commit. |
+| Reporting & Publication | report, analytics, consolidation, snapshot and publication services/actions under `lib/assessments/` and `app/actions/` | Owns calculation/ranking definitions, report runs, immutable snapshots, approvals and export artifacts. |
+| Audit & Operations | audit persistence and correlation utilities; audit model currently shared in Prisma schema | Cross-cutting append-only record. Business modules emit audit facts through a shared application contract; they retain ownership of the state transition. |
+
+This inventory is a starting point. Each move must inspect imports, callers, transactions and tests before changing ownership.
+
+## Dependency rules
+
+1. UI and transport adapters call module public application contracts; they do not import module infrastructure or Prisma repositories.
+2. A module imports another module's `contracts` or public `index.ts` only. It never imports another module's `domain/*`, `application/*` or `infrastructure/*`.
+3. Domain code has no dependency on Next.js, React, Supabase SDKs, Cloudflare bindings, HTTP Request/Response or UI components.
+4. Infrastructure implements interfaces defined inward (ports/adapters); it does not decide business policy.
+5. Prisma access is confined to module infrastructure over time. Until extraction is complete, legacy `lib/db/prisma.ts` access is explicitly transitional.
+6. Cross-module state changes are orchestrated in an application use case and share a transaction only where a business invariant requires atomicity.
+7. No module writes another module's owned tables, even though all tables remain in the same PostgreSQL database.
+8. No circular module dependencies. Shared code is extracted only when semantics are genuinely domain-neutral.
+9. Domain events are in-process typed facts, emitted after commit; no external broker is required.
+10. Access control is enforced at use-case boundaries, with resource scope resolved server-side.
+
+## Initial ownership map for persistence
+
+| Data family | Owning module |
+|---|---|
+| AppUser, Role, Permission, Membership, invitations, capability overrides | Identity & Access |
+| Council, School, CouncilSchool, SchoolStream, GeographyNode, SchoolGeography | Organisations & Geography |
+| Learner, SchoolEnrolment, candidate identity review | Learner Registry |
+| Curriculum catalogue, curriculum source and version records (future) | CBE Curriculum |
+| Curriculum rubric versions and assessment rubric overrides | Competency & Rubric Governance |
+| Assessment, AssessmentGrade, AssessmentSchool, AssessmentLearningArea, assessment configuration | Assessment Management |
+| AssessmentCandidate, AssessmentSubmission, SubmissionRevision, LearningAreaResult, verification/review | Assessment Operations |
+| SourceFile, ImportBatch, ImportSheet, ImportRow, ImportCellValue, StagedCandidate, StagedResult, ValidationIssue, ImportCommit | Intake & Imports |
+| Report definitions, ReportRun, PublishedSnapshot, report artifacts, publication approvals | Reporting & Publication |
+| AuditEvent | Audit & Operations (append-only shared capability) |
+
+This is an ownership convention, not a request to split tables or alter foreign keys now. Cross-domain relationships remain explicit and relational.
+
+## Extraction sequence
+
+1. Establish module contract conventions and map current imports.
+2. Extract Identity & Access public contracts first because every protected use case depends on a stable authorization interface. Keep policy implementation centralized and fail closed.
+3. Extract Organisations & Geography and Learner Registry contracts; preserve transfer/enrolment and geographic history.
+4. Separate CBE Curriculum catalogue from Competency & Rubric Governance; do not load unverified descriptors or assume rights to reproduce source content.
+5. Extract Assessment Management and Assessment Operations with transaction boundaries intact.
+6. Extract Intake & Imports; preserve row/cell provenance, idempotency, atomic commit and no-overwrite guarantees.
+7. Extract Reporting & Publication; preserve immutable snapshot lineage and publication authorization.
+8. Add automated dependency/cycle enforcement after public contracts exist; enforce module-level tests as each module moves.
+
+## Explicit non-goals
+
+- No microservices, separate database per module, Kafka, queue, event-sourcing framework, CQRS framework or DI container.
+- No new auth provider, replacement of Supabase Auth or change to tenant/role semantics.
+- No table rename, schema split, migration, data backfill or production data operation in the foundation step.
+- No merge to `main` or deployment from this architecture branch.
