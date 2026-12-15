@@ -16,3 +16,11 @@ export {
   parseSchoolLearnerPage,
   getSchoolLearnerPageCount
 } from "./domain/pagination.ts";
+
+export {
+  decideLearnerEnrolment
+} from "./domain/enrolment.ts";
+export type {
+  LearnerEnrolmentSnapshot,
+  LearnerEnrolmentDecision
+} from "./domain/enrolment.ts";
