@@ -1227,6 +1227,28 @@ try {
   await selectedSchoolGrade.check();
   await waitForBeforeUnload(councilPage, false);
 
+  // Restore the first school's grade coverage and remove the temporary second
+  // school fixture so the rest of the long-running onboarding/report journey
+  // remains a single-school scenario.
+  await selectedSchoolGrade8.check();
+  await participationForm.getByRole("button", { name: "Save school-grade selections" }).click();
+  await councilPage.waitForURL((url) => url.searchParams.get("saved") === "schools");
+  await waitForBeforeUnload(councilPage, false);
+  await database.query(
+    "DELETE FROM public.assessment_school_grade WHERE assessment_school_id IN (SELECT id FROM public.assessment_school WHERE assessment_id = $1 AND council_school_id = $2)",
+    [assessmentId, scopeCouncilSchoolId]
+  );
+  await database.query(
+    "DELETE FROM public.assessment_school WHERE assessment_id = $1 AND council_school_id = $2",
+    [assessmentId, scopeCouncilSchoolId]
+  );
+  const temporaryParticipation = await database.query(
+    "SELECT 1 FROM public.assessment_school WHERE assessment_id = $1 AND council_school_id = $2",
+    [assessmentId, scopeCouncilSchoolId]
+  );
+  assert.equal(temporaryParticipation.rowCount, 0,
+    "the temporary coverage school is removed before the unrelated single-school lifecycle journey");
+
   const participationSection = councilPage.getByRole("heading", { name: "Participating schools and grade eligibility" }).locator("xpath=ancestor::section");
   await participationSection.getByRole("rowheader", { name: schoolName }).waitFor();
   await councilPage.getByRole("button", { name: "Validate and mark as configured" }).click();
@@ -1267,14 +1289,6 @@ try {
   );
   assert.equal(reopenAudit.rowCount, 1, "reopening configuration is recorded in the append-only audit log");
   assert.equal(reopenAudit.rows[0].after_ref.invitationDelivery, "NOT_SENT");
-
-  // The second fixture school has no browser identity in this journey. Simulate
-  // its renewed acceptance so the open transition still verifies all required
-  // participating-school acknowledgements.
-  await database.query(
-    "UPDATE public.assessment_school SET status = 'ACCEPTED', accepted_at = now() WHERE assessment_id = $1 AND council_school_id = $2",
-    [assessmentId, scopeCouncilSchoolId]
-  );
 
   await councilPage.getByText("Edit Science", { exact: true }).click();
   await councilPage.locator(`#edit-area-name-${scienceAreaId}`).fill("Integrated Science");
