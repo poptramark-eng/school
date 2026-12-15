@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseWorkbookMark } from "../lib/imports/validation.ts";
-import type { WorkbookCell } from "../lib/imports/xlsx.ts";
+import { parseWorkbookMark } from "../lib/modules/intake-imports/index.ts";
+import type { WorkbookCell } from "../lib/modules/intake-imports/index.ts";
 
 function cell(type: WorkbookCell["type"], rawText: string | null, formulaText: string | null = null, cachedValueText: string | null = null): WorkbookCell {
   return { reference: "C2", type, rawText, formulaText, cachedValueText };

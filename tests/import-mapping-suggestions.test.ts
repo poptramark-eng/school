@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { suggestWorkbookSheetMapping, type WorkbookPreviewSheet } from "../lib/imports/mapping-suggestions.ts";
+import { suggestWorkbookSheetMapping, type WorkbookPreviewSheet } from "../lib/modules/intake-imports/index.ts";
 
 const cell = (reference: string, value: string, type = "text") => ({ reference, value, type });
 
