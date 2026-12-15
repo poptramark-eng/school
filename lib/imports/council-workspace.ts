@@ -3,7 +3,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
-import { parseXlsxWorkbook, WorkbookParseError } from "@/lib/imports/xlsx";
+import { parseXlsxWorkbook, WorkbookParseError } from "@/lib/modules/intake-imports";
 
 const BUCKET = "school-assessment-imports";
 

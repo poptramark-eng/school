@@ -2,7 +2,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
-import { parseXlsxWorkbook, type WorkbookSheet } from "@/lib/imports/xlsx";
+import { parseXlsxWorkbook, type WorkbookSheet } from "@/lib/modules/intake-imports";
 
 const BUCKET = "school-assessment-imports";
 
