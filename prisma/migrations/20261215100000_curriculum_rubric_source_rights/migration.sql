@@ -1,6 +1,7 @@
 CREATE TYPE curriculum_source_rights_status AS ENUM ('NOT_REVIEWED','PERMISSION_REQUIRED','PERMISSION_GRANTED','OPEN_LICENSE','RESTRICTED_REFERENCE_ONLY');
 CREATE TABLE curriculum_rubric_source_rights_review (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+ review_sequence bigserial NOT NULL UNIQUE,
  curriculum_rubric_version_id uuid NOT NULL REFERENCES curriculum_rubric_version(id) ON DELETE RESTRICT ON UPDATE CASCADE,
  status curriculum_source_rights_status NOT NULL,
  evidence_reference text NOT NULL CHECK (length(btrim(evidence_reference)) BETWEEN 1 AND 500),
@@ -9,7 +10,7 @@ CREATE TABLE curriculum_rubric_source_rights_review (
  reviewed_by uuid NOT NULL REFERENCES app_user(id) ON DELETE RESTRICT ON UPDATE CASCADE,
  reviewed_at timestamptz(6) NOT NULL DEFAULT now()
 );
-CREATE INDEX curriculum_rubric_rights_latest_idx ON curriculum_rubric_source_rights_review (curriculum_rubric_version_id, reviewed_at, id);
+CREATE INDEX curriculum_rubric_rights_latest_idx ON curriculum_rubric_source_rights_review (curriculum_rubric_version_id, review_sequence);
 CREATE OR REPLACE FUNCTION guard_curriculum_rubric_source_rights_review_immutable()
 RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
