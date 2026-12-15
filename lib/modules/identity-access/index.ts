@@ -7,7 +7,7 @@
 export {
   hasPermission,
   resolveAccessContext
-} from "./domain/access";
+} from "./domain/access.ts";
 
 export type {
   AccessScope,
@@ -16,4 +16,4 @@ export type {
   AccessMembership,
   AccessUser,
   ActiveAccessContext
-} from "./domain/access";
+} from "./domain/access.ts";
