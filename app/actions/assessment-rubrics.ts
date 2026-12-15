@@ -265,7 +265,7 @@ export async function createAssessmentRubricOverride(formData: FormData): Promis
         ? await findVerifiedCurriculumRubric(tx, baseRubricId, target.grade.gradeCode, target.area.code)
         : null;
       if (baseRubricId && !source) return "rubric_source_unavailable" as const;
-      if (source && !hasReusableSourceRights(source)) return "rubric_source_rights_unapproved" as const;
+      if (source && !isCurriculumSourceRightsApproved(source.rightsReviews[0]?.status)) return "rubric_source_rights_unapproved" as const;
 
       const latest = await tx.assessmentLearningAreaRubricVersion.findFirst({
         where: { assessmentLearningAreaId: areaId }, orderBy: { version: "desc" }, select: { version: true }
