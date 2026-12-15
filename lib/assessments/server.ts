@@ -200,7 +200,7 @@ export async function getCouncilAssessmentWorkspace(councilId: string, assessmen
           id: grade.id, gradeCode: grade.gradeCode, gradeLabel: grade.gradeLabel,
           areas: grade.areas.map((area) => ({ ...area, maxMark: area.maxMark.toString(), rubricCatalogue: curriculumRubrics.filter((rubric) => rubric.gradeCode === grade.gradeCode && rubric.learningAreaCode === area.code).map((rubric) => ({
               id: rubric.id, curriculumVersion: rubric.curriculumVersion, gradeCode: rubric.gradeCode, learningAreaCode: rubric.learningAreaCode,
-              version: rubric.version, rightsStatus: "PERMISSION_GRANTED", provenance: rubric.provenance, title: rubric.title, sourceTitle: rubric.sourceTitle,
+              version: rubric.version, rightsStatus: rubricMetadata.find((item) => item.id === rubric.id)?.rightsReviews[0]?.status ?? "NOT_REVIEWED", provenance: rubric.provenance, title: rubric.title, sourceTitle: rubric.sourceTitle,
               sourceUrl: rubric.sourceUrl, sourcePage: rubric.sourcePage, verifiedAt: rubric.verifiedAt,
               effectiveFrom: rubric.effectiveFrom, effectiveTo: rubric.effectiveTo,
               criteriaCount: rubric.criteria.length, performanceLevelCount: rubric.performanceLevels.length, numericBandCount: rubric.numericBands.length,
