@@ -7,7 +7,7 @@ import { createApplicationPrisma } from "@/lib/db/prisma";
 import type { Prisma } from "@/generated/prisma/client";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
-import { buildCriterionScopedRubric, hasSameCriterionScope, validateNumericRubricBands, validateRubricDescriptors, type RubricCriterion, type RubricPerformanceLevel, type RubricDescriptor, type RubricNumericBand } from "@/lib/modules/competency-rubrics";
+import { buildCriterionScopedRubric, hasSameCriterionScope, validateNumericRubricBands, validateRubricDescriptors, type RubricCriterion, type RubricPerformanceLevel, type RubricDescriptor, type RubricNumericBand, isCurriculumSourceRightsApproved } from "@/lib/modules/competency-rubrics";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const CODE_PATTERN = /^[A-Z0-9][A-Z0-9_-]{0,31}$/;
@@ -134,11 +134,6 @@ async function findVerifiedCurriculumRubric(tx: Parameters<Parameters<ReturnType
   });
 }
 
-function hasReusableSourceRights(source: NonNullable<Awaited<ReturnType<typeof findVerifiedCurriculumRubric>>>): boolean {
-  const status = source.rightsReviews[0]?.status;
-  return status === "PERMISSION_GRANTED" || status === "OPEN_LICENSE";
-}
-
 function curriculumSnapshot(source: NonNullable<Awaited<ReturnType<typeof findVerifiedCurriculumRubric>>>, selected: NonNullable<ReturnType<typeof buildCriterionScopedRubric>>) {
   return {
     schemaVersion: 2,
@@ -185,7 +180,7 @@ export async function selectAssessmentCurriculumRubric(formData: FormData): Prom
       if (target.kind !== "ready") return target.kind;
       const source = await findVerifiedCurriculumRubric(tx, rubricId, target.grade.gradeCode, target.area.code);
       if (!source) return "rubric_source_unavailable" as const;
-      if (!hasReusableSourceRights(source)) return "rubric_source_rights_unapproved" as const;
+      if (!isCurriculumSourceRightsApproved(source.rightsReviews[0]?.status)) return "rubric_source_rights_unapproved" as const;
       const sourceDescriptors: RubricDescriptor[] = source.performanceLevels.flatMap((level) => level.descriptors.map((item) => ({
         criterionCode: item.criterion.code, performanceLevelCode: level.code, descriptor: item.descriptor
       })));
