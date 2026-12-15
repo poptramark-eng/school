@@ -90,10 +90,10 @@ INSERT INTO assessment_learning_area_rubric_version(id,assessment_learning_area_
 VALUES ('17400000-0000-0000-0000-000000000001','70000000-0000-0000-0000-000000000001',1,'CURRICULUM_DEFAULT','17000000-0000-0000-0000-000000000001','{"schemaVersion":1,"title":"English Grade 6 rubric","criteria":[],"performanceLevels":[],"numericBands":[]}'::jsonb,'11000000-0000-0000-0000-000000000001');
 INSERT INTO assessment_learning_area_rubric_version(id,assessment_learning_area_id,version,source,curriculum_rubric_version_id,reason,definition_snapshot,created_by)
 VALUES ('17400000-0000-0000-0000-000000000002','70000000-0000-0000-0000-000000000001',2,'ASSESSMENT_OVERRIDE','17000000-0000-0000-0000-000000000001','Council agreed descriptor adjustment','{"schemaVersion":1,"title":"Council override","criteria":[],"performanceLevels":[],"numericBands":[]}'::jsonb,'11000000-0000-0000-0000-000000000001');
-SELECT pg_temp.expect_rejected($q$UPDATE curriculum_rubric_source_rights_review SET evidence_reference='changed' WHERE id='17500000-0000-0000-0000-000000000004'$q$,'rights review update is rejected');
-SELECT pg_temp.expect_rejected($q$DELETE FROM curriculum_rubric_source_rights_review WHERE id='17500000-0000-0000-0000-000000000003'$q$,'rights review delete is rejected');
 INSERT INTO curriculum_rubric_source_rights_review(id,curriculum_rubric_version_id,status,evidence_reference,reviewed_by)
 VALUES ('17500000-0000-0000-0000-000000000003','17000000-0000-0000-0000-000000000001','PERMISSION_REQUIRED','Permission withdrawn pending review','11000000-0000-0000-0000-000000000001');
+SELECT pg_temp.expect_rejected($q$UPDATE curriculum_rubric_source_rights_review SET evidence_reference='changed' WHERE id='17500000-0000-0000-0000-000000000004'$q$,'rights review update is rejected');
+SELECT pg_temp.expect_rejected($q$DELETE FROM curriculum_rubric_source_rights_review WHERE id='17500000-0000-0000-0000-000000000003'$q$,'rights review delete is rejected');
 SELECT pg_temp.expect_rejected($q$INSERT INTO assessment_learning_area_rubric_version(id,assessment_learning_area_id,version,source,curriculum_rubric_version_id,definition_snapshot,created_by)
 VALUES ('17400000-0000-0000-0000-000000000003','70000000-0000-0000-0000-000000000001',3,'CURRICULUM_DEFAULT','17000000-0000-0000-0000-000000000001','{"schemaVersion":1}'::jsonb,'11000000-0000-0000-0000-000000000001')$q$,'latest rights decision overrides an earlier grant');
 -- All four decisions share this transaction timestamp. UUID order deliberately differs from insertion order:
