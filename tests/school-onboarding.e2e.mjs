@@ -969,18 +969,18 @@ try {
   await councilPage.locator(`#area-${gradeId}`).fill("");
   await waitForBeforeUnload(councilPage, false);
 
-  // A council-defined rubric can be created for a draft area even when no verified curriculum source has been loaded.
+  // A council-defined rubric can be created for an edited draft learning area even when no verified curriculum source has been loaded.
   const rubricArea = await database.query(
-    "SELECT id FROM public.assessment_learning_area WHERE assessment_grade_id = $1 AND name = 'Mathematics'",
+    "SELECT id FROM public.assessment_learning_area WHERE assessment_grade_id = $1 AND name = 'Science'",
     [gradeId]
   );
   assert.equal(rubricArea.rowCount, 1);
   const rubricAreaId = rubricArea.rows[0].id;
-  const rubricRow = councilPage.getByRole("row").filter({ hasText: "Mathematics" });
+  const rubricRow = councilPage.getByRole("row").filter({ hasText: "Science" });
   await rubricRow.getByText("Create council override", { exact: true }).click();
   const rubricForm = councilPage.locator(`form.assessment-rubric-override-form-${rubricAreaId}`);
   await rubricForm.waitFor({ state: "visible" });
-  await rubricForm.locator(`#rubric-title-${rubricAreaId}`).fill("Council Mathematics Rubric");
+  await rubricForm.locator(`#rubric-title-${rubricAreaId}`).fill("Council Science Rubric");
   const criterionCodes = rubricForm.locator('input[name="criterionCode"]');
   const criterionTitles = rubricForm.locator('input[name="criterionTitle"]');
   const criterionDescriptions = rubricForm.locator('textarea[name="criterionDescription"]');
