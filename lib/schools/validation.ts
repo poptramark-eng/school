@@ -10,40 +10,12 @@ export {
 } from "../modules/learner-registry/index.ts";
 export type { SchoolLearnerInput } from "../modules/learner-registry/index.ts";
 
-export type ManualResultInput = {
-  markState: "RECORDED" | "MISSING" | "EXEMPT" | "NOT_ASSESSED";
-  numericMark: string | null;
-};
-
-export function parseManualResultInput(input: {
-  markState: unknown;
-  numericMark: unknown;
-  maxMark: string;
-}): ManualResultInput | null {
-  const markState = String(input.markState ?? "");
-  const rawMark = String(input.numericMark ?? "").trim();
-
-  if (markState === "RECORDED") {
-    if (!rawMark || !/^\d+(?:\.\d{1,3})?$/.test(rawMark)) return null;
-    const numericMark = Number(rawMark);
-    const maxMark = Number(input.maxMark);
-    if (!Number.isFinite(numericMark) || !Number.isFinite(maxMark)) return null;
-    if (numericMark < 0 || numericMark > maxMark) return null;
-    return { markState, numericMark: numericMark.toFixed(3).replace(/\.?(0+)$/, "") };
-  }
-
-  if (markState === "MISSING" || markState === "EXEMPT" || markState === "NOT_ASSESSED") {
-    return { markState, numericMark: null };
-  }
-
-  return null;
-}
-
-export function getCandidateCompleteness(
-  requiredStates: Array<"RECORDED" | "MISSING" | "EXEMPT" | "NOT_ASSESSED" | "INVALID">
-): "NOT_STARTED" | "INCOMPLETE" | "COMPLETE" {
-  if (requiredStates.length === 0 || requiredStates.every((state) => state === "MISSING")) return "NOT_STARTED";
-  return requiredStates.every((state) => state === "RECORDED" || state === "EXEMPT" || state === "NOT_ASSESSED")
-    ? "COMPLETE"
-    : "INCOMPLETE";
-}
+/**
+ * @deprecated Transitional compatibility export. Result validation is owned
+ * by Assessment Operations; callers should import its public module API.
+ */
+export {
+  parseManualResultInput,
+  getCandidateCompleteness
+} from "../modules/assessment-operations/index.ts";
+export type { ManualResultInput } from "../modules/assessment-operations/index.ts";
