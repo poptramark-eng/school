@@ -268,7 +268,8 @@ export async function reopenAssessmentConfiguration(formData: FormData): Promise
               id: true,
               status: true,
               acceptedAt: true,
-              submission: { select: { id: true } }
+              submission: { select: { id: true } },
+              councilSchool: { select: { schoolId: true } }
             }
           }
         }
@@ -328,12 +329,16 @@ export async function reopenAssessmentConfiguration(formData: FormData): Promise
           }
         }
       });
-      return "success" as const;
+      return {
+        kind: "success" as const,
+        schoolIds: acceptedParticipations.map((participation) => participation.councilSchool.schoolId)
+      };
     }, { isolationLevel: "Serializable" });
 
-    if (outcome === "success") {
+    if (typeof outcome === "object" && outcome.kind === "success") {
       revalidatePath(`/workspace/councils/${councilId}`);
       revalidatePath(`/workspace/councils/${councilId}/assessments/${assessmentId}`);
+      for (const schoolId of outcome.schoolIds) revalidatePath(`/workspace/schools/${schoolId}`);
       redirect(assessmentPath(councilId, assessmentId, "reopened=1"));
     }
     redirect(assessmentPath(councilId, assessmentId, "error=" + outcome));
@@ -391,12 +396,13 @@ export async function updateAssessmentLearningArea(formData: FormData): Promise<
           maxMark: true,
           required: true,
           rubricVersions: { select: { id: true }, take: 1 },
+          teacherAssignments: { select: { id: true }, take: 1 },
           results: { select: { id: true }, take: 1 },
           stagedResults: { select: { id: true }, take: 1 }
         }
       });
       if (!existing) return "area_unavailable" as const;
-      if (existing.rubricVersions.length || existing.results.length || existing.stagedResults.length) {
+      if (existing.rubricVersions.length || existing.teacherAssignments.length || existing.results.length || existing.stagedResults.length) {
         return "area_in_use" as const;
       }
       const duplicate = await tx.assessmentLearningArea.findFirst({
