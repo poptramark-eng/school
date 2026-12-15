@@ -158,10 +158,10 @@ test("school-grade scope correction blocks leaving an assessment grade uncovered
     ],
     nextPairs: [
       { councilSchoolId: "s1", assessmentGradeId: "g7" },
-      { councilSchoolId: "s2", assessmentGradeId: "g8" }
+      { councilSchoolId: "s2", assessmentGradeId: "g7" }
     ]
   });
-  assert.equal(result.ok, true);
+  assert.deepEqual(result, { ok: false, blocker: "grade_without_school" });
 });
 
 test("school-grade scope correction blocks changes after opening or when protected data exists", () => {
