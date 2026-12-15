@@ -868,6 +868,18 @@ try {
     );
   }
 
+  const scopeSchoolName = `Scope Coverage School ${suffix.slice(0, 8)}`;
+  const scopeSchoolResult = await database.query(
+    "INSERT INTO public.school (name, school_type, status) VALUES ($1, 'PUBLIC', 'ACTIVE') RETURNING id",
+    [scopeSchoolName]
+  );
+  const scopeSchoolId = scopeSchoolResult.rows[0].id;
+  const scopeCouncilSchoolResult = await database.query(
+    "INSERT INTO public.council_school (council_id, school_id, status) VALUES ($1, $2, 'ACTIVE') RETURNING id",
+    [councilId, scopeSchoolId]
+  );
+  const scopeCouncilSchoolId = scopeCouncilSchoolResult.rows[0].id;
+
   const councilContext = await browser.newContext();
   const councilPage = await councilContext.newPage();
   await councilPage.goto(`${baseUrl}/login`);
@@ -883,6 +895,7 @@ try {
   await councilPage.locator("#assessmentTitle").fill("X");
   await councilPage.locator("#assessmentPeriod").fill("2026 Term 4");
   await councilPage.locator('input[name="gradeCodes"][value="GRADE_7"]').check();
+  await councilPage.locator('input[name="gradeCodes"][value="GRADE_8"]').check();
   await waitForBeforeUnload(councilPage, true);
   await assessmentForm.evaluate(form => { form.noValidate = true; });
   await councilPage.getByRole("button", { name: "Create draft assessment" }).click();
@@ -904,6 +917,9 @@ try {
   const gradeResult = await database.query("SELECT id FROM public.assessment_grade WHERE assessment_id = $1 AND grade_code = 'GRADE_7'", [assessmentId]);
   assert.equal(gradeResult.rowCount, 1);
   const gradeId = gradeResult.rows[0].id;
+  const grade8Result = await database.query("SELECT id FROM public.assessment_grade WHERE assessment_id = $1 AND grade_code = 'GRADE_8'", [assessmentId]);
+  assert.equal(grade8Result.rowCount, 1);
+  const grade8Id = grade8Result.rows[0].id;
   await councilPage.getByRole("link", { name: assessmentTitle }).click();
   const areaForm = councilPage.locator(`#area-${gradeId}`).locator("xpath=ancestor::form");
   await councilPage.locator(`#area-${gradeId}`).fill("X");
@@ -927,6 +943,13 @@ try {
   await councilPage.getByText("Mathematics", { exact: true }).waitFor();
   assert.equal(await councilPage.locator(`#area-${gradeId}`).inputValue(), "",
     "learning area fields clear only after successful persistence");
+
+  const grade8AreaForm = councilPage.locator(`#area-${grade8Id}`).locator("xpath=ancestor::form");
+  await councilPage.locator(`#area-${grade8Id}`).fill("Creative Arts");
+  await councilPage.locator(`#area-max-${grade8Id}`).fill("100");
+  await councilPage.locator(`#area-required-${grade8Id}`).check();
+  await grade8AreaForm.getByRole("button", { name: "Add area" }).click();
+  await councilPage.getByText("Creative Arts", { exact: true }).waitFor();
   assert.equal(await councilPage.locator(`#area-max-${gradeId}`).inputValue(), "100");
   assert.equal(await councilPage.locator(`#area-required-${gradeId}`).isChecked(), true);
   await waitForBeforeUnload(councilPage, false);
@@ -935,30 +958,32 @@ try {
   await councilPage.locator(`#area-required-${gradeId}`).uncheck();
   await areaForm.getByRole("button", { name: "Add area" }).click();
   await councilPage.getByText("Science", { exact: true }).waitFor();
-  const scienceArea = await database.query(
-    "SELECT id FROM public.assessment_learning_area WHERE assessment_grade_id = $1 AND name = 'Science'",
-    [gradeId]
+  const creativeArtsArea = await database.query(
+    "SELECT id FROM public.assessment_learning_area WHERE assessment_grade_id = $1 AND name = 'Creative Arts'",
+    [grade8Id]
   );
-  assert.equal(scienceArea.rowCount, 1);
-  const scienceAreaId = scienceArea.rows[0].id;
+  assert.equal(creativeArtsArea.rowCount, 1);
+  const creativeArtsAreaId = creativeArtsArea.rows[0].id;
   await councilPage.locator(`#area-${gradeId}`).fill("Temporary unsaved area");
   await waitForBeforeUnload(councilPage, true);
   await councilPage.locator(`#area-${gradeId}`).fill("");
   await waitForBeforeUnload(councilPage, false);
 
-  // A council-defined rubric can be created for a draft area even when no verified curriculum source has been loaded.
+  // A council-defined rubric can be created for an edited draft learning area even when no verified curriculum source has been loaded.
   const rubricArea = await database.query(
-    "SELECT id FROM public.assessment_learning_area WHERE assessment_grade_id = $1 AND name = 'Mathematics'",
+    "SELECT id FROM public.assessment_learning_area WHERE assessment_grade_id = $1 AND name = 'Science'",
     [gradeId]
   );
   assert.equal(rubricArea.rowCount, 1);
   const rubricAreaId = rubricArea.rows[0].id;
-  const rubricRow = councilPage.getByRole("row").filter({ hasText: "Mathematics" });
+  const rubricRow = councilPage.getByRole("row").filter({ hasText: "Science" });
   await rubricRow.getByText("Create council override", { exact: true }).click();
-  await councilPage.locator(`#rubric-title-${rubricAreaId}`).fill("Council Mathematics Rubric");
-  const criterionCodes = rubricRow.locator('input[name="criterionCode"]');
-  const criterionTitles = rubricRow.locator('input[name="criterionTitle"]');
-  const criterionDescriptions = rubricRow.locator('textarea[name="criterionDescription"]');
+  const rubricForm = councilPage.locator(`form.assessment-rubric-override-form-${rubricAreaId}`);
+  await rubricForm.waitFor({ state: "visible" });
+  await rubricForm.locator(`#rubric-title-${rubricAreaId}`).fill("Council Science Rubric");
+  const criterionCodes = rubricForm.locator('input[name="criterionCode"]');
+  const criterionTitles = rubricForm.locator('input[name="criterionTitle"]');
+  const criterionDescriptions = rubricForm.locator('textarea[name="criterionDescription"]');
   await criterionCodes.nth(0).fill("REASONING");
   await criterionTitles.nth(0).fill("Mathematical reasoning");
   await criterionDescriptions.nth(0).fill("Explains the method and reasoning used to solve a problem.");
@@ -971,8 +996,8 @@ try {
   await criterionTitles.nth(2).fill("Application");
   await criterionDescriptions.nth(2).fill("Applies mathematical ideas to unfamiliar problems.");
 
-  const levelCodes = rubricRow.locator('input[name="performanceLevelCode"]');
-  const levelLabels = rubricRow.locator('input[name="performanceLevelLabel"]');
+  const levelCodes = rubricForm.locator('input[name="performanceLevelCode"]');
+  const levelLabels = rubricForm.locator('input[name="performanceLevelLabel"]');
   await levelCodes.nth(0).fill("MEETS");
   await levelLabels.nth(0).fill("Meets expectation");
   await rubricRow.getByRole("button", { name: "Add performance level", exact: true }).click();
@@ -982,7 +1007,7 @@ try {
   await levelCodes.nth(2).fill("EXCEEDS");
   await levelLabels.nth(2).fill("Exceeds expectation");
 
-  const descriptorFields = rubricRow.locator('textarea[name="descriptorText"]');
+  const descriptorFields = rubricForm.locator('textarea[name="descriptorText"]');
   const originalDescriptors = [
     "Reasoning meets", "Reasoning approaching", "Reasoning exceeds",
     "Fluency meets", "Fluency approaching", "Fluency exceeds",
@@ -999,7 +1024,7 @@ try {
     ["Reasoning meets", "Reasoning exceeds", "Application meets", "Application exceeds"],
     "removing middle criteria and performance levels must not reassign descriptors to neighbouring rows"
   );
-  const rubricReason = councilPage.locator(`#rubric-reason-${rubricAreaId}`);
+  const rubricReason = rubricForm.locator(`#rubric-reason-${rubricAreaId}`);
   await rubricReason.fill("x");
   assert.equal(await councilPage.evaluate(() => {
     const event = new Event("beforeunload", { cancelable: true });
@@ -1017,10 +1042,9 @@ try {
     "in-app navigation warns before discarding rubric edits");
   assert.equal(councilPage.url(), rubricPageUrl, "cancelling rubric navigation keeps the current assessment page");
   assert.equal(await rubricReason.inputValue(), "x", "cancelling rubric navigation preserves the reason and other edits");
-  const rubricForm = rubricRow.locator("form.assessment-rubric-override-form");
   await rubricForm.evaluate((form) => { form.noValidate = true; });
-  await rubricRow.getByRole("button", { name: "Save immutable rubric override" }).click();
-  await rubricRow.getByRole("alert").filter({ hasText: "invalid rubric definition" }).waitFor();
+  await rubricForm.getByRole("button", { name: "Save immutable rubric override" }).click();
+  await rubricForm.getByRole("alert").filter({ hasText: "invalid rubric definition" }).waitFor();
   assert.equal(await councilPage.evaluate(() => {
     const event = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(event);
@@ -1108,8 +1132,10 @@ try {
   await councilPage.waitForURL(url => url.searchParams.get("schoolSearch") === schoolCode);
   const participationForm = councilPage.locator("form.school-participation-form");
   const selectedSchoolGrade = participationForm.locator(`input[type="checkbox"][value="${councilSchoolId}:${gradeId}"]`);
+  const selectedSchoolGrade8 = participationForm.locator(`input[type="checkbox"][value="${councilSchoolId}:${grade8Id}"]`);
   await selectedSchoolGrade.waitFor({ state: "visible" });
   await selectedSchoolGrade.check();
+  await selectedSchoolGrade8.check();
   let participationNavigationWarning = "";
   councilPage.once("dialog", async (dialog) => {
     participationNavigationWarning = dialog.message();
@@ -1123,6 +1149,8 @@ try {
     "cancelling the search confirmation keeps the current participation page");
   assert.equal(await selectedSchoolGrade.isChecked(), true,
     "cancelling search keeps the unsaved school-grade choice");
+  assert.equal(await selectedSchoolGrade8.isChecked(), true,
+    "cancelling search keeps all unsaved school-grade choices");
   await waitForBeforeUnload(councilPage, true);
   await participationForm.evaluate((form) => {
     const invalid = document.createElement("input");
@@ -1136,15 +1164,121 @@ try {
   await participationForm.getByRole("alert").filter({ hasText: "no longer valid" }).waitFor();
   assert.equal(await selectedSchoolGrade.isChecked(), true,
     "the selected school-grade pair remains checked after server-side validation rejects a tampered pair");
+  assert.equal(await selectedSchoolGrade8.isChecked(), true,
+    "all valid school-grade choices remain checked after server-side validation rejects a tampered pair");
   await waitForBeforeUnload(councilPage, true);
   await participationForm.locator('[data-test-invalid-selection="true"]').evaluateAll((inputs) => inputs.forEach((input) => input.remove()));
   await participationForm.getByRole("button", { name: "Save school-grade selections" }).click();
   await councilPage.waitForURL((url) => url.searchParams.get("saved") === "schools");
   await waitForBeforeUnload(councilPage, false);
+
+  // Add grade 8 coverage at a second school, then safely remove that grade from
+  // the first school while preserving the overall grade coverage.
+  await schoolSearchInput.fill(scopeSchoolName);
+  await schoolSearchForm.evaluate(form => form.requestSubmit());
+  await councilPage.waitForURL(url => url.searchParams.get("schoolSearch") === scopeSchoolName);
+  const scopeSchoolGrade8 = participationForm.locator(`input[type="checkbox"][value="${scopeCouncilSchoolId}:${grade8Id}"]`);
+  await scopeSchoolGrade8.waitFor({ state: "visible" });
+  await scopeSchoolGrade8.check();
+  await participationForm.getByRole("button", { name: "Save school-grade selections" }).click();
+  await Promise.race([
+    councilPage.waitForURL((url) => url.searchParams.has("saved") || url.searchParams.has("error"), { timeout: 20_000 }).catch(() => null),
+    participationForm.getByRole("alert").waitFor({ timeout: 20_000 }).catch(() => null)
+  ]);
+  const scopeAdditionUrl = new URL(councilPage.url());
+  if (scopeAdditionUrl.searchParams.get("saved") !== "schools") {
+    const scopeAdditionError = await participationForm.getByRole("alert").innerText().catch(() => "No inline error was rendered");
+    throw new Error("Adding grade-8 coverage to the second school failed: " + scopeAdditionError);
+  }
+  await waitForBeforeUnload(councilPage, false);
+
+  await database.query(
+    "UPDATE public.assessment_school SET status = 'ACCEPTED', accepted_at = now() WHERE assessment_id = $1 AND council_school_id = ANY($2::uuid[])",
+    [assessmentId, [councilSchoolId, scopeCouncilSchoolId]]
+  );
+
+  await schoolSearchInput.fill(schoolCode);
+  await schoolSearchForm.evaluate(form => form.requestSubmit());
+  await councilPage.waitForURL(url => url.searchParams.get("schoolSearch") === schoolCode);
+  await selectedSchoolGrade8.uncheck();
+  await participationForm.getByRole("button", { name: "Save school-grade selections" }).click();
+  await councilPage.waitForURL((url) => url.searchParams.get("saved") === "schools");
+  await waitForBeforeUnload(councilPage, false);
+
+  const removedSchoolGrade = await database.query(
+    "SELECT 1 FROM public.assessment_school_grade ASG JOIN public.assessment_school AS ASCH ON ASCH.id = ASG.assessment_school_id WHERE ASCH.assessment_id = $1 AND ASCH.council_school_id = $2 AND ASG.assessment_grade_id = $3",
+    [assessmentId, councilSchoolId, grade8Id]
+  );
+  assert.equal(removedSchoolGrade.rowCount, 0, "the selected school-grade pair is removed without deleting the school participation record");
+  const otherPageGrade = await database.query(
+    "SELECT 1 FROM public.assessment_school_grade ASG JOIN public.assessment_school AS ASCH ON ASCH.id = ASG.assessment_school_id WHERE ASCH.assessment_id = $1 AND ASCH.council_school_id = $2 AND ASG.assessment_grade_id = $3",
+    [assessmentId, scopeCouncilSchoolId, grade8Id]
+  );
+  assert.equal(otherPageGrade.rowCount, 1,
+    "saving the filtered school page preserves the grade pair assigned on another search page");
+  const correctedParticipation = await database.query(
+    "SELECT status, accepted_at FROM public.assessment_school WHERE assessment_id = $1 AND council_school_id = $2",
+    [assessmentId, councilSchoolId]
+  );
+  assert.equal(correctedParticipation.rows[0].status, "INVITED",
+    "changing an accepted school's grade scope resets its response to INVITED");
+  assert.equal(correctedParticipation.rows[0].accepted_at, null,
+    "changing an accepted school's grade scope clears its prior acceptance timestamp");
+  const scopeAudit = await database.query(
+    "SELECT after_ref FROM public.audit_event WHERE resource_type = 'ASSESSMENT' AND resource_id = $1 AND action = 'ASSESSMENT_SCHOOL_SCOPE_UPDATED' ORDER BY occurred_at DESC LIMIT 1",
+    [assessmentId]
+  );
+  assert.equal(scopeAudit.rowCount, 1, "school-grade scope correction is audited");
+  assert.deepEqual(scopeAudit.rows[0].after_ref.removedSchoolGradePairs, [
+    { councilSchoolId, assessmentGradeId: grade8Id }
+  ]);
+
+  // Removing the final grade from a participating school remains blocked.
+  await selectedSchoolGrade.uncheck();
+  await participationForm.getByRole("button", { name: "Save school-grade selections" }).click();
+  await participationForm.getByRole("alert").filter({ hasText: "Each currently participating school must retain at least one eligible grade" }).waitFor();
+  assert.equal(await selectedSchoolGrade.isChecked(), false,
+    "a rejected final-grade removal preserves the user's local selection for correction");
+  await selectedSchoolGrade.check();
+  await waitForBeforeUnload(councilPage, false);
+
+  // Restore the first school's grade coverage and remove the temporary second
+  // school fixture so the rest of the long-running onboarding/report journey
+  // remains a single-school scenario.
+  // Restore the original single-school fixture directly after verifying the
+  // application-level removal path above. This cleanup is intentionally outside
+  // the product action under test.
+  await database.query(
+    "INSERT INTO public.assessment_school_grade (assessment_school_id, assessment_id, assessment_grade_id) SELECT id, $1, $3 FROM public.assessment_school WHERE assessment_id = $1 AND council_school_id = $2 ON CONFLICT DO NOTHING",
+    [assessmentId, councilSchoolId, grade8Id]
+  );
+  const restoredSchoolGrade = await database.query(
+    "SELECT 1 FROM public.assessment_school_grade ASG JOIN public.assessment_school AS ASCH ON ASCH.id = ASG.assessment_school_id WHERE ASCH.assessment_id = $1 AND ASCH.council_school_id = $2 AND ASG.assessment_grade_id = $3",
+    [assessmentId, councilSchoolId, grade8Id]
+  );
+  assert.equal(restoredSchoolGrade.rowCount, 1,
+    "the single-school fixture regains its grade-8 pair before the remaining lifecycle journey");
+  await database.query(
+    "DELETE FROM public.assessment_school_grade WHERE assessment_school_id IN (SELECT id FROM public.assessment_school WHERE assessment_id = $1 AND council_school_id = $2)",
+    [assessmentId, scopeCouncilSchoolId]
+  );
+  await database.query(
+    "DELETE FROM public.assessment_school WHERE assessment_id = $1 AND council_school_id = $2",
+    [assessmentId, scopeCouncilSchoolId]
+  );
+  const temporaryParticipation = await database.query(
+    "SELECT 1 FROM public.assessment_school WHERE assessment_id = $1 AND council_school_id = $2",
+    [assessmentId, scopeCouncilSchoolId]
+  );
+  assert.equal(temporaryParticipation.rowCount, 0,
+    "the temporary coverage school is removed before the unrelated single-school lifecycle journey");
+
   const participationSection = councilPage.getByRole("heading", { name: "Participating schools and grade eligibility" }).locator("xpath=ancestor::section");
   await participationSection.getByRole("rowheader", { name: schoolName }).waitFor();
   await councilPage.getByRole("button", { name: "Validate and mark as configured" }).click();
-  await councilPage.getByRole("button", { name: "Open assessment" }).waitFor();
+  await councilPage.waitForURL((url) => url.searchParams.has("configured") || url.searchParams.has("error"));
+  assert.equal(new URL(councilPage.url()).searchParams.get("configured"), "1",
+    "the restored single-school configuration is complete; error=" + new URL(councilPage.url()).searchParams.get("error"));
 
   // Required schools must explicitly accept the invitation before the council can open intake.
   await schoolPage.goto(`${baseUrl}/workspace/schools/${schoolId}`);
@@ -1182,20 +1316,21 @@ try {
   assert.equal(reopenAudit.rowCount, 1, "reopening configuration is recorded in the append-only audit log");
   assert.equal(reopenAudit.rows[0].after_ref.invitationDelivery, "NOT_SENT");
 
-  await councilPage.getByText("Edit Science", { exact: true }).click();
-  await councilPage.locator(`#edit-area-name-${scienceAreaId}`).fill("Integrated Science");
-  await councilPage.locator(`#edit-area-max-${scienceAreaId}`).fill("90");
-  const scienceEditForm = councilPage.locator(`form.assessment-learning-area-edit-form-${scienceAreaId}`);
-  await scienceEditForm.getByRole("button", { name: "Save correction" }).click();
-  await scienceEditForm.getByRole("status").filter({ hasText: "Learning area updated." }).waitFor();
+  await councilPage.getByText("Edit Creative Arts", { exact: true }).click();
+  await councilPage.locator(`#edit-area-name-${creativeArtsAreaId}`).fill("Integrated Science");
+  await councilPage.locator(`#edit-area-max-${creativeArtsAreaId}`).fill("90");
+  const creativeArtsEditForm = councilPage.locator(`form.assessment-learning-area-edit-form-${creativeArtsAreaId}`);
+  await creativeArtsEditForm.getByRole("button", { name: "Save correction" }).click();
+  await creativeArtsEditForm.getByRole("status").filter({ hasText: "Learning area updated." }).waitFor();
   const correctedScience = await database.query(
     "SELECT code, name, max_mark::text AS max_mark, required FROM public.assessment_learning_area WHERE id = $1",
-    [scienceAreaId]
+    [creativeArtsAreaId]
   );
   assert.equal(correctedScience.rows[0].name, "Integrated Science");
   assert.equal(correctedScience.rows[0].code, "INTEGRATED_SCIENCE");
   assert.equal(correctedScience.rows[0].max_mark, "90.000");
-  assert.equal(correctedScience.rows[0].required, false);
+  assert.equal(correctedScience.rows[0].required, true,
+    "editing the learning-area name and maximum mark preserves its existing required flag");
 
   await councilPage.getByRole("button", { name: "Validate and mark as configured" }).click();
   await councilPage.getByRole("button", { name: "Open assessment" }).waitFor();
@@ -1751,7 +1886,7 @@ try {
   await submissionRow.getByRole("button", { name: "Verify" }).click();
   await councilPage.getByRole("button", { name: "Accept submission" }).waitFor();
   await councilPage.getByRole("button", { name: "Accept submission" }).click();
-  await councilPage.getByText("accepted", { exact: true }).waitFor();
+  await submissionRow.getByRole("cell", { name: "accepted", exact: true }).waitFor();
 
   // Closing is time-gated. Advance the disposable test assessment deadline after all intake work.
   await database.query("UPDATE public.assessment SET closes_at = now() - interval '1 second' WHERE id = $1", [assessmentId]);

@@ -111,3 +111,63 @@ export function getAssessmentConfigurationReopenBlocker(input: {
   if (input.hasPendingImport) return "pending_imports";
   return null;
 }
+
+
+export type AssessmentSchoolGradeScopeBlocker =
+  | "not_editable"
+  | "no_school_grade"
+  | "school_without_grade"
+  | "grade_without_school"
+  | "scope_in_use";
+
+export type AssessmentSchoolGradeScopePlan = {
+  added: SchoolGradeSelection[];
+  removed: SchoolGradeSelection[];
+};
+
+/**
+ * Plans a pre-opening school/grade scope correction without discarding a
+ * school's last eligible grade or leaving an assessment grade uncovered.
+ * Persistence adapters separately protect pairs with candidate/import data.
+ */
+export function planAssessmentSchoolGradeScopeChange(input: {
+  status: string;
+  gradeIds: readonly string[];
+  currentPairs: readonly SchoolGradeSelection[];
+  nextPairs: readonly SchoolGradeSelection[];
+  protectedSchoolIds?: ReadonlySet<string>;
+  protectedPairKeys?: ReadonlySet<string>;
+}): { ok: true; plan: AssessmentSchoolGradeScopePlan } | { ok: false; blocker: AssessmentSchoolGradeScopeBlocker } {
+  if (input.status !== "DRAFT" && input.status !== "CONFIGURED") {
+    return { ok: false, blocker: "not_editable" };
+  }
+
+  const key = (pair: SchoolGradeSelection) => pair.councilSchoolId + ":" + pair.assessmentGradeId;
+  const current = new Map(input.currentPairs.map((pair) => [key(pair), pair]));
+  const next = new Map(input.nextPairs.map((pair) => [key(pair), pair]));
+  if (!next.size) return { ok: false, blocker: "no_school_grade" };
+
+  const nextSchools = new Set([...next.values()].map((pair) => pair.councilSchoolId));
+  const nextGrades = new Set([...next.values()].map((pair) => pair.assessmentGradeId));
+  const currentSchools = new Set([...current.values()].map((pair) => pair.councilSchoolId));
+
+  if ([...currentSchools].some((schoolId) => !nextSchools.has(schoolId))) {
+    return { ok: false, blocker: "school_without_grade" };
+  }
+  if (input.gradeIds.some((gradeId) => !nextGrades.has(gradeId))) {
+    return { ok: false, blocker: "grade_without_school" };
+  }
+
+  const added = [...next].filter(([pairKey]) => !current.has(pairKey)).map(([, pair]) => pair);
+  const removed = [...current].filter(([pairKey]) => !next.has(pairKey)).map(([, pair]) => pair);
+  const protectedSchools = input.protectedSchoolIds ?? new Set<string>();
+  const protectedPairs = input.protectedPairKeys ?? new Set<string>();
+  if (
+    [...added, ...removed].some((pair) => protectedSchools.has(pair.councilSchoolId)) ||
+    removed.some((pair) => protectedPairs.has(key(pair)))
+  ) {
+    return { ok: false, blocker: "scope_in_use" };
+  }
+
+  return { ok: true, plan: { added, removed } };
+}

@@ -18,8 +18,13 @@ const errors: Record<string, string> = {
   forbidden: "Your council membership does not permit changes to school participation.",
   not_found: "The assessment or council could not be found.",
   locked: "This assessment no longer accepts participation changes.",
+  not_editable: "School-grade scope can only be corrected before the assessment opens.",
   invalid_selection: "One or more school or grade selections are no longer valid. Refresh the list and try again.",
   participation_conflict: "A declined or withdrawn school cannot be silently reactivated. Add another active affiliated school to replace its grade coverage.",
+  no_school_grade: "Keep at least one school-grade pair in the assessment.",
+  school_without_grade: "Each currently participating school must retain at least one eligible grade. Whole-school removal requires a separate audited withdrawal workflow.",
+  grade_without_school: "Every assessment grade must remain covered by at least one participating school.",
+  scope_in_use: "This school already has candidates, a submission or import activity tied to its current scope. Its grade eligibility is protected.",
   save_failed: "The school-grade selections could not be saved. Your selections are preserved; try again."
 };
 
@@ -50,7 +55,7 @@ export function AssessmentSchoolParticipationForm({
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [pending, startTransition] = useTransition();
-  const dirty = [...selectedPairs].some((pair) => !savedPairs.has(pair));
+  const dirty = selectedPairs.size !== savedPairs.size || [...selectedPairs].some((pair) => !savedPairs.has(pair));
   const path = `/workspace/councils/${councilId}/assessments/${assessmentId}`;
 
   useUnsavedChangesGuard(dirty, pending, {
@@ -124,7 +129,8 @@ export function AssessmentSchoolParticipationForm({
       <form className="school-participation-form" onSubmit={submit} aria-busy={pending}>
         <input type="hidden" name="councilId" value={councilId} />
         <input type="hidden" name="assessmentId" value={assessmentId} />
-        {[...selectedPairs].sort().map((pair) => <input key={pair} type="hidden" name="schoolGradePairs" value={pair} />)}
+        {schools.map((school) => <input key={school.id} type="hidden" name="visibleCouncilSchoolIds" value={school.id} />)}
+        {[...selectedPairs].filter((pair) => schools.some((school) => pair.startsWith(`${school.id}:`))).sort().map((pair) => <input key={pair} type="hidden" name="schoolGradePairs" value={pair} />)}
         {schools.map((school) => {
           const closed = school.participationStatus === "DECLINED" || school.participationStatus === "WITHDRAWN";
           return (
@@ -137,8 +143,8 @@ export function AssessmentSchoolParticipationForm({
                   const persisted = savedPairs.has(pair);
                   return (
                     <label className="grade-option" key={grade.id}>
-                      <input type="checkbox" value={pair} checked={selected} disabled={persisted || closed || pending} onChange={(event) => togglePair(pair, event.target.checked)} />
-                      <span>{grade.gradeLabel}{persisted ? " · added" : ""}</span>
+                      <input type="checkbox" value={pair} checked={selected} disabled={closed || pending} onChange={(event) => togglePair(pair, event.target.checked)} />
+                      <span>{grade.gradeLabel}{persisted ? (selected ? " · currently included" : " · remove on save") : selected ? " · new" : ""}</span>
                     </label>
                   );
                 })}
