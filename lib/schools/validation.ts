@@ -5,7 +5,8 @@
  */
 export {
   normalizeLearnerIdentifier,
-  parseSchoolLearnerInput
+  parseSchoolLearnerInput,
+  learnerNamesMatch
 } from "../modules/learner-registry/index.ts";
 export type { SchoolLearnerInput } from "../modules/learner-registry/index.ts";
 
