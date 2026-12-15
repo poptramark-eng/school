@@ -1175,6 +1175,12 @@ try {
   assert.equal(reopenedParticipation.rows[0].status, "INVITED");
   assert.equal(reopenedParticipation.rows[0].accepted_at, null,
     "reopening configuration clears the previous school acceptance timestamp");
+  const reopenAudit = await database.query(
+    "SELECT after_ref FROM public.audit_event WHERE resource_type = 'ASSESSMENT' AND resource_id = $1 AND action = 'ASSESSMENT_CONFIGURATION_REOPENED'",
+    [assessmentId]
+  );
+  assert.equal(reopenAudit.rowCount, 1, "reopening configuration is recorded in the append-only audit log");
+  assert.equal(reopenAudit.rows[0].after_ref.invitationDelivery, "NOT_SENT");
 
   await councilPage.getByText("Edit Science", { exact: true }).click();
   await councilPage.locator(`#edit-area-name-${scienceAreaId}`).fill("Integrated Science");
