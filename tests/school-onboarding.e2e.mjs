@@ -1207,6 +1207,12 @@ try {
     [assessmentId, councilSchoolId, grade8Id]
   );
   assert.equal(removedSchoolGrade.rowCount, 0, "the selected school-grade pair is removed without deleting the school participation record");
+  const otherPageGrade = await database.query(
+    "SELECT 1 FROM public.assessment_school_grade ASG JOIN public.assessment_school AS ASCH ON ASCH.id = ASG.assessment_school_id WHERE ASCH.assessment_id = $1 AND ASCH.council_school_id = $2 AND ASG.assessment_grade_id = $3",
+    [assessmentId, scopeCouncilSchoolId, grade8Id]
+  );
+  assert.equal(otherPageGrade.rowCount, 1,
+    "saving the filtered school page preserves the grade pair assigned on another search page");
   const correctedParticipation = await database.query(
     "SELECT status, accepted_at FROM public.assessment_school WHERE assessment_id = $1 AND council_school_id = $2",
     [assessmentId, councilSchoolId]
