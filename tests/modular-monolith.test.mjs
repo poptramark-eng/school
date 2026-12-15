@@ -167,3 +167,19 @@ test("Learner Registry domain stays framework and persistence independent", () =
     assert.doesNotMatch(source, /from ["'][^"']*(next|react|prisma|supabase|cloudflare)[^"']*["']/i, path);
   }
 });
+
+test("Learner Registry owns the enrolment decision policy", () => {
+  const entry = read("../lib/modules/learner-registry/index.ts");
+  assert.ok(entry.includes("decideLearnerEnrolment"));
+  assert.ok(entry.includes("LearnerEnrolmentSnapshot"));
+  assert.ok(entry.includes("LearnerEnrolmentDecision"));
+  const service = read("../lib/schools/learner-enrolment-service.ts");
+  assert.match(service, /decideLearnerEnrolment/);
+  assert.match(service, /from "@\/lib\/modules\/learner-registry"/);
+});
+
+test("Learner Registry enrolment policy stays framework and persistence independent", () => {
+  const source = read("../lib/modules/learner-registry/domain/enrolment.ts");
+  assert.doesNotMatch(source, /from ["'][^"']*(next|react|prisma|supabase|cloudflare)[^"']*["']/i);
+  assert.doesNotMatch(source, /\b(fetch|Request|Response|process\.env)\b/);
+});
