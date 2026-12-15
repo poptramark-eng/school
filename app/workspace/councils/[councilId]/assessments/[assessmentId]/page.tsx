@@ -35,7 +35,7 @@ const messages: Record<string, string> = {
   participation_conflict: "A selected school previously declined or withdrew from this assessment. Its participation cannot be silently reactivated.",
   invalid_window: "Enter valid opening and closing date-times in the council timezone. Closing must be later than opening.",
   configuration_incomplete: "Configuration is incomplete. Every assessment grade needs at least one learning area, every participating school needs at least one selected grade, every assessment grade must be covered by a school, and an assessment window is required.",
-  not_configured: "Only a configured assessment can be opened.",
+  not_configured: "This assessment is no longer configured. Refresh the page and review its current state.",
   submission_exists: "Configuration cannot be reopened because a school submission or draft results already exist. Use the submission correction workflow instead.",
   pending_imports: "Configuration cannot be reopened while a workbook import is pending. Complete or reject the import first.",
   reopen_conflict: "The assessment changed while configuration was being reopened. Refresh and try again.",
