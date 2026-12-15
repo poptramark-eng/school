@@ -5,7 +5,7 @@ CREATE TABLE curriculum_rubric_source_rights_review (
  curriculum_rubric_version_id uuid NOT NULL,
  status curriculum_source_rights_status NOT NULL,
  evidence_reference text NOT NULL CHECK (length(btrim(evidence_reference)) BETWEEN 1 AND 500),
- evidence_url text CHECK (evidence_url IS NULL OR (length(btrim(evidence_url)) BETWEEN 1 AND 2048 AND evidence_url ~ '^https://')),
+ evidence_url text CHECK (evidence_url IS NULL OR (length(btrim(evidence_url)) >= 1 AND length(btrim(evidence_url)) <= 2048 AND evidence_url ~ '^https://')),
  notes text CHECK (notes IS NULL OR length(notes) <= 2000),
  reviewed_by uuid NOT NULL REFERENCES app_user(id) ON DELETE RESTRICT ON UPDATE CASCADE,
  reviewed_at timestamptz(6) NOT NULL DEFAULT now(),
