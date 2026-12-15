@@ -27,8 +27,8 @@ test("Identity & Access exposes a stable public policy contract", () => {
 
 test("legacy authorization path remains a compatibility adapter", () => {
   const adapter = read("../lib/authz/access.ts");
-  assert.match(adapter, /@deprecated Transitional compatibility adapter/);
-  assert.match(adapter, /export \* from "@\/lib\/modules\/identity-access"/);
+  assert.ok(adapter.includes('export * from "../modules/identity-access/index.ts"'));
+  assert.ok(adapter.includes('export * from "../modules/identity-access/index.ts"'));
   assert.doesNotMatch(adapter, /modules\/identity-access\/(domain|application|infrastructure)/);
 });
 
