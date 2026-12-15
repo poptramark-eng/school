@@ -1141,6 +1141,17 @@ try {
   await participationForm.getByRole("button", { name: "Save school-grade selections" }).click();
   await councilPage.waitForURL((url) => url.searchParams.get("saved") === "schools");
   await waitForBeforeUnload(councilPage, false);
+
+  // The only existing pair cannot be removed because that would leave the
+  // participating school and the assessment grade without any coverage.
+  await selectedSchoolGrade.uncheck();
+  await participationForm.getByRole("button", { name: "Save school-grade selections" }).click();
+  await participationForm.getByRole("alert").filter({ hasText: "Keep at least one school-grade pair" }).waitFor();
+  assert.equal(await selectedSchoolGrade.isChecked(), false,
+    "a rejected scope removal preserves the user's local selection for correction");
+  await selectedSchoolGrade.check();
+  await waitForBeforeUnload(councilPage, false);
+
   const participationSection = councilPage.getByRole("heading", { name: "Participating schools and grade eligibility" }).locator("xpath=ancestor::section");
   await participationSection.getByRole("rowheader", { name: schoolName }).waitFor();
   await councilPage.getByRole("button", { name: "Validate and mark as configured" }).click();
