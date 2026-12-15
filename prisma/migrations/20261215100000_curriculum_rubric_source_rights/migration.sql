@@ -9,7 +9,7 @@ CREATE TABLE curriculum_rubric_source_rights_review (
  reviewed_by uuid NOT NULL REFERENCES app_user(id) ON DELETE RESTRICT ON UPDATE CASCADE,
  reviewed_at timestamptz(6) NOT NULL DEFAULT now()
 );
-CREATE INDEX curriculum_rubric_rights_latest_idx ON curriculum_rubric_source_rights_review (curriculum_rubric_version_id, reviewed_at DESC, id DESC);
+CREATE INDEX curriculum_rubric_rights_latest_idx ON curriculum_rubric_source_rights_review (curriculum_rubric_version_id, reviewed_at, id);
 CREATE OR REPLACE FUNCTION guard_curriculum_rubric_source_rights_review_immutable()
 RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
