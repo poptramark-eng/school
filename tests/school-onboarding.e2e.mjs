@@ -1131,8 +1131,10 @@ try {
   await councilPage.waitForURL(url => url.searchParams.get("schoolSearch") === schoolCode);
   const participationForm = councilPage.locator("form.school-participation-form");
   const selectedSchoolGrade = participationForm.locator(`input[type="checkbox"][value="${councilSchoolId}:${gradeId}"]`);
+  const selectedSchoolGrade8 = participationForm.locator(`input[type="checkbox"][value="${councilSchoolId}:${grade8Id}"]`);
   await selectedSchoolGrade.waitFor({ state: "visible" });
   await selectedSchoolGrade.check();
+  await selectedSchoolGrade8.check();
   let participationNavigationWarning = "";
   councilPage.once("dialog", async (dialog) => {
     participationNavigationWarning = dialog.message();
@@ -1146,6 +1148,8 @@ try {
     "cancelling the search confirmation keeps the current participation page");
   assert.equal(await selectedSchoolGrade.isChecked(), true,
     "cancelling search keeps the unsaved school-grade choice");
+  assert.equal(await selectedSchoolGrade8.isChecked(), true,
+    "cancelling search keeps all unsaved school-grade choices");
   await waitForBeforeUnload(councilPage, true);
   await participationForm.evaluate((form) => {
     const invalid = document.createElement("input");
@@ -1159,19 +1163,67 @@ try {
   await participationForm.getByRole("alert").filter({ hasText: "no longer valid" }).waitFor();
   assert.equal(await selectedSchoolGrade.isChecked(), true,
     "the selected school-grade pair remains checked after server-side validation rejects a tampered pair");
+  assert.equal(await selectedSchoolGrade8.isChecked(), true,
+    "all valid school-grade choices remain checked after server-side validation rejects a tampered pair");
   await waitForBeforeUnload(councilPage, true);
   await participationForm.locator('[data-test-invalid-selection="true"]').evaluateAll((inputs) => inputs.forEach((input) => input.remove()));
   await participationForm.getByRole("button", { name: "Save school-grade selections" }).click();
   await councilPage.waitForURL((url) => url.searchParams.get("saved") === "schools");
   await waitForBeforeUnload(councilPage, false);
 
-  // The only existing pair cannot be removed because that would leave the
-  // participating school and the assessment grade without any coverage.
+  // Add grade 8 coverage at a second school, then safely remove that grade from
+  // the first school while preserving the overall grade coverage.
+  await schoolSearchInput.fill(scopeSchoolName);
+  await schoolSearchForm.evaluate(form => form.requestSubmit());
+  await councilPage.waitForURL(url => url.searchParams.get("schoolSearch") === scopeSchoolName);
+  const scopeSchoolGrade8 = participationForm.locator(`input[type="checkbox"][value="${scopeCouncilSchoolId}:${grade8Id}"]`);
+  await scopeSchoolGrade8.waitFor({ state: "visible" });
+  await scopeSchoolGrade8.check();
+  await participationForm.getByRole("button", { name: "Save school-grade selections" }).click();
+  await councilPage.waitForURL((url) => url.searchParams.get("saved") === "schools");
+  await waitForBeforeUnload(councilPage, false);
+
+  await database.query(
+    "UPDATE public.assessment_school SET status = 'ACCEPTED', accepted_at = now() WHERE assessment_id = $1 AND council_school_id = ANY($2::uuid[])",
+    [assessmentId, [councilSchoolId, scopeCouncilSchoolId]]
+  );
+
+  await schoolSearchInput.fill(schoolCode);
+  await schoolSearchForm.evaluate(form => form.requestSubmit());
+  await councilPage.waitForURL(url => url.searchParams.get("schoolSearch") === schoolCode);
+  await selectedSchoolGrade8.uncheck();
+  await participationForm.getByRole("button", { name: "Save school-grade selections" }).click();
+  await councilPage.waitForURL((url) => url.searchParams.get("saved") === "schools");
+  await waitForBeforeUnload(councilPage, false);
+
+  const removedSchoolGrade = await database.query(
+    "SELECT 1 FROM public.assessment_school_grade ASG JOIN public.assessment_school AS ASCH ON ASCH.id = ASG.assessment_school_id WHERE ASCH.assessment_id = $1 AND ASCH.council_school_id = $2 AND ASG.assessment_grade_id = $3",
+    [assessmentId, councilSchoolId, grade8Id]
+  );
+  assert.equal(removedSchoolGrade.rowCount, 0, "the selected school-grade pair is removed without deleting the school participation record");
+  const correctedParticipation = await database.query(
+    "SELECT status, accepted_at FROM public.assessment_school WHERE assessment_id = $1 AND council_school_id = $2",
+    [assessmentId, councilSchoolId]
+  );
+  assert.equal(correctedParticipation.rows[0].status, "INVITED",
+    "changing an accepted school's grade scope resets its response to INVITED");
+  assert.equal(correctedParticipation.rows[0].accepted_at, null,
+    "changing an accepted school's grade scope clears its prior acceptance timestamp");
+  const scopeAudit = await database.query(
+    "SELECT after_ref FROM public.audit_event WHERE resource_type = 'ASSESSMENT' AND resource_id = $1 AND action = 'ASSESSMENT_SCHOOL_SCOPE_UPDATED' ORDER BY created_at DESC LIMIT 1",
+    [assessmentId]
+  );
+  assert.equal(scopeAudit.rowCount, 1, "school-grade scope correction is audited");
+  assert.deepEqual(scopeAudit.rows[0].after_ref.removedSchoolGradePairs, [
+    { councilSchoolId, assessmentGradeId: grade8Id }
+  ]);
+
+  // Removing the final grade from a participating school remains blocked.
   await selectedSchoolGrade.uncheck();
   await participationForm.getByRole("button", { name: "Save school-grade selections" }).click();
   await participationForm.getByRole("alert").filter({ hasText: "Keep at least one school-grade pair" }).waitFor();
   assert.equal(await selectedSchoolGrade.isChecked(), false,
-    "a rejected scope removal preserves the user's local selection for correction");
+    "a rejected final-grade removal preserves the user's local selection for correction");
   await selectedSchoolGrade.check();
   await waitForBeforeUnload(councilPage, false);
 
