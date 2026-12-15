@@ -91,7 +91,7 @@ The exact folder names can be adjusted to the existing code style during extract
 | Competency & Rubric Governance | `lib/assessments/rubrics.ts`, `app/actions/assessment-rubrics.ts`, curriculum rubric schema/migration and source inventory | Owns rubric provenance, versioning, verification and council overrides. It consumes curriculum contracts; it must not become the curriculum catalogue itself. |
 | Assessment Management | `lib/assessments/configuration.ts`, `lib/assessments/lifecycle.ts`, assessment configuration/lifecycle actions | Owns council assessment setup, grade/learning-area configuration, dates, participation scope and lifecycle invariants. |
 | Assessment Operations | `lib/schools/assessment-workspace.ts`, `lib/schools/results-*.ts`, submission/candidate workflows and relevant actions | Owns candidate selection, result entry, submission revisions, verification and acceptance. |
-| Intake & Imports | `lib/imports/`, `lib/schools/*import*`, council/school import actions | Owns source-file lineage, parsing, staging, validation, reconciliation and atomic import commit. |
+| Intake & Imports | `lib/modules/intake-imports/domain/` (XLSX parsing, mark decoding, mapping suggestions, identity matching, teacher scope and duplicate/cross-school reconciliation extracted); legacy `lib/imports/*.ts` adapters and staging/commit workflows remain | Owns source-file lineage, parsing, staging, validation, reconciliation and atomic import commit. |
 | Reporting & Publication | report, analytics, consolidation, snapshot and publication services/actions under `lib/assessments/` and `app/actions/` | Owns calculation/ranking definitions, report runs, immutable snapshots, approvals and export artifacts. |
 | Audit & Operations | audit persistence and correlation utilities; audit model currently shared in Prisma schema | Cross-cutting append-only record. Business modules emit audit facts through a shared application contract; they retain ownership of the state transition. |
 
@@ -197,4 +197,14 @@ These are initial boundary extractions, not complete domain modules. Council/sch
 - Kept the legacy `lib/assessments/*` and `lib/schools/results-analytics.ts` paths as compatibility adapters.
 - Kept binary workbook/Word/PDF generation in its existing export adapter; this slice does not move export dependencies or change generated artifacts.
 - Updated pure-policy tests to exercise the public API and added module-boundary fitness checks.
+- No schema, migration, production data or deployment changes.
+
+
+## Implementation progress — Intake & Imports extraction
+
+- Added `lib/modules/intake-imports/domain/` for bounded XLSX parsing, mark decoding, worksheet mapping suggestions, learner identity matching, teacher learning-area scope and council source-row reconciliation policies.
+- Added a public module API; identity matching consumes Learner Registry through its public API.
+- Routed school/council import actions and workspace adapters through the public API.
+- Retained legacy `lib/imports/*.ts` paths as compatibility adapters. Upload authorization, source-cell lineage writes, staging persistence, manual review, atomic commit transactions and audit writes remain in existing application services.
+- Existing policy tests are being redirected to the public API; parser limits and reconciliation semantics are preserved.
 - No schema, migration, production data or deployment changes.

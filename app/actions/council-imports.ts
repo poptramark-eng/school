@@ -7,11 +7,13 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
-import { parseXlsxWorkbook, XLSX_LIMITS } from "@/lib/imports/xlsx";
+
 import { validateCouncilWorkbookMappingPayload, snapshotCouncilSourceCell, councilWorkbookStagingLimitExceeded, isCouncilWorkbookCommitRetry, runAuthorizedCouncilImportTransaction, type CouncilWorkbookSheetMapping } from "@/lib/imports/council-workbook-workflow";
-import { parseWorkbookMark } from "@/lib/imports/validation";
-import { normalizeLearnerIdentifier, getCandidateCompleteness } from "@/lib/schools/validation";
-import { candidateGradeScopeKey, candidateScopeKey, findCrossSchoolIdentityConflictRows, findDuplicateSourceRowConflicts, hasCompleteSheetClassification } from "@/lib/imports/council-reconciliation";
+
+import { normalizeLearnerIdentifier } from "@/lib/modules/learner-registry";
+import { getCandidateCompleteness } from "@/lib/modules/assessment-operations";
+import { parseXlsxWorkbook, XLSX_LIMITS, parseWorkbookMark, candidateGradeScopeKey, candidateScopeKey, findCrossSchoolIdentityConflictRows, findDuplicateSourceRowConflicts, hasCompleteSheetClassification } from "@/lib/modules/intake-imports";
+
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 type DatabaseClient = PrismaClient | Prisma.TransactionClient;
 

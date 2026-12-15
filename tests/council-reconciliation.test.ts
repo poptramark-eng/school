@@ -7,7 +7,7 @@ import {
   findCrossSchoolIdentityConflictRows,
   findDuplicateSourceRowConflicts,
   hasCompleteSheetClassification
-} from "../lib/imports/council-reconciliation.ts";
+} from "../lib/modules/intake-imports/index.ts";
 
 test("candidate matching keys are scoped by school participation and grade", () => {
   assert.notEqual(candidateScopeKey("school-a", "grade-1", "ABC"), candidateScopeKey("school-b", "grade-1", "ABC"));

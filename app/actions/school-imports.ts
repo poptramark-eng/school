@@ -6,11 +6,13 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
-import { parseManualResultInput, normalizeLearnerIdentifier, getCandidateCompleteness } from "@/lib/schools/validation";
-import { parseXlsxWorkbook, XLSX_LIMITS, type WorkbookCell } from "@/lib/imports/xlsx";
-import { parseWorkbookMark } from "@/lib/imports/validation";
-import { resolveWorkbookIdentity } from "@/lib/imports/identity-match";
-import { isLearningAreaAssigned } from "@/lib/imports/teacher-scope";
+import { parseManualResultInput, getCandidateCompleteness } from "@/lib/modules/assessment-operations";
+import { normalizeLearnerIdentifier } from "@/lib/modules/learner-registry";
+import { parseXlsxWorkbook, XLSX_LIMITS, type WorkbookCell, parseWorkbookMark, resolveWorkbookIdentity, isLearningAreaAssigned } from "@/lib/modules/intake-imports";
+
+
+
+
 import type { Prisma } from "@/generated/prisma/client";
 
 const BUCKET = "school-assessment-imports";

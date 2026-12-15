@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { resolveWorkbookIdentity, type WorkbookIdentityCandidate } from "../lib/imports/identity-match.ts";
+import { resolveWorkbookIdentity, type WorkbookIdentityCandidate } from "../lib/modules/intake-imports/index.ts";
 
 const candidates: WorkbookIdentityCandidate[] = [
   { learnerId: "learner-1", normalizedIdentifier: "UPI001", displayName: "Amina Wanjiru" },
