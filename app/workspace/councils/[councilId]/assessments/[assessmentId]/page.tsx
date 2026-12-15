@@ -6,6 +6,7 @@ import { configureAssessment } from "@/app/actions/assessment-configuration";
 import { AssessmentWindowForm } from "./AssessmentWindowForm";
 import { ReopenAssessmentConfigurationForm } from "./ReopenAssessmentConfigurationForm";
 import { AssessmentLearningAreaForm } from "./AssessmentLearningAreaForm";
+import { AssessmentLearningAreaEditForm } from "./AssessmentLearningAreaEditForm";
 import { AssessmentSchoolParticipationForm } from "./AssessmentSchoolParticipationForm";
 import { selectAssessmentCurriculumRubric } from "@/app/actions/assessment-rubrics";
 import { RubricOverrideEditor } from "./RubricOverrideEditor";
@@ -202,6 +203,15 @@ export default async function AssessmentConfigurationPage({
                           {grade.areas.map((area) => <tr key={area.id}><th scope="row">{area.name}</th><td>{area.code}</td><td>{area.maxMark}</td><td>{area.required ? "Yes" : "No"}</td></tr>)}
                         </tbody></table></div>
                       ) : <p className="empty-state">No learning areas have been added for this grade.</p>}
+                      {grade.areas.map((area) => (
+                        <AssessmentLearningAreaEditForm
+                          key={area.id}
+                          councilId={councilId}
+                          assessmentId={assessmentId}
+                          gradeId={grade.id}
+                          area={{ id: area.id, name: area.name, code: area.code, maxMark: String(area.maxMark), required: area.required }}
+                        />
+                      ))}
                       <AssessmentLearningAreaForm
                         councilId={councilId}
                         assessmentId={assessmentId}
