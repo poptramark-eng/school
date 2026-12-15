@@ -2,8 +2,8 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
-import { calculateCandidateAverage, getReportCandidatePageCount, parseReportCandidatePage, REPORT_CANDIDATE_PAGE_SIZE } from "@/lib/assessments/report-pagination";
-import { buildLearningAreaRankings, type LearningAreaRankingCandidate } from "@/lib/assessments/learning-area-rankings";
+import { calculateCandidateAverage, getReportCandidatePageCount, parseReportCandidatePage, REPORT_CANDIDATE_PAGE_SIZE } from "@/lib/modules/reporting-publication";
+import { buildLearningAreaRankings, type LearningAreaRankingCandidate } from "@/lib/modules/reporting-publication";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
