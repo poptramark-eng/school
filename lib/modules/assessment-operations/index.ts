@@ -10,3 +10,16 @@ export {
   getCandidateCompleteness
 } from "./domain/result-validation.ts";
 export type { ManualResultInput } from "./domain/result-validation.ts";
+export {
+  MAX_CANDIDATE_SELECTION_BATCH_SIZE,
+  validateCandidateSelectionBatchInput,
+  validateCandidateSelectionGradeEligibility,
+  validateCandidateSelectionEnrolmentEligibility,
+  validateCandidateSelectionStreamEligibility,
+  validateNoExistingCandidateSelection
+} from "./domain/candidate-selection.ts";
+export type {
+  CandidateSelection,
+  CandidateSelectionInputError,
+  CandidateSelectionEligibilityError
+} from "./domain/candidate-selection.ts";

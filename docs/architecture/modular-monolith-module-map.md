@@ -90,7 +90,7 @@ The exact folder names can be adjusted to the existing code style during extract
 | CBE Curriculum | curriculum catalogue and reference data to be introduced; existing grade/learning-area references are currently embedded in assessment configuration | Owns authoritative versioned grade/learning-area catalogue, source provenance and effective dates. Do not infer school offerings from national catalogue presence. |
 | Competency & Rubric Governance | `lib/assessments/rubrics.ts`, `app/actions/assessment-rubrics.ts`, curriculum rubric schema/migration and source inventory | Owns rubric provenance, versioning, verification and council overrides. It consumes curriculum contracts; it must not become the curriculum catalogue itself. |
 | Assessment Management | `lib/assessments/configuration.ts`, `lib/assessments/lifecycle.ts`, assessment configuration/lifecycle actions | Owns council assessment setup, grade/learning-area configuration, dates, participation scope and lifecycle invariants. |
-| Assessment Operations | `lib/schools/assessment-workspace.ts`, `lib/schools/results-*.ts`, submission/candidate workflows and relevant actions | Owns candidate selection, result entry, submission revisions, verification and acceptance. |
+| Assessment Operations | `lib/modules/assessment-operations/domain/` (result validation/completeness and candidate-selection batch/eligibility policies extracted); `lib/schools/assessment-workspace.ts`, `app/actions/school-learners.ts`, `lib/schools/results-*.ts` and submission workflows remain application/persistence adapters | Owns candidate selection, result entry, submission revisions, verification and acceptance. The Serializable candidate-selection transaction and audit writes remain in the application action. |
 | Intake & Imports | `lib/modules/intake-imports/domain/` (XLSX parsing, mark decoding, mapping suggestions, identity matching, teacher scope and duplicate/cross-school reconciliation extracted); legacy `lib/imports/*.ts` adapters and staging/commit workflows remain | Owns source-file lineage, parsing, staging, validation, reconciliation and atomic import commit. |
 | Reporting & Publication | report, analytics, consolidation, snapshot and publication services/actions under `lib/assessments/` and `app/actions/` | Owns calculation/ranking definitions, report runs, immutable snapshots, approvals and export artifacts. |
 | Audit & Operations | audit persistence and correlation utilities; audit model currently shared in Prisma schema | Cross-cutting append-only record. Business modules emit audit facts through a shared application contract; they retain ownership of the state transition. |
@@ -208,3 +208,12 @@ These are initial boundary extractions, not complete domain modules. Council/sch
 - Retained legacy `lib/imports/*.ts` paths as compatibility adapters. Upload authorization, source-cell lineage writes, staging persistence, manual review, atomic commit transactions and audit writes remain in existing application services.
 - Existing policy tests are being redirected to the public API; parser limits and reconciliation semantics are preserved.
 - No schema, migration, production data or deployment changes.
+
+
+## Implementation progress — Assessment Operations candidate selection extraction
+
+- Added pure candidate-selection batch validation for scope identifiers, non-empty unique learner selections, UUID validity and the 500-learner limit.
+- Added pure eligibility policies for assessment grade scope/status, current active school enrolment, active school-owned streams and duplicate candidate prevention.
+- Routed the bulk learner-selection application action through the Assessment Operations public API. Prisma reads, tenant authorization, serializable transaction, candidate persistence and per-candidate audit writes remain in the application layer.
+- Added unit and architecture-boundary tests for the new policy surface.
+- No schema, migration, production data, identity, transaction or deployment changes.

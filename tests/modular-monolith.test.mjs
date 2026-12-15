@@ -213,3 +213,30 @@ test("Assessment Operations domain validation stays framework and persistence in
   assert.doesNotMatch(source, /from ["'][^"']*(next|react|prisma|supabase|cloudflare)["']/i);
   assert.doesNotMatch(source, /\\b(fetch|Request|Response|process\\.env)\\b/);
 });
+
+test("Assessment Operations exposes candidate selection policies through its public contract", () => {
+  const entry = read("../lib/modules/assessment-operations/index.ts");
+  for (const symbol of [
+    "validateCandidateSelectionBatchInput",
+    "validateCandidateSelectionGradeEligibility",
+    "validateCandidateSelectionEnrolmentEligibility",
+    "validateCandidateSelectionStreamEligibility",
+    "validateNoExistingCandidateSelection",
+    "CandidateSelection"
+  ]) {
+    assert.ok(entry.includes(symbol), "Missing Assessment Operations export: " + symbol);
+  }
+  assert.match(entry, /from "\.\/domain\/candidate-selection\.ts"/);
+});
+
+test("bulk candidate selection application action consumes the public module contract", () => {
+  const action = read("../app/actions/school-learners.ts");
+  assert.match(action, /from "@\/lib\/modules\/assessment-operations"/);
+  assert.doesNotMatch(action, /from ["'][^"']*modules\/assessment-operations\/(domain|application|infrastructure)\//);
+});
+
+test("Assessment Operations candidate selection domain stays framework and persistence independent", () => {
+  const source = read("../lib/modules/assessment-operations/domain/candidate-selection.ts");
+  assert.doesNotMatch(source, /from ["'][^"']*(next|react|prisma|supabase|cloudflare)["']/i);
+  assert.doesNotMatch(source, /\b(fetch|Request|Response|process\.env)\b/);
+});
