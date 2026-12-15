@@ -36,7 +36,8 @@ test("reporting and publication application adapters consume the module public A
     ["../app/actions/council-consolidation.ts", "buildConsolidationSnapshot"],
     ["../app/actions/council-report-narrative.ts", "validateReportNarrative"],
     ["../app/actions/council-report-publication.ts", "calculateSnapshotHash"],
-    ["../lib/assessments/reports.ts", "buildLearningAreaRankings"]
+    ["../lib/assessments/reports.ts", "buildLearningAreaRankings"],
+    ["../lib/schools/published-results.ts", "buildSchoolGradeAnalytics"]
   ]) {
     const source = read(path);
     assert.ok(source.includes(marker), path);

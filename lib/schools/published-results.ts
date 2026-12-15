@@ -2,9 +2,9 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
-import { buildSchoolGradeAnalytics, type SchoolAnalyticsCandidateInput } from "@/lib/schools/results-analytics";
-import { buildLearningAreaRankings, type LearningAreaRankingCandidate } from "@/lib/assessments/learning-area-rankings";
-import { buildAssessmentAnalytics, type AnalyticsBand, type AnalyticsMarkState } from "@/lib/assessments/analytics";
+import { buildSchoolGradeAnalytics, type SchoolAnalyticsCandidateInput } from "@/lib/modules/reporting-publication";
+import { buildLearningAreaRankings, type LearningAreaRankingCandidate } from "@/lib/modules/reporting-publication";
+import { buildAssessmentAnalytics, type AnalyticsBand, type AnalyticsMarkState } from "@/lib/modules/reporting-publication";
 
 type SnapshotArea = { id: string; code: string; name: string; required: boolean; markState: string; numericMark: number | null; maxMark: number };
 type SnapshotRow = { candidateId: string; candidateNumber: string | null; learnerName: string; schoolId: string; gradeId: string; gradeCode: string; gradeLabel: string; total: number | null; completenessState: string; rankEligible: boolean; genderCode: string | null; genderCaptured: boolean; schoolStream: { id: string; code: string; name: string } | null; streamCaptured: boolean; learningAreas: SnapshotArea[] };
