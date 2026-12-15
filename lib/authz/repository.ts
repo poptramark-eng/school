@@ -1,5 +1,5 @@
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
-import type { AccessUser } from "@/lib/authz/access";
+import type { AccessUser } from "@/lib/modules/identity-access/domain/access";
 
 type DatabaseClient = PrismaClient | Prisma.TransactionClient;
 
