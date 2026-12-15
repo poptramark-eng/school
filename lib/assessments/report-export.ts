@@ -1,5 +1,5 @@
 import { strToU8, zipSync } from "fflate";
-import { buildLearningAreaRankings } from "../modules/reporting-publication/index.ts";
+import { buildLearningAreaRankings } from "./learning-area-rankings.ts";
 
 export type ReportExportArea = {
   id: string;

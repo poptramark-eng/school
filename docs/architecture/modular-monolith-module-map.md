@@ -187,3 +187,14 @@ These are initial boundary extractions, not complete domain modules. Council/sch
 - Added architecture checks for the public boundary, framework/persistence independence and the KICD source-rights guardrail.
 - This extraction does not ingest, copy, paraphrase, OCR, cache or redistribute KICD descriptor text. Existing catalogue schema and provenance remain unchanged.
 - No schema, migration, production data or deployment changes.
+
+
+## Implementation progress — Reporting & Publication domain extraction
+
+- Added `lib/modules/reporting-publication/domain/` for assessment analytics, deterministic consolidation snapshots, learning-area rankings, report narrative validation, candidate report pagination/averages, canonical snapshot hashing, and school-grade analytics.
+- Added a single public module API at `lib/modules/reporting-publication/index.ts`.
+- Updated report/consolidation/publication server adapters to import policies through the public API. They retain authentication, tenant authorization, Prisma queries, transaction boundaries, snapshot persistence, review/publication transitions and audit writes.
+- Kept the legacy `lib/assessments/*` and `lib/schools/results-analytics.ts` paths as compatibility adapters.
+- Kept binary workbook/Word/PDF generation in its existing export adapter; this slice does not move export dependencies or change generated artifacts.
+- Updated pure-policy tests to exercise the public API and added module-boundary fitness checks.
+- No schema, migration, production data or deployment changes.

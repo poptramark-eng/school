@@ -5,7 +5,7 @@ import {
   getReportCandidatePageCount,
   parseReportCandidatePage,
   REPORT_CANDIDATE_PAGE_SIZE
-} from "../lib/assessments/report-pagination.ts";
+} from "../lib/modules/reporting-publication/index.ts";
 
 test("candidate result pages use a bounded page size", () => {
   assert.equal(REPORT_CANDIDATE_PAGE_SIZE, 25);

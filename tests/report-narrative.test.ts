@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { MAX_REPORT_NARRATIVE_CHARACTERS, validateReportNarrative } from "../lib/assessments/report-narrative.ts";
+import { MAX_REPORT_NARRATIVE_CHARACTERS, validateReportNarrative } from "../lib/modules/reporting-publication/index.ts";
 
 test("normalizes line endings and trims report narrative", () => {
   assert.deepEqual(validateReportNarrative("  Opening\r\n\r\nConclusion  "), {
