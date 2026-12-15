@@ -958,12 +958,12 @@ try {
   await councilPage.locator(`#area-required-${gradeId}`).uncheck();
   await areaForm.getByRole("button", { name: "Add area" }).click();
   await councilPage.getByText("Science", { exact: true }).waitFor();
-  const scienceArea = await database.query(
-    "SELECT id FROM public.assessment_learning_area WHERE assessment_grade_id = $1 AND name = 'Science'",
-    [gradeId]
+  const creativeArtsArea = await database.query(
+    "SELECT id FROM public.assessment_learning_area WHERE assessment_grade_id = $1 AND name = 'Creative Arts'",
+    [grade8Id]
   );
-  assert.equal(scienceArea.rowCount, 1);
-  const scienceAreaId = scienceArea.rows[0].id;
+  assert.equal(creativeArtsArea.rowCount, 1);
+  const creativeArtsAreaId = creativeArtsArea.rows[0].id;
   await councilPage.locator(`#area-${gradeId}`).fill("Temporary unsaved area");
   await waitForBeforeUnload(councilPage, true);
   await councilPage.locator(`#area-${gradeId}`).fill("");
@@ -1316,15 +1316,15 @@ try {
   assert.equal(reopenAudit.rowCount, 1, "reopening configuration is recorded in the append-only audit log");
   assert.equal(reopenAudit.rows[0].after_ref.invitationDelivery, "NOT_SENT");
 
-  await councilPage.getByText("Edit Science", { exact: true }).click();
-  await councilPage.locator(`#edit-area-name-${scienceAreaId}`).fill("Integrated Science");
-  await councilPage.locator(`#edit-area-max-${scienceAreaId}`).fill("90");
-  const scienceEditForm = councilPage.locator(`form.assessment-learning-area-edit-form-${scienceAreaId}`);
-  await scienceEditForm.getByRole("button", { name: "Save correction" }).click();
-  await scienceEditForm.getByRole("status").filter({ hasText: "Learning area updated." }).waitFor();
+  await councilPage.getByText("Edit Creative Arts", { exact: true }).click();
+  await councilPage.locator(`#edit-area-name-${creativeArtsAreaId}`).fill("Integrated Science");
+  await councilPage.locator(`#edit-area-max-${creativeArtsAreaId}`).fill("90");
+  const creativeArtsEditForm = councilPage.locator(`form.assessment-learning-area-edit-form-${creativeArtsAreaId}`);
+  await creativeArtsEditForm.getByRole("button", { name: "Save correction" }).click();
+  await creativeArtsEditForm.getByRole("status").filter({ hasText: "Learning area updated." }).waitFor();
   const correctedScience = await database.query(
     "SELECT code, name, max_mark::text AS max_mark, required FROM public.assessment_learning_area WHERE id = $1",
-    [scienceAreaId]
+    [creativeArtsAreaId]
   );
   assert.equal(correctedScience.rows[0].name, "Integrated Science");
   assert.equal(correctedScience.rows[0].code, "INTEGRATED_SCIENCE");
