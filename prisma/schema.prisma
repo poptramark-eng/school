@@ -41,6 +41,15 @@ enum OverrideEffect {
   DENY
   @@map("override_effect")
 }
+enum CurriculumSourceRightsStatus {
+  NOT_REVIEWED
+  PERMISSION_REQUIRED
+  PERMISSION_GRANTED
+  OPEN_LICENSE
+  RESTRICTED_REFERENCE_ONLY
+  @@map("curriculum_source_rights_status")
+}
+
 enum RubricProvenance {
   KICD_CURRICULUM
   KNEC_ASSESSMENT
@@ -166,6 +175,7 @@ model AppUser {
   createdTeacherAssignments TeacherAssignment[] @relation("TeacherAssignmentCreator")
   createdAssessmentRubricVersions AssessmentLearningAreaRubricVersion[] @relation("AssessmentRubricVersionCreator")
   verifiedCurriculumRubricVersions CurriculumRubricVersion[] @relation("CurriculumRubricVerifier")
+  reviewedCurriculumRubricSourceRightsReviews CurriculumRubricSourceRightsReview[] @relation("CurriculumRubricRightsReviewer")
   @@map("app_user")
 }
 model Role {
@@ -973,9 +983,25 @@ model CurriculumRubricVersion {
   performanceLevels CurriculumRubricPerformanceLevel[]
   numericBands CurriculumRubricNumericBand[]
   assessmentSelections AssessmentLearningAreaRubricVersion[]
+  rightsReviews CurriculumRubricSourceRightsReview[]
   @@unique([curriculumVersion, gradeCode, learningAreaCode, version], map: "curriculum_rubric_version_unique")
   @@index([gradeCode, learningAreaCode, verified, effectiveFrom, effectiveTo], map: "curriculum_rubric_lookup_idx")
   @@map("curriculum_rubric_version")
+}
+
+model CurriculumRubricSourceRightsReview {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  curriculumRubricVersionId String @map("curriculum_rubric_version_id") @db.Uuid
+  status CurriculumSourceRightsStatus
+  evidenceReference String @map("evidence_reference")
+  evidenceUrl String? @map("evidence_url")
+  notes String?
+  reviewedBy String @map("reviewed_by") @db.Uuid
+  reviewedAt DateTime @default(now()) @map("reviewed_at") @db.Timestamptz(6)
+  source CurriculumRubricVersion @relation(fields:[curriculumRubricVersionId], references:[id], onDelete:Restrict)
+  reviewer AppUser @relation("CurriculumRubricRightsReviewer", fields:[reviewedBy], references:[id], onDelete:Restrict)
+  @@index([curriculumRubricVersionId, reviewedAt, id], map: "curriculum_rubric_rights_latest_idx")
+  @@map("curriculum_rubric_source_rights_review")
 }
 
 model CurriculumRubricCriterion {
