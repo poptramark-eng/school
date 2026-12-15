@@ -71,7 +71,7 @@ export function SchoolLearnerRegistrationForm({ schoolId }: { schoolId: string }
           id="learnerIdentifier"
           name="learnerIdentifier"
           value={learnerIdentifier}
-          onInput={(event) => {
+          onChange={(event) => {
             const nextIdentifier = event.currentTarget.value;
             const normalize = (value: string) => value.replace(/\s+/g, "").toUpperCase();
             if (normalize(nextIdentifier) !== normalize(learnerIdentifier)) setGenderCode("");
