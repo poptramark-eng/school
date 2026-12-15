@@ -126,57 +126,152 @@ export async function addAssessmentSchools(formData: FormData): Promise<{ ok: tr
       if (!actor || actor.status !== "ACTIVE") return "forbidden" as const;
       const context = resolveAccessContext(toAccessUser(actor), { type: "COUNCIL", councilId });
       if (!context || !hasPermission(context, CONFIGURE_PERMISSION)) return "forbidden" as const;
-      const assessment = await tx.assessment.findFirst({ where: { id: assessmentId, councilId }, select: { id: true, status: true, grades: { where: { status: "ACTIVE" }, select: { id: true } } } });
+      const assessment = await tx.assessment.findFirst({
+        where: { id: assessmentId, councilId },
+        select: { id: true, status: true, grades: { where: { status: "ACTIVE" }, select: { id: true } } }
+      });
       if (!assessment) return "not_found" as const;
       if (assessment.status !== "DRAFT" && assessment.status !== "CONFIGURED") return "locked" as const;
+
       const now = new Date();
       const affiliations = await tx.councilSchool.findMany({
-        where: { councilId, status: "ACTIVE", school: { status: "ACTIVE" }, AND: [{ OR: [{ startsAt: null }, { startsAt: { lte: now } }] }, { OR: [{ endsAt: null }, { endsAt: { gt: now } }] }] },
+        where: {
+          councilId, status: "ACTIVE", school: { status: "ACTIVE" },
+          AND: [{ OR: [{ startsAt: null }, { startsAt: { lte: now } }] }, { OR: [{ endsAt: null }, { endsAt: { gt: now } }] }]
+        },
         select: { id: true }
       });
-      const selections = parseSchoolGradeSelections(formData.getAll("schoolGradePairs"), new Set(affiliations.map((item) => item.id)), new Set(assessment.grades.map((grade) => grade.id)));
+      const activeSchoolIds = affiliations.map((item) => item.id);
+      const rawSelections = formData.getAll("schoolGradePairs");
+      const selections = rawSelections.length
+        ? parseSchoolGradeSelections(rawSelections, new Set(activeSchoolIds), new Set(assessment.grades.map((grade) => grade.id)))
+        : [];
       if (!selections) return "invalid_selection" as const;
-      const requestedSchoolIds = [...new Set(selections.map((item) => item.councilSchoolId))];
-      const existingParticipations = await tx.assessmentSchool.findMany({
-        where: { assessmentId, councilSchoolId: { in: requestedSchoolIds } },
-        select: { id: true, councilSchoolId: true, status: true }
-      });
-      if (existingParticipations.some((item) => item.status === "DECLINED" || item.status === "WITHDRAWN")) return "participation_conflict" as const;
-      const existingBySchool = new Map(existingParticipations.map((item) => [item.councilSchoolId, item]));
-      const existingGradePairs = existingParticipations.length ? await tx.assessmentSchoolGrade.findMany({
-        where: { assessmentId, assessmentSchoolId: { in: existingParticipations.map((item) => item.id) } },
-        select: { assessmentSchoolId: true, assessmentGradeId: true }
-      }) : [];
-      const existingPairKeys = new Set(existingGradePairs.map((item) => item.assessmentSchoolId + ":" + item.assessmentGradeId));
-      const newSelections = selections.filter((selection) => {
-        const existing = existingBySchool.get(selection.councilSchoolId);
-        return !existing || !existingPairKeys.has(existing.id + ":" + selection.assessmentGradeId);
-      });
-      if (!newSelections.length) return "no_changes" as const;
-      const grouped = new Map<string, string[]>();
-      for (const selection of newSelections) grouped.set(selection.councilSchoolId, [...(grouped.get(selection.councilSchoolId) ?? []), selection.assessmentGradeId]);
-      const reInvitedParticipations: Array<{ id: string; previousStatus: string }> = [];
-      for (const [councilSchoolId, gradeIds] of grouped) {
-        const existingParticipation = existingBySchool.get(councilSchoolId);
-        if (existingParticipation && (existingParticipation.status === "ACCEPTED" || existingParticipation.status === "ACTIVE")) {
-          await tx.assessmentSchool.update({ where: { id: existingParticipation.id }, data: { status: "INVITED", invitedAt: now, acceptedAt: null } });
-          reInvitedParticipations.push({ id: existingParticipation.id, previousStatus: existingParticipation.status });
+
+      const existingParticipations = activeSchoolIds.length ? await tx.assessmentSchool.findMany({
+        where: { assessmentId, councilSchoolId: { in: activeSchoolIds } },
+        select: {
+          id: true, councilSchoolId: true, status: true,
+          submission: { select: { id: true } },
+          grades: { select: { assessmentGradeId: true } }
         }
-        const participation = existingParticipation ?? await tx.assessmentSchool.create({
-          data: { assessmentId, councilId, councilSchoolId, status: "INVITED", invitedAt: now, requiredSubmission: true },
-          select: { id: true }
+      }) : [];
+      const existingBySchool = new Map(existingParticipations.map((item) => [item.councilSchoolId, item]));
+      const currentPairs = existingParticipations
+        .filter((item) => ["INVITED", "ACCEPTED", "ACTIVE"].includes(item.status))
+        .flatMap((item) => item.grades.map((grade) => ({
+          councilSchoolId: item.councilSchoolId,
+          assessmentGradeId: grade.assessmentGradeId
+        })));
+      const closedSchoolIds = new Set(existingParticipations
+        .filter((item) => item.status === "DECLINED" || item.status === "WITHDRAWN")
+        .map((item) => item.councilSchoolId));
+      if (selections.some((item) => closedSchoolIds.has(item.councilSchoolId))) return "participation_conflict" as const;
+
+      const participationIds = existingParticipations.map((item) => item.id);
+      const [candidateRows, importRows] = participationIds.length ? await Promise.all([
+        tx.assessmentCandidate.findMany({
+          where: { assessmentSchoolId: { in: participationIds } },
+          select: { assessmentSchoolId: true, assessmentGradeId: true }
+        }),
+        tx.importBatch.findMany({
+          where: { assessmentId, assessmentSchoolId: { in: participationIds } },
+          select: { assessmentSchoolId: true }
+        })
+      ]) : [[], []];
+      const schoolByParticipation = new Map(existingParticipations.map((item) => [item.id, item.councilSchoolId]));
+      const protectedPairKeys = new Set(candidateRows.flatMap((item) => {
+        const schoolId = schoolByParticipation.get(item.assessmentSchoolId);
+        return schoolId ? [schoolId + ":" + item.assessmentGradeId] : [];
+      }));
+      const importedParticipationIds = new Set(importRows.map((item) => item.assessmentSchoolId));
+      const protectedSchoolIds = new Set(existingParticipations
+        .filter((item) => item.submission !== null || importedParticipationIds.has(item.id))
+        .map((item) => item.councilSchoolId));
+      const scopePlan = planAssessmentSchoolGradeScopeChange({
+        status: assessment.status,
+        gradeIds: assessment.grades.map((grade) => grade.id),
+        currentPairs,
+        nextPairs: selections,
+        protectedSchoolIds,
+        protectedPairKeys
+      });
+      if (!scopePlan.ok) return scopePlan.blocker;
+      const { added, removed } = scopePlan.plan;
+      if (!added.length && !removed.length) return "no_changes" as const;
+
+      const changedSchoolIds = new Set([...added, ...removed].map((item) => item.councilSchoolId));
+      if ([...changedSchoolIds].some((schoolId) => closedSchoolIds.has(schoolId))) return "participation_conflict" as const;
+
+      const now = new Date();
+      const resetParticipations: Array<{ id: string; previousStatus: string }> = [];
+      const participationIdBySchool = new Map<string, string>();
+      for (const schoolId of changedSchoolIds) {
+        const existing = existingBySchool.get(schoolId);
+        if (!existing) {
+          if (!added.some((item) => item.councilSchoolId === schoolId)) continue;
+          const created = await tx.assessmentSchool.create({
+            data: { assessmentId, councilId, councilSchoolId: schoolId, status: "INVITED", invitedAt: now, requiredSubmission: true },
+            select: { id: true }
+          });
+          participationIdBySchool.set(schoolId, created.id);
+          continue;
+        }
+        participationIdBySchool.set(schoolId, existing.id);
+        if (existing.status === "ACCEPTED" || existing.status === "ACTIVE") {
+          await tx.assessmentSchool.update({
+            where: { id: existing.id },
+            data: { status: "INVITED", invitedAt: now, acceptedAt: null }
+          });
+          resetParticipations.push({ id: existing.id, previousStatus: existing.status });
+        }
+      }
+
+      if (removed.length) {
+        await tx.assessmentSchoolGrade.deleteMany({
+          where: {
+            OR: removed.map((item) => ({
+              assessmentSchoolId: existingBySchool.get(item.councilSchoolId)!.id,
+              assessmentGradeId: item.assessmentGradeId
+            }))
+          }
         });
+      }
+      if (added.length) {
         await tx.assessmentSchoolGrade.createMany({
-          data: gradeIds.map((assessmentGradeId) => ({ assessmentSchoolId: participation.id, assessmentId, assessmentGradeId })),
+          data: added.map((item) => ({
+            assessmentSchoolId: participationIdBySchool.get(item.councilSchoolId)!,
+            assessmentId,
+            assessmentGradeId: item.assessmentGradeId
+          })),
           skipDuplicates: true
         });
       }
+
       await tx.auditEvent.create({
-        data: { actorUserId: actor.id, scopeType: "COUNCIL", scopeId: councilId, action: "ASSESSMENT_SCHOOLS_ADDED", resourceType: "ASSESSMENT", resourceId: assessmentId, reason: "Participating school and grade eligibility added or updated before assessment opening. No external invitations were sent.", beforeRef: { reInvitedParticipations }, afterRef: { schoolCount: grouped.size, schoolGradePairs: newSelections, reInvitedParticipationIds: reInvitedParticipations.map((item) => item.id) } }
+        data: {
+          actorUserId: actor.id,
+          scopeType: "COUNCIL",
+          scopeId: councilId,
+          action: "ASSESSMENT_SCHOOL_SCOPE_UPDATED",
+          resourceType: "ASSESSMENT",
+          resourceId: assessmentId,
+          reason: "Council administrator corrected participating school-grade scope before assessment opening. Scope with candidate, submission or import dependencies is protected. Changed accepted schools were returned to INVITED; no external email was sent.",
+          beforeRef: { schoolGradePairs: currentPairs },
+          afterRef: {
+            schoolGradePairs: selections,
+            addedSchoolGradePairs: added,
+            removedSchoolGradePairs: removed,
+            resetParticipations,
+            invitationDelivery: "NOT_SENT"
+          }
+        }
       });
       return "success" as const;
     }, { isolationLevel: "Serializable" });
+
     if (outcome === "success" || outcome === "no_changes") {
+      revalidatePath(`/workspace/councils/${councilId}`);
       revalidatePath(`/workspace/councils/${councilId}/assessments/${assessmentId}`);
       return outcome === "no_changes" ? { ok: true, unchanged: true } : { ok: true };
     }
@@ -184,7 +279,7 @@ export async function addAssessmentSchools(formData: FormData): Promise<{ ok: tr
   } catch (caught) {
     if (caught && typeof caught === "object" && "digest" in caught) throw caught;
     const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
-    console.error("Assessment school participation update failed", { code: typeof code === "string" ? code : "UNKNOWN" });
+    console.error("Assessment school scope update failed", { code: typeof code === "string" ? code : "UNKNOWN" });
     return { ok: false, code: "save_failed" };
   } finally { await prisma.$disconnect().catch(() => undefined); }
 }
