@@ -181,7 +181,8 @@ test("Learner Registry owns the enrolment decision policy", () => {
 test("Learner Registry enrolment policy stays framework and persistence independent", () => {
   const source = read("../lib/modules/learner-registry/domain/enrolment.ts");
   assert.doesNotMatch(source, /from ["'][^"']*(next|react|prisma|supabase|cloudflare)[^"']*["']/i);
-  assert.doesNotMatch(source, /\b(fetch|Request|Response|process\.env)\b/);
+  assert.doesNotMatch(source, /\b(fetch|Request|Response)\b/);
+  assert.ok(!source.includes("process.env"));
 });
 
 
