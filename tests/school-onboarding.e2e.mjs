@@ -804,7 +804,6 @@ try {
   await schoolPage.locator("#displayName").fill(secondLearnerName);
   await schoolPage.getByRole("button", { name: "Add to school register" }).click();
   await schoolPage.getByText(secondLearnerIdentifier, { exact: true }).waitFor();
-  const learnerRegisterSearch = schoolPage.getByRole("search", { name: "Search learner register" });
   await learnerRegisterSearch.locator("#learnerIdentifierSearch").fill(learnerName);
   await learnerRegisterSearch.locator('button[type="submit"]').click();
   await schoolPage.waitForURL(url => url.searchParams.get("identifier") === learnerName);
