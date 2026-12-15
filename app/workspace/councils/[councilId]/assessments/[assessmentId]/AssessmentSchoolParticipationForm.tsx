@@ -18,6 +18,7 @@ const errors: Record<string, string> = {
   forbidden: "Your council membership does not permit changes to school participation.",
   not_found: "The assessment or council could not be found.",
   locked: "This assessment no longer accepts participation changes.",
+  not_editable: "School-grade scope can only be corrected before the assessment opens.",
   invalid_selection: "One or more school or grade selections are no longer valid. Refresh the list and try again.",
   participation_conflict: "A declined or withdrawn school cannot be silently reactivated. Add another active affiliated school to replace its grade coverage.",
   no_school_grade: "Keep at least one school-grade pair in the assessment.",
