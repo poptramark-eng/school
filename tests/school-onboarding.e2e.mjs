@@ -969,12 +969,6 @@ try {
   await councilPage.locator(`#area-${gradeId}`).fill("");
   await waitForBeforeUnload(councilPage, false);
 
-  // Restore the fixture's original Mathematics area before the rubric scenario.
-  await councilPage.locator(`#area-${gradeId}`).fill("Mathematics");
-  await areaForm.getByRole("button", { name: "Add area" }).click();
-  await councilPage.getByText("Mathematics", { exact: true }).waitFor();
-  await waitForBeforeUnload(councilPage, false);
-
   // A council-defined rubric can be created for a draft area even when no verified curriculum source has been loaded.
   const rubricArea = await database.query(
     "SELECT id FROM public.assessment_learning_area WHERE assessment_grade_id = $1 AND name = 'Mathematics'",
@@ -984,10 +978,12 @@ try {
   const rubricAreaId = rubricArea.rows[0].id;
   const rubricRow = councilPage.getByRole("row").filter({ hasText: "Mathematics" });
   await rubricRow.getByText("Create council override", { exact: true }).click();
-  await councilPage.locator(`#rubric-title-${rubricAreaId}`).fill("Council Mathematics Rubric");
-  const criterionCodes = rubricRow.locator('input[name="criterionCode"]');
-  const criterionTitles = rubricRow.locator('input[name="criterionTitle"]');
-  const criterionDescriptions = rubricRow.locator('textarea[name="criterionDescription"]');
+  const rubricForm = councilPage.locator(`form.assessment-rubric-override-form-${rubricAreaId}`);
+  await rubricForm.waitFor({ state: "visible" });
+  await rubricForm.locator(`#rubric-title-${rubricAreaId}`).fill("Council Mathematics Rubric");
+  const criterionCodes = rubricForm.locator('input[name="criterionCode"]');
+  const criterionTitles = rubricForm.locator('input[name="criterionTitle"]');
+  const criterionDescriptions = rubricForm.locator('textarea[name="criterionDescription"]');
   await criterionCodes.nth(0).fill("REASONING");
   await criterionTitles.nth(0).fill("Mathematical reasoning");
   await criterionDescriptions.nth(0).fill("Explains the method and reasoning used to solve a problem.");
@@ -1000,8 +996,8 @@ try {
   await criterionTitles.nth(2).fill("Application");
   await criterionDescriptions.nth(2).fill("Applies mathematical ideas to unfamiliar problems.");
 
-  const levelCodes = rubricRow.locator('input[name="performanceLevelCode"]');
-  const levelLabels = rubricRow.locator('input[name="performanceLevelLabel"]');
+  const levelCodes = rubricForm.locator('input[name="performanceLevelCode"]');
+  const levelLabels = rubricForm.locator('input[name="performanceLevelLabel"]');
   await levelCodes.nth(0).fill("MEETS");
   await levelLabels.nth(0).fill("Meets expectation");
   await rubricRow.getByRole("button", { name: "Add performance level", exact: true }).click();
@@ -1011,7 +1007,7 @@ try {
   await levelCodes.nth(2).fill("EXCEEDS");
   await levelLabels.nth(2).fill("Exceeds expectation");
 
-  const descriptorFields = rubricRow.locator('textarea[name="descriptorText"]');
+  const descriptorFields = rubricForm.locator('textarea[name="descriptorText"]');
   const originalDescriptors = [
     "Reasoning meets", "Reasoning approaching", "Reasoning exceeds",
     "Fluency meets", "Fluency approaching", "Fluency exceeds",
@@ -1028,7 +1024,7 @@ try {
     ["Reasoning meets", "Reasoning exceeds", "Application meets", "Application exceeds"],
     "removing middle criteria and performance levels must not reassign descriptors to neighbouring rows"
   );
-  const rubricReason = councilPage.locator(`#rubric-reason-${rubricAreaId}`);
+  const rubricReason = rubricForm.locator(`#rubric-reason-${rubricAreaId}`);
   await rubricReason.fill("x");
   assert.equal(await councilPage.evaluate(() => {
     const event = new Event("beforeunload", { cancelable: true });
@@ -1046,10 +1042,9 @@ try {
     "in-app navigation warns before discarding rubric edits");
   assert.equal(councilPage.url(), rubricPageUrl, "cancelling rubric navigation keeps the current assessment page");
   assert.equal(await rubricReason.inputValue(), "x", "cancelling rubric navigation preserves the reason and other edits");
-  const rubricForm = rubricRow.locator("form.assessment-rubric-override-form");
   await rubricForm.evaluate((form) => { form.noValidate = true; });
-  await rubricRow.getByRole("button", { name: "Save immutable rubric override" }).click();
-  await rubricRow.getByRole("alert").filter({ hasText: "invalid rubric definition" }).waitFor();
+  await rubricForm.getByRole("button", { name: "Save immutable rubric override" }).click();
+  await rubricForm.getByRole("alert").filter({ hasText: "invalid rubric definition" }).waitFor();
   assert.equal(await councilPage.evaluate(() => {
     const event = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(event);
