@@ -178,3 +178,12 @@ These are initial boundary extractions, not complete domain modules. Council/sch
 - Updated assessment creation, configuration and lifecycle server actions to consume the public module API.
 - Added focused policy tests and boundary checks. Authorization, Prisma queries, transactions, geography snapshot locking, audit writes and state transitions remain in the outer application actions.
 - No schema, migration, production data or deployment changes.
+
+## Implementation progress — Competency & Rubric Governance extraction
+
+- Added `lib/modules/competency-rubrics/domain/rubrics.ts` and a public module API for rubric provenance, criterion scoping, descriptor validation, numeric-band validation, resolution and council override policy.
+- Updated the rubric server action and existing rubric policy tests to consume the module public API.
+- Kept `lib/assessments/rubrics.ts` as a compatibility adapter.
+- Added architecture checks for the public boundary, framework/persistence independence and the KICD source-rights guardrail.
+- This extraction does not ingest, copy, paraphrase, OCR, cache or redistribute KICD descriptor text. Existing catalogue schema and provenance remain unchanged.
+- No schema, migration, production data or deployment changes.

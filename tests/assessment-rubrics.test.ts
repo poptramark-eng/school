@@ -9,7 +9,7 @@ import {
   validateNumericRubricBands,
   validateRubricDescriptors,
   type RubricDefinition
-} from "../lib/assessments/rubrics.ts";
+} from "../lib/modules/competency-rubrics/index.ts";
 
 const curriculum: RubricDefinition = {
   id: "kicd-g8-math-v1",
