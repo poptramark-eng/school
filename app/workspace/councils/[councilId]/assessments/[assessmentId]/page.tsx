@@ -226,7 +226,7 @@ export default async function AssessmentConfigurationPage({
               <section className="workspace-section workspace-section--spaced" aria-labelledby="schools-title">
                 <div className="section-heading"><h2 id="schools-title">Participating schools and grade eligibility</h2><p>Active council affiliations only</p></div>
                 <div className="admin-form-wrap">
-                  <p className="form-help">Select the grade levels each affiliated school will participate in. Existing selections are retained; this step adds eligible school-grade pairs. No email or external invitation is sent at this stage.</p>
+                  <p className="form-help">Select or clear the grade levels each affiliated school will participate in. Each participating school must retain at least one grade, and every assessment grade must remain covered. Scope already tied to candidates, submissions or imports is protected. Changed accepted schools must accept the revised scope again; no email is sent.</p>
                   {result.schools.length && result.assessment.grades.length ? (
                     <AssessmentSchoolParticipationForm
                       key={result.schoolSearch + ":" + result.preservedSchoolGradePairs.map((pair) => pair.councilSchoolId + ":" + pair.assessmentGradeId).sort().join("|")}
@@ -294,7 +294,7 @@ export default async function AssessmentConfigurationPage({
                 <div className="table-scroll"><table><thead><tr><th scope="col">School</th><th scope="col">Participation</th><th scope="col">Eligible grades</th></tr></thead><tbody>
                   {result.assessment.participations.map((item) => <tr key={item.id}><th scope="row">{item.schoolName}</th><td>{item.status.toLowerCase()}</td><td>{item.grades.map((pair) => result.assessment.grades.find((grade) => grade.id === pair.assessmentGradeId)?.gradeLabel ?? "Unknown grade").join(", ")}</td></tr>)}
                 </tbody></table></div>
-                <p className="form-help">A declined or withdrawn school cannot be silently reactivated. Add another active affiliated school to replace any missing grade coverage. If an already accepted school is assigned an additional grade, its response is reset to INVITED so it must accept the updated scope again.</p>
+                <p className="form-help">A declined or withdrawn school cannot be silently reactivated. You can correct grade eligibility before opening, but each school must retain one grade and every assessment grade must remain covered. Scope tied to candidates, submissions or imports is protected. Any accepted school affected by a scope change returns to INVITED and must accept again; no email is sent.</p>
                 {result.canConfigure && result.schools.length && result.assessment.grades.length ? (
                   <AssessmentSchoolParticipationForm
                     key={result.schoolSearch + ":" + result.preservedSchoolGradePairs.map((pair) => pair.councilSchoolId + ":" + pair.assessmentGradeId).sort().join("|")}
