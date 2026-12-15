@@ -11,7 +11,7 @@ const errors: Record<string, string> = {
   locked: "Learning areas can only be corrected while the assessment is a draft.",
   invalid_grade: "The assessment grade is no longer available.",
   area_unavailable: "This learning area is no longer available. Refresh the page and try again.",
-  area_in_use: "This learning area already has a rubric or result data attached. Its definition is protected; add a replacement area instead.",
+  area_in_use: "This learning area already has a rubric, teacher assignment or result data attached. Its definition is protected.",
   duplicate_area: "Another learning area in this grade already uses that name/code.",
   invalid_area: "Enter a valid learning area name between 2 and 100 characters.",
   invalid_scoring: "Enter a maximum mark greater than zero with no more than three decimal places.",
@@ -79,7 +79,7 @@ export function AssessmentLearningAreaEditForm({
         <input type="hidden" name="assessmentId" value={assessmentId} />
         <input type="hidden" name="gradeId" value={gradeId} />
         <input type="hidden" name="learningAreaId" value={area.id} />
-        <p className="field-hint">Code: {area.code}. Changes are allowed only before a rubric or result depends on this learning area.</p>
+        <p className="field-hint">Code: {area.code}. Changes are allowed only before a rubric, teacher assignment or result depends on this learning area.</p>
         <label htmlFor={"edit-area-name-" + area.id}>Learning area name</label>
         <input id={"edit-area-name-" + area.id} name="name" required minLength={2} maxLength={100} value={name} onChange={(event) => { setName(event.currentTarget.value); setError(""); setSaved(false); }} disabled={pending} />
         <label htmlFor={"edit-area-max-" + area.id}>Maximum mark</label>
