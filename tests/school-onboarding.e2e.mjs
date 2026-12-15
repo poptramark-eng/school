@@ -1181,7 +1181,15 @@ try {
   await scopeSchoolGrade8.waitFor({ state: "visible" });
   await scopeSchoolGrade8.check();
   await participationForm.getByRole("button", { name: "Save school-grade selections" }).click();
-  await councilPage.waitForURL((url) => url.searchParams.get("saved") === "schools");
+  await Promise.race([
+    councilPage.waitForURL((url) => url.searchParams.has("saved") || url.searchParams.has("error"), { timeout: 20_000 }).catch(() => null),
+    participationForm.getByRole("alert").waitFor({ timeout: 20_000 }).catch(() => null)
+  ]);
+  const scopeAdditionUrl = new URL(councilPage.url());
+  if (scopeAdditionUrl.searchParams.get("saved") !== "schools") {
+    const scopeAdditionError = await participationForm.getByRole("alert").innerText().catch(() => "No inline error was rendered");
+    throw new Error("Adding grade-8 coverage to the second school failed: " + scopeAdditionError);
+  }
   await waitForBeforeUnload(councilPage, false);
 
   await database.query(
