@@ -87,3 +87,14 @@ test("validates explicit maximum marks and required/optional learning-area setti
   }
   assert.equal(parseAssessmentLearningAreaScoring({ maxMark: "100", required: "true" }), null);
 });
+
+test("configuration can be reopened only before submissions or pending imports exist", async () => {
+  const { getAssessmentConfigurationReopenBlocker } = await import("../lib/modules/assessment-management/index.ts");
+  const configured = { status: "CONFIGURED", hasSubmission: false, hasPendingImport: false };
+  assert.equal(getAssessmentConfigurationReopenBlocker(configured), null);
+  assert.equal(getAssessmentConfigurationReopenBlocker({ ...configured, status: "DRAFT" }), "not_configured");
+  assert.equal(getAssessmentConfigurationReopenBlocker({ ...configured, status: "OPEN" }), "not_configured");
+  assert.equal(getAssessmentConfigurationReopenBlocker({ ...configured, hasSubmission: true }), "submission_exists");
+  assert.equal(getAssessmentConfigurationReopenBlocker({ ...configured, hasPendingImport: true }), "pending_imports");
+  assert.equal(getAssessmentConfigurationReopenBlocker({ ...configured, hasSubmission: true, hasPendingImport: true }), "submission_exists");
+});
