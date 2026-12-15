@@ -868,6 +868,18 @@ try {
     );
   }
 
+  const scopeSchoolName = `Scope Coverage School ${suffix.slice(0, 8)}`;
+  const scopeSchoolResult = await database.query(
+    "INSERT INTO public.school (name, school_type, status) VALUES ($1, 'PUBLIC', 'ACTIVE') RETURNING id",
+    [scopeSchoolName]
+  );
+  const scopeSchoolId = scopeSchoolResult.rows[0].id;
+  const scopeCouncilSchoolResult = await database.query(
+    "INSERT INTO public.council_school (council_id, school_id, status) VALUES ($1, $2, 'ACTIVE') RETURNING id",
+    [councilId, scopeSchoolId]
+  );
+  const scopeCouncilSchoolId = scopeCouncilSchoolResult.rows[0].id;
+
   const councilContext = await browser.newContext();
   const councilPage = await councilContext.newPage();
   await councilPage.goto(`${baseUrl}/login`);
