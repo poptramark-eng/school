@@ -302,6 +302,126 @@ export async function addAssessmentSchools(formData: FormData): Promise<{ ok: tr
   } finally { await prisma.$disconnect().catch(() => undefined); }
 }
 
+
+export async function withdrawAssessmentSchoolParticipation(formData: FormData): Promise<{ ok: true } | { ok: false; code: string }> {
+  const councilId = String(formData.get("councilId") ?? "");
+  const assessmentId = String(formData.get("assessmentId") ?? "");
+  const councilSchoolId = String(formData.get("councilSchoolId") ?? "");
+  const reason = String(formData.get("reason") ?? "").trim();
+  if (![councilId, assessmentId, councilSchoolId].every((id) => UUID_PATTERN.test(id))) {
+    return { ok: false, code: "invalid_selection" };
+  }
+  if (reason.length < 10 || reason.length > 500) return { ok: false, code: "invalid_reason" };
+  const userId = await authenticatedUserId();
+  if (!userId) redirect("/login");
+  const prisma = createApplicationPrisma();
+  try {
+    const now = new Date();
+    const outcome = await prisma.$transaction(async (tx) => {
+      const actor = await findAccessProfile(tx, userId);
+      if (!actor || actor.status !== "ACTIVE") return { kind: "error" as const, code: "forbidden" as const };
+      const context = resolveAccessContext(toAccessUser(actor), { type: "COUNCIL", councilId });
+      if (!context || !hasPermission(context, CONFIGURE_PERMISSION)) return { kind: "error" as const, code: "forbidden" as const };
+      const assessment = await tx.assessment.findFirst({
+        where: { id: assessmentId, councilId },
+        select: {
+          id: true,
+          status: true,
+          grades: { where: { status: "ACTIVE" }, select: { id: true } },
+          participations: {
+            select: {
+              id: true,
+              councilSchoolId: true,
+              status: true,
+              requiredSubmission: true,
+              grades: { select: { assessmentGradeId: true } },
+              candidates: { take: 1, select: { id: true } },
+              submission: { select: { id: true } },
+              imports: { take: 1, select: { id: true } },
+              councilSchool: {
+                select: {
+                  schoolId: true,
+                  status: true,
+                  startsAt: true,
+                  endsAt: true,
+                  school: { select: { status: true } }
+                }
+              }
+            }
+          }
+        }
+      });
+      if (!assessment) return { kind: "error" as const, code: "not_found" as const };
+      const target = assessment.participations.find((item) => item.councilSchoolId === councilSchoolId);
+      if (!target) return { kind: "error" as const, code: "not_found" as const };
+      const participants = assessment.participations.map((item) => ({
+        councilSchoolId: item.councilSchoolId,
+        status: item.status,
+        requiredSubmission: item.requiredSubmission,
+        gradeIds: item.grades.map((grade) => grade.assessmentGradeId),
+        affiliationActive:
+          item.councilSchool.status === "ACTIVE" &&
+          (!item.councilSchool.startsAt || item.councilSchool.startsAt <= now) &&
+          (!item.councilSchool.endsAt || item.councilSchool.endsAt > now),
+        schoolActive: item.councilSchool.school.status === "ACTIVE"
+      }));
+      const plan = planAssessmentSchoolWithdrawal({
+        status: assessment.status,
+        targetCouncilSchoolId: councilSchoolId,
+        gradeIds: assessment.grades.map((grade) => grade.id),
+        participants,
+        hasCandidates: target.candidates.length > 0,
+        hasSubmission: target.submission !== null,
+        hasImports: target.imports.length > 0
+      });
+      if (!plan.ok) return { kind: "error" as const, code: plan.blocker };
+      const changed = await tx.assessmentSchool.updateMany({
+        where: { id: target.id, assessmentId, councilId, status: target.status },
+        data: { status: "WITHDRAWN" }
+      });
+      if (changed.count !== 1) return { kind: "error" as const, code: "conflict" as const };
+      await tx.auditEvent.create({
+        data: {
+          actorUserId: actor.id,
+          scopeType: "COUNCIL",
+          scopeId: councilId,
+          action: "ASSESSMENT_SCHOOL_WITHDRAWN",
+          resourceType: "ASSESSMENT_SCHOOL",
+          resourceId: target.id,
+          reason: "Council administrator withdrew a school from a pre-opening assessment. Historical grade links and all school records were retained. " + reason,
+          beforeRef: {
+            status: target.status,
+            requiredSubmission: target.requiredSubmission,
+            gradeIds: target.grades.map((grade) => grade.assessmentGradeId)
+          },
+          afterRef: {
+            status: "WITHDRAWN",
+            effectiveAt: now.toISOString(),
+            reason,
+            recordsPreserved: true,
+            remainingParticipatingSchoolIds: plan.plan.remainingSchoolIds
+          }
+        }
+      });
+      return { kind: "success" as const, schoolId: target.councilSchool.schoolId };
+    }, { isolationLevel: "Serializable" });
+    if (outcome.kind === "success") {
+      revalidatePath(`/workspace/councils/${councilId}`);
+      revalidatePath(`/workspace/councils/${councilId}/assessments/${assessmentId}`);
+      revalidatePath(`/workspace/schools/${outcome.schoolId}`);
+      return { ok: true };
+    }
+    return { ok: false, code: outcome.code };
+  } catch (caught) {
+    if (caught && typeof caught === "object" && "digest" in caught) throw caught;
+    const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
+    console.error("Assessment school withdrawal failed", { code: typeof code === "string" ? code : "UNKNOWN" });
+    return { ok: false, code: "save_failed" };
+  } finally {
+    await prisma.$disconnect().catch(() => undefined);
+  }
+}
+
 export async function configureAssessment(formData: FormData): Promise<void> {
   const councilId = String(formData.get("councilId") ?? "");
   const assessmentId = String(formData.get("assessmentId") ?? "");

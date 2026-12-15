@@ -194,9 +194,9 @@ test("school-grade scope correction blocks changes after opening or when protect
 
 test("whole-school withdrawal preserves coverage and returns the remaining schools", () => {
   const participants = [
-    { councilSchoolId: "s1", status: "ACCEPTED", gradeIds: ["g1", "g2"], affiliationActive: true, schoolActive: true },
-    { councilSchoolId: "s2", status: "INVITED", gradeIds: ["g1"], affiliationActive: true, schoolActive: true },
-    { councilSchoolId: "s3", status: "ACTIVE", gradeIds: ["g2"], affiliationActive: true, schoolActive: true }
+    { councilSchoolId: "s1", status: "ACCEPTED", requiredSubmission: true, gradeIds: ["g1", "g2"], affiliationActive: true, schoolActive: true },
+    { councilSchoolId: "s2", status: "INVITED", requiredSubmission: true, gradeIds: ["g1"], affiliationActive: true, schoolActive: true },
+    { councilSchoolId: "s3", status: "ACTIVE", requiredSubmission: true, gradeIds: ["g2"], affiliationActive: true, schoolActive: true }
   ];
   assert.deepEqual(planAssessmentSchoolWithdrawal({
     status: "CONFIGURED", targetCouncilSchoolId: "s1", gradeIds: ["g1", "g2"],
@@ -231,6 +231,18 @@ test("whole-school withdrawal does not count inactive affiliations or schools as
       { councilSchoolId: "s1", status: "ACTIVE", gradeIds: ["g1"], affiliationActive: true, schoolActive: true },
       { councilSchoolId: "s2", status: "ACTIVE", gradeIds: ["g1"], affiliationActive: false, schoolActive: true },
       { councilSchoolId: "s3", status: "ACCEPTED", gradeIds: ["g1"], affiliationActive: true, schoolActive: false }
+    ],
+    hasCandidates: false, hasSubmission: false, hasImports: false
+  }), { ok: false, blocker: "last_school" });
+});
+
+
+test("optional schools do not satisfy required assessment-grade coverage for withdrawal", () => {
+  assert.deepEqual(planAssessmentSchoolWithdrawal({
+    status: "DRAFT", targetCouncilSchoolId: "s1", gradeIds: ["g1"],
+    participants: [
+      { councilSchoolId: "s1", status: "ACCEPTED", requiredSubmission: true, gradeIds: ["g1"], affiliationActive: true, schoolActive: true },
+      { councilSchoolId: "s2", status: "ACCEPTED", requiredSubmission: false, gradeIds: ["g1"], affiliationActive: true, schoolActive: true }
     ],
     hasCandidates: false, hasSubmission: false, hasImports: false
   }), { ok: false, blocker: "last_school" });

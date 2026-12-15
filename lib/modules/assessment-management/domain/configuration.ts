@@ -176,6 +176,7 @@ export function planAssessmentSchoolGradeScopeChange(input: {
 export type AssessmentSchoolWithdrawalParticipant = {
   councilSchoolId: string;
   status: string;
+  requiredSubmission: boolean;
   gradeIds: readonly string[];
   affiliationActive: boolean;
   schoolActive: boolean;
@@ -219,6 +220,7 @@ export function planAssessmentSchoolWithdrawal(input: {
   const remaining = input.participants.filter((item) =>
     item.councilSchoolId !== input.targetCouncilSchoolId &&
     ["INVITED", "ACCEPTED", "ACTIVE"].includes(item.status) &&
+    item.requiredSubmission &&
     item.affiliationActive &&
     item.schoolActive
   );

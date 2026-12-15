@@ -1242,6 +1242,45 @@ try {
   await selectedSchoolGrade.check();
   await waitForBeforeUnload(councilPage, false);
 
+
+  // Verify whole-school withdrawal while a replacement school covers every
+  // required grade. The action must preserve the withdrawn school's history.
+  await database.query(
+    "INSERT INTO public.assessment_school_grade (assessment_school_id, assessment_id, assessment_grade_id) SELECT id, $1, $3 FROM public.assessment_school WHERE assessment_id = $1 AND council_school_id = $2 ON CONFLICT DO NOTHING",
+    [assessmentId, scopeCouncilSchoolId, gradeId]
+  );
+  await councilPage.reload();
+  const withdrawalReason = councilPage.locator(`#withdraw-reason-${councilSchoolId}`);
+  await withdrawalReason.waitFor({ state: "visible" });
+  await withdrawalReason.fill("School requested removal before assessment opening.");
+  let withdrawalConfirmation = "";
+  councilPage.once("dialog", async (dialog) => {
+    withdrawalConfirmation = dialog.message();
+    await dialog.accept();
+  });
+  const withdrawalForm = withdrawalReason.locator("xpath=ancestor::form");
+  await withdrawalForm.getByRole("button", { name: "Withdraw school" }).click();
+  assert.match(withdrawalConfirmation, /withdraw .* from this assessment/i);
+  await withdrawalForm.waitFor({ state: "detached" });
+  const withdrawnParticipation = await database.query(
+    "SELECT status FROM public.assessment_school WHERE assessment_id = $1 AND council_school_id = $2",
+    [assessmentId, councilSchoolId]
+  );
+  assert.equal(withdrawnParticipation.rows[0].status, "WITHDRAWN",
+    "whole-school withdrawal changes the participation state without deleting the record");
+  const retainedGradeHistory = await database.query(
+    "SELECT 1 FROM public.assessment_school_grade WHERE assessment_id = $1 AND assessment_school_id = (SELECT id FROM public.assessment_school WHERE assessment_id = $1 AND council_school_id = $2) AND assessment_grade_id = $3",
+    [assessmentId, councilSchoolId, gradeId]
+  );
+  assert.equal(retainedGradeHistory.rowCount, 1,
+    "whole-school withdrawal retains historical school-grade links");
+  const withdrawalAudit = await database.query(
+    "SELECT after_ref FROM public.audit_event WHERE resource_type = 'ASSESSMENT_SCHOOL' AND resource_id = (SELECT id FROM public.assessment_school WHERE assessment_id = $1 AND council_school_id = $2) AND action = 'ASSESSMENT_SCHOOL_WITHDRAWN'",
+    [assessmentId, councilSchoolId]
+  );
+  assert.equal(withdrawalAudit.rowCount, 1, "whole-school withdrawal is audited");
+  assert.equal(withdrawalAudit.rows[0].after_ref.recordsPreserved, true);
+
   // Restore the first school's grade coverage and remove the temporary second
   // school fixture so the rest of the long-running onboarding/report journey
   // remains a single-school scenario.
@@ -1251,6 +1290,10 @@ try {
   await database.query(
     "INSERT INTO public.assessment_school_grade (assessment_school_id, assessment_id, assessment_grade_id) SELECT id, $1, $3 FROM public.assessment_school WHERE assessment_id = $1 AND council_school_id = $2 ON CONFLICT DO NOTHING",
     [assessmentId, councilSchoolId, grade8Id]
+  );
+  await database.query(
+    "UPDATE public.assessment_school SET status = 'ACCEPTED', accepted_at = now() WHERE assessment_id = $1 AND council_school_id = $2",
+    [assessmentId, councilSchoolId]
   );
   const restoredSchoolGrade = await database.query(
     "SELECT 1 FROM public.assessment_school_grade ASG JOIN public.assessment_school AS ASCH ON ASCH.id = ASG.assessment_school_id WHERE ASCH.assessment_id = $1 AND ASCH.council_school_id = $2 AND ASG.assessment_grade_id = $3",
