@@ -240,3 +240,23 @@ test("Assessment Operations candidate selection domain stays framework and persi
   assert.doesNotMatch(source, /from ["'][^"']*(next|react|prisma|supabase|cloudflare)["']/i);
   assert.doesNotMatch(source, /\b(fetch|Request|Response|process\.env)\b/);
 });
+
+test("Assessment Management exposes configuration recovery through its public contract", () => {
+  const entry = read("../lib/modules/assessment-management/index.ts");
+  assert.ok(entry.includes("getAssessmentConfigurationReopenBlocker"));
+  assert.ok(entry.includes("AssessmentConfigurationReopenBlocker"));
+  assert.match(entry, /from "\.\/domain\/configuration\.ts"/);
+});
+
+test("assessment configuration application action consumes the public module contract", () => {
+  const action = read("../app/actions/assessment-configuration.ts");
+  assert.match(action, /getAssessmentConfigurationReopenBlocker/);
+  assert.match(action, /from "@\/lib\/modules\/assessment-management"/);
+  assert.doesNotMatch(action, /from ["'][^"']*modules\/assessment-management\/(domain|application|infrastructure)\//);
+});
+
+test("Assessment Management configuration recovery policy stays framework and persistence independent", () => {
+  const source = read("../lib/modules/assessment-management/domain/configuration.ts");
+  assert.doesNotMatch(source, /from ["'][^"']*(next|react|prisma|supabase|cloudflare)["']/i);
+  assert.doesNotMatch(source, /\b(fetch|Request|Response|process\.env)\b/);
+});
