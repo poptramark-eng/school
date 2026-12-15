@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getAssessmentOpenBlocker } from "../lib/assessments/lifecycle.ts";
-import { getAssessmentConfigurationReopenBlocker } from "../lib/modules/assessment-management/index.ts";
+import { getAssessmentConfigurationReopenBlocker, planAssessmentSchoolGradeScopeChange } from "../lib/modules/assessment-management/index.ts";
 import { isAssessmentConfigurationComplete, normaliseLearningArea, parseAssessmentLearningAreaScoring, parseAssessmentWindow, parseCouncilLocalDateTime, parseSchoolGradeSelections } from "../lib/assessments/configuration.ts";
 
 test("parses council-local date times to UTC instants", () => {
@@ -97,4 +97,96 @@ test("configuration can be reopened only before submissions or pending imports e
   assert.equal(getAssessmentConfigurationReopenBlocker({ ...configured, hasSubmission: true }), "submission_exists");
   assert.equal(getAssessmentConfigurationReopenBlocker({ ...configured, hasPendingImport: true }), "pending_imports");
   assert.equal(getAssessmentConfigurationReopenBlocker({ ...configured, hasSubmission: true, hasPendingImport: true }), "submission_exists");
+});
+
+
+test("school-grade scope correction preserves school and grade coverage", () => {
+  const plan = planAssessmentSchoolGradeScopeChange({
+    status: "DRAFT",
+    gradeIds: ["g7", "g8"],
+    currentPairs: [
+      { councilSchoolId: "s1", assessmentGradeId: "g7" },
+      { councilSchoolId: "s1", assessmentGradeId: "g8" },
+      { councilSchoolId: "s2", assessmentGradeId: "g8" }
+    ],
+    nextPairs: [
+      { councilSchoolId: "s1", assessmentGradeId: "g7" },
+      { councilSchoolId: "s2", assessmentGradeId: "g8" }
+    ]
+  });
+  assert.deepEqual(plan, {
+    ok: true,
+    plan: {
+      added: [],
+      removed: [{ councilSchoolId: "s1", assessmentGradeId: "g8" }]
+    }
+  });
+});
+
+test("school-grade scope correction blocks removing a school's final grade", () => {
+  const result = planAssessmentSchoolGradeScopeChange({
+    status: "DRAFT",
+    gradeIds: ["g7"],
+    currentPairs: [{ councilSchoolId: "s1", assessmentGradeId: "g7" }],
+    nextPairs: []
+  });
+  assert.deepEqual(result, { ok: false, blocker: "no_school_grade" });
+});
+
+test("school-grade scope correction blocks leaving a participating school without a grade", () => {
+  const result = planAssessmentSchoolGradeScopeChange({
+    status: "CONFIGURED",
+    gradeIds: ["g7", "g8"],
+    currentPairs: [
+      { councilSchoolId: "s1", assessmentGradeId: "g7" },
+      { councilSchoolId: "s1", assessmentGradeId: "g8" },
+      { councilSchoolId: "s2", assessmentGradeId: "g8" }
+    ],
+    nextPairs: [{ councilSchoolId: "s1", assessmentGradeId: "g7" }]
+  });
+  assert.deepEqual(result, { ok: false, blocker: "school_without_grade" });
+});
+
+test("school-grade scope correction blocks leaving an assessment grade uncovered", () => {
+  const result = planAssessmentSchoolGradeScopeChange({
+    status: "DRAFT",
+    gradeIds: ["g7", "g8"],
+    currentPairs: [
+      { councilSchoolId: "s1", assessmentGradeId: "g7" },
+      { councilSchoolId: "s1", assessmentGradeId: "g8" },
+      { councilSchoolId: "s2", assessmentGradeId: "g8" }
+    ],
+    nextPairs: [
+      { councilSchoolId: "s1", assessmentGradeId: "g7" },
+      { councilSchoolId: "s2", assessmentGradeId: "g8" }
+    ]
+  });
+  assert.equal(result.ok, true);
+});
+
+test("school-grade scope correction blocks changes after opening or when protected data exists", () => {
+  const currentPairs = [{ councilSchoolId: "s1", assessmentGradeId: "g7" }];
+  const nextPairs = [
+    { councilSchoolId: "s1", assessmentGradeId: "g7" },
+    { councilSchoolId: "s2", assessmentGradeId: "g7" }
+  ];
+  assert.deepEqual(planAssessmentSchoolGradeScopeChange({
+    status: "OPEN", gradeIds: ["g7"], currentPairs, nextPairs
+  }), { ok: false, blocker: "not_editable" });
+  assert.deepEqual(planAssessmentSchoolGradeScopeChange({
+    status: "DRAFT", gradeIds: ["g7"], currentPairs, nextPairs,
+    protectedSchoolIds: new Set(["s2"])
+  }), { ok: false, blocker: "scope_in_use" });
+  assert.deepEqual(planAssessmentSchoolGradeScopeChange({
+    status: "DRAFT", gradeIds: ["g7"],
+    currentPairs: [
+      { councilSchoolId: "s1", assessmentGradeId: "g7" },
+      { councilSchoolId: "s1", assessmentGradeId: "g8" }
+    ],
+    nextPairs: [
+      { councilSchoolId: "s1", assessmentGradeId: "g7" },
+      { councilSchoolId: "s2", assessmentGradeId: "g8" }
+    ],
+    protectedPairKeys: new Set(["s1:g8"])
+  }), { ok: false, blocker: "scope_in_use" });
 });
