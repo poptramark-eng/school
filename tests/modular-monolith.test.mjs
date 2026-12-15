@@ -22,12 +22,12 @@ test("Identity & Access exposes a stable public policy contract", () => {
   for (const symbol of ["hasPermission", "resolveAccessContext", "AccessScope", "AccessUser", "ActiveAccessContext"]) {
     assert.ok(entry.includes(symbol), "Missing public contract export: " + symbol);
   }
-  assert.match(entry, /from "\.\/domain\/access"/);
+  assert.match(entry, /from "\.\/domain\/access\.ts"/);
 });
 
 test("legacy authorization path remains a compatibility adapter", () => {
   const adapter = read("../lib/authz/access.ts");
-  assert.ok(adapter.includes('export * from "../modules/identity-access/index.ts"'));
+  assert.ok(adapter.includes("@deprecated Transitional compatibility adapter"));
   assert.ok(adapter.includes('export * from "../modules/identity-access/index.ts"'));
   assert.doesNotMatch(adapter, /modules\/identity-access\/(domain|application|infrastructure)/);
 });
