@@ -28,17 +28,17 @@ test("Assessment Management domain remains framework and persistence independent
   }
 });
 
-test("assessment transport adapters consume only the public module contract", () => {
-  for (const [path, symbol] of [
-    ["../app/actions/assessment-configuration.ts", "parseAssessmentWindow"],
-    ["../app/actions/assessment-lifecycle.ts", "getAssessmentOpenBlocker"],
-    ["../app/actions/assessments.ts", "parseCreateAssessmentInput"],
-    ["../app/actions/assessment-lifecycle.ts", "buildSchoolGeographySnapshot"]
+test("assessment transport adapters consume public module contracts", () => {
+  for (const [path, symbol, moduleName] of [
+    ["../app/actions/assessment-configuration.ts", "parseAssessmentWindow", "assessment-management"],
+    ["../app/actions/assessment-lifecycle.ts", "getAssessmentOpenBlocker", "assessment-management"],
+    ["../app/actions/assessments.ts", "parseCreateAssessmentInput", "assessment-management"],
+    ["../app/actions/assessment-lifecycle.ts", "buildSchoolGeographySnapshot", "organisations-geography"]
   ]) {
     const source = read(path);
     assert.ok(source.includes(symbol));
-    assert.match(source, /from "@\/lib\/modules\/assessment-management"/);
-    assert.doesNotMatch(source, /from ["'][^"']*modules\/assessment-management\/(domain|application|infrastructure)\//);
+    assert.ok(source.includes('from "@/lib/modules/' + moduleName + '"'), path + " must use " + moduleName + " public API");
+    assert.doesNotMatch(source, /from ["'][^"']*modules\/(assessment-management|organisations-geography)\/(domain|application|infrastructure)\//);
   }
 });
 
