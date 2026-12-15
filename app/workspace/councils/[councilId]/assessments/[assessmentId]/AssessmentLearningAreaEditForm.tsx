@@ -43,7 +43,6 @@ export function AssessmentLearningAreaEditForm({
   const formClass = "assessment-learning-area-edit-form-" + area.id;
 
   useUnsavedChangesGuard(dirty, pending, {
-    guardOtherFormSubmissions: true,
     ignoreFormSelector: "." + formClass,
     message: "You have unsaved learning-area corrections. Leave this page and discard them?"
   });
