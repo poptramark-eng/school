@@ -129,6 +129,7 @@ export function AssessmentSchoolParticipationForm({
       <form className="school-participation-form" onSubmit={submit} aria-busy={pending}>
         <input type="hidden" name="councilId" value={councilId} />
         <input type="hidden" name="assessmentId" value={assessmentId} />
+        {schools.map((school) => <input key={school.id} type="hidden" name="visibleCouncilSchoolIds" value={school.id} />)}
         {[...selectedPairs].sort().map((pair) => <input key={pair} type="hidden" name="schoolGradePairs" value={pair} />)}
         {schools.map((school) => {
           const closed = school.participationStatus === "DECLINED" || school.participationStatus === "WITHDRAWN";
