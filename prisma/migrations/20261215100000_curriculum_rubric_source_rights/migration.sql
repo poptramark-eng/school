@@ -46,7 +46,7 @@ BEGIN
     SELECT rights.status IN ('PERMISSION_GRANTED'::curriculum_source_rights_status,'OPEN_LICENSE'::curriculum_source_rights_status)
     FROM curriculum_rubric_source_rights_review rights
     WHERE rights.curriculum_rubric_version_id = source.id
-    ORDER BY rights.reviewed_at DESC, rights.id DESC LIMIT 1
+    ORDER BY rights.review_sequence DESC LIMIT 1
    ),false)
  ) THEN
   RAISE EXCEPTION 'Selected curriculum rubric must be verified, rights-cleared and match the assessment grade and learning area' USING ERRCODE = 'check_violation';
