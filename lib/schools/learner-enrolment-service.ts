@@ -3,7 +3,7 @@ import { createApplicationPrisma } from "@/lib/db/prisma";
 import type { Prisma } from "@/generated/prisma/client";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
-import { normalizeLearnerIdentifier, parseSchoolLearnerInput } from "@/lib/schools/validation";
+import { normalizeLearnerIdentifier, parseSchoolLearnerInput, learnerNamesMatch, decideLearnerEnrolment } from "@/lib/modules/learner-registry";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -63,7 +63,7 @@ export async function enrolSchoolLearnerFromForm(formData: FormData): Promise<En
       const normalizedIdentifier = normalizeLearnerIdentifier(parsed.learnerIdentifier);
       const today = nairobiToday();
       let learner = await tx.learner.findUnique({ where: { normalizedIdentifier } });
-      if (learner && learner.displayName.trim().replace(/\s+/g, " ").toLowerCase() !== parsed.displayName.toLowerCase()) {
+      if (learner && !learnerNamesMatch(learner.displayName, parsed.displayName)) {
         return "identity_conflict" as const;
       }
 
@@ -106,9 +106,11 @@ export async function enrolSchoolLearnerFromForm(formData: FormData): Promise<En
         });
         return true;
       };
-      const sameSchool = existing.find((item) => item.schoolId === schoolId && item.status === "ACTIVE" && item.startsOn <= today);
-      if (sameSchool) return await recordMissingGender() ? "gender_recorded" as const : "already_enrolled" as const;
-      if (existing.length) return "enrolment_conflict" as const;
+      const enrolmentDecision = decideLearnerEnrolment({ existing, schoolId, effectiveDate: today });
+      if (enrolmentDecision.kind === "ALREADY_ENROLLED") {
+        return await recordMissingGender() ? "gender_recorded" as const : "already_enrolled" as const;
+      }
+      if (enrolmentDecision.kind === "CONFLICT") return "enrolment_conflict" as const;
       await recordMissingGender();
 
       const enrolment = await tx.schoolEnrolment.create({

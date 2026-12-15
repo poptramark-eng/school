@@ -5,9 +5,9 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createApplicationPrisma } from "@/lib/db/prisma";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
-import { GEOGRAPHY_LEVELS, type GeographyLevel } from "@/lib/geography/snapshot";
-import { parseGeographyCsv, type GeographyImportIssue, type GeographyImportRow } from "@/lib/geography/import";
-import { planGeographyAssignment } from "@/lib/geography/assignment-plan";
+import { GEOGRAPHY_LEVELS, type GeographyLevel } from "@/lib/modules/organisations-geography";
+import { parseGeographyCsv, type GeographyImportIssue, type GeographyImportRow } from "@/lib/modules/organisations-geography";
+import { planGeographyAssignment } from "@/lib/modules/organisations-geography";
 import type { GeographyImportActionState } from "@/lib/geography/import-state";
 import type { Prisma } from "@/generated/prisma/client";
 

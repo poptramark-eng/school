@@ -29,3 +29,9 @@ test("rejects unsupported gender values and invalid learner identity", () => {
   assert.equal(parseSchoolLearnerInput({ ...valid, learnerIdentifier: "" }), null);
   assert.equal(parseSchoolLearnerInput({ ...valid, displayName: "A" }), null);
 });
+
+test("matches learner display names after whitespace and case normalisation", async () => {
+  const { learnerNamesMatch } = await import("../lib/modules/learner-registry/index.ts");
+  assert.equal(learnerNamesMatch("  AMINA   OTIENO ", "Amina Otieno"), true);
+  assert.equal(learnerNamesMatch("Amina Otieno", "Amina Atieno"), false);
+});
