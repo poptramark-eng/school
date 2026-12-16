@@ -1469,6 +1469,31 @@ try {
     "editing the learning-area name and maximum mark preserves its existing required flag");
 
   await councilPage.getByRole("button", { name: "Validate and mark as configured" }).click();
+  await councilPage.waitForURL((url) => url.searchParams.has("configured") || url.searchParams.has("error"), { timeout: 20_000 });
+  const configurationOutcome = new URL(councilPage.url());
+  if (configurationOutcome.searchParams.get("configured") !== "1") {
+    const diagnostics = await database.query(
+      `SELECT a.status, a.starts_at, a.closes_at,
+        (SELECT count(*)::int FROM public.assessment_grade g
+         WHERE g.assessment_id = a.id AND g.status = 'ACTIVE') AS active_grade_count,
+        (SELECT count(*)::int FROM public.assessment_learning_area la
+         JOIN public.assessment_grade g ON g.id = la.assessment_grade_id
+         WHERE g.assessment_id = a.id AND g.status = 'ACTIVE' AND la.status = 'ACTIVE') AS active_learning_area_count,
+        (SELECT count(*)::int FROM public.council_school cs
+         JOIN public.school s ON s.id = cs.school_id
+         WHERE cs.council_id = a.council_id AND cs.status = 'ACTIVE' AND s.status = 'ACTIVE'
+           AND (cs.starts_at IS NULL OR cs.starts_at <= now())
+           AND (cs.ends_at IS NULL OR cs.ends_at > now())) AS active_affiliation_count,
+        (SELECT count(*)::int FROM public.assessment_school p
+         WHERE p.assessment_id = a.id AND p.status IN ('INVITED', 'ACCEPTED', 'ACTIVE')) AS eligible_participation_count,
+        (SELECT count(*)::int FROM public.assessment_school_grade sg
+         JOIN public.assessment_school p ON p.id = sg.assessment_school_id
+         WHERE p.assessment_id = a.id AND p.status IN ('INVITED', 'ACCEPTED', 'ACTIVE')) AS eligible_grade_pair_count
+       FROM public.assessment a WHERE a.id = $1`
+      , [assessmentId]
+    );
+    throw new Error(`Assessment configuration did not complete: error=${configurationOutcome.searchParams.get("error")}, state=${JSON.stringify(diagnostics.rows[0] ?? null)}`);
+  }
   await councilPage.getByRole("button", { name: "Open assessment" }).waitFor();
   await schoolPage.goto(`${baseUrl}/workspace/schools/${schoolId}`);
   const renewedInvitationRow = schoolPage.getByRole("row").filter({ hasText: assessmentTitle });
