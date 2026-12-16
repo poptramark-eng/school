@@ -392,17 +392,75 @@ try {
   await pendingRow.getByRole("button", { name: "Approve school" }).click();
   await platformPage.waitForURL("**/workspace/platform?schoolApproved=1");
 
-  // Affiliation maintenance is effective-dated and preserves the same record.
+
+
+
+
+  await platformPage.goto(`${baseUrl}/workspace/platform/geography`);
+  await platformPage.getByRole("heading", { name: "Administrative geography" }).waitFor();
+  const geographyCsvInput = platformPage.locator("#geographyCsv");
+  await geographyCsvInput.setInputFiles({ name: "invalid-geography.csv", mimeType: "text/csv", buffer: Buffer.from("not,a,valid,geography,header") });
+  await platformPage.getByRole("heading", { name: "Import preview" }).waitFor();
+  await waitForBeforeUnload(platformPage, true);
+  await geographyCsvInput.setInputFiles([]);
+  await platformPage.locator('section[aria-labelledby="geography-preview-title"]').waitFor({ state: "detached" });
+  await waitForBeforeUnload(platformPage, false);
+  await platformPage.locator("#manual-school-code").fill(schoolCode);
+  await waitForBeforeUnload(platformPage, true);
+  await platformPage.locator("#manual-school-code").fill("");
+  await waitForBeforeUnload(platformPage, false);
+  const geographySearchForm = platformPage.getByRole("search", { name: "Search school geography assignments" });
+  await geographySearchForm.locator("#geographySchoolSearch").fill(schoolName);
+  await geographySearchForm.locator('button[type="submit"]').click();
+  await platformPage.waitForURL(url => url.pathname === "/workspace/platform/geography" && url.searchParams.get("search") === schoolName);
+  await platformPage.getByRole("row").filter({ hasText: schoolName }).waitFor();
+  assert.equal(await platformPage.getByRole("row").filter({ hasText: schoolCode }).count(), 1,
+    "platform geography search finds the approved school by its name");
+  await geographySearchForm.locator("#geographySchoolSearch").fill(schoolCode);
+  await geographySearchForm.locator('button[type="submit"]').click();
+  await platformPage.waitForURL(url => url.searchParams.get("search") === schoolCode);
+  await platformPage.getByRole("row").filter({ hasText: schoolCode }).waitFor();
+
+  await platformPage.goto(`${baseUrl}/workspace/platform`);
   await platformPage.locator("#affiliationCouncilId").selectOption(councilId);
   await platformPage.locator("#affiliationSchoolId").selectOption(schoolId);
   await platformPage.getByRole("button", { name: "Link school to council" }).click();
   await platformPage.getByRole("status").filter({ hasText: "School linked to the council." }).waitFor();
-  const affiliationResult = await database.query(
-    "SELECT id, status, starts_at, ends_at FROM public.council_school WHERE council_id = $1 AND school_id = $2",
+  assert.equal(await platformPage.locator("#affiliationCouncilId").inputValue(), "", "successful affiliation clears the council selection");
+  await platformPage.locator("#affiliationCouncilId").selectOption(councilId);
+  await platformPage.locator("#affiliationSchoolId").selectOption(schoolId);
+  await platformPage.getByRole("button", { name: "Link school to council" }).click();
+  await platformPage.getByRole("alert").filter({ hasText: "already linked to that council" }).waitFor();
+  assert.equal(await platformPage.locator("#affiliationSchoolId").inputValue(), schoolId, "rejected duplicate affiliation retains the school selection");
+  await platformPage.locator("#affiliationCouncilId").selectOption("");
+  await platformPage.locator("#affiliationSchoolId").selectOption("");
+  await waitForBeforeUnload(platformPage, false);
+  const affiliationSearchForm = platformPage.getByRole("search", { name: "Search council affiliations" });
+  await affiliationSearchForm.locator("#affiliationSearch").fill(schoolName);
+  await affiliationSearchForm.locator('button[type="submit"]').click();
+  await platformPage.waitForURL(url => url.searchParams.get("affiliationSearch") === schoolName);
+  await platformPage.getByRole("row").filter({ hasText: schoolName }).filter({ hasText: councilName }).waitFor({ state: "visible" });
+  await affiliationSearchForm.locator("#affiliationSearch").fill(councilName);
+  await affiliationSearchForm.locator('button[type="submit"]').click();
+  await platformPage.waitForURL(url => url.searchParams.get("affiliationSearch") === councilName);
+  await platformPage.getByRole("row").filter({ hasText: schoolName }).filter({ hasText: councilName }).waitFor({ state: "visible" });
+  await affiliationSearchForm.getByRole("link", { name: "Clear search" }).click();
+  await platformPage.waitForURL(url => !url.searchParams.has("affiliationSearch"));
+
+  const councilSchoolResult = await database.query(
+    "SELECT id FROM public.council_school WHERE council_id = $1 AND school_id = $2 AND status = 'ACTIVE'",
     [councilId, schoolId]
   );
+  assert.equal(councilSchoolResult.rowCount, 1, "school has one active council affiliation");
+  const councilSchoolId = councilSchoolResult.rows[0].id;
+
+  // Affiliation maintenance is effective-dated and preserves the same record.
+  const affiliationResult = await database.query(
+    "SELECT id, status, starts_at, ends_at FROM public.council_school WHERE id = $1",
+    [councilSchoolId]
+  );
   assert.equal(affiliationResult.rowCount, 1);
-  const affiliationId = affiliationResult.rows[0].id;
+  const affiliationId = councilSchoolId;
   assert.equal(affiliationResult.rows[0].status, "ACTIVE");
   assert.ok(affiliationResult.rows[0].starts_at, "new affiliations record their effective start date");
 
@@ -480,66 +538,6 @@ try {
     [affiliationId]
   );
   assert.equal(affiliationReactivationAudit.rowCount, 1, "affiliation reactivation is audited with its reason");
-
-
-
-  await platformPage.goto(`${baseUrl}/workspace/platform/geography`);
-  await platformPage.getByRole("heading", { name: "Administrative geography" }).waitFor();
-  const geographyCsvInput = platformPage.locator("#geographyCsv");
-  await geographyCsvInput.setInputFiles({ name: "invalid-geography.csv", mimeType: "text/csv", buffer: Buffer.from("not,a,valid,geography,header") });
-  await platformPage.getByRole("heading", { name: "Import preview" }).waitFor();
-  await waitForBeforeUnload(platformPage, true);
-  await geographyCsvInput.setInputFiles([]);
-  await platformPage.locator('section[aria-labelledby="geography-preview-title"]').waitFor({ state: "detached" });
-  await waitForBeforeUnload(platformPage, false);
-  await platformPage.locator("#manual-school-code").fill(schoolCode);
-  await waitForBeforeUnload(platformPage, true);
-  await platformPage.locator("#manual-school-code").fill("");
-  await waitForBeforeUnload(platformPage, false);
-  const geographySearchForm = platformPage.getByRole("search", { name: "Search school geography assignments" });
-  await geographySearchForm.locator("#geographySchoolSearch").fill(schoolName);
-  await geographySearchForm.locator('button[type="submit"]').click();
-  await platformPage.waitForURL(url => url.pathname === "/workspace/platform/geography" && url.searchParams.get("search") === schoolName);
-  await platformPage.getByRole("row").filter({ hasText: schoolName }).waitFor();
-  assert.equal(await platformPage.getByRole("row").filter({ hasText: schoolCode }).count(), 1,
-    "platform geography search finds the approved school by its name");
-  await geographySearchForm.locator("#geographySchoolSearch").fill(schoolCode);
-  await geographySearchForm.locator('button[type="submit"]').click();
-  await platformPage.waitForURL(url => url.searchParams.get("search") === schoolCode);
-  await platformPage.getByRole("row").filter({ hasText: schoolCode }).waitFor();
-
-  await platformPage.goto(`${baseUrl}/workspace/platform`);
-  await platformPage.locator("#affiliationCouncilId").selectOption(councilId);
-  await platformPage.locator("#affiliationSchoolId").selectOption(schoolId);
-  await platformPage.getByRole("button", { name: "Link school to council" }).click();
-  await platformPage.getByRole("status").filter({ hasText: "School linked to the council." }).waitFor();
-  assert.equal(await platformPage.locator("#affiliationCouncilId").inputValue(), "", "successful affiliation clears the council selection");
-  await platformPage.locator("#affiliationCouncilId").selectOption(councilId);
-  await platformPage.locator("#affiliationSchoolId").selectOption(schoolId);
-  await platformPage.getByRole("button", { name: "Link school to council" }).click();
-  await platformPage.getByRole("alert").filter({ hasText: "already linked to that council" }).waitFor();
-  assert.equal(await platformPage.locator("#affiliationSchoolId").inputValue(), schoolId, "rejected duplicate affiliation retains the school selection");
-  await platformPage.locator("#affiliationCouncilId").selectOption("");
-  await platformPage.locator("#affiliationSchoolId").selectOption("");
-  await waitForBeforeUnload(platformPage, false);
-  const affiliationSearchForm = platformPage.getByRole("search", { name: "Search council affiliations" });
-  await affiliationSearchForm.locator("#affiliationSearch").fill(schoolName);
-  await affiliationSearchForm.locator('button[type="submit"]').click();
-  await platformPage.waitForURL(url => url.searchParams.get("affiliationSearch") === schoolName);
-  await platformPage.getByRole("row").filter({ hasText: schoolName }).filter({ hasText: councilName }).waitFor({ state: "visible" });
-  await affiliationSearchForm.locator("#affiliationSearch").fill(councilName);
-  await affiliationSearchForm.locator('button[type="submit"]').click();
-  await platformPage.waitForURL(url => url.searchParams.get("affiliationSearch") === councilName);
-  await platformPage.getByRole("row").filter({ hasText: schoolName }).filter({ hasText: councilName }).waitFor({ state: "visible" });
-  await affiliationSearchForm.getByRole("link", { name: "Clear search" }).click();
-  await platformPage.waitForURL(url => !url.searchParams.has("affiliationSearch"));
-
-  const councilSchoolResult = await database.query(
-    "SELECT id FROM public.council_school WHERE council_id = $1 AND school_id = $2 AND status = 'ACTIVE'",
-    [councilId, schoolId]
-  );
-  assert.equal(councilSchoolResult.rowCount, 1, "school has one active council affiliation");
-  const councilSchoolId = councilSchoolResult.rows[0].id;
 
   const approved = await database.query(
     `SELECT s.status AS school_status, m.status AS membership_status, r.code AS role_code,
