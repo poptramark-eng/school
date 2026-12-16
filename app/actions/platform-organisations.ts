@@ -147,8 +147,9 @@ export async function affiliateSchoolToCouncil(formData: FormData): Promise<Plat
         tx.school.findFirst({ where: { id: schoolId, status: "ACTIVE" }, select: { id: true, name: true } })
       ]);
       if (!council || !school) return "organisation_unavailable" as const;
+      const startsAt = new Date();
       const affiliation = await tx.councilSchool.create({
-        data: { councilId, schoolId, status: "ACTIVE" },
+        data: { councilId, schoolId, status: "ACTIVE", startsAt },
         select: { id: true, startsAt: true, status: true }
       });
       await tx.auditEvent.create({
@@ -162,7 +163,8 @@ export async function affiliateSchoolToCouncil(formData: FormData): Promise<Plat
           afterRef: {
             councilId, councilName: council.name,
             schoolId, schoolName: school.name,
-            status: affiliation.status
+            status: affiliation.status,
+            startsAt: affiliation.startsAt?.toISOString() ?? null
           }
         }
       });
