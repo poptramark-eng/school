@@ -468,7 +468,7 @@ try {
 
   // One person may receive invitations from multiple organisations. The link
   // they accept must activate only the membership identified by that link.
-  const multiInviteEmail = `multi-invite-${suffix}@example.test`;
+  const multiInviteEmail = `multi-invite-${suffix}@example.com`;
   const multiInvitePassword = `E2e-${randomUUID()}-Ff6!`;
   const multiInviteName = "Disposable Multi-Organisation Invitee";
   const multiInviteAuthId = await createIdentity(multiInviteEmail, multiInvitePassword, multiInviteName);
