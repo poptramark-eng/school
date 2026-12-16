@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useUnsavedChangesGuard } from "@/lib/client/use-unsaved-changes-guard";
 
 const errorMessages: Record<string, string> = {
@@ -25,6 +25,15 @@ export function SchoolLearnerRegistrationForm({ schoolId }: { schoolId: string }
   const [learnerIdentifier, setLearnerIdentifier] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [genderCode, setGenderCode] = useState("");
+  const previousNormalizedIdentifier = useRef("");
+
+  useEffect(() => {
+    const normalizedIdentifier = learnerIdentifier.replace(/\\s+/g, "").toUpperCase();
+    if (normalizedIdentifier !== previousNormalizedIdentifier.current) {
+      setGenderCode("");
+      previousNormalizedIdentifier.current = normalizedIdentifier;
+    }
+  }, [learnerIdentifier]);
   const dirty = Boolean(learnerIdentifier || displayName || genderCode);
 
   useUnsavedChangesGuard(dirty, pending, {
@@ -71,12 +80,7 @@ export function SchoolLearnerRegistrationForm({ schoolId }: { schoolId: string }
           id="learnerIdentifier"
           name="learnerIdentifier"
           value={learnerIdentifier}
-          onChange={(event) => {
-            const nextIdentifier = event.currentTarget.value;
-            const normalize = (value: string) => value.replace(/\s+/g, "").toUpperCase();
-            if (normalize(nextIdentifier) !== normalize(learnerIdentifier)) setGenderCode("");
-            setLearnerIdentifier(nextIdentifier);
-          }}
+          onChange={(event) => setLearnerIdentifier(event.currentTarget.value)}
           required
           maxLength={64}
           autoComplete="off"
