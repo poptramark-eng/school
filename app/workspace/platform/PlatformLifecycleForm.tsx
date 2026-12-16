@@ -63,6 +63,8 @@ export function PlatformLifecycleForm(props: Props) {
       }
       if (!window.confirm("Permanently offboard this person? All current memberships and pending invitations will be revoked. This cannot be undone from this workspace.")) return;
     }
+    if (props.kind === "membership" && data.get("transition") === "REVOKE" &&
+        !window.confirm("Permanently revoke this organisation membership? This cannot be restored from the platform workspace.")) return;
     startTransition(async () => {
       const result = props.kind === "account"
         ? await updatePlatformAccountStatus(data)
