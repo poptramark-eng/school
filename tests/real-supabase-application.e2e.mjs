@@ -418,7 +418,7 @@ try {
   await soleCouncilAdminAccount.getByRole("alert").filter({ hasText: "last active administrator for the organisation" }).waitFor();
   const protectedAdminOffboardingAccount = await database.query(
     "SELECT status FROM public.app_user WHERE auth_user_id = $1",
-    [targetAuthUserId]
+    [targetId]
   );
   assert.deepEqual(protectedAdminOffboardingAccount.rows, [{ status: "ACTIVE" }], "last active administrator account cannot be offboarded");
 
