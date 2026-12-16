@@ -374,6 +374,21 @@ try {
   );
   assert.equal(audit.rows[0].count, 1, "Server Action writes the council-scoped audit event");
 
+  // The last active administrator for an organisation cannot be suspended.
+  await actorPage.goto(`${baseUrl}/workspace/platform?userSearch=${encodeURIComponent(targetEmail)}`);
+  const soleCouncilAdminRow = actorPage.getByRole("row").filter({ hasText: targetEmail });
+  await soleCouncilAdminRow.getByLabel("Access action").selectOption("SUSPEND");
+  await soleCouncilAdminRow.locator('input[name="reason"]').last().fill(
+    "Attempt to suspend the only council administrator must be blocked."
+  );
+  await soleCouncilAdminRow.getByRole("button", { name: "Apply access change" }).click();
+  await soleCouncilAdminRow.getByRole("alert").filter({ hasText: "last active administrator for the organisation" }).waitFor();
+  const protectedAdminMembership = await database.query(
+    "SELECT status FROM public.membership WHERE id = $1",
+    [provisioned.rows[0].membership_id]
+  );
+  assert.deepEqual(protectedAdminMembership.rows, [{ status: "ACTIVE" }], "last active organisation administrator retains access");
+
   const targetContext = await browser.newContext();
   const targetPage = await targetContext.newPage();
   await targetPage.goto(`${baseUrl}/login`);
