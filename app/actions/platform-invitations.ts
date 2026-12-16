@@ -210,6 +210,9 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
         deliveryError = recovery.error;
         if (!deliveryError) reissueProviderAccepted = true;
       } else {
+        // The existing Auth identity was created by the invite flow. Use the
+        // admin invite endpoint to issue a fresh invite token for that identity;
+        // the public resend endpoint only handles signup/email-change OTPs.
         const resent = await admin.auth.admin.inviteUserByEmail(reissue.email, {
           data: {
             display_name: reissue.displayName,
