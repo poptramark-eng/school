@@ -92,7 +92,7 @@ export async function updateSchoolCouncilAffiliation(formData: FormData): Promis
       if (affiliation.council.status !== "ACTIVE" || affiliation.school.status !== "ACTIVE") {
         return "organisation_unavailable" as const;
       }
-      const now = new Date();
+      const now = new Date(Math.max(Date.now(), (affiliation.endsAt?.getTime() ?? 0) + 1));
       await tx.councilSchool.update({
         where: { id: affiliation.id },
         data: { status: "ACTIVE", startsAt: now, endsAt: null }
