@@ -416,11 +416,11 @@ try {
   actorPage.once("dialog", (dialog) => dialog.accept());
   await soleCouncilAdminAccount.getByRole("button", { name: "Apply account change" }).click();
   await soleCouncilAdminRow.getByRole("alert").filter({ hasText: "last active administrator for the organisation" }).waitFor();
-  const protectedAdminAccount = await database.query(
+  const protectedAdminOffboardingAccount = await database.query(
     "SELECT status FROM public.app_user WHERE auth_user_id = $1",
     [targetAuthUserId]
   );
-  assert.deepEqual(protectedAdminAccount.rows, [{ status: "ACTIVE" }], "last active administrator account cannot be offboarded");
+  assert.deepEqual(protectedAdminOffboardingAccount.rows, [{ status: "ACTIVE" }], "last active administrator account cannot be offboarded");
 
   const targetContext = await browser.newContext();
   const targetPage = await targetContext.newPage();
