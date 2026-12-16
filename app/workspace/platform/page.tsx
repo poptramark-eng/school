@@ -164,7 +164,7 @@ export default async function PlatformWorkspacePage({
               <button className="secondary-button" type="submit">Search</button>
               {result.invitationSearch || result.invitationStatus !== "ALL" ? <Link className="text-button" href="/workspace/platform">Clear search</Link> : null}
             </form>
-            <p className="field-hint">Showing {result.invitationCount === 0 ? 0 : (result.invitationPage - 1) * result.invitationPageSize + 1}–{Math.min(result.invitationPage * result.invitationPageSize, result.invitationCount)} of {result.invitationCount} invitations. Expiry is evaluated in East Africa Time.</p>
+            <p className="field-hint">Showing {result.invitationCount === 0 ? 0 : (result.invitationPage - 1) * result.invitationPageSize + 1}–{Math.min(result.invitationPage * result.invitationPageSize, result.invitationCount)} of {result.invitationCount} invitations. Times are shown in East Africa Time; expired status is determined from the stored expiry timestamp.</p>
             {result.invitations.length ? (
               <div className="table-scroll"><table>
                 <thead><tr><th scope="col">Invitee</th><th scope="col">Organisation and role</th><th scope="col">Status</th><th scope="col">Sent by</th><th scope="col">Created / expiry</th><th scope="col">Action</th></tr></thead>
