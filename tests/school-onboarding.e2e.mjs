@@ -543,6 +543,38 @@ try {
   ], "accepting one organisation invitation must not activate another pending membership");
   await multiInviteContext.close();
 
+  // Platform administrators can inspect invitation history and revoke only a
+  // still-pending invitation without affecting another organisation's access.
+  await platformPage.goto(`${baseUrl}/workspace/platform?invitationSearch=${encodeURIComponent(multiInviteEmail)}&invitationStatus=PENDING`);
+  await platformPage.getByRole("heading", { name: "Administrator invitations" }).waitFor();
+  const pendingCouncilInvitationRow = platformPage.getByRole("row")
+    .filter({ hasText: multiInviteEmail })
+    .filter({ hasText: councilName });
+  await pendingCouncilInvitationRow.getByText("pending", { exact: true }).waitFor();
+  await pendingCouncilInvitationRow.locator('input[name="reason"]').fill(
+    "The council administrator appointment was withdrawn before invitation acceptance."
+  );
+  await pendingCouncilInvitationRow.getByRole("button", { name: "Revoke invitation" }).click();
+  await platformPage.waitForURL("**/workspace/platform?invitationRevoked=1");
+  await platformPage.getByRole("status").filter({ hasText: "Pending invitation revoked" }).waitFor();
+  const revokedInvitation = await database.query(
+    `SELECT i.status AS invitation_status, m.status AS membership_status
+     FROM public.identity_invitation i
+     JOIN public.membership m ON m.id = i.membership_id
+     WHERE i.id = $1`,
+    [councilInvitationId]
+  );
+  assert.deepEqual(revokedInvitation.rows, [
+    { invitation_status: "REVOKED", membership_status: "REVOKED" }
+  ], "revoking a pending invitation also revokes only its unaccepted membership");
+  const revocationAudit = await database.query(
+    `SELECT action, reason FROM public.audit_event
+     WHERE resource_type = 'IDENTITY_INVITATION' AND resource_id = $1
+       AND action = 'IDENTITY_INVITATION_REVOKED'`,
+    [councilInvitationId]
+  );
+  assert.equal(revocationAudit.rowCount, 1, "invitation revocation is audited with its reason");
+
   await platformPage.locator("#schoolInviteOrganisationId").selectOption(schoolId);
   await platformPage.locator("#schoolInviteName").fill(reviewerName);
   await platformPage.locator("#schoolInviteEmail").fill(reviewerEmail);
