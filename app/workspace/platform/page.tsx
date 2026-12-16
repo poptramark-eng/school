@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
 import { approveSchoolRegistration } from "@/app/actions/platform-organisations";
 import { revokePendingAdministratorInvitation } from "@/app/actions/platform-invitations";
+import { PlatformLifecycleForm } from "./PlatformLifecycleForm";
 import { getPlatformWorkspace } from "@/lib/authz/platform";
 import { PlatformAdministrationForms } from "./PlatformAdministrationForms";
 
@@ -215,13 +216,24 @@ export default async function PlatformWorkspacePage({
             <p className="field-hint">Showing {result.matchedUserCount === 0 ? 0 : (result.userPage - 1) * result.userPageSize + 1}–{Math.min(result.userPage * result.userPageSize, result.matchedUserCount)} of {result.matchedUserCount} matching profiles.</p>
             {result.users.length > 0 ? (
               <div className="table-scroll"><table>
-                <thead><tr><th scope="col">User</th><th scope="col">Account status</th><th scope="col">Council memberships</th><th scope="col">School memberships</th><th scope="col">Created</th></tr></thead>
+                <thead><tr><th scope="col">User</th><th scope="col">Application account</th><th scope="col">Organisation memberships and access</th><th scope="col">Created</th></tr></thead>
                 <tbody>{result.users.map((user) => (
                   <tr key={user.id}>
                     <th scope="row">{user.displayName}<span className="table-secondary">{user.email ?? "No email snapshot"}</span></th>
-                    <td>{user.status.toLowerCase()}</td>
-                    <td>{user.councilMemberships.length ? user.councilMemberships.map((membership, index) => <span className="membership-line" key={membership.councilName + index}>{membership.councilName} — {membership.status.toLowerCase()}</span>) : "None"}</td>
-                    <td>{user.schoolMemberships.length ? user.schoolMemberships.map((membership, index) => <span className="membership-line" key={membership.schoolName + index}>{membership.schoolName} — {membership.status.toLowerCase()}</span>) : "None"}</td>
+                    <td>
+                      <span className="membership-line">{user.status.toLowerCase()}</span>
+                      <PlatformLifecycleForm kind="account" appUserId={user.id} status={user.status} />
+                    </td>
+                    <td>
+                      {user.memberships.length ? user.memberships.map((membership) => (
+                        <div className="membership-line" key={membership.id}>
+                          <strong>{membership.organisationName}</strong>
+                          <span className="table-secondary">{membership.scope.toLowerCase()} · {membership.roleCodes.length ? membership.roleCodes.map((role) => role.toLowerCase().replaceAll("_", " ")).join(", ") : "no assigned role"} · {membership.status.toLowerCase()}</span>
+                          {membership.startsAt || membership.endsAt ? <span className="table-secondary">{membership.startsAt ? "From " + new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeZone: "Africa/Nairobi" }).format(membership.startsAt) : "No start date"}{membership.endsAt ? " · Until " + new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeZone: "Africa/Nairobi" }).format(membership.endsAt) : ""}</span> : null}
+                          {user.status === "ACTIVE" ? <PlatformLifecycleForm kind="membership" membershipId={membership.id} status={membership.status} roleCodes={membership.roleCodes} /> : <span className="muted-line">Reactivate the application account before changing membership access.</span>}
+                        </div>
+                      )) : <span className="muted-line">No organisation memberships</span>}
+                    </td>
                     <td>{new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeZone: "Africa/Nairobi" }).format(user.createdAt)}</td>
                   </tr>
                 ))}</tbody>
