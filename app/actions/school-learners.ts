@@ -8,6 +8,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 import { enrolSchoolLearnerFromForm, type EnrolSchoolLearnerState } from "@/lib/schools/learner-enrolment-service";
+import { searchSchoolAssessmentLearners } from "@/lib/schools/assessment-workspace";
 import {
   validateCandidateSelectionBatchInput,
   validateCandidateSelectionGradeEligibility,
@@ -45,6 +46,53 @@ async function getAuthUserId(): Promise<string | null> {
   } catch {
     return null;
   }
+}
+
+export type SearchAvailableAssessmentLearnersResult =
+  | {
+      ok: true;
+      learners: Array<{ id: string; learnerIdentifier: string; displayName: string }>;
+      total: number;
+      page: number;
+      pageCount: number;
+      pageSize: number;
+    }
+  | { ok: false; code: string };
+
+export async function searchAvailableAssessmentLearners(input: {
+  schoolId: string;
+  assessmentId: string;
+  searchTerm: string;
+  page: number;
+}): Promise<SearchAvailableAssessmentLearnersResult> {
+  if (
+    !UUID_PATTERN.test(input.schoolId) ||
+    !UUID_PATTERN.test(input.assessmentId) ||
+    typeof input.searchTerm !== "string" ||
+    input.searchTerm.length > 100 ||
+    !Number.isSafeInteger(input.page) ||
+    input.page < 1
+  ) {
+    return { ok: false, code: "invalid_search" };
+  }
+
+  const result = await searchSchoolAssessmentLearners(
+    input.schoolId,
+    input.assessmentId,
+    input.searchTerm,
+    input.page
+  );
+  if (result.kind === "ready") {
+    return {
+      ok: true,
+      learners: result.learners,
+      total: result.total,
+      page: result.page,
+      pageCount: result.pageCount,
+      pageSize: result.pageSize
+    };
+  }
+  return { ok: false, code: result.kind };
 }
 
 export async function enrolSchoolLearner(formData: FormData): Promise<EnrolSchoolLearnerState> {
