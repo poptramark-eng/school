@@ -1487,14 +1487,14 @@ try {
   const candidateSearch = learnerSelectionSection.getByRole("search", { name: "Search available assessment learners" });
   const candidateSearchInput = candidateSearch.locator("#assessmentLearnerIdentifier");
   await candidateSearchInput.fill(learnerName);
-  await candidateSearch.getByRole("button", { name: "Search" }).click();
+  await candidateSearch.getByRole("button", { name: "Search", exact: true }).click();
   await schoolPage.getByText("Showing 1–1 of 1 available learners.", { exact: false }).waitFor();
   assert.equal(schoolPage.url().includes(learnerName), false,
     "learner-name search terms are not exposed in the page URL");
   assert.equal(new URL(schoolPage.url()).searchParams.has("learnerIdentifier"), false,
     "learner search does not add a personal-data query parameter");
   await candidateSearchInput.fill(learnerIdentifier);
-  await candidateSearch.getByRole("button", { name: "Search" }).click();
+  await candidateSearch.getByRole("button", { name: "Search", exact: true }).click();
   await schoolPage.getByText("Showing 1–1 of 1 available learners.", { exact: false }).waitFor();
   const searchedCandidateRow = learnerSelectionSection.getByRole("row").filter({ hasText: learnerIdentifier });
   await searchedCandidateRow.waitFor({ state: "visible" });
@@ -1547,7 +1547,7 @@ try {
   });
   const candidateUrlBeforeSearch = schoolPage.url();
   await candidateSearchInput.fill("uncommitted learner search");
-  await candidateSearch.getByRole("button", { name: "Search" }).click();
+  await candidateSearch.getByRole("button", { name: "Search", exact: true }).click();
   assert.match(candidateNavigationWarning, /unsaved learner selections or grade assignments/i,
     "search navigation asks before discarding an unsaved learner batch");
   assert.equal(schoolPage.url(), candidateUrlBeforeSearch,
