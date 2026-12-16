@@ -60,7 +60,6 @@ const errorMessages: Record<string, string> = {
   affiliation_not_inactive: "Only an ended affiliation can be reactivated. Refresh the page.",
   affiliation_outside_effective_period: "This affiliation is outside its effective period.",
   active_assessment_participation: "This school has an invited, accepted or active participation in an assessment that is not yet published or archived. Complete or withdraw that participation before ending the affiliation.",
-  organisation_unavailable: "The council and school must both be active before an affiliation can be reactivated.",
   affiliation_lifecycle_failed: "The affiliation could not be updated. Refresh and try again."
 };
 
