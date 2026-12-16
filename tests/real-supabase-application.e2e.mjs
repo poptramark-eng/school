@@ -19,6 +19,9 @@ const targetEmail = `council-admin-${suffix}@example.test`;
 const outsiderEmail = `outsider-${suffix}@example.test`;
 const inviteeEmail = `invited-${suffix}@example.test`;
 const schoolInviteeEmail = `school-invited-${suffix}@example.test`;
+const registrationAdminEmail = `registration-admin-${suffix}@example.test`;
+const registrationSchoolName = `Disposable Pending School ${suffix.slice(0, 8)}`;
+const workflowCouncilName = `Disposable Workflow Council ${suffix.slice(0, 8)}`;
 const schoolInviteePassword = `E2e-${randomUUID()}-Ff8!`;
 const schoolInviteeName = "Disposable Invited School Administrator";
 const teacherEmail = `teacher-${suffix}@example.test`;
@@ -80,6 +83,7 @@ try {
   const actorId = await createIdentity(actorEmail, actorPassword, actorName);
   const targetId = await createIdentity(targetEmail, targetPassword, targetName);
   const outsiderId = await createIdentity(outsiderEmail, outsiderPassword, "Disposable Unauthorised User");
+  const registrationAdminId = await createIdentity(registrationAdminEmail, `E2e-${randomUUID()}-Dd7!`, "Disposable Registration Administrator");
 
   const council = await database.query(
     `INSERT INTO public.council (name, slug, timezone, status)
@@ -96,6 +100,32 @@ try {
     ["Disposable Invitation School " + suffix.slice(0, 8)]
   );
   const schoolId = school.rows[0].id;
+
+  const pendingSchool = await database.query(
+    `INSERT INTO public.school (name, school_type, status)
+     VALUES ($1, 'PUBLIC', 'PENDING')
+     RETURNING id`,
+    [registrationSchoolName]
+  );
+  const pendingSchoolId = pendingSchool.rows[0].id;
+  const schoolAdminProfile = await database.query(
+    `INSERT INTO public.app_user (auth_user_id, display_name, email_snapshot, status, updated_at)
+     VALUES ($1, 'Disposable Registration Administrator', $2, 'ACTIVE', now())
+     RETURNING id`,
+    [registrationAdminId, registrationAdminEmail]
+  );
+  const schoolAdminRole = await database.query("SELECT id FROM public.role WHERE code = 'SCHOOL_ADMIN'");
+  assert.equal(schoolAdminRole.rowCount, 1);
+  const initialSchoolAdminMembership = await database.query(
+    `INSERT INTO public.membership (app_user_id, scope, school_id, status)
+     VALUES ($1, 'SCHOOL', $2, 'INVITED')
+     RETURNING id`,
+    [schoolAdminProfile.rows[0].id, pendingSchoolId]
+  );
+  await database.query(
+    `INSERT INTO public.membership_role (membership_id, role_id) VALUES ($1, $2)`,
+    [initialSchoolAdminMembership.rows[0].id, schoolAdminRole.rows[0].id]
+  );
 
   const actor = await database.query(
     `INSERT INTO public.app_user (auth_user_id, display_name, email_snapshot, status, updated_at)
@@ -191,6 +221,57 @@ try {
 
   await actorPage.getByRole("link", { name: "Open platform workspace" }).click();
   await actorPage.getByRole("heading", { name: "Platform administration" }).waitFor();
+
+  await actorPage.locator("#newCouncilName").fill(workflowCouncilName);
+  await actorPage.getByRole("button", { name: "Create council" }).click();
+  await actorPage.getByRole("status").filter({ hasText: "Council created. You can now link schools and appoint its administrator." }).waitFor();
+  const workflowCouncil = await database.query(
+    "SELECT id FROM public.council WHERE name = $1",
+    [workflowCouncilName]
+  );
+  assert.equal(workflowCouncil.rowCount, 1, "platform action creates the council");
+  const workflowCouncilId = workflowCouncil.rows[0].id;
+  const councilCreatedAudit = await database.query(
+    "SELECT count(*)::int AS count FROM public.audit_event WHERE resource_id = $1 AND action = 'COUNCIL_CREATED'",
+    [workflowCouncilId]
+  );
+  assert.equal(councilCreatedAudit.rows[0].count, 1, "council creation is audited atomically");
+
+  await actorPage.locator("#affiliationCouncilId").selectOption(workflowCouncilId);
+  await actorPage.locator("#affiliationSchoolId").selectOption(schoolId);
+  await actorPage.getByRole("button", { name: "Link school to council" }).click();
+  await actorPage.getByRole("status").filter({ hasText: "School linked to the council." }).waitFor();
+  const workflowAffiliation = await database.query(
+    "SELECT id FROM public.council_school WHERE council_id = $1 AND school_id = $2 AND status = 'ACTIVE'",
+    [workflowCouncilId, schoolId]
+  );
+  assert.equal(workflowAffiliation.rowCount, 1, "platform action creates the council-school affiliation");
+  const affiliationAudit = await database.query(
+    "SELECT count(*)::int AS count FROM public.audit_event WHERE resource_id = $1 AND action = 'SCHOOL_AFFILIATED_TO_COUNCIL'",
+    [workflowAffiliation.rows[0].id]
+  );
+  assert.equal(affiliationAudit.rows[0].count, 1, "council-school affiliation is audited atomically");
+
+  const pendingSearch = actorPage.locator("#pendingSchoolSearch");
+  await pendingSearch.fill(registrationSchoolName);
+  await actorPage.getByRole("button", { name: "Search", exact: true }).first().click();
+  const pendingSchoolRow = actorPage.getByRole("row").filter({ hasText: registrationSchoolName });
+  await pendingSchoolRow.getByRole("button", { name: "Approve school" }).click();
+  await actorPage.waitForURL(/schoolApproved=1/);
+  const approvedSchoolState = await database.query(
+    `SELECT s.status AS school_status, m.status AS membership_status
+     FROM public.school s JOIN public.membership m ON m.school_id = s.id
+     WHERE s.id = $1 AND m.id = $2`,
+    [pendingSchoolId, initialSchoolAdminMembership.rows[0].id]
+  );
+  assert.equal(approvedSchoolState.rowCount, 1);
+  assert.equal(approvedSchoolState.rows[0].school_status, "ACTIVE", "school approval activates the school");
+  assert.equal(approvedSchoolState.rows[0].membership_status, "ACTIVE", "school approval activates the initial administrator membership");
+  const schoolApprovalAudit = await database.query(
+    "SELECT count(*)::int AS count FROM public.audit_event WHERE resource_id = $1 AND action = 'SCHOOL_REGISTRATION_APPROVED'",
+    [pendingSchoolId]
+  );
+  assert.equal(schoolApprovalAudit.rows[0].count, 1, "school approval is audited atomically");
 
   // The searchable geography combobox must show the chosen value in its input
   // and enable each dependent level only after its parent is selected.
