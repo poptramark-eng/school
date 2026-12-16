@@ -13,6 +13,7 @@ const messages: Record<string, string> = {
   invalid_account_lifecycle_input: "Provide a valid account and a reason of at least eight characters.",
   invalid_membership_lifecycle_input: "Provide a valid membership and a reason of at least eight characters.",
   account_not_found: "The application profile could not be found.",
+  account_identity_missing: "This application profile has no linked identity-provider account and cannot be reactivated here.",
   account_not_active: "Only an active account can be suspended. Refresh the page.",
   account_not_suspended: "Only a suspended account can be reactivated. Refresh the page.",
   account_auth_reactivation_failed: "The identity provider could not remove the sign-in ban. The application account remains suspended.",
@@ -26,7 +27,7 @@ const messages: Record<string, string> = {
   last_active_organisation_admin: "This is the last active administrator for the organisation. Appoint another administrator before suspending or revoking this access.",
   membership_outside_effective_period: "This membership is outside its effective dates and cannot be restored.",
   organisation_unavailable: "The organisation is no longer active. Membership access cannot be restored.",
-  account_not_active: "The application account is not active. Reactivate the account before restoring this membership.",
+  membership_account_not_active: "The application account is not active. Reactivate the account before restoring this membership.",
   account_lifecycle_failed: "The account status could not be changed. Refresh and try again.",
   membership_lifecycle_failed: "The membership status could not be changed. Refresh and try again."
 };
