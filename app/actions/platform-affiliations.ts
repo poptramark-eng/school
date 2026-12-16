@@ -85,7 +85,7 @@ export async function updateSchoolCouncilAffiliation(formData: FormData): Promis
             }
           }
         });
-        return "ended" as const;
+        return { status: "ended" as const, councilId: affiliation.councilId };
       }
 
       if (affiliation.status !== "INACTIVE") return "affiliation_not_inactive" as const;
@@ -122,17 +122,19 @@ export async function updateSchoolCouncilAffiliation(formData: FormData): Promis
           }
         }
       });
-      return "reactivated" as const;
+      return { status: "reactivated" as const, councilId: affiliation.councilId };
     }, { isolationLevel: "Serializable" });
 
-    if (outcome === "ended") {
+    if (typeof outcome === "object" && outcome.status === "ended") {
       revalidatePath("/workspace/platform");
       revalidatePath("/workspace");
+      revalidatePath("/workspace/councils/" + outcome.councilId);
       redirect("/workspace/platform?affiliationEnded=1");
     }
-    if (outcome === "reactivated") {
+    if (typeof outcome === "object" && outcome.status === "reactivated") {
       revalidatePath("/workspace/platform");
       revalidatePath("/workspace");
+      revalidatePath("/workspace/councils/" + outcome.councilId);
       redirect("/workspace/platform?affiliationReactivated=1");
     }
     redirect("/workspace/platform?error=" + outcome);
