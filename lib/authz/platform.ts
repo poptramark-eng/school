@@ -33,6 +33,17 @@ export type PlatformWorkspace =
       affiliationPageCount: number;
       affiliationPageSize: number;
       affiliations: Array<{ id: string; councilName: string; schoolName: string }>;
+      invitationSearch: string;
+      invitationStatus: string;
+      invitationCount: number;
+      invitationPage: number;
+      invitationPageCount: number;
+      invitationPageSize: number;
+      invitations: Array<{
+        id: string; email: string; displayName: string; scope: string; status: string;
+        expiresAt: Date; acceptedAt: Date | null; createdAt: Date; organisationName: string;
+        roleCode: string; invitedByName: string; membershipStatus: string | null;
+      }>;
       users: Array<{
         id: string;
         displayName: string;
@@ -49,7 +60,7 @@ export type PlatformWorkspace =
       matchedUserCount: number;
     };
 
-export async function getPlatformWorkspace(options: { userPage?: unknown; userSearch?: unknown; pendingSchoolPage?: unknown; pendingSchoolSearch?: unknown; affiliationPage?: unknown; affiliationSearch?: unknown } = {}): Promise<PlatformWorkspace> {
+export async function getPlatformWorkspace(options: { userPage?: unknown; userSearch?: unknown; pendingSchoolPage?: unknown; pendingSchoolSearch?: unknown; affiliationPage?: unknown; affiliationSearch?: unknown; invitationPage?: unknown; invitationSearch?: unknown; invitationStatus?: unknown } = {}): Promise<PlatformWorkspace> {
   let authUser;
   try {
     const supabase = await createSupabaseServerClient();
@@ -80,6 +91,29 @@ export async function getPlatformWorkspace(options: { userPage?: unknown; userSe
     ] } : {};
     const pendingSchoolSearch = String(options.pendingSchoolSearch ?? "").trim().replace(/\s+/g, " ").slice(0, 100);
     const affiliationSearch = String(options.affiliationSearch ?? "").trim().replace(/\s+/g, " ").slice(0, 100);
+    const invitationSearch = String(options.invitationSearch ?? "").trim().replace(/\s+/g, " ").slice(0, 100);
+    const requestedInvitationStatus = String(options.invitationStatus ?? "ALL").toUpperCase();
+    const invitationStatus = ["ALL", "PENDING", "ACCEPTED", "REVOKED", "EXPIRED"].includes(requestedInvitationStatus)
+      ? requestedInvitationStatus : "ALL";
+    const now = new Date();
+    const invitationStatusWhere: Prisma.IdentityInvitationWhereInput = invitationStatus === "ALL"
+      ? {}
+      : invitationStatus === "EXPIRED"
+        ? { OR: [{ status: "EXPIRED" }, { status: "PENDING", expiresAt: { lte: now } }] }
+        : { status: invitationStatus as "PENDING" | "ACCEPTED" | "REVOKED" };
+    const invitationWhere: Prisma.IdentityInvitationWhereInput = {
+      AND: [
+        invitationStatusWhere,
+        ...(invitationSearch ? [{
+          OR: [
+            { email: { contains: invitationSearch, mode: "insensitive" as const } },
+            { displayName: { contains: invitationSearch, mode: "insensitive" as const } },
+            { council: { is: { name: { contains: invitationSearch, mode: "insensitive" as const } } } },
+            { school: { is: { name: { contains: invitationSearch, mode: "insensitive" as const } } } }
+          ]
+        }] : [])
+      ]
+    };
     const pendingSchoolWhere: Prisma.SchoolWhereInput = {
       status: "PENDING",
       ...(pendingSchoolSearch ? { OR: [
@@ -105,7 +139,7 @@ export async function getPlatformWorkspace(options: { userPage?: unknown; userSe
         ] } } }
       ] } : {})
     };
-    const [councils, schools, pendingSchoolCount, affiliationCount, matchedUserCount] = await Promise.all([
+    const [councils, schools, pendingSchoolCount, affiliationCount, invitationCount, matchedUserCount] = await Promise.all([
       prisma.council.findMany({
         where: { status: "ACTIVE" },
         orderBy: { name: "asc" },
@@ -114,13 +148,16 @@ export async function getPlatformWorkspace(options: { userPage?: unknown; userSe
       prisma.school.findMany({ where: { status: "ACTIVE" }, orderBy: { name: "asc" }, select: { id: true, name: true, officialCode: true } }),
       prisma.school.count({ where: pendingSchoolWhere }),
       prisma.councilSchool.count({ where: affiliationWhere }),
+      prisma.identityInvitation.count({ where: invitationWhere }),
       prisma.appUser.count({ where: userWhere })
     ]);
     const pendingSchoolPageCount = getSchoolLearnerPageCount(pendingSchoolCount);
     const pendingSchoolPage = Math.min(parseSchoolLearnerPage(options.pendingSchoolPage), pendingSchoolPageCount);
     const affiliationPageCount = getSchoolLearnerPageCount(affiliationCount);
     const affiliationPage = Math.min(parseSchoolLearnerPage(options.affiliationPage), affiliationPageCount);
-    const [pendingSchools, affiliations] = await Promise.all([
+    const invitationPageCount = getSchoolLearnerPageCount(invitationCount);
+    const invitationPage = Math.min(parseSchoolLearnerPage(options.invitationPage), invitationPageCount);
+    const [pendingSchools, affiliations, invitations] = await Promise.all([
       prisma.school.findMany({
         where: pendingSchoolWhere,
         orderBy: [{ name: "asc" }, { id: "asc" }],
@@ -141,6 +178,19 @@ export async function getPlatformWorkspace(options: { userPage?: unknown; userSe
         skip: (affiliationPage - 1) * SCHOOL_LEARNER_PAGE_SIZE,
         take: SCHOOL_LEARNER_PAGE_SIZE,
         select: { id: true, council: { select: { name: true } }, school: { select: { name: true } } }
+      }),
+      prisma.identityInvitation.findMany({
+        where: invitationWhere,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        skip: (invitationPage - 1) * SCHOOL_LEARNER_PAGE_SIZE,
+        take: SCHOOL_LEARNER_PAGE_SIZE,
+        select: {
+          id: true, email: true, displayName: true, scope: true, status: true,
+          expiresAt: true, acceptedAt: true, createdAt: true,
+          council: { select: { name: true } }, school: { select: { name: true } },
+          role: { select: { code: true } }, invitedBy: { select: { displayName: true } },
+          membership: { select: { status: true } }
+        }
       })
     ]);
     const userPageCount = getSchoolLearnerPageCount(matchedUserCount);
@@ -183,6 +233,26 @@ export async function getPlatformWorkspace(options: { userPage?: unknown; userSe
       affiliationPageCount,
       affiliationPageSize: SCHOOL_LEARNER_PAGE_SIZE,
       affiliations: affiliations.map((item) => ({ id: item.id, councilName: item.council.name, schoolName: item.school.name })),
+      invitationSearch,
+      invitationStatus,
+      invitationCount,
+      invitationPage,
+      invitationPageCount,
+      invitationPageSize: SCHOOL_LEARNER_PAGE_SIZE,
+      invitations: invitations.map((item) => ({
+        id: item.id,
+        email: item.email,
+        displayName: item.displayName,
+        scope: item.scope,
+        status: item.status === "PENDING" && item.expiresAt <= now ? "EXPIRED" : item.status,
+        expiresAt: item.expiresAt,
+        acceptedAt: item.acceptedAt,
+        createdAt: item.createdAt,
+        organisationName: item.council?.name ?? item.school?.name ?? "Organisation unavailable",
+        roleCode: item.role.code,
+        invitedByName: item.invitedBy.displayName,
+        membershipStatus: item.membership?.status ?? null
+      })),
       userSearch,
       userPage,
       userPageCount,
