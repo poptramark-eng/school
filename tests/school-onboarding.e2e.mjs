@@ -584,8 +584,9 @@ try {
     "The council has approved a new appointment for this administrator."
   );
   await platformPage.getByRole("button", { name: "Assign or invite council administrator" }).click();
-  const reissueFeedback = platformPage.locator('[role="alert"], [role="status"]').last();
-  await reissueFeedback.waitFor();
+  const councilInvitePanel = platformPage.locator("#councilInviteEmail").locator("xpath=../..");
+  const reissueFeedback = councilInvitePanel.locator('[role="alert"], [role="status"]');
+  await reissueFeedback.waitFor({ state: "visible" });
   const reissueFeedbackText = (await reissueFeedback.textContent())?.trim() ?? "";
   assert.match(
     reissueFeedbackText,
