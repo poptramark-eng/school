@@ -250,7 +250,7 @@ try {
   assert.equal(affiliationResult.rows[0].status, "ACTIVE");
   assert.ok(affiliationResult.rows[0].starts_at, "new affiliations record their effective start date");
 
-  const platformProfile = await database.query(
+  const affiliationPlatformProfile = await database.query(
     "SELECT id FROM public.app_user WHERE auth_user_id = $1",
     [platformAuthId]
   );
@@ -258,7 +258,7 @@ try {
     `INSERT INTO public.assessment (council_id, title, slug, period_label, status, created_by)
      VALUES ($1, 'Affiliation lifecycle guard', $2, 'E2E', 'DRAFT', $3)
      RETURNING id`,
-    [councilId, `affiliation-guard-${suffix.slice(0, 12)}`, platformProfile.rows[0].id]
+    [councilId, `affiliation-guard-${suffix.slice(0, 12)}`, affiliationPlatformProfile.rows[0].id]
   );
   await database.query(
     `INSERT INTO public.assessment_school (assessment_id, council_id, council_school_id, status)
