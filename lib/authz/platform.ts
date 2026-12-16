@@ -52,6 +52,10 @@ export type PlatformWorkspace =
         createdAt: Date;
         councilMemberships: Array<{ councilName: string; status: string }>;
         schoolMemberships: Array<{ schoolName: string; status: string }>;
+        memberships: Array<{
+          id: string; scope: "PLATFORM" | "COUNCIL" | "SCHOOL"; organisationName: string;
+          status: string; roleCodes: string[]; startsAt: Date | null; endsAt: Date | null;
+        }>;
       }>;
       userSearch: string;
       userPage: number;
@@ -206,7 +210,11 @@ export async function getPlatformWorkspace(options: { userPage?: unknown; userSe
       select: {
         id: true, displayName: true, emailSnapshot: true, status: true, createdAt: true,
         memberships: {
-          select: { scope: true, status: true, council: { select: { name: true } }, school: { select: { name: true } } }
+          select: {
+            id: true, scope: true, status: true, startsAt: true, endsAt: true,
+            council: { select: { name: true } }, school: { select: { name: true } },
+            roles: { select: { role: { select: { code: true } } } }
+          }
         }
       }
     });
@@ -274,6 +282,17 @@ export async function getPlatformWorkspace(options: { userPage?: unknown; userSe
         schoolMemberships: user.memberships.filter((membership) => membership.scope === "SCHOOL").map((membership) => ({
           schoolName: membership.school?.name ?? "Unknown school",
           status: membership.status
+        })),
+        memberships: user.memberships.map((membership) => ({
+          id: membership.id,
+          scope: membership.scope,
+          organisationName: membership.scope === "PLATFORM" ? "Platform" :
+            membership.scope === "COUNCIL" ? membership.council?.name ?? "Unknown council" :
+            membership.school?.name ?? "Unknown school",
+          status: membership.status,
+          roleCodes: membership.roles.map((item) => item.role.code),
+          startsAt: membership.startsAt,
+          endsAt: membership.endsAt
         }))
       }))
     };
