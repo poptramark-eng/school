@@ -575,6 +575,34 @@ try {
   );
   assert.equal(revocationAudit.rowCount, 1, "invitation revocation is audited with its reason");
 
+  // A deliberate new appointment can reuse the revoked invitation record,
+  // retain its audit history and require fresh verification before access.
+  await platformPage.locator("#councilInviteOrganisationId").selectOption(councilId);
+  await platformPage.locator("#councilInviteName").fill(multiInviteName);
+  await platformPage.locator("#councilInviteEmail").fill(multiInviteEmail);
+  await platformPage.locator("#councilInviteReason").fill(
+    "The council has approved a new appointment for this administrator."
+  );
+  await platformPage.getByRole("button", { name: "Assign or invite council administrator" }).click();
+  await platformPage.getByRole("status").filter({ hasText: "A fresh setup link has been requested" }).waitFor();
+  const reissuedInvitation = await database.query(
+    `SELECT i.status AS invitation_status, m.status AS membership_status
+     FROM public.identity_invitation i
+     JOIN public.membership m ON m.id = i.membership_id
+     WHERE i.id = $1`,
+    [councilInvitationId]
+  );
+  assert.deepEqual(reissuedInvitation.rows, [
+    { invitation_status: "PENDING", membership_status: "INVITED" }
+  ], "a reissued invitation restores only the invited state and grants no access");
+  const reissueAudit = await database.query(
+    `SELECT action, reason FROM public.audit_event
+     WHERE resource_type = 'MEMBERSHIP' AND resource_id = $1
+       AND action = 'COUNCIL_ADMIN_INVITATION_REISSUED'`,
+    [pendingCouncilMembership.rows[0].id]
+  );
+  assert.equal(reissueAudit.rowCount, 1, "invitation reissue is audited with its new appointment reason");
+
   await platformPage.locator("#schoolInviteOrganisationId").selectOption(schoolId);
   await platformPage.locator("#schoolInviteName").fill(reviewerName);
   await platformPage.locator("#schoolInviteEmail").fill(reviewerEmail);
