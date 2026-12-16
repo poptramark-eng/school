@@ -166,13 +166,14 @@ export default async function PlatformWorkspacePage({
             <p className="field-hint">Showing {result.invitationCount === 0 ? 0 : (result.invitationPage - 1) * result.invitationPageSize + 1}–{Math.min(result.invitationPage * result.invitationPageSize, result.invitationCount)} of {result.invitationCount} invitations. Expiry is evaluated in East Africa Time.</p>
             {result.invitations.length ? (
               <div className="table-scroll"><table>
-                <thead><tr><th scope="col">Invitee</th><th scope="col">Organisation and role</th><th scope="col">Status</th><th scope="col">Created / expiry</th><th scope="col">Action</th></tr></thead>
+                <thead><tr><th scope="col">Invitee</th><th scope="col">Organisation and role</th><th scope="col">Status</th><th scope="col">Sent by</th><th scope="col">Created / expiry</th><th scope="col">Action</th></tr></thead>
                 <tbody>{result.invitations.map((item) => (
                   <tr key={item.id}>
                     <th scope="row">{item.displayName}<span className="table-secondary">{item.email}</span></th>
                     <td>{item.organisationName}<span className="table-secondary">{item.scope.toLowerCase()} · {item.roleCode.toLowerCase().replaceAll("_", " ")}</span></td>
-                    <td>{item.status.toLowerCase()}{item.acceptedAt ? <span className="table-secondary">Accepted {new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeZone: "Africa/Nairobi" }).format(item.acceptedAt)}</span> : null}</td>
-                    <td>{new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeZone: "Africa/Nairobi" }).format(item.createdAt)}<span className="table-secondary">Expires {new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeZone: "Africa/Nairobi" }).format(item.expiresAt)}</span></td>
+                    <td>{item.status.toLowerCase()}{item.acceptedAt ? <span className="table-secondary">Accepted {new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Nairobi" }).format(item.acceptedAt)}</span> : null}</td>
+                    <td>{item.invitedByName}</td>
+                    <td>{new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Nairobi" }).format(item.createdAt)}<span className="table-secondary">Expires {new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Nairobi" }).format(item.expiresAt)}</span></td>
                     <td>
                       {item.status === "PENDING" && item.membershipStatus === "INVITED" ? (
                         <form action={revokePendingAdministratorInvitation} className="inline-admin-form">
