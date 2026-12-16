@@ -103,7 +103,7 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
             (membership.status === "REVOKED" && current.status === "REVOKED") ||
             (membership.status === "EXPIRED" && current.status === "EXPIRED")
           );
-          if (!current || !membership.user.authUserId ||
+          if (!current || current.status === "ACCEPTED" || !membership.user.authUserId ||
               current.authUserId !== membership.user.authUserId ||
               current.authUserId !== existingProfile.authUserId ||
               !membership.user.emailSnapshot ||
