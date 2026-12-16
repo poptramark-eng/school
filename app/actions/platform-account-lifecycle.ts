@@ -40,15 +40,22 @@ export async function updatePlatformAccountStatus(formData: FormData): Promise<P
   const prisma = createApplicationPrisma();
   try {
     if (transition === "REACTIVATE") {
-      const target = await prisma.appUser.findUnique({
-        where: { id: appUserId },
-        select: { id: true, authUserId: true, status: true }
+      const preflight = await prisma.$transaction(async (tx) => {
+        const actor = await findAccessProfile(tx, authUser.id);
+        if (!hasPlatformAdministrationPermission(actor)) return { error: "forbidden" as const };
+        if (actor.id === appUserId) return { error: "cannot_change_own_account" as const };
+        const target = await tx.appUser.findUnique({
+          where: { id: appUserId },
+          select: { id: true, authUserId: true, status: true }
+        });
+        if (!target) return { error: "account_not_found" as const };
+        if (target.status !== "SUSPENDED") return { error: "account_not_suspended" as const };
+        return { target };
       });
-      if (!target) return { ok: false, code: "account_not_found" };
-      if (target.status !== "SUSPENDED") return { ok: false, code: "account_not_suspended" };
+      if ("error" in preflight) return { ok: false, code: preflight.error };
 
       const admin = createSupabaseAdminClient();
-      const unbanned = await admin.auth.admin.updateUserById(target.authUserId, { ban_duration: "none" });
+      const unbanned = await admin.auth.admin.updateUserById(preflight.target.authUserId, { ban_duration: "none" });
       if (unbanned.error) {
         console.error("Platform account Auth reactivation failed", { code: unbanned.error.code ?? "UNKNOWN" });
         return { ok: false, code: "account_auth_reactivation_failed" };
