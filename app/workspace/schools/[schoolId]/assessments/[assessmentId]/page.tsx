@@ -49,10 +49,10 @@ export default async function SchoolAssessmentPage({
   searchParams
 }: {
   params: Promise<{ schoolId: string; assessmentId: string }>;
-  searchParams: Promise<{ error?: string; candidate?: string; count?: string; result?: string; submission?: string; correction?: string; learnerPage?: string; learnerIdentifier?: string }>;
+  searchParams: Promise<{ error?: string; candidate?: string; count?: string; result?: string; submission?: string; correction?: string }>;
 }) {
   const [{ schoolId, assessmentId }, query] = await Promise.all([params, searchParams]);
-  const result = await getSchoolAssessmentWorkspace(schoolId, assessmentId, { learnerPage: query.learnerPage, learnerIdentifier: query.learnerIdentifier });
+  const result = await getSchoolAssessmentWorkspace(schoolId, assessmentId);
   if (result.kind !== "ready" && result.kind !== "unavailable") {
     if (result.kind === "unauthenticated") redirect("/login");
     if (result.kind === "profile_missing") redirect("/workspace");
@@ -136,34 +136,17 @@ export default async function SchoolAssessmentPage({
             {result.canSelectCandidates ? (
               <>
                 <p className="field-hint">Select learners from this school&apos;s active register and assign each to one of the grades accepted for this assessment. Already-selected learners are excluded. Selection closes when draft result intake begins.</p>
-                <form className="inline-admin-form" method="get" role="search" aria-label="Search available assessment learners">
-                  <label htmlFor="assessmentLearnerIdentifier">Search by learner name or identifier</label>
-                  <input id="assessmentLearnerIdentifier" name="learnerIdentifier" maxLength={100} defaultValue={result.learnerIdentifier} placeholder="Enter a name or identifier" autoComplete="off" />
-                  <button className="secondary-button" type="submit">Search</button>
-                  {result.learnerIdentifier ? <Link className="text-button" href={"/workspace/schools/" + schoolId + "/assessments/" + assessmentId}>Clear search</Link> : null}
-                </form>
-                <p className="field-hint">Showing {result.learnerTotal === 0 ? 0 : (result.learnerPage - 1) * result.learnerPageSize + 1}–{Math.min(result.learnerPage * result.learnerPageSize, result.learnerTotal)} of {result.learnerTotal} available learners. Search matches learner names or the beginning of learner identifiers.</p>
-                <p className="field-hint">Save your choices before changing the search or page. If you navigate with unsaved learner, grade or stream choices, you will be asked to confirm discarding them.</p>
-                {result.learners.length ? (
-                    <>
-                      <AssessmentLearnerSelectionForm
-                        schoolId={schoolId}
-                        assessmentId={assessmentId}
-                        learners={result.learners}
-                        grades={result.grades.map((grade) => ({ id: grade.id, gradeLabel: grade.gradeLabel }))}
-                        streams={result.streams.map((stream) => ({ id: stream.id, name: stream.name }))}
-                      />
-                      {result.learnerPageCount > 1 ? (
-                        <nav className="inline-admin-form" aria-label="Available assessment learner pages">
-                          {result.learnerPage > 1 ? <Link className="secondary-button" href={"/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "?" + new URLSearchParams({ ...(result.learnerIdentifier ? { learnerIdentifier: result.learnerIdentifier } : {}), learnerPage: String(result.learnerPage - 1) }).toString()}>Previous</Link> : <span className="muted-line">Previous</span>}
-                          <span aria-current="page">Page {result.learnerPage} of {result.learnerPageCount}</span>
-                          {result.learnerPage < result.learnerPageCount ? <Link className="secondary-button" href={"/workspace/schools/" + schoolId + "/assessments/" + assessmentId + "?" + new URLSearchParams({ ...(result.learnerIdentifier ? { learnerIdentifier: result.learnerIdentifier } : {}), learnerPage: String(result.learnerPage + 1) }).toString()}>Next</Link> : <span className="muted-line">Next</span>}
-                        </nav>
-                      ) : null}
-                    </>
-                ) : (
-                  <p className="empty-state">{result.learnerIdentifier ? "No available learners match that identifier." : "No available learners remain to select. The register may be empty or all active learners may already be selected."} <Link href={"/workspace/schools/" + schoolId + "/learners"}>Review the school register</Link>.</p>
-                )}
+                <AssessmentLearnerSelectionForm
+                  schoolId={schoolId}
+                  assessmentId={assessmentId}
+                  learners={result.learners}
+                  grades={result.grades.map((grade) => ({ id: grade.id, gradeLabel: grade.gradeLabel }))}
+                  streams={result.streams.map((stream) => ({ id: stream.id, name: stream.name }))}
+                  initialPage={result.learnerPage}
+                  initialPageCount={result.learnerPageCount}
+                  initialTotal={result.learnerTotal}
+                  pageSize={result.learnerPageSize}
+                />
               </>
             ) : (
               <p className="empty-state">{result.submission ? "Candidate selection is locked because draft result intake has started." : "Candidate selection is available only while the assessment is OPEN, the school participation is accepted and the deadline has not passed."}</p>
