@@ -125,7 +125,7 @@ export async function updatePlatformAccountStatus(formData: FormData): Promise<P
         if (remainingPlatformAdmins < 1) return "last_active_platform_admin" as const;
       }
 
-      if (transition === "OFFBOARD" && target.status === "ACTIVE") {
+      if ((transition === "OFFBOARD" || transition === "SUSPEND") && target.status === "ACTIVE") {
         for (const membership of effectiveMemberships) {
           const adminRoleCode = membership.scope === "PLATFORM" ? "PLATFORM_ADMIN" :
             membership.scope === "COUNCIL" ? "COUNCIL_ADMIN" :
