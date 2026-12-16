@@ -236,95 +236,6 @@ try {
   const councilResult = await database.query("SELECT id FROM public.council WHERE name = $1", [councilName]);
   assert.equal(councilResult.rowCount, 1);
   const councilId = councilResult.rows[0].id;
-// Affiliation maintenance is effective-dated and preserves the same record.
-  await platformPage.locator("#affiliationCouncilId").selectOption(councilId);
-  await platformPage.locator("#affiliationSchoolId").selectOption(schoolId);
-  await platformPage.getByRole("button", { name: "Link school to council" }).click();
-  await platformPage.getByRole("status").filter({ hasText: "School affiliated with the council." }).waitFor();
-  const affiliationResult = await database.query(
-    "SELECT id, status, starts_at, ends_at FROM public.council_school WHERE council_id = $1 AND school_id = $2",
-    [councilId, schoolId]
-  );
-  assert.equal(affiliationResult.rowCount, 1);
-  const affiliationId = affiliationResult.rows[0].id;
-  assert.equal(affiliationResult.rows[0].status, "ACTIVE");
-  assert.ok(affiliationResult.rows[0].starts_at, "new affiliations record their effective start date");
-
-  const affiliationPlatformProfile = await database.query(
-    "SELECT id FROM public.app_user WHERE auth_user_id = $1",
-    [platformAuthId]
-  );
-  const guardAssessment = await database.query(
-    `INSERT INTO public.assessment (council_id, title, slug, period_label, status, created_by)
-     VALUES ($1, 'Affiliation lifecycle guard', $2, 'E2E', 'DRAFT', $3)
-     RETURNING id`,
-    [councilId, `affiliation-guard-${suffix.slice(0, 12)}`, affiliationPlatformProfile.rows[0].id]
-  );
-  await database.query(
-    `INSERT INTO public.assessment_school (assessment_id, council_id, council_school_id, status)
-     VALUES ($1, $2, $3, 'ACTIVE')`,
-    [guardAssessment.rows[0].id, councilId, affiliationId]
-  );
-
-  await platformPage.goto(`${baseUrl}/workspace/platform`);
-  let affiliationRow = platformPage.getByRole("row").filter({ hasText: councilName }).filter({ hasText: schoolName });
-  await affiliationRow.locator('input[name="reason"]').fill(
-    "Do not end this affiliation while the assessment still has an active participation."
-  );
-  await affiliationRow.getByRole("button", { name: "End affiliation" }).click();
-  await platformPage.waitForURL("**/workspace/platform?error=active_assessment_participation");
-  await platformPage.getByRole("alert").filter({ hasText: "Complete or withdraw that participation before ending the affiliation." }).waitFor();
-  const protectedAffiliation = await database.query(
-    "SELECT status FROM public.council_school WHERE id = $1",
-    [affiliationId]
-  );
-  assert.deepEqual(protectedAffiliation.rows, [{ status: "ACTIVE" }], "active assessment participation prevents ending an affiliation");
-
-  await database.query(
-    "UPDATE public.assessment SET status = 'ARCHIVED' WHERE id = $1",
-    [guardAssessment.rows[0].id]
-  );
-  await platformPage.goto(`${baseUrl}/workspace/platform`);
-  affiliationRow = platformPage.getByRole("row").filter({ hasText: councilName }).filter({ hasText: schoolName });
-  await affiliationRow.locator('input[name="reason"]').fill(
-    "The school is leaving this council after its current assessment participation has ended."
-  );
-  await affiliationRow.getByRole("button", { name: "End affiliation" }).click();
-  await platformPage.waitForURL("**/workspace/platform?affiliationEnded=1");
-  await platformPage.getByRole("status").filter({ hasText: "School-council affiliation ended" }).waitFor();
-  const endedAffiliation = await database.query(
-    "SELECT id, status, starts_at, ends_at FROM public.council_school WHERE id = $1",
-    [affiliationId]
-  );
-  assert.equal(endedAffiliation.rows[0].status, "INACTIVE");
-  assert.ok(endedAffiliation.rows[0].ends_at, "ending an affiliation records an effective end date");
-  const affiliationEndAudit = await database.query(
-    "SELECT action, reason FROM public.audit_event WHERE resource_type = 'COUNCIL_SCHOOL' AND resource_id = $1 AND action = 'SCHOOL_COUNCIL_AFFILIATION_ENDED'",
-    [affiliationId]
-  );
-  assert.equal(affiliationEndAudit.rowCount, 1, "affiliation end is audited with its reason");
-
-  affiliationRow = platformPage.getByRole("row").filter({ hasText: councilName }).filter({ hasText: schoolName });
-  await affiliationRow.locator('input[name="reason"]').fill(
-    "The council and school have agreed to resume their affiliation for a new period."
-  );
-  await affiliationRow.getByRole("button", { name: "Reactivate affiliation" }).click();
-  await platformPage.waitForURL("**/workspace/platform?affiliationReactivated=1");
-  await platformPage.getByRole("status").filter({ hasText: "affiliation reactivated with a new effective start date" }).waitFor();
-  const reactivatedAffiliation = await database.query(
-    "SELECT id, status, starts_at, ends_at FROM public.council_school WHERE id = $1",
-    [affiliationId]
-  );
-  assert.equal(reactivatedAffiliation.rows[0].status, "ACTIVE");
-  assert.ok(reactivatedAffiliation.rows[0].starts_at > endedAffiliation.rows[0].ends_at,
-    "reactivation starts a new effective period after the previous end");
-  assert.equal(reactivatedAffiliation.rows[0].ends_at, null);
-  const affiliationReactivationAudit = await database.query(
-    "SELECT action, reason FROM public.audit_event WHERE resource_type = 'COUNCIL_SCHOOL' AND resource_id = $1 AND action = 'SCHOOL_COUNCIL_AFFILIATION_REACTIVATED'",
-    [affiliationId]
-  );
-  assert.equal(affiliationReactivationAudit.rowCount, 1, "affiliation reactivation is audited with its reason");
-
   await platformPage.locator("#councilInviteOrganisationId").selectOption(councilId);
   await platformPage.locator("#councilInviteName").fill(councilAdminName);
   await platformPage.locator("#councilInviteEmail").fill(councilAdminEmail);
@@ -480,6 +391,97 @@ try {
   await platformPage.locator("#newCouncilName").fill("");
   await pendingRow.getByRole("button", { name: "Approve school" }).click();
   await platformPage.waitForURL("**/workspace/platform?schoolApproved=1");
+
+  // Affiliation maintenance is effective-dated and preserves the same record.
+  await platformPage.locator("#affiliationCouncilId").selectOption(councilId);
+  await platformPage.locator("#affiliationSchoolId").selectOption(schoolId);
+  await platformPage.getByRole("button", { name: "Link school to council" }).click();
+  await platformPage.getByRole("status").filter({ hasText: "School affiliated with the council." }).waitFor();
+  const affiliationResult = await database.query(
+    "SELECT id, status, starts_at, ends_at FROM public.council_school WHERE council_id = $1 AND school_id = $2",
+    [councilId, schoolId]
+  );
+  assert.equal(affiliationResult.rowCount, 1);
+  const affiliationId = affiliationResult.rows[0].id;
+  assert.equal(affiliationResult.rows[0].status, "ACTIVE");
+  assert.ok(affiliationResult.rows[0].starts_at, "new affiliations record their effective start date");
+
+  const affiliationPlatformProfile = await database.query(
+    "SELECT id FROM public.app_user WHERE auth_user_id = $1",
+    [platformAuthId]
+  );
+  const guardAssessment = await database.query(
+    `INSERT INTO public.assessment (council_id, title, slug, period_label, status, created_by)
+     VALUES ($1, 'Affiliation lifecycle guard', $2, 'E2E', 'DRAFT', $3)
+     RETURNING id`,
+    [councilId, `affiliation-guard-${suffix.slice(0, 12)}`, affiliationPlatformProfile.rows[0].id]
+  );
+  await database.query(
+    `INSERT INTO public.assessment_school (assessment_id, council_id, council_school_id, status)
+     VALUES ($1, $2, $3, 'ACTIVE')`,
+    [guardAssessment.rows[0].id, councilId, affiliationId]
+  );
+
+  await platformPage.goto(`${baseUrl}/workspace/platform`);
+  let affiliationRow = platformPage.getByRole("row").filter({ hasText: councilName }).filter({ hasText: schoolName });
+  await affiliationRow.locator('input[name="reason"]').fill(
+    "Do not end this affiliation while the assessment still has an active participation."
+  );
+  await affiliationRow.getByRole("button", { name: "End affiliation" }).click();
+  await platformPage.waitForURL("**/workspace/platform?error=active_assessment_participation");
+  await platformPage.getByRole("alert").filter({ hasText: "Complete or withdraw that participation before ending the affiliation." }).waitFor();
+  const protectedAffiliation = await database.query(
+    "SELECT status FROM public.council_school WHERE id = $1",
+    [affiliationId]
+  );
+  assert.deepEqual(protectedAffiliation.rows, [{ status: "ACTIVE" }], "active assessment participation prevents ending an affiliation");
+
+  await database.query(
+    "UPDATE public.assessment SET status = 'ARCHIVED' WHERE id = $1",
+    [guardAssessment.rows[0].id]
+  );
+  await platformPage.goto(`${baseUrl}/workspace/platform`);
+  affiliationRow = platformPage.getByRole("row").filter({ hasText: councilName }).filter({ hasText: schoolName });
+  await affiliationRow.locator('input[name="reason"]').fill(
+    "The school is leaving this council after its current assessment participation has ended."
+  );
+  await affiliationRow.getByRole("button", { name: "End affiliation" }).click();
+  await platformPage.waitForURL("**/workspace/platform?affiliationEnded=1");
+  await platformPage.getByRole("status").filter({ hasText: "School-council affiliation ended" }).waitFor();
+  const endedAffiliation = await database.query(
+    "SELECT id, status, starts_at, ends_at FROM public.council_school WHERE id = $1",
+    [affiliationId]
+  );
+  assert.equal(endedAffiliation.rows[0].status, "INACTIVE");
+  assert.ok(endedAffiliation.rows[0].ends_at, "ending an affiliation records an effective end date");
+  const affiliationEndAudit = await database.query(
+    "SELECT action, reason FROM public.audit_event WHERE resource_type = 'COUNCIL_SCHOOL' AND resource_id = $1 AND action = 'SCHOOL_COUNCIL_AFFILIATION_ENDED'",
+    [affiliationId]
+  );
+  assert.equal(affiliationEndAudit.rowCount, 1, "affiliation end is audited with its reason");
+
+  affiliationRow = platformPage.getByRole("row").filter({ hasText: councilName }).filter({ hasText: schoolName });
+  await affiliationRow.locator('input[name="reason"]').fill(
+    "The council and school have agreed to resume their affiliation for a new period."
+  );
+  await affiliationRow.getByRole("button", { name: "Reactivate affiliation" }).click();
+  await platformPage.waitForURL("**/workspace/platform?affiliationReactivated=1");
+  await platformPage.getByRole("status").filter({ hasText: "affiliation reactivated with a new effective start date" }).waitFor();
+  const reactivatedAffiliation = await database.query(
+    "SELECT id, status, starts_at, ends_at FROM public.council_school WHERE id = $1",
+    [affiliationId]
+  );
+  assert.equal(reactivatedAffiliation.rows[0].status, "ACTIVE");
+  assert.ok(reactivatedAffiliation.rows[0].starts_at > endedAffiliation.rows[0].ends_at,
+    "reactivation starts a new effective period after the previous end");
+  assert.equal(reactivatedAffiliation.rows[0].ends_at, null);
+  const affiliationReactivationAudit = await database.query(
+    "SELECT action, reason FROM public.audit_event WHERE resource_type = 'COUNCIL_SCHOOL' AND resource_id = $1 AND action = 'SCHOOL_COUNCIL_AFFILIATION_REACTIVATED'",
+    [affiliationId]
+  );
+  assert.equal(affiliationReactivationAudit.rowCount, 1, "affiliation reactivation is audited with its reason");
+
+
 
   await platformPage.goto(`${baseUrl}/workspace/platform/geography`);
   await platformPage.getByRole("heading", { name: "Administrative geography" }).waitFor();
