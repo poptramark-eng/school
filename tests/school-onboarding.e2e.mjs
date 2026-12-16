@@ -251,8 +251,42 @@ try {
   assert.equal(affiliationResult.rows[0].status, "ACTIVE");
   assert.ok(affiliationResult.rows[0].starts_at, "new affiliations record their effective start date");
 
+  const platformProfile = await database.query(
+    "SELECT id FROM public.app_user WHERE auth_user_id = $1",
+    [platformAuthId]
+  );
+  const guardAssessment = await database.query(
+    `INSERT INTO public.assessment (council_id, title, slug, period_label, status, created_by)
+     VALUES ($1, 'Affiliation lifecycle guard', $2, 'E2E', 'DRAFT', $3)
+     RETURNING id`,
+    [councilId, `affiliation-guard-${suffix.slice(0, 12)}`, platformProfile.rows[0].id]
+  );
+  await database.query(
+    `INSERT INTO public.assessment_school (assessment_id, council_id, council_school_id, status)
+     VALUES ($1, $2, $3, 'ACTIVE')`,
+    [guardAssessment.rows[0].id, councilId, affiliationId]
+  );
+
   await platformPage.goto(`${baseUrl}/workspace/platform`);
   let affiliationRow = platformPage.getByRole("row").filter({ hasText: councilName }).filter({ hasText: schoolName });
+  await affiliationRow.locator('input[name="reason"]').fill(
+    "Do not end this affiliation while the assessment still has an active participation."
+  );
+  await affiliationRow.getByRole("button", { name: "End affiliation" }).click();
+  await platformPage.waitForURL("**/workspace/platform?error=active_assessment_participation");
+  await platformPage.getByRole("alert").filter({ hasText: "Complete or withdraw that participation before ending the affiliation." }).waitFor();
+  const protectedAffiliation = await database.query(
+    "SELECT status FROM public.council_school WHERE id = $1",
+    [affiliationId]
+  );
+  assert.deepEqual(protectedAffiliation.rows, [{ status: "ACTIVE" }], "active assessment participation prevents ending an affiliation");
+
+  await database.query(
+    "UPDATE public.assessment SET status = 'ARCHIVED' WHERE id = $1",
+    [guardAssessment.rows[0].id]
+  );
+  await platformPage.goto(`${baseUrl}/workspace/platform`);
+  affiliationRow = platformPage.getByRole("row").filter({ hasText: councilName }).filter({ hasText: schoolName });
   await affiliationRow.locator('input[name="reason"]').fill(
     "The school is leaving this council after its current assessment participation has ended."
   );
