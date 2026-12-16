@@ -575,6 +575,28 @@ try {
   );
   assert.equal(revocationAudit.rowCount, 1, "invitation revocation is audited with its reason");
 
+  const reissueState = await database.query(
+    `SELECT i.status AS invitation_status, m.status AS membership_status,
+            (i.auth_user_id = u.auth_user_id) AS auth_identity_matches,
+            (i.normalized_email = lower(u.email_snapshot)) AS email_matches,
+            (i.scope = m.scope) AS scope_matches,
+            (i.council_id IS NOT DISTINCT FROM m.council_id) AS council_matches,
+            (i.school_id IS NOT DISTINCT FROM m.school_id) AS school_matches,
+            r.code AS invitation_role,
+            EXISTS (
+              SELECT 1 FROM public.membership_role mr
+              JOIN public.role assigned_role ON assigned_role.id = mr.role_id
+              WHERE mr.membership_id = m.id AND assigned_role.code = r.code
+            ) AS membership_role_matches
+     FROM public.identity_invitation i
+     JOIN public.membership m ON m.id = i.membership_id
+     JOIN public.app_user u ON u.id = m.app_user_id
+     JOIN public.role r ON r.id = i.role_id
+     WHERE i.id = $1`,
+    [councilInvitationId]
+  );
+  console.log("INVITATION_REISSUE_STATE", JSON.stringify(reissueState.rows));
+
   // A deliberate new appointment can reuse the revoked invitation record,
   // retain its audit history and require fresh verification before access.
   await platformPage.locator("#councilInviteOrganisationId").selectOption(councilId);
