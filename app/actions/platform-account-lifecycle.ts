@@ -42,18 +42,22 @@ export async function updatePlatformAccountStatus(formData: FormData): Promise<P
     if (transition === "REACTIVATE") {
       const preflight = await prisma.$transaction(async (tx) => {
         const actor = await findAccessProfile(tx, authUser.id);
-        if (!actor || !hasPlatformAdministrationPermission(actor)) return { error: "forbidden" as const };
-        if (actor.id === appUserId) return { error: "cannot_change_own_account" as const };
+        if (!actor || !hasPlatformAdministrationPermission(actor)) {
+          return { ok: false as const, code: "forbidden" as const };
+        }
+        if (actor.id === appUserId) {
+          return { ok: false as const, code: "cannot_change_own_account" as const };
+        }
         const target = await tx.appUser.findUnique({
           where: { id: appUserId },
           select: { id: true, authUserId: true, status: true }
         });
-        if (!target) return { error: "account_not_found" as const };
-        if (target.status !== "SUSPENDED") return { error: "account_not_suspended" as const };
-        if (!target.authUserId) return { error: "account_identity_missing" as const };
-        return { target, authUserId: target.authUserId };
+        if (!target) return { ok: false as const, code: "account_not_found" as const };
+        if (target.status !== "SUSPENDED") return { ok: false as const, code: "account_not_suspended" as const };
+        if (!target.authUserId) return { ok: false as const, code: "account_identity_missing" as const };
+        return { ok: true as const, authUserId: target.authUserId };
       });
-      if ("error" in preflight) return { ok: false, code: preflight.error };
+      if (!preflight.ok) return { ok: false, code: preflight.code };
 
       const admin = createSupabaseAdminClient();
       const unbanned = await admin.auth.admin.updateUserById(preflight.authUserId, { ban_duration: "none" });
