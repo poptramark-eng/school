@@ -388,6 +388,19 @@ try {
     [provisioned.rows[0].membership_id]
   );
   assert.deepEqual(protectedAdminMembership.rows, [{ status: "ACTIVE" }], "last active organisation administrator retains access");
+  const soleCouncilAdminAccount = soleCouncilAdminRow.locator("td").nth(1);
+  await soleCouncilAdminAccount.getByLabel("Account action").selectOption("OFFBOARD");
+  await soleCouncilAdminAccount.locator('input[name="reason"]').fill(
+    "Permanent offboarding must be blocked while this person is the only council administrator."
+  );
+  await soleCouncilAdminAccount.locator('input[name="confirmation"]').fill("OFFBOARD");
+  await soleCouncilAdminAccount.getByRole("button", { name: "Apply account change" }).click();
+  await soleCouncilAdminRow.getByRole("alert").filter({ hasText: "last active administrator for the organisation" }).waitFor();
+  const protectedAdminAccount = await database.query(
+    "SELECT status FROM public.app_user WHERE auth_user_id = $1",
+    [targetAuthUserId]
+  );
+  assert.deepEqual(protectedAdminAccount.rows, [{ status: "ACTIVE" }], "last active administrator account cannot be offboarded");
 
   const targetContext = await browser.newContext();
   const targetPage = await targetContext.newPage();
@@ -677,10 +690,11 @@ try {
 
   // Account suspension blocks every application scope but preserves membership history.
   const accountControl = teacherProfileRow.locator("td").nth(1);
+  await accountControl.getByLabel("Account action").selectOption("SUSPEND");
   await accountControl.locator('input[name="reason"]').fill(
     "Suspend this application account pending a platform security review."
   );
-  await accountControl.getByRole("button", { name: "Suspend account" }).click();
+  await accountControl.getByRole("button", { name: "Apply account change" }).click();
   await teacherProfileRow.getByRole("status").filter({ hasText: "Application account suspended." }).waitFor();
   const suspendedAccount = await database.query(
     `SELECT u.status AS account_status, m.status AS membership_status
@@ -697,10 +711,11 @@ try {
   );
   assert.equal(accountSuspensionAudit.rowCount, 1, "account suspension is audited with its reason");
 
+  await accountControl.getByLabel("Account action").selectOption("REACTIVATE");
   await accountControl.locator('input[name="reason"]').fill(
     "The platform security review is complete; restore the account."
   );
-  await accountControl.getByRole("button", { name: "Reactivate account" }).click();
+  await accountControl.getByRole("button", { name: "Apply account change" }).click();
   await teacherProfileRow.getByRole("status").filter({ hasText: "Application account reactivated." }).waitFor();
   const restoredAccount = await database.query(
     "SELECT status FROM public.app_user WHERE id = $1",
@@ -715,6 +730,39 @@ try {
 
   await teacherLoginPage.reload();
   await teacherLoginPage.getByRole("link", { name: "Open school workspace" }).waitFor();
+
+  // Permanent offboarding revokes every live membership and pending invitation,
+  // but retains the identity and audit history.
+  await accountControl.getByLabel("Account action").selectOption("OFFBOARD");
+  await accountControl.locator('input[name="reason"]').fill(
+    "The teacher has left the organisation and must be permanently offboarded."
+  );
+  await accountControl.locator('input[name="confirmation"]').fill("OFFBOARD");
+  actorPage.once("dialog", (dialog) => dialog.accept());
+  await accountControl.getByRole("button", { name: "Apply account change" }).click();
+  await teacherProfileRow.getByRole("status").filter({ hasText: "Application account permanently offboarded." }).waitFor();
+  const offboardedAccount = await database.query(
+    `SELECT u.status AS account_status, m.status AS membership_status, i.status AS invitation_status
+     FROM public.app_user u
+     JOIN public.membership m ON m.app_user_id = u.id
+     JOIN public.identity_invitation i ON i.membership_id = m.id
+     WHERE u.id = $1 AND m.id = $2`,
+    [teacherAppUser.rows[0].id, teacherMembershipId]
+  );
+  assert.deepEqual(offboardedAccount.rows, [
+    { account_status: "INACTIVE", membership_status: "REVOKED", invitation_status: "ACCEPTED" }
+  ], "offboarding permanently blocks the account and revokes its membership without deleting its accepted invitation history");
+  const offboardingAudit = await database.query(
+    "SELECT action, reason FROM public.audit_event WHERE resource_type = 'APP_USER' AND resource_id = $1 AND action = 'APPLICATION_ACCOUNT_OFFBOARDED'",
+    [teacherAppUser.rows[0].id]
+  );
+  assert.equal(offboardingAudit.rowCount, 1, "permanent offboarding is audited with its reason");
+  const retainedIdentity = await admin.auth.admin.getUserById(teacherAuthUserId);
+  assert.ok(retainedIdentity.data.user, "offboarding retains the identity-provider user for audit and recovery records");
+
+  await teacherLoginPage.reload();
+  assert.equal(await teacherLoginPage.getByRole("link", { name: "Open school workspace" }).count(), 0,
+    "an existing session cannot access the application after permanent offboarding");
   await teacherLoginContext.close();
 
   await schoolInviteeContext.close();
