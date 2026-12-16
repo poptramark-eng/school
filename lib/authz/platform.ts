@@ -32,7 +32,8 @@ export type PlatformWorkspace =
       affiliationPage: number;
       affiliationPageCount: number;
       affiliationPageSize: number;
-      affiliations: Array<{ id: string; councilName: string; schoolName: string }>;
+      affiliationStatus: string;
+      affiliations: Array<{ id: string; councilName: string; schoolName: string; status: string; startsAt: Date | null; endsAt: Date | null }>;
       invitationSearch: string;
       invitationStatus: string;
       invitationCount: number;
@@ -64,7 +65,7 @@ export type PlatformWorkspace =
       matchedUserCount: number;
     };
 
-export async function getPlatformWorkspace(options: { userPage?: unknown; userSearch?: unknown; pendingSchoolPage?: unknown; pendingSchoolSearch?: unknown; affiliationPage?: unknown; affiliationSearch?: unknown; invitationPage?: unknown; invitationSearch?: unknown; invitationStatus?: unknown } = {}): Promise<PlatformWorkspace> {
+export async function getPlatformWorkspace(options: { userPage?: unknown; userSearch?: unknown; pendingSchoolPage?: unknown; pendingSchoolSearch?: unknown; affiliationPage?: unknown; affiliationSearch?: unknown; affiliationStatus?: unknown; invitationPage?: unknown; invitationSearch?: unknown; invitationStatus?: unknown } = {}): Promise<PlatformWorkspace> {
   let authUser;
   try {
     const supabase = await createSupabaseServerClient();
@@ -95,6 +96,9 @@ export async function getPlatformWorkspace(options: { userPage?: unknown; userSe
     ] } : {};
     const pendingSchoolSearch = String(options.pendingSchoolSearch ?? "").trim().replace(/\s+/g, " ").slice(0, 100);
     const affiliationSearch = String(options.affiliationSearch ?? "").trim().replace(/\s+/g, " ").slice(0, 100);
+    const requestedAffiliationStatus = String(options.affiliationStatus ?? "ALL").trim().toUpperCase();
+    const affiliationStatus = ["ALL", "ACTIVE", "INACTIVE", "SUSPENDED"].includes(requestedAffiliationStatus)
+      ? requestedAffiliationStatus : "ALL";
     const invitationSearch = String(options.invitationSearch ?? "").trim().replace(/\s+/g, " ").slice(0, 100);
     const requestedInvitationStatus = String(options.invitationStatus ?? "ALL").toUpperCase();
     const invitationStatus = ["ALL", "PENDING", "ACCEPTED", "REVOKED", "EXPIRED"].includes(requestedInvitationStatus)
@@ -137,7 +141,7 @@ export async function getPlatformWorkspace(options: { userPage?: unknown; userSe
       ] } : {})
     };
     const affiliationWhere: Prisma.CouncilSchoolWhereInput = {
-      status: "ACTIVE",
+      ...(affiliationStatus !== "ALL" ? { status: affiliationStatus as "ACTIVE" | "INACTIVE" | "SUSPENDED" } : {}),
       ...(affiliationSearch ? { OR: [
         { council: { is: { name: { contains: affiliationSearch, mode: "insensitive" } } } },
         { school: { is: { OR: [
@@ -184,7 +188,7 @@ export async function getPlatformWorkspace(options: { userPage?: unknown; userSe
         orderBy: [{ council: { name: "asc" } }, { school: { name: "asc" } }, { id: "asc" }],
         skip: (affiliationPage - 1) * SCHOOL_LEARNER_PAGE_SIZE,
         take: SCHOOL_LEARNER_PAGE_SIZE,
-        select: { id: true, council: { select: { name: true } }, school: { select: { name: true } } }
+        select: { id: true, status: true, startsAt: true, endsAt: true, council: { select: { name: true } }, school: { select: { name: true } } }
       }),
       prisma.identityInvitation.findMany({
         where: invitationWhere,
@@ -239,11 +243,12 @@ export async function getPlatformWorkspace(options: { userPage?: unknown; userSe
           : null
       })),
       affiliationSearch,
+      affiliationStatus,
       affiliationCount,
       affiliationPage,
       affiliationPageCount,
       affiliationPageSize: SCHOOL_LEARNER_PAGE_SIZE,
-      affiliations: affiliations.map((item) => ({ id: item.id, councilName: item.council.name, schoolName: item.school.name })),
+      affiliations: affiliations.map((item) => ({ id: item.id, councilName: item.council.name, schoolName: item.school.name, status: item.status, startsAt: item.startsAt, endsAt: item.endsAt })),
       invitationSearch,
       invitationStatus,
       invitationCount,
