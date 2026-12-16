@@ -135,6 +135,11 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
             now.getTime() + 24 * 60 * 60 * 1000,
             current.expiresAt.getTime() + 60 * 1000
           ));
+          // Prisma Date values have millisecond precision while PostgreSQL
+          // timestamptz(6) can retain microseconds. Compare within the observed
+          // millisecond bucket, preserving an optimistic concurrency guard.
+          const expiresAtStart = new Date(current.expiresAt.getTime());
+          const expiresAtEnd = new Date(expiresAtStart.getTime() + 1);
           const claimed = await tx.identityInvitation.updateMany({
             where: {
               id: current.id,
@@ -143,7 +148,7 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
               councilId: scope === "COUNCIL" ? organisationId : null,
               schoolId: scope === "SCHOOL" ? organisationId : null,
               status: current.status,
-              expiresAt: current.expiresAt
+              expiresAt: { gte: expiresAtStart, lt: expiresAtEnd }
             },
             data: { status: "PENDING", expiresAt: reservedUntil }
           });
