@@ -99,7 +99,9 @@ export function PlatformAdministrationForms({ councils, schools }: Props) {
       else setSchoolInvite({ organisationId: "", displayName: "", email: "", reason: "" });
       show(scope + "Invite", "success", result.message === "administrator_assigned"
         ? "Existing account assigned. Access is available on the next sign-in."
-        : "The email service accepted the invitation request. This does not confirm delivery to the recipient's inbox.");
+        : result.message === "invitation_reissued"
+          ? "A fresh setup link has been requested for the existing invitation. The membership remains inactive until the invitee verifies the account."
+          : "The email service accepted the invitation request. This does not confirm delivery to the recipient's inbox.");
       router.refresh();
     });
   }
