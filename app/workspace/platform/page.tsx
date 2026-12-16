@@ -47,6 +47,7 @@ const errorMessages: Record<string, string> = {
   affiliation_failed: "The school could not be affiliated with the council.",
   invalid_invitation_revocation: "Provide a valid invitation and a reason of at least eight characters.",
   invitation_not_found: "The invitation could not be found.",
+  invitation_not_administrator: "Only council and school administrator invitations can be managed here.",
   invitation_not_pending: "Only a pending invitation can be revoked. Refresh the invitation list.",
   invitation_state_conflict: "The invitation and membership are no longer in a consistent pending state. No change was made.",
   invitation_expired: "This invitation had already expired. Its pending membership has been marked expired.",
