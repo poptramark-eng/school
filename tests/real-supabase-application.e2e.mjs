@@ -395,7 +395,7 @@ try {
     "Attempt to suspend the only council administrator account must be blocked."
   );
   await soleCouncilAccountControl.getByRole("button", { name: "Apply account change" }).click();
-  await soleCouncilAdminRow.getByRole("alert")
+  await soleCouncilAccountControl.getByRole("alert")
     .filter({ hasText: "last active administrator for the organisation" }).waitFor();
   const protectedAdminAccount = await database.query(
     `SELECT u.status AS account_status, m.status AS membership_status
