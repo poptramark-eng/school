@@ -51,12 +51,12 @@ export async function updatePlatformAccountStatus(formData: FormData): Promise<P
         if (!target) return { error: "account_not_found" as const };
         if (target.status !== "SUSPENDED") return { error: "account_not_suspended" as const };
         if (!target.authUserId) return { error: "account_identity_missing" as const };
-        return { target };
+        return { target, authUserId: target.authUserId };
       });
       if ("error" in preflight) return { ok: false, code: preflight.error };
 
       const admin = createSupabaseAdminClient();
-      const unbanned = await admin.auth.admin.updateUserById(preflight.target.authUserId, { ban_duration: "none" });
+      const unbanned = await admin.auth.admin.updateUserById(preflight.authUserId, { ban_duration: "none" });
       if (unbanned.error) {
         console.error("Platform account Auth reactivation failed", { code: unbanned.error.code ?? "UNKNOWN" });
         return { ok: false, code: "account_auth_reactivation_failed" };
