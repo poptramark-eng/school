@@ -150,7 +150,7 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
               displayName: current.displayName,
               expiresAt: reservedUntil,
               previousExpiresAt: current.expiresAt,
-              previousStatus: current.status,
+              previousStatus: current.status as "PENDING" | "EXPIRED" | "REVOKED",
               previousMembershipStatus: membership.status
             }
           } as const;
