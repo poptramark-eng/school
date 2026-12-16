@@ -1485,28 +1485,32 @@ try {
   await schoolPage.getByText("Showing 1–50 of 51 available learners.", { exact: false }).waitFor();
   await schoolPage.getByText("If you navigate with unsaved learner, grade or stream choices, you will be asked to confirm discarding them.", { exact: false }).waitFor();
   const candidateSearch = learnerSelectionSection.getByRole("search", { name: "Search available assessment learners" });
-  await candidateSearch.locator("#assessmentLearnerIdentifier").fill(learnerName);
+  const candidateSearchInput = candidateSearch.locator("#assessmentLearnerIdentifier");
+  await candidateSearchInput.fill(learnerName);
   await candidateSearch.getByRole("button", { name: "Search" }).click();
-  await schoolPage.waitForURL((url) => url.searchParams.get("learnerIdentifier") === learnerName);
-  await learnerSelectionSection.getByRole("row").filter({ hasText: learnerIdentifier }).waitFor({ state: "visible" });
-  await candidateSearch.locator("#assessmentLearnerIdentifier").fill(learnerIdentifier);
+  await schoolPage.getByText("Showing 1–1 of 1 available learners.", { exact: false }).waitFor();
+  assert.equal(schoolPage.url().includes(learnerName), false,
+    "learner-name search terms are not exposed in the page URL");
+  assert.equal(new URL(schoolPage.url()).searchParams.has("learnerIdentifier"), false,
+    "learner search does not add a personal-data query parameter");
+  await candidateSearchInput.fill(learnerIdentifier);
   await candidateSearch.getByRole("button", { name: "Search" }).click();
-  await schoolPage.waitForURL((url) => url.searchParams.get("learnerIdentifier") === learnerIdentifier);
+  await schoolPage.getByText("Showing 1–1 of 1 available learners.", { exact: false }).waitFor();
   const searchedCandidateRow = learnerSelectionSection.getByRole("row").filter({ hasText: learnerIdentifier });
   await searchedCandidateRow.waitFor({ state: "visible" });
   assert.equal(await searchedCandidateRow.count(), 1,
     "candidate search returns the learner whose identifier matches the prefix");
   assert.equal(await learnerSelectionSection.getByRole("row").filter({ hasText: secondLearnerIdentifier }).count(), 0,
     "candidate search excludes non-matching learner identifiers");
-  await learnerSelectionSection.getByRole("link", { name: "Clear search" }).click();
-  await schoolPage.waitForURL((url) => !url.searchParams.has("learnerIdentifier"));
-  await learnerSelectionSection.getByRole("link", { name: "Next", exact: true }).click();
-  await schoolPage.waitForURL((url) => url.searchParams.get("learnerPage") === "2");
+  assert.equal(schoolPage.url().includes(learnerIdentifier), false,
+    "learner identifiers are not exposed in the page URL");
+  await candidateSearch.getByRole("button", { name: "Clear search" }).click();
+  await schoolPage.getByText("Showing 1–50 of 51 available learners.", { exact: false }).waitFor();
+  await learnerSelectionSection.getByRole("button", { name: "Next", exact: true }).click();
   await schoolPage.getByText("Page 2 of 2", { exact: true }).waitFor();
   assert.equal(await learnerSelectionSection.locator("tbody tr").count(), 1,
     "candidate selection paginates the full active register instead of stopping at the first 1,000");
-  await learnerSelectionSection.getByRole("link", { name: "Previous", exact: true }).click();
-  await schoolPage.waitForURL((url) => url.searchParams.get("learnerPage") === "1");
+  await learnerSelectionSection.getByRole("button", { name: "Previous", exact: true }).click();
   await schoolPage.getByText("Page 1 of 2", { exact: true }).waitFor();
   const learnerSelectionTable = learnerSelectionSection.locator("table").first();
   const candidateRow = learnerSelectionTable.getByRole("row").filter({ hasText: learnerIdentifier });
@@ -1535,6 +1539,27 @@ try {
     element.append(option);
   }, invalidStreamId);
   await invalidStreamSelect.selectOption(invalidStreamId);
+
+  let candidateNavigationWarning = "";
+  schoolPage.once("dialog", async (dialog) => {
+    candidateNavigationWarning = dialog.message();
+    await dialog.dismiss();
+  });
+  const candidateUrlBeforeSearch = schoolPage.url();
+  await candidateSearchInput.fill("uncommitted learner search");
+  await candidateSearch.getByRole("button", { name: "Search" }).click();
+  assert.match(candidateNavigationWarning, /unsaved learner selections or grade assignments/i,
+    "search navigation asks before discarding an unsaved learner batch");
+  assert.equal(schoolPage.url(), candidateUrlBeforeSearch,
+    "cancelling a learner search keeps the current assessment page");
+  assert.equal(await candidateRow.locator('input[name="learnerIds"]').isChecked(), true,
+    "cancelling learner search preserves the first selected learner");
+  assert.equal(await secondCandidateRow.locator('input[name="learnerIds"]').isChecked(), true,
+    "cancelling learner search preserves the second selected learner");
+  assert.equal(await streamSelect.inputValue(), secondStream.rows[0].id,
+    "cancelling learner search preserves the first learner's stream");
+  assert.equal(await invalidStreamSelect.inputValue(), invalidStreamId,
+    "cancelling learner search preserves the second learner's invalid stream for correction");
 
   // An invalid stream must reject the complete batch without selecting the valid first row.
   // The server action returns an in-place error and the controlled form keeps every choice.
