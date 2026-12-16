@@ -96,7 +96,7 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
         if (memberships.length > 1) return { error: "ambiguous_membership" as const };
         const membership = memberships[0] ?? null;
 
-        if (membership && ["INVITED", "REVOKED", "EXPIRED"].includes(membership.status)) {
+        if (membership && (membership.status === "INVITED" || membership.status === "REVOKED" || membership.status === "EXPIRED")) {
           const current = membership.identityInvitation;
           const invitationStateMatches = current && (
             (membership.status === "INVITED" && (current.status === "PENDING" || current.status === "EXPIRED")) ||
