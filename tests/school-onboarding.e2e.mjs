@@ -506,8 +506,8 @@ try {
       (id, email, normalized_email, display_name, scope, council_id, school_id, role_id, membership_id,
        invited_by_app_user_id, auth_user_id, status, expires_at, updated_at)
      VALUES
-      ($1, $2, lower($2), $3, 'SCHOOL', NULL, $4, $5, $6, $7, $8, 'PENDING', now() + interval '1 hour', now()),
-      ($9, $2, lower($2), $3, 'COUNCIL', $10, NULL, $11, $12, $7, $8, 'PENDING', now() + interval '1 hour', now())`,
+      ($1, $2, lower($2), $3, 'SCHOOL', NULL, $4, $5, $6, $7, $8, 'PENDING', date_trunc('milliseconds', now()) + interval '1 hour' + interval '789 microseconds', now()),
+      ($9, $2, lower($2), $3, 'COUNCIL', $10, NULL, $11, $12, $7, $8, 'PENDING', date_trunc('milliseconds', now()) + interval '1 hour' + interval '789 microseconds', now())`,
     [
       schoolInvitationId, multiInviteEmail, multiInviteName, schoolId, schoolTeacherRoleId,
       pendingSchoolMembership.rows[0].id, platformProfile.rows[0].id, multiInviteAuthId,
@@ -583,6 +583,7 @@ try {
             (i.council_id IS NOT DISTINCT FROM m.council_id) AS council_matches,
             (i.school_id IS NOT DISTINCT FROM m.school_id) AS school_matches,
             r.code AS invitation_role,
+            ((EXTRACT(MICROSECONDS FROM i.expires_at)::bigint % 1000)::int) AS expires_at_submillisecond_micros,
             EXISTS (
               SELECT 1 FROM public.membership_role mr
               JOIN public.role assigned_role ON assigned_role.id = mr.role_id
@@ -596,6 +597,7 @@ try {
     [councilInvitationId]
   );
   console.log("INVITATION_REISSUE_STATE", JSON.stringify(reissueState.rows));
+  assert.equal(reissueState.rows[0]?.expires_at_submillisecond_micros, 789, "fixture exercises PostgreSQL sub-millisecond expiry precision");
 
   // A deliberate new appointment can reuse the revoked invitation record,
   // retain its audit history and require fresh verification before access.
