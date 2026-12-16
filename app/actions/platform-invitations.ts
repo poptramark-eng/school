@@ -16,7 +16,7 @@ function invitationRedirectUrl(invitationId: string): string {
   return url.toString();
 }
 
-export type PlatformInvitationResult = { ok: true; message: "administrator_assigned" | "invitation_accepted" } | { ok: false; code: string };
+export type PlatformInvitationResult = { ok: true; message: "administrator_assigned" | "invitation_sent" } | { ok: false; code: string };
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -239,6 +239,11 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
         if (!actor || actor.status !== "ACTIVE") return false;
         const context = resolveAccessContext(toAccessUser(actor), { type: "PLATFORM" });
         if (!context || !hasPermission(context, "platform.users.provision")) return false;
+        const activeOrganisation = scope === "COUNCIL"
+          ? await tx.council.findFirst({ where: { id: organisationId, status: "ACTIVE" }, select: { id: true } })
+          : await tx.school.findFirst({ where: { id: organisationId, status: "ACTIVE" }, select: { id: true } });
+        if (!activeOrganisation) return false;
+
         const current = await tx.identityInvitation.findFirst({
           where: { id: reissue.invitationId, membershipId: reissue.membershipId, status: "PENDING", expiresAt: reissue.expiresAt },
           select: { id: true }
@@ -269,7 +274,7 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
       if (!completed) return { ok: false, code: "reissue_failed" };
       revalidatePath("/workspace/platform");
       revalidatePath("/workspace");
-      return { ok: true, message: "invitation_accepted" };
+      return { ok: true, message: "invitation_sent" };
     }
 
     if (preflight.existingProfileId) {
@@ -278,6 +283,11 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
         if (!actor || actor.status !== "ACTIVE") throw new Error("actor_access_changed");
         const context = resolveAccessContext(toAccessUser(actor), { type: "PLATFORM" });
         if (!context || !hasPermission(context, "platform.users.provision")) throw new Error("actor_access_changed");
+
+        const activeOrganisation = scope === "COUNCIL"
+          ? await tx.council.findFirst({ where: { id: organisationId, status: "ACTIVE" }, select: { id: true } })
+          : await tx.school.findFirst({ where: { id: organisationId, status: "ACTIVE" }, select: { id: true } });
+        if (!activeOrganisation) throw new Error("organisation_unavailable");
 
         const profile = await tx.appUser.findFirst({
           where: { id: preflight.existingProfileId!, status: "ACTIVE" },
@@ -360,6 +370,11 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
       const context = resolveAccessContext(toAccessUser(actor), { type: "PLATFORM" });
       if (!context || !hasPermission(context, "platform.users.provision")) throw new Error("actor_access_changed");
 
+      const activeOrganisation = scope === "COUNCIL"
+        ? await tx.council.findFirst({ where: { id: organisationId, status: "ACTIVE" }, select: { id: true } })
+        : await tx.school.findFirst({ where: { id: organisationId, status: "ACTIVE" }, select: { id: true } });
+      if (!activeOrganisation) throw new Error("organisation_unavailable");
+
       const existing = await tx.appUser.findFirst({
         where: { emailSnapshot: { equals: email, mode: "insensitive" } },
         select: { id: true }
@@ -414,7 +429,7 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
     invitedAuthUserId = null;
     revalidatePath("/workspace/platform");
     revalidatePath("/workspace");
-    return { ok: true, message: "invitation_accepted" };
+    return { ok: true, message: "invitation_sent" };
   } catch (caught) {
     if (caught && typeof caught === "object" && "digest" in caught) throw caught;
     if (reissueClaim && !reissueProviderAccepted) {
@@ -429,6 +444,7 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
     }
     const message = caught instanceof Error ? caught.message : "";
     if (message === "actor_access_changed") return { ok: false, code: "forbidden" };
+    if (message === "organisation_unavailable") return { ok: false, code: "organisation_unavailable" };
     if (message === "profile_already_exists") return { ok: false, code: "ambiguous_profile" };
     if (message === "profile_no_longer_active") return { ok: false, code: "profile_inactive" };
     if (message === "ambiguous_membership") return { ok: false, code: "ambiguous_membership" };
