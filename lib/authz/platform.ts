@@ -103,6 +103,7 @@ export async function getPlatformWorkspace(options: { userPage?: unknown; userSe
         : { status: invitationStatus as "PENDING" | "ACCEPTED" | "REVOKED" };
     const invitationWhere: Prisma.IdentityInvitationWhereInput = {
       AND: [
+        { role: { is: { code: { in: ["COUNCIL_ADMIN", "SCHOOL_ADMIN"] } } } },
         invitationStatusWhere,
         ...(invitationSearch ? [{
           OR: [
