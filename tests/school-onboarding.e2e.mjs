@@ -547,7 +547,8 @@ try {
   // still-pending invitation without affecting another organisation's access.
   await platformPage.goto(`${baseUrl}/workspace/platform?invitationSearch=${encodeURIComponent(multiInviteEmail)}&invitationStatus=PENDING`);
   await platformPage.getByRole("heading", { name: "Administrator invitations" }).waitFor();
-  const pendingCouncilInvitationRow = platformPage.getByRole("row")
+  const invitationRegister = platformPage.getByRole("region", { name: "Administrator invitations" });
+  const pendingCouncilInvitationRow = invitationRegister.getByRole("row")
     .filter({ hasText: multiInviteEmail })
     .filter({ hasText: councilName });
   await pendingCouncilInvitationRow.getByText("pending", { exact: true }).waitFor();
