@@ -374,6 +374,54 @@ try {
   );
   assert.equal(audit.rows[0].count, 1, "Server Action writes the council-scoped audit event");
 
+  // The last active administrator for an organisation cannot be suspended.
+  await actorPage.goto(`${baseUrl}/workspace/platform?userSearch=${encodeURIComponent(targetEmail)}`);
+  const soleCouncilAdminRow = actorPage.getByRole("row").filter({ hasText: targetEmail });
+  await soleCouncilAdminRow.getByLabel("Access action").selectOption("SUSPEND");
+  await soleCouncilAdminRow.locator('input[name="reason"]').last().fill(
+    "Attempt to suspend the only council administrator must be blocked."
+  );
+  await soleCouncilAdminRow.getByRole("button", { name: "Apply access change" }).click();
+  await soleCouncilAdminRow.getByRole("alert").filter({ hasText: "last active administrator for the organisation" }).waitFor();
+  const protectedAdminMembership = await database.query(
+    "SELECT status FROM public.membership WHERE id = $1",
+    [provisioned.rows[0].membership_id]
+  );
+  assert.deepEqual(protectedAdminMembership.rows, [{ status: "ACTIVE" }], "last active organisation administrator retains access");
+  // Account-level suspension must preserve the last effective organisation admin too.
+  const soleCouncilAccountControl = soleCouncilAdminRow.locator("td").nth(0);
+  await soleCouncilAccountControl.getByLabel("Account action").selectOption("SUSPEND");
+  await soleCouncilAccountControl.locator('input[name="reason"]').fill(
+    "Attempt to suspend the only council administrator account must be blocked."
+  );
+  await soleCouncilAccountControl.getByRole("button", { name: "Apply account change" }).click();
+  await soleCouncilAccountControl.getByRole("alert")
+    .filter({ hasText: "last active administrator for the organisation" }).waitFor();
+  const protectedAdminAccount = await database.query(
+    `SELECT u.status AS account_status, m.status AS membership_status
+     FROM public.app_user u JOIN public.membership m ON m.app_user_id = u.id
+     WHERE u.id = $1 AND m.id = $2`,
+    [provisioned.rows[0].app_user_id, provisioned.rows[0].membership_id]
+  );
+  assert.deepEqual(protectedAdminAccount.rows, [
+    { account_status: "ACTIVE", membership_status: "ACTIVE" }
+  ], "account suspension cannot strand an organisation without an effective administrator");
+
+  const soleCouncilAdminAccount = soleCouncilAdminRow.locator("td").nth(0);
+  await soleCouncilAdminAccount.getByLabel("Account action").selectOption("OFFBOARD");
+  await soleCouncilAdminAccount.locator('input[name="reason"]').fill(
+    "Permanent offboarding must be blocked while this person is the only council administrator."
+  );
+  await soleCouncilAdminAccount.locator('input[name="confirmation"]').fill("OFFBOARD");
+  actorPage.once("dialog", (dialog) => dialog.accept());
+  await soleCouncilAdminAccount.getByRole("button", { name: "Apply account change" }).click();
+  await soleCouncilAdminAccount.getByRole("alert").filter({ hasText: "last active administrator for the organisation" }).waitFor();
+  const protectedAdminOffboardingAccount = await database.query(
+    "SELECT status FROM public.app_user WHERE auth_user_id = $1",
+    [targetId]
+  );
+  assert.deepEqual(protectedAdminOffboardingAccount.rows, [{ status: "ACTIVE" }], "last active administrator account cannot be offboarded");
+
   const targetContext = await browser.newContext();
   const targetPage = await targetContext.newPage();
   await targetPage.goto(`${baseUrl}/login`);
@@ -616,6 +664,125 @@ try {
   await teacherLoginPage.getByRole("button", { name: "Sign in" }).click();
   await teacherLoginPage.waitForURL("**/workspace");
   await teacherLoginPage.getByRole("link", { name: "Open school workspace" }).waitFor();
+
+  const teacherAppUser = await database.query(
+    "SELECT id, status FROM public.app_user WHERE auth_user_id = $1",
+    [teacherAuthUserId]
+  );
+  assert.equal(teacherAppUser.rowCount, 1, "the accepted teacher has one application profile");
+
+  // Platform administrators can suspend and restore a scoped membership.
+  await actorPage.goto(`${baseUrl}/workspace/platform?userSearch=${encodeURIComponent(teacherEmail)}`);
+  const teacherProfileRow = actorPage.getByRole("row").filter({ hasText: teacherEmail });
+  await teacherProfileRow.getByLabel("Access action").selectOption("SUSPEND");
+  await teacherProfileRow.locator('input[name="reason"]').last().fill(
+    "Temporarily suspend this teacher while the school reviews access."
+  );
+  await teacherProfileRow.getByRole("button", { name: "Apply access change" }).click();
+  await teacherProfileRow.getByRole("status").filter({ hasText: "Membership suspended." }).waitFor();
+  const suspendedMembership = await database.query(
+    "SELECT status FROM public.membership WHERE id = $1",
+    [teacherMembershipId]
+  );
+  assert.deepEqual(suspendedMembership.rows, [{ status: "SUSPENDED" }]);
+  const suspensionAudit = await database.query(
+    "SELECT action, reason FROM public.audit_event WHERE resource_type = 'MEMBERSHIP' AND resource_id = $1 AND action = 'MEMBERSHIP_SUSPENDED'",
+    [teacherMembershipId]
+  );
+  assert.equal(suspensionAudit.rowCount, 1, "membership suspension is audited with its reason");
+
+  await teacherProfileRow.getByLabel("Access action").selectOption("REACTIVATE");
+  await teacherProfileRow.locator('input[name="reason"]').last().fill(
+    "The school completed its review and restored this teacher's access."
+  );
+  await teacherProfileRow.getByRole("button", { name: "Apply access change" }).click();
+  await teacherProfileRow.getByRole("status").filter({ hasText: "Membership reactivated." }).waitFor();
+  const restoredMembership = await database.query(
+    "SELECT status FROM public.membership WHERE id = $1",
+    [teacherMembershipId]
+  );
+  assert.deepEqual(restoredMembership.rows, [{ status: "ACTIVE" }]);
+  const restorationAudit = await database.query(
+    "SELECT action, reason FROM public.audit_event WHERE resource_type = 'MEMBERSHIP' AND resource_id = $1 AND action = 'MEMBERSHIP_REACTIVATED'",
+    [teacherMembershipId]
+  );
+  assert.equal(restorationAudit.rowCount, 1, "membership restoration is audited with its reason");
+
+  // Account suspension blocks every application scope but preserves membership history.
+  const accountControl = teacherProfileRow.locator("td").nth(0);
+  await accountControl.getByLabel("Account action").selectOption("SUSPEND");
+  await accountControl.locator('input[name="reason"]').fill(
+    "Suspend this application account pending a platform security review."
+  );
+  await accountControl.getByRole("button", { name: "Apply account change" }).click();
+  await teacherProfileRow.getByRole("status").filter({ hasText: "Application account suspended." }).waitFor();
+  const suspendedAccount = await database.query(
+    `SELECT u.status AS account_status, m.status AS membership_status
+     FROM public.app_user u JOIN public.membership m ON m.app_user_id = u.id
+     WHERE u.id = $1 AND m.id = $2`,
+    [teacherAppUser.rows[0].id, teacherMembershipId]
+  );
+  assert.deepEqual(suspendedAccount.rows, [
+    { account_status: "SUSPENDED", membership_status: "ACTIVE" }
+  ], "account suspension blocks the whole account without rewriting membership history");
+  const accountSuspensionAudit = await database.query(
+    "SELECT action, reason FROM public.audit_event WHERE resource_type = 'APP_USER' AND resource_id = $1 AND action = 'APPLICATION_ACCOUNT_SUSPENDED'",
+    [teacherAppUser.rows[0].id]
+  );
+  assert.equal(accountSuspensionAudit.rowCount, 1, "account suspension is audited with its reason");
+
+  await accountControl.getByLabel("Account action").selectOption("REACTIVATE");
+  await accountControl.locator('input[name="reason"]').fill(
+    "The platform security review is complete; restore the account."
+  );
+  await accountControl.getByRole("button", { name: "Apply account change" }).click();
+  await teacherProfileRow.getByRole("status").filter({ hasText: "Application account reactivated." }).waitFor();
+  const restoredAccount = await database.query(
+    "SELECT status FROM public.app_user WHERE id = $1",
+    [teacherAppUser.rows[0].id]
+  );
+  assert.deepEqual(restoredAccount.rows, [{ status: "ACTIVE" }]);
+  const accountRestorationAudit = await database.query(
+    "SELECT action, reason FROM public.audit_event WHERE resource_type = 'APP_USER' AND resource_id = $1 AND action = 'APPLICATION_ACCOUNT_REACTIVATED'",
+    [teacherAppUser.rows[0].id]
+  );
+  assert.equal(accountRestorationAudit.rowCount, 1, "account reactivation is audited with its reason");
+
+  await teacherLoginPage.reload();
+  await teacherLoginPage.getByRole("link", { name: "Open school workspace" }).waitFor();
+
+  // Permanent offboarding revokes every live membership and pending invitation,
+  // but retains the identity and audit history.
+  await accountControl.getByLabel("Account action").selectOption("OFFBOARD");
+  await accountControl.locator('input[name="reason"]').fill(
+    "The teacher has left the organisation and must be permanently offboarded."
+  );
+  await accountControl.locator('input[name="confirmation"]').fill("OFFBOARD");
+  actorPage.once("dialog", (dialog) => dialog.accept());
+  await accountControl.getByRole("button", { name: "Apply account change" }).click();
+  await teacherProfileRow.getByRole("status").filter({ hasText: "Application account permanently offboarded." }).waitFor();
+  const offboardedAccount = await database.query(
+    `SELECT u.status AS account_status, m.status AS membership_status, i.status AS invitation_status
+     FROM public.app_user u
+     JOIN public.membership m ON m.app_user_id = u.id
+     JOIN public.identity_invitation i ON i.membership_id = m.id
+     WHERE u.id = $1 AND m.id = $2`,
+    [teacherAppUser.rows[0].id, teacherMembershipId]
+  );
+  assert.deepEqual(offboardedAccount.rows, [
+    { account_status: "INACTIVE", membership_status: "REVOKED", invitation_status: "ACCEPTED" }
+  ], "offboarding permanently blocks the account and revokes its membership without deleting its accepted invitation history");
+  const offboardingAudit = await database.query(
+    "SELECT action, reason FROM public.audit_event WHERE resource_type = 'APP_USER' AND resource_id = $1 AND action = 'APPLICATION_ACCOUNT_OFFBOARDED'",
+    [teacherAppUser.rows[0].id]
+  );
+  assert.equal(offboardingAudit.rowCount, 1, "permanent offboarding is audited with its reason");
+  const retainedIdentity = await admin.auth.admin.getUserById(teacherAuthUserId);
+  assert.ok(retainedIdentity.data.user, "offboarding retains the identity-provider user for audit and recovery records");
+
+  await teacherLoginPage.reload();
+  assert.equal(await teacherLoginPage.getByRole("link", { name: "Open school workspace" }).count(), 0,
+    "an existing session cannot access the application after permanent offboarding");
   await teacherLoginContext.close();
 
   await schoolInviteeContext.close();
