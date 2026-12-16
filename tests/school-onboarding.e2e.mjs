@@ -1483,7 +1483,7 @@ try {
   await schoolPage.getByRole("heading", { name: assessmentTitle }).waitFor();
   const learnerSelectionSection = schoolPage.locator('section[aria-labelledby="candidate-title"]');
   await schoolPage.getByText("Showing 1–50 of 51 available learners.", { exact: false }).waitFor();
-  await schoolPage.getByText("If you navigate with unsaved learner, grade or stream choices, you will be asked to confirm discarding them.", { exact: false }).waitFor();
+  await schoolPage.getByText("Search terms are sent securely in a POST request and are not added to the page URL.", { exact: false }).waitFor();
   const candidateSearch = learnerSelectionSection.getByRole("search", { name: "Search available assessment learners" });
   const candidateSearchInput = candidateSearch.locator("#assessmentLearnerIdentifier");
   await candidateSearchInput.fill(learnerName);
