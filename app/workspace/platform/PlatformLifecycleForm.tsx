@@ -113,7 +113,12 @@ export function PlatformLifecycleForm(props: Props) {
   }
 
   if (!membershipOptions.length) {
-    return <span className="muted-line">{props.status === "INVITED" ? "Pending invitation — use invitation register" : "No membership action available"}</span>;
+    return (
+      <div className="platform-lifecycle-control">
+        <span className="muted-line">{props.status === "INVITED" ? "Pending invitation — use invitation register" : "No membership action available"}</span>
+        {feedback ? <p className={feedback.kind === "success" ? "form-notice" : "form-alert"} role={feedback.kind === "success" ? "status" : "alert"}>{feedback.text}</p> : null}
+      </div>
+    );
   }
 
   return (
