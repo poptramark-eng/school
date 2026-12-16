@@ -468,7 +468,7 @@ try {
 
   // One person may receive invitations from multiple organisations. The link
   // they accept must activate only the membership identified by that link.
-  const multiInviteEmail = `multi-invite-${suffix}@example.test`;
+  const multiInviteEmail = `multi-invite-${suffix}@example.com`;
   const multiInvitePassword = `E2e-${randomUUID()}-Ff6!`;
   const multiInviteName = "Disposable Multi-Organisation Invitee";
   const multiInviteAuthId = await createIdentity(multiInviteEmail, multiInvitePassword, multiInviteName);
@@ -506,8 +506,8 @@ try {
       (id, email, normalized_email, display_name, scope, council_id, school_id, role_id, membership_id,
        invited_by_app_user_id, auth_user_id, status, expires_at, updated_at)
      VALUES
-      ($1, $2, lower($2), $3, 'SCHOOL', NULL, $4, $5, $6, $7, $8, 'PENDING', now() + interval '1 hour', now()),
-      ($9, $2, lower($2), $3, 'COUNCIL', $10, NULL, $11, $12, $7, $8, 'PENDING', now() + interval '1 hour', now())`,
+      ($1, $2, lower($2), $3, 'SCHOOL', NULL, $4, $5, $6, $7, $8, 'PENDING', date_trunc('milliseconds', now()) + interval '1 hour' + interval '789 microseconds', now()),
+      ($9, $2, lower($2), $3, 'COUNCIL', $10, NULL, $11, $12, $7, $8, 'PENDING', date_trunc('milliseconds', now()) + interval '1 hour' + interval '789 microseconds', now())`,
     [
       schoolInvitationId, multiInviteEmail, multiInviteName, schoolId, schoolTeacherRoleId,
       pendingSchoolMembership.rows[0].id, platformProfile.rows[0].id, multiInviteAuthId,
@@ -542,6 +542,98 @@ try {
     { scope: "SCHOOL", status: "ACTIVE" }
   ], "accepting one organisation invitation must not activate another pending membership");
   await multiInviteContext.close();
+
+  // Platform administrators can inspect invitation history and revoke only a
+  // still-pending invitation without affecting another organisation's access.
+  await platformPage.goto(`${baseUrl}/workspace/platform?invitationSearch=${encodeURIComponent(multiInviteEmail)}&invitationStatus=PENDING`);
+  await platformPage.getByRole("heading", { name: "Administrator invitations" }).waitFor();
+  const pendingCouncilInvitationRow = platformPage.getByRole("row")
+    .filter({ hasText: multiInviteEmail })
+    .filter({ hasText: councilName });
+  await pendingCouncilInvitationRow.getByText("pending", { exact: true }).waitFor();
+  await pendingCouncilInvitationRow.locator('input[name="reason"]').fill(
+    "The council administrator appointment was withdrawn before invitation acceptance."
+  );
+  await pendingCouncilInvitationRow.getByRole("button", { name: "Revoke invitation" }).click();
+  await platformPage.waitForURL("**/workspace/platform?invitationRevoked=1");
+  await platformPage.getByRole("status").filter({ hasText: "Pending invitation revoked" }).waitFor();
+  const revokedInvitation = await database.query(
+    `SELECT i.status AS invitation_status, m.status AS membership_status
+     FROM public.identity_invitation i
+     JOIN public.membership m ON m.id = i.membership_id
+     WHERE i.id = $1`,
+    [councilInvitationId]
+  );
+  assert.deepEqual(revokedInvitation.rows, [
+    { invitation_status: "REVOKED", membership_status: "REVOKED" }
+  ], "revoking a pending invitation also revokes only its unaccepted membership");
+  const revocationAudit = await database.query(
+    `SELECT action, reason FROM public.audit_event
+     WHERE resource_type = 'IDENTITY_INVITATION' AND resource_id = $1
+       AND action = 'IDENTITY_INVITATION_REVOKED'`,
+    [councilInvitationId]
+  );
+  assert.equal(revocationAudit.rowCount, 1, "invitation revocation is audited with its reason");
+
+  const reissueState = await database.query(
+    `SELECT i.status AS invitation_status, m.status AS membership_status,
+            (i.auth_user_id = u.auth_user_id) AS auth_identity_matches,
+            (i.normalized_email = lower(u.email_snapshot)) AS email_matches,
+            (i.scope = m.scope) AS scope_matches,
+            (i.council_id IS NOT DISTINCT FROM m.council_id) AS council_matches,
+            (i.school_id IS NOT DISTINCT FROM m.school_id) AS school_matches,
+            r.code AS invitation_role,
+            ((EXTRACT(MICROSECONDS FROM i.expires_at)::bigint % 1000)::int) AS expires_at_submillisecond_micros,
+            EXISTS (
+              SELECT 1 FROM public.membership_role mr
+              JOIN public.role assigned_role ON assigned_role.id = mr.role_id
+              WHERE mr.membership_id = m.id AND assigned_role.code = r.code
+            ) AS membership_role_matches
+     FROM public.identity_invitation i
+     JOIN public.membership m ON m.id = i.membership_id
+     JOIN public.app_user u ON u.id = m.app_user_id
+     JOIN public.role r ON r.id = i.role_id
+     WHERE i.id = $1`,
+    [councilInvitationId]
+  );
+  console.log("INVITATION_REISSUE_STATE", JSON.stringify(reissueState.rows));
+  assert.equal(reissueState.rows[0]?.expires_at_submillisecond_micros, 789, "fixture exercises PostgreSQL sub-millisecond expiry precision");
+
+  // A deliberate new appointment can reuse the revoked invitation record,
+  // retain its audit history and require fresh verification before access.
+  await platformPage.locator("#councilInviteOrganisationId").selectOption(councilId);
+  await platformPage.locator("#councilInviteName").fill(multiInviteName);
+  await platformPage.locator("#councilInviteEmail").fill(multiInviteEmail);
+  await platformPage.locator("#councilInviteReason").fill(
+    "The council has approved a new appointment for this administrator."
+  );
+  await platformPage.getByRole("button", { name: "Assign or invite council administrator" }).click();
+  const councilInvitePanel = platformPage.locator("#councilInviteEmail").locator("xpath=../..");
+  const reissueFeedback = councilInvitePanel.locator('[role="alert"], [role="status"]');
+  await reissueFeedback.waitFor({ state: "visible" });
+  const reissueFeedbackText = (await reissueFeedback.textContent())?.trim() ?? "";
+  assert.match(
+    reissueFeedbackText,
+    /A fresh setup link has been requested/,
+    `Invitation reissue did not succeed: ${reissueFeedbackText}`
+  );
+  const reissuedInvitation = await database.query(
+    `SELECT i.status AS invitation_status, m.status AS membership_status
+     FROM public.identity_invitation i
+     JOIN public.membership m ON m.id = i.membership_id
+     WHERE i.id = $1`,
+    [councilInvitationId]
+  );
+  assert.deepEqual(reissuedInvitation.rows, [
+    { invitation_status: "PENDING", membership_status: "INVITED" }
+  ], "a reissued invitation restores only the invited state and grants no access");
+  const reissueAudit = await database.query(
+    `SELECT action, reason FROM public.audit_event
+     WHERE resource_type = 'MEMBERSHIP' AND resource_id = $1
+       AND action = 'COUNCIL_ADMIN_INVITATION_REISSUED'`,
+    [pendingCouncilMembership.rows[0].id]
+  );
+  assert.equal(reissueAudit.rowCount, 1, "invitation reissue is audited with its new appointment reason");
 
   await platformPage.locator("#schoolInviteOrganisationId").selectOption(schoolId);
   await platformPage.locator("#schoolInviteName").fill(reviewerName);

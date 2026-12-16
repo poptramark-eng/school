@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
 import { approveSchoolRegistration } from "@/app/actions/platform-organisations";
+import { revokePendingAdministratorInvitation } from "@/app/actions/platform-invitations";
 import { getPlatformWorkspace } from "@/lib/authz/platform";
 import { PlatformAdministrationForms } from "./PlatformAdministrationForms";
 
@@ -43,14 +44,21 @@ const errorMessages: Record<string, string> = {
   invite_failed: "We could not create the administrator invitation. No organisation access was granted. Check the email address and try again. If the problem continues, contact platform support.",
   email_rate_limited: "The email service has reached its sending limit, so the invitation was not sent. Please wait before trying again. If this keeps happening, contact platform support.",
   affiliation_exists: "This school is already affiliated with that council.",
-  affiliation_failed: "The school could not be affiliated with the council."
+  affiliation_failed: "The school could not be affiliated with the council.",
+  invalid_invitation_revocation: "Provide a valid invitation and a reason of at least eight characters.",
+  invitation_not_found: "The invitation could not be found.",
+  invitation_not_administrator: "Only council and school administrator invitations can be managed here.",
+  invitation_not_pending: "Only a pending invitation can be revoked. Refresh the invitation list.",
+  invitation_state_conflict: "The invitation and membership are no longer in a consistent pending state. No change was made.",
+  invitation_expired: "This invitation had already expired. Its pending membership has been marked expired.",
+  invitation_revocation_failed: "The invitation could not be revoked. Refresh and try again."
 };
 
 export default async function PlatformWorkspacePage({
   searchParams
-}: { searchParams: Promise<{ error?: string; provisioned?: string; schoolProvisioned?: string; councilCreated?: string; schoolApproved?: string; affiliationCreated?: string; invitationSent?: string; invitationResent?: string; administratorAssigned?: string; invitationScope?: string; userPage?: string; userSearch?: string; pendingSchoolPage?: string; pendingSchoolSearch?: string; affiliationPage?: string; affiliationSearch?: string }> }) {
+}: { searchParams: Promise<{ error?: string; provisioned?: string; schoolProvisioned?: string; councilCreated?: string; schoolApproved?: string; affiliationCreated?: string; invitationSent?: string; invitationResent?: string; invitationRevoked?: string; administratorAssigned?: string; invitationScope?: string; userPage?: string; userSearch?: string; pendingSchoolPage?: string; pendingSchoolSearch?: string; affiliationPage?: string; affiliationSearch?: string; invitationPage?: string; invitationSearch?: string; invitationStatus?: string }> }) {
   const query = await searchParams;
-  const result = await getPlatformWorkspace({ userPage: query.userPage, userSearch: query.userSearch, pendingSchoolPage: query.pendingSchoolPage, pendingSchoolSearch: query.pendingSchoolSearch, affiliationPage: query.affiliationPage, affiliationSearch: query.affiliationSearch });
+  const result = await getPlatformWorkspace({ userPage: query.userPage, userSearch: query.userSearch, pendingSchoolPage: query.pendingSchoolPage, pendingSchoolSearch: query.pendingSchoolSearch, affiliationPage: query.affiliationPage, affiliationSearch: query.affiliationSearch, invitationPage: query.invitationPage, invitationSearch: query.invitationSearch, invitationStatus: query.invitationStatus });
   if (result.kind === "unauthenticated") redirect("/login");
   if (result.kind === "forbidden") notFound();
 
@@ -76,6 +84,7 @@ export default async function PlatformWorkspacePage({
           {query.councilCreated === "1" ? <p className="form-notice" role="status">Council created. You can now provision its administrator.</p> : null}
           {query.schoolApproved === "1" ? <p className="form-notice" role="status">School approved. Its initial administrator can now access the school workspace.</p> : null}
           {query.affiliationCreated === "1" ? <p className="form-notice" role="status">School affiliated with the council.</p> : null}
+          {query.invitationRevoked === "1" ? <p className="form-notice" role="status">Pending invitation revoked. Its unaccepted organisation membership is also inactive.</p> : null}
           {query.administratorAssigned === "1" ? <p className="form-notice" role="status">The existing account was assigned the {query.invitationScope === "school" ? "School Administrator" : "Council Administrator"} role. Access is available on the next sign-in. The assignment was recorded in the audit log.</p> : null}
           {query.invitationSent === "1" ? <p className="form-notice" role="status">{query.invitationResent === "1" ? "A fresh account setup email has been sent for the existing pending " + (query.invitationScope === "school" ? "school" : "council") + " administrator account. If the previous invitation was already verified, this will be a password setup link." : query.invitationScope === "school" ? "School administrator invitation request submitted." : "Council administrator invitation request submitted."} The email service accepted the request, but this does not confirm delivery to the invitee’s inbox. The invitee must verify the address and set a password before access becomes active.</p> : null}
           {query.error && errorMessages[query.error] ? <p className="form-alert" role="alert">{errorMessages[query.error]}</p> : null}
@@ -135,6 +144,56 @@ export default async function PlatformWorkspacePage({
                 {result.affiliationPage > 1 ? <Link className="secondary-button" href={"/workspace/platform?" + new URLSearchParams({ ...(result.affiliationSearch ? { affiliationSearch: result.affiliationSearch } : {}), affiliationPage: String(result.affiliationPage - 1) }).toString()}>Previous</Link> : <span className="muted-line">Previous</span>}
                 <span aria-current="page">Page {result.affiliationPage} of {result.affiliationPageCount}</span>
                 {result.affiliationPage < result.affiliationPageCount ? <Link className="secondary-button" href={"/workspace/platform?" + new URLSearchParams({ ...(result.affiliationSearch ? { affiliationSearch: result.affiliationSearch } : {}), affiliationPage: String(result.affiliationPage + 1) }).toString()}>Next</Link> : <span className="muted-line">Next</span>}
+              </nav>
+            ) : null}
+          </section>
+
+          <section className="workspace-section workspace-section--spaced" aria-labelledby="administrator-invitations-title">
+            <div className="section-heading"><h2 id="administrator-invitations-title">Administrator invitations</h2><p>{result.invitationCount.toLocaleString("en-KE")} records</p></div>
+            <form className="inline-admin-form" method="get" role="search" aria-label="Search administrator invitations">
+              <label htmlFor="invitationSearch">Search by invitee, email or organisation</label>
+              <input id="invitationSearch" name="invitationSearch" maxLength={100} defaultValue={result.invitationSearch} placeholder="Enter a name, email or organisation" autoComplete="off" />
+              <label htmlFor="invitationStatus">Status</label>
+              <select id="invitationStatus" name="invitationStatus" defaultValue={result.invitationStatus}>
+                <option value="ALL">All statuses</option>
+                <option value="PENDING">Pending</option>
+                <option value="ACCEPTED">Accepted</option>
+                <option value="EXPIRED">Expired</option>
+                <option value="REVOKED">Revoked</option>
+              </select>
+              <button className="secondary-button" type="submit">Search</button>
+              {result.invitationSearch || result.invitationStatus !== "ALL" ? <Link className="text-button" href="/workspace/platform">Clear search</Link> : null}
+            </form>
+            <p className="field-hint">Showing {result.invitationCount === 0 ? 0 : (result.invitationPage - 1) * result.invitationPageSize + 1}–{Math.min(result.invitationPage * result.invitationPageSize, result.invitationCount)} of {result.invitationCount} invitations. Times are shown in East Africa Time; expired status is determined from the stored expiry timestamp.</p>
+            {result.invitations.length ? (
+              <div className="table-scroll"><table>
+                <thead><tr><th scope="col">Invitee</th><th scope="col">Organisation and role</th><th scope="col">Status</th><th scope="col">Sent by</th><th scope="col">Created / expiry</th><th scope="col">Action</th></tr></thead>
+                <tbody>{result.invitations.map((item) => (
+                  <tr key={item.id}>
+                    <th scope="row">{item.displayName}<span className="table-secondary">{item.email}</span></th>
+                    <td>{item.organisationName}<span className="table-secondary">{item.scope.toLowerCase()} · {item.roleCode.toLowerCase().replaceAll("_", " ")}</span></td>
+                    <td>{item.status.toLowerCase()}{item.acceptedAt ? <span className="table-secondary">Accepted {new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Nairobi" }).format(item.acceptedAt)}</span> : null}</td>
+                    <td>{item.invitedByName}</td>
+                    <td>{new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Nairobi" }).format(item.createdAt)}<span className="table-secondary">Expires {new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Nairobi" }).format(item.expiresAt)}</span></td>
+                    <td>
+                      {item.status === "PENDING" && item.membershipStatus === "INVITED" ? (
+                        <form action={revokePendingAdministratorInvitation} className="inline-admin-form">
+                          <input type="hidden" name="invitationId" value={item.id} />
+                          <label htmlFor={"revoke-reason-" + item.id}>Reason for revocation</label>
+                          <input id={"revoke-reason-" + item.id} name="reason" required minLength={8} maxLength={500} placeholder="Record why this invite is cancelled" />
+                          <button className="secondary-button" type="submit">Revoke invitation</button>
+                        </form>
+                      ) : <span className="muted-line">{item.membershipStatus === "ACTIVE" ? "Access active" : "No action available"}</span>}
+                    </td>
+                  </tr>
+                ))}</tbody>
+              </table></div>
+            ) : <p className="empty-state">{result.invitationSearch || result.invitationStatus !== "ALL" ? "No administrator invitations match these filters." : "No administrator invitations have been created."}</p>}
+            {result.invitationPageCount > 1 ? (
+              <nav className="inline-admin-form" aria-label="Administrator invitation pages">
+                {result.invitationPage > 1 ? <Link className="secondary-button" href={"/workspace/platform?" + new URLSearchParams({ ...(result.invitationSearch ? { invitationSearch: result.invitationSearch } : {}), ...(result.invitationStatus !== "ALL" ? { invitationStatus: result.invitationStatus } : {}), invitationPage: String(result.invitationPage - 1) }).toString()}>Previous</Link> : <span className="muted-line">Previous</span>}
+                <span aria-current="page">Page {result.invitationPage} of {result.invitationPageCount}</span>
+                {result.invitationPage < result.invitationPageCount ? <Link className="secondary-button" href={"/workspace/platform?" + new URLSearchParams({ ...(result.invitationSearch ? { invitationSearch: result.invitationSearch } : {}), ...(result.invitationStatus !== "ALL" ? { invitationStatus: result.invitationStatus } : {}), invitationPage: String(result.invitationPage + 1) }).toString()}>Next</Link> : <span className="muted-line">Next</span>}
               </nav>
             ) : null}
           </section>

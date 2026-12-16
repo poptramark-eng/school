@@ -99,7 +99,9 @@ export function PlatformAdministrationForms({ councils, schools }: Props) {
       else setSchoolInvite({ organisationId: "", displayName: "", email: "", reason: "" });
       show(scope + "Invite", "success", result.message === "administrator_assigned"
         ? "Existing account assigned. Access is available on the next sign-in."
-        : "The email service accepted the invitation request. This does not confirm delivery to the recipient's inbox.");
+        : result.message === "invitation_reissued"
+          ? "A fresh setup link has been requested for the existing invitation. The membership remains inactive until the invitee verifies the account."
+          : "The email service accepted the invitation request. This does not confirm delivery to the recipient's inbox.");
       router.refresh();
     });
   }
@@ -133,7 +135,7 @@ export function PlatformAdministrationForms({ councils, schools }: Props) {
 
     <section className="workspace-section workspace-section--spaced" aria-labelledby="invitation-title">
       <div className="section-heading"><h2 id="invitation-title">Assign or invite administrators</h2><p>Email-based access · no Supabase UUID required</p></div>
-      <p className="form-help">Enter the person&apos;s name and email address. Existing active accounts are assigned immediately. New people receive an invitation email. If a pending invitation already exists, the system can resend its setup link without creating another membership.</p>
+      <p className="form-help">Enter the person&apos;s name and email address. Existing active accounts are assigned immediately. New people receive an invitation email. For an existing pending, expired or revoked invitation, submit the same organisation and email to request a fresh setup link; access remains inactive until the invitee verifies the account.</p>
       <div className="admin-form-grid">
         <div>
           <h3>Council administrator</h3>
