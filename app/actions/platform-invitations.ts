@@ -470,3 +470,88 @@ export async function inviteCouncilAdministrator(formData: FormData): Promise<Pl
 export async function inviteSchoolAdministrator(formData: FormData): Promise<PlatformInvitationResult> {
   return inviteOrganisationAdministrator(formData, "SCHOOL");
 }
+
+
+export async function revokePendingAdministratorInvitation(formData: FormData): Promise<void> {
+  const invitationId = String(formData.get("invitationId") ?? "").trim();
+  const reason = String(formData.get("reason") ?? "").trim();
+  if (!UUID_PATTERN.test(invitationId) || reason.length < 8 || reason.length > 500) {
+    redirect("/workspace/platform?error=invalid_invitation_revocation");
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (error || !user) redirect("/login");
+
+  const prisma = createApplicationPrisma();
+  try {
+    const outcome = await prisma.$transaction(async (tx) => {
+      const actor = await findAccessProfile(tx, user.id);
+      if (!actor || actor.status !== "ACTIVE") return "forbidden" as const;
+      const context = resolveAccessContext(toAccessUser(actor), { type: "PLATFORM" });
+      if (!context || !hasPermission(context, "platform.users.provision")) return "forbidden" as const;
+
+      const invitation = await tx.identityInvitation.findUnique({
+        where: { id: invitationId },
+        select: {
+          id: true, email: true, scope: true, councilId: true, schoolId: true,
+          status: true, expiresAt: true, membershipId: true,
+          membership: { select: { id: true, status: true, scope: true, councilId: true, schoolId: true } }
+        }
+      });
+      if (!invitation) return "invitation_not_found" as const;
+      if (invitation.status !== "PENDING") return "invitation_not_pending" as const;
+      if (!invitation.membership || invitation.membership.status !== "INVITED" ||
+          invitation.membership.scope !== invitation.scope ||
+          invitation.membership.councilId !== invitation.councilId ||
+          invitation.membership.schoolId !== invitation.schoolId) {
+        return "invitation_state_conflict" as const;
+      }
+
+      const now = new Date();
+      const expired = invitation.expiresAt <= now;
+      await tx.identityInvitation.update({
+        where: { id: invitation.id },
+        data: { status: expired ? "EXPIRED" : "REVOKED" }
+      });
+      await tx.membership.update({
+        where: { id: invitation.membership.id },
+        data: { status: expired ? "EXPIRED" : "REVOKED" }
+      });
+      await tx.auditEvent.create({
+        data: {
+          actorUserId: actor.id,
+          scopeType: invitation.scope,
+          scopeId: invitation.councilId ?? invitation.schoolId,
+          action: expired ? "IDENTITY_INVITATION_EXPIRED" : "IDENTITY_INVITATION_REVOKED",
+          resourceType: "IDENTITY_INVITATION",
+          resourceId: invitation.id,
+          reason: expired ? "Invitation had expired before the administrator attempted to revoke it." : reason,
+          beforeRef: { invitationStatus: "PENDING", membershipStatus: "INVITED" },
+          afterRef: {
+            invitationStatus: expired ? "EXPIRED" : "REVOKED",
+            membershipStatus: expired ? "EXPIRED" : "REVOKED",
+            email: invitation.email,
+            membershipId: invitation.membership.id
+          }
+        }
+      });
+      return expired ? "expired" as const : "revoked" as const;
+    }, { isolationLevel: "Serializable" });
+
+    revalidatePath("/workspace/platform");
+    revalidatePath("/workspace");
+    if (outcome === "revoked") redirect("/workspace/platform?invitationRevoked=1");
+    if (outcome === "expired") redirect("/workspace/platform?error=invitation_expired");
+    redirect("/workspace/platform?error=" + outcome);
+  } catch (caught) {
+    if (caught && typeof caught === "object" && "digest" in caught) throw caught;
+    const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
+    console.error("Pending administrator invitation revocation failed", {
+      code: typeof code === "string" ? code : "UNKNOWN"
+    });
+    redirect("/workspace/platform?error=invitation_revocation_failed");
+  } finally {
+    await prisma.$disconnect().catch(() => undefined);
+  }
+}
