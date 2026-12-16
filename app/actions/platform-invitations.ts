@@ -16,7 +16,7 @@ function invitationRedirectUrl(invitationId: string): string {
   return url.toString();
 }
 
-export type PlatformInvitationResult = { ok: true; message: "administrator_assigned" | "invitation_sent" } | { ok: false; code: string };
+export type PlatformInvitationResult = { ok: true; message: "administrator_assigned" | "invitation_sent" | "invitation_reissued" } | { ok: false; code: string };
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -96,8 +96,13 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
         if (memberships.length > 1) return { error: "ambiguous_membership" as const };
         const membership = memberships[0] ?? null;
 
-        if (membership?.status === "INVITED") {
+        if (membership && ["INVITED", "REVOKED", "EXPIRED"].includes(membership.status)) {
           const current = membership.identityInvitation;
+          const invitationStateMatches = current && (
+            (membership.status === "INVITED" && (current.status === "PENDING" || current.status === "EXPIRED")) ||
+            (membership.status === "REVOKED" && current.status === "REVOKED") ||
+            (membership.status === "EXPIRED" && current.status === "EXPIRED")
+          );
           if (!current || !membership.user.authUserId ||
               current.authUserId !== membership.user.authUserId ||
               current.authUserId !== existingProfile.authUserId ||
@@ -109,7 +114,7 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
               current.councilId !== (scope === "COUNCIL" ? organisationId : null) ||
               current.role.code !== roleCode ||
               !membership.roles.length ||
-              (current.status !== "PENDING" && current.status !== "EXPIRED")) {
+              !invitationStateMatches) {
             return { error: "membership_not_active" as const };
           }
 
@@ -131,6 +136,11 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
             data: { status: "PENDING", expiresAt: reservedUntil }
           });
           if (claimed.count !== 1) return { error: "membership_not_active" as const };
+          const membershipClaimed = await tx.membership.updateMany({
+            where: { id: membership.id, status: membership.status },
+            data: { status: "INVITED" }
+          });
+          if (membershipClaimed.count !== 1) throw new Error("invitation_claim_race");
 
           return {
             actorId: actor.id,
@@ -280,7 +290,7 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
       }
       revalidatePath("/workspace/platform");
       revalidatePath("/workspace");
-      return { ok: true, message: "invitation_sent" };
+      return { ok: true, message: "invitation_reissued" };
     }
 
     if (preflight.existingProfileId) {
