@@ -68,7 +68,8 @@ export function AssessmentLearnerSelectionForm({
   const [learnerPage, setLearnerPage] = useState(initialPage);
   const [learnerPageCount, setLearnerPageCount] = useState(initialPageCount);
   const [learnerTotal, setLearnerTotal] = useState(initialTotal);
-  const [searchTerm, setSearchTerm] = useState("");
+  const [searchInput, setSearchInput] = useState("");
+  const [appliedSearchTerm, setAppliedSearchTerm] = useState("");
   const [selections, setSelections] = useState<Record<string, Selection>>({});
   const [error, setError] = useState("");
   const [refreshWarning, setRefreshWarning] = useState("");
@@ -127,7 +128,8 @@ export function AssessmentLearnerSelectionForm({
           setLearnerTotal(result.total);
           setLearnerPage(result.page);
           setLearnerPageCount(result.pageCount);
-          setSearchTerm(nextSearchTerm);
+          setSearchInput(nextSearchTerm);
+          setAppliedSearchTerm(nextSearchTerm);
           setSelections({});
           return;
         }
@@ -148,7 +150,7 @@ export function AssessmentLearnerSelectionForm({
     const submitter = (event.nativeEvent as SubmitEvent).submitter;
     const nextSearchTerm = submitter instanceof HTMLButtonElement && submitter.name === "clearSearch"
       ? ""
-      : searchTerm;
+      : searchInput;
     loadLearners(nextSearchTerm, 1);
   }
 
@@ -158,7 +160,7 @@ export function AssessmentLearnerSelectionForm({
     const submitter = (event.nativeEvent as SubmitEvent).submitter;
     const nextPage = submitter instanceof HTMLButtonElement ? Number(submitter.value) : learnerPage;
     if (Number.isSafeInteger(nextPage) && nextPage >= 1 && nextPage <= learnerPageCount) {
-      loadLearners(searchTerm, nextPage);
+      loadLearners(appliedSearchTerm, nextPage);
     }
   }
 
@@ -188,7 +190,7 @@ export function AssessmentLearnerSelectionForm({
           const refreshed = await searchAvailableAssessmentLearners({
             schoolId,
             assessmentId,
-            searchTerm,
+            searchTerm: appliedSearchTerm,
             page: learnerPage
           });
           if (refreshed.ok) {
@@ -223,14 +225,14 @@ export function AssessmentLearnerSelectionForm({
           id="assessmentLearnerIdentifier"
           name="searchTerm"
           maxLength={100}
-          value={searchTerm}
-          onChange={(event) => setSearchTerm(event.target.value)}
+          value={searchInput}
+          onChange={(event) => setSearchInput(event.target.value)}
           placeholder="Enter a name or identifier"
           autoComplete="off"
           disabled={pending}
         />
         <button className="secondary-button" type="submit" disabled={pending}>Search</button>
-        {searchTerm ? <button className="text-button" type="submit" name="clearSearch" value="true" disabled={pending}>Clear search</button> : null}
+        {searchInput ? <button className="text-button" type="submit" name="clearSearch" value="true" disabled={pending}>Clear search</button> : null}
       </form>
       <p className="field-hint">
         Showing {learnerTotal === 0 ? 0 : (learnerPage - 1) * pageSize + 1}–{Math.min(learnerPage * pageSize, learnerTotal)} of {learnerTotal} available learners.
@@ -317,7 +319,7 @@ export function AssessmentLearnerSelectionForm({
         </form>
       ) : (
         <p className="empty-state">
-          {searchTerm ? "No available learners match that name or identifier." : "No available learners remain to select. The register may be empty or all active learners may already be selected."}
+          {appliedSearchTerm ? "No available learners match that name or identifier." : "No available learners remain to select. The register may be empty or all active learners may already be selected."}
         </p>
       )}
       {error && !visibleLearners.length ? <p className="form-alert" role="alert">{error}</p> : null}
