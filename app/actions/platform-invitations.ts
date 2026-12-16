@@ -204,7 +204,7 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
 
       let deliveryError: unknown = null;
       if (existingAuthUser.data.user.email_confirmed_at) {
-        const recovery = await admin.auth.resetPasswordForEmail(reissue.email, {
+        const recovery = await supabase.auth.resetPasswordForEmail(reissue.email, {
           redirectTo: invitationRedirectUrl(reissue.invitationId)
         });
         deliveryError = recovery.error;
