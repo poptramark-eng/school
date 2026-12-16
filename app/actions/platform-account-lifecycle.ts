@@ -50,6 +50,7 @@ export async function updatePlatformAccountStatus(formData: FormData): Promise<P
         });
         if (!target) return { error: "account_not_found" as const };
         if (target.status !== "SUSPENDED") return { error: "account_not_suspended" as const };
+        if (!target.authUserId) return { error: "account_identity_missing" as const };
         return { target };
       });
       if ("error" in preflight) return { ok: false, code: preflight.error };
@@ -128,7 +129,7 @@ export async function updatePlatformAccountStatus(formData: FormData): Promise<P
         where: { id: appUserId },
         select: { authUserId: true }
       });
-      if (!targetForBan) {
+      if (!targetForBan?.authUserId) {
         return {
           ok: true,
           message: "account_suspended",
@@ -243,7 +244,7 @@ export async function updatePlatformMembershipStatus(formData: FormData): Promis
         if (membership.scope === "COUNCIL" && membership.council?.status !== "ACTIVE") return "organisation_unavailable" as const;
         if (membership.scope === "SCHOOL" && membership.school?.status !== "ACTIVE") return "organisation_unavailable" as const;
         const targetUser = await tx.appUser.findUnique({ where: { id: membership.appUserId }, select: { status: true } });
-        if (targetUser?.status !== "ACTIVE") return "account_not_active" as const;
+        if (targetUser?.status !== "ACTIVE") return "membership_account_not_active" as const;
       }
 
       const nextStatus = transition === "SUSPEND" ? "SUSPENDED" : transition === "REVOKE" ? "REVOKED" : "ACTIVE";
