@@ -390,10 +390,11 @@ try {
   assert.deepEqual(protectedAdminMembership.rows, [{ status: "ACTIVE" }], "last active organisation administrator retains access");
   // Account-level suspension must preserve the last effective organisation admin too.
   const soleCouncilAccountControl = soleCouncilAdminRow.locator("td").nth(1);
+  await soleCouncilAccountControl.getByLabel("Account action").selectOption("SUSPEND");
   await soleCouncilAccountControl.locator('input[name="reason"]').fill(
     "Attempt to suspend the only council administrator account must be blocked."
   );
-  await soleCouncilAccountControl.getByRole("button", { name: "Suspend account" }).click();
+  await soleCouncilAccountControl.getByRole("button", { name: "Apply account change" }).click();
   await soleCouncilAdminRow.getByRole("alert")
     .filter({ hasText: "last active administrator for the organisation" }).waitFor();
   const protectedAdminAccount = await database.query(
