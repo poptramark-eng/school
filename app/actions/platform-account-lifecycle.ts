@@ -31,9 +31,11 @@ export async function updatePlatformAccountStatus(formData: FormData): Promise<P
   const reason = String(formData.get("reason") ?? "").trim();
   const confirmation = String(formData.get("confirmation") ?? "").trim();
   if (!UUID_PATTERN.test(appUserId) || !["SUSPEND", "REACTIVATE", "OFFBOARD"].includes(transition) ||
-      reason.length < 8 || reason.length > 500 ||
-      (transition === "OFFBOARD" && confirmation !== "OFFBOARD")) {
+      reason.length < 8 || reason.length > 500) {
     return { ok: false, code: "invalid_account_lifecycle_input" };
+  }
+  if (transition === "OFFBOARD" && confirmation !== "OFFBOARD") {
+    return { ok: false, code: "offboarding_confirmation_required" };
   }
 
   const authUser = await currentPlatformActor();
