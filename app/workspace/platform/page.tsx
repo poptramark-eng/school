@@ -247,7 +247,7 @@ export default async function PlatformWorkspacePage({
               </nav>
             ) : null}
           </section>
-          <section className="workspace-message workspace-message--subtle"><h2>Access controls</h2><p>Administrator access is scoped to the selected council or school. Existing accounts are linked by email; new accounts receive a secure invitation. Non-active memberships are not reactivated automatically. Every invitation and role grant is recorded in the audit log.</p><p className="muted-line">Signed in as {result.actorName}</p></section>
+          <section className="workspace-message workspace-message--subtle"><h2>Access controls</h2><p>Administrator access is scoped to the selected council or school. Existing accounts are linked by email; new accounts receive a secure invitation. Non-active memberships are not reactivated automatically. Every invitation, role grant and lifecycle change is recorded in the audit log.</p><p>Suspending an application account blocks every application scope without changing its membership history. Suspending a membership blocks only that organisation; revoking a membership is permanent. The last effective active administrator for a scope cannot be suspended or revoked.</p><p className="muted-line">Already-issued identity tokens expire according to the Auth configuration. Application authorization denies suspended accounts while their application status is suspended.</p><p className="muted-line">Signed in as {result.actorName}</p></section>
         </>
       )}
       <footer className="page-footer"><span>Softflix Assessment Platform</span><Link href="/workspace">Back to your workspaces</Link></footer>
