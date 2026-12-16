@@ -396,7 +396,7 @@ try {
   await platformPage.locator("#affiliationCouncilId").selectOption(councilId);
   await platformPage.locator("#affiliationSchoolId").selectOption(schoolId);
   await platformPage.getByRole("button", { name: "Link school to council" }).click();
-  await platformPage.getByRole("status").filter({ hasText: "School affiliated with the council." }).waitFor();
+  await platformPage.getByRole("status").filter({ hasText: "School linked to the council." }).waitFor();
   const affiliationResult = await database.query(
     "SELECT id, status, starts_at, ends_at FROM public.council_school WHERE council_id = $1 AND school_id = $2",
     [councilId, schoolId]
