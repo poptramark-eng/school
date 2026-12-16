@@ -42,7 +42,7 @@ export async function updatePlatformAccountStatus(formData: FormData): Promise<P
     if (transition === "REACTIVATE") {
       const preflight = await prisma.$transaction(async (tx) => {
         const actor = await findAccessProfile(tx, authUser.id);
-        if (!hasPlatformAdministrationPermission(actor)) return { error: "forbidden" as const };
+        if (!actor || !hasPlatformAdministrationPermission(actor)) return { error: "forbidden" as const };
         if (actor.id === appUserId) return { error: "cannot_change_own_account" as const };
         const target = await tx.appUser.findUnique({
           where: { id: appUserId },
@@ -64,7 +64,7 @@ export async function updatePlatformAccountStatus(formData: FormData): Promise<P
 
     const outcome = await prisma.$transaction(async (tx) => {
       const actor = await findAccessProfile(tx, authUser.id);
-      if (!hasPlatformAdministrationPermission(actor)) return "forbidden" as const;
+      if (!actor || !hasPlatformAdministrationPermission(actor)) return "forbidden" as const;
       if (actor.id === appUserId) return "cannot_change_own_account" as const;
 
       const target = await tx.appUser.findUnique({
@@ -160,7 +160,7 @@ export async function updatePlatformMembershipStatus(formData: FormData): Promis
   try {
     const outcome = await prisma.$transaction(async (tx) => {
       const actor = await findAccessProfile(tx, authUser.id);
-      if (!hasPlatformAdministrationPermission(actor)) return "forbidden" as const;
+      if (!actor || !hasPlatformAdministrationPermission(actor)) return "forbidden" as const;
 
       const membership = await tx.membership.findUnique({
         where: { id: membershipId },
