@@ -74,7 +74,11 @@ export async function updatePlatformAccountStatus(formData: FormData): Promise<P
           memberships: {
             where: {
               scope: "PLATFORM", status: "ACTIVE",
-              roles: { some: { role: { code: "PLATFORM_ADMIN" } } }
+              roles: { some: { role: { code: "PLATFORM_ADMIN" } } },
+              AND: [
+                { OR: [{ startsAt: null }, { startsAt: { lte: new Date() } }] },
+                { OR: [{ endsAt: null }, { endsAt: { gt: new Date() } }] }
+              ]
             },
             select: { id: true }
           }
@@ -120,9 +124,20 @@ export async function updatePlatformAccountStatus(formData: FormData): Promise<P
 
     if (outcome !== "success") return { ok: false, code: outcome };
     if (transition === "SUSPEND") {
+      const targetForBan = await prisma.appUser.findUnique({
+        where: { id: appUserId },
+        select: { authUserId: true }
+      });
+      if (!targetForBan) {
+        return {
+          ok: true,
+          message: "account_suspended",
+          warning: "Application access is blocked, but the identity provider could not be updated because the profile disappeared."
+        };
+      }
       const admin = createSupabaseAdminClient();
       const banned = await admin.auth.admin.updateUserById(
-        (await prisma.appUser.findUnique({ where: { id: appUserId }, select: { authUserId: true } }))!.authUserId,
+        targetForBan.authUserId,
         { ban_duration: "876000h" }
       );
       if (banned.error) {
@@ -168,6 +183,7 @@ export async function updatePlatformMembershipStatus(formData: FormData): Promis
           id: true, appUserId: true, scope: true, councilId: true, schoolId: true,
           status: true, startsAt: true, endsAt: true,
           roles: { select: { role: { select: { code: true } } } },
+          user: { select: { status: true } },
           council: { select: { status: true } },
           school: { select: { status: true } }
         }
@@ -188,8 +204,16 @@ export async function updatePlatformMembershipStatus(formData: FormData): Promis
         membership.scope === "SCHOOL" ? "SCHOOL_ADMIN" : null;
       const carriesAdminRole = Boolean(adminRoleCode && membership.roles.some((item) => item.role.code === adminRoleCode));
 
-      if (transition !== "REACTIVATE" && membership.status === "ACTIVE" && carriesAdminRole) {
-        const now = new Date();
+      const now = new Date();
+      const membershipIsEffective = membership.status === "ACTIVE" &&
+        membership.user.status === "ACTIVE" &&
+        (!membership.startsAt || membership.startsAt <= now) &&
+        (!membership.endsAt || membership.endsAt > now) &&
+        (membership.scope === "PLATFORM" ||
+          (membership.scope === "COUNCIL" && membership.council?.status === "ACTIVE") ||
+          (membership.scope === "SCHOOL" && membership.school?.status === "ACTIVE"));
+
+      if (transition !== "REACTIVATE" && membershipIsEffective && carriesAdminRole) {
         const remainingAdmins = await tx.membership.count({
           where: {
             id: { not: membership.id },
