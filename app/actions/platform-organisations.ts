@@ -63,6 +63,7 @@ export async function createCouncil(formData: FormData): Promise<PlatformActionR
     if (caught && typeof caught === "object" && "digest" in caught) throw caught;
     const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
     if (code === "P2002") return { ok: false, code: "council_exists" };
+    if (caught instanceof Error && caught.message === "actor_access_changed") return { ok: false, code: "forbidden" };
     console.error("Council creation failed", { code: typeof code === "string" ? code : "UNKNOWN" });
     return { ok: false, code: "council_create_failed" };
   } finally {
