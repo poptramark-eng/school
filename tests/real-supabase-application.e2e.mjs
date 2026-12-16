@@ -709,7 +709,7 @@ try {
   assert.equal(restorationAudit.rowCount, 1, "membership restoration is audited with its reason");
 
   // Account suspension blocks every application scope but preserves membership history.
-  const accountControl = teacherProfileRow.locator("td").nth(1);
+  const accountControl = teacherProfileRow.locator("td").nth(0);
   await accountControl.getByLabel("Account action").selectOption("SUSPEND");
   await accountControl.locator('input[name="reason"]').fill(
     "Suspend this application account pending a platform security review."
