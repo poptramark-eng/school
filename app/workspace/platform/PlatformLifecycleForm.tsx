@@ -85,7 +85,14 @@ export function PlatformLifecycleForm(props: Props) {
   }
 
   if (props.kind === "account") {
-    if (!accountTransitions.length) return <span className="muted-line">No account action available</span>;
+    if (!accountTransitions.length) {
+      return (
+        <div className="platform-lifecycle-control">
+          <span className="muted-line">No account action available</span>
+          {feedback ? <p className={feedback.kind === "success" ? "form-notice" : "form-alert"} role={feedback.kind === "success" ? "status" : "alert"}>{feedback.text}</p> : null}
+        </div>
+      );
+    }
     return (
       <div className="platform-lifecycle-control">
         <form className="inline-admin-form" onSubmit={submit}>
