@@ -392,6 +392,309 @@ try {
   await pendingRow.getByRole("button", { name: "Approve school" }).click();
   await platformPage.waitForURL("**/workspace/platform?schoolApproved=1");
 
+  // Affiliation maintenance is effective-dated and preserves the same record.
+  await platformPage.locator("#affiliationCouncilId").selectOption(councilId);
+  await platformPage.locator("#affiliationSchoolId").selectOption(schoolId);
+  await platformPage.getByRole("button", { name: "Link school to council" }).click();
+  await platformPage.getByRole("status").filter({ hasText: "School affiliated with the council." }).waitFor();
+  const affiliationResult = await database.query(
+    "SELECT id, status, starts_at, ends_at FROM public.council_school WHERE council_id = $1 AND school_id = $2",
+    [councilId, schoolId]
+  );
+  assert.equal(affiliationResult.rowCount, 1);
+  const affiliationId = affiliationResult.rows[0].id;
+  assert.equal(affiliationResult.rows[0].status, "ACTIVE");
+  assert.ok(affiliationResult.rows[0].starts_at, "new affiliations record their effective start date");
+
+  const affiliationPlatformProfile = await database.query(
+    "SELECT id FROM public.app_user WHERE auth_user_id = $1",
+    [platformAuthId]
+  );
+  const guardAssessment = await database.query(
+    `INSERT INTO public.assessment (council_id, title, slug, period_label, status, created_by)
+     VALUES ($1, 'Affiliation lifecycle guard', $2, 'E2E', 'DRAFT', $3)
+     RETURNING id`,
+    [councilId, `affiliation-guard-${suffix.slice(0, 12)}`, affiliationPlatformProfile.rows[0].id]
+  );
+  await database.query(
+    `INSERT INTO public.assessment_school (assessment_id, council_id, council_school_id, status)
+     VALUES ($1, $2, $3, 'ACTIVE')`,
+    [guardAssessment.rows[0].id, councilId, affiliationId]
+  );
+
+  await platformPage.goto(`${baseUrl}/workspace/platform`);
+  let affiliationRow = platformPage.getByRole("row").filter({ hasText: councilName }).filter({ hasText: schoolName });
+  await affiliationRow.locator('input[name="reason"]').fill(
+    "Do not end this affiliation while the assessment still has an active participation."
+  );
+  await affiliationRow.getByRole("button", { name: "End affiliation" }).click();
+  await platformPage.waitForURL("**/workspace/platform?error=active_assessment_participation");
+  await platformPage.getByRole("alert").filter({ hasText: "Complete or withdraw that participation before ending the affiliation." }).waitFor();
+  const protectedAffiliation = await database.query(
+    "SELECT status FROM public.council_school WHERE id = $1",
+    [affiliationId]
+  );
+  assert.deepEqual(protectedAffiliation.rows, [{ status: "ACTIVE" }], "active assessment participation prevents ending an affiliation");
+
+  await database.query(
+    "UPDATE public.assessment SET status = 'ARCHIVED' WHERE id = $1",
+    [guardAssessment.rows[0].id]
+  );
+  await platformPage.goto(`${baseUrl}/workspace/platform`);
+  affiliationRow = platformPage.getByRole("row").filter({ hasText: councilName }).filter({ hasText: schoolName });
+  await affiliationRow.locator('input[name="reason"]').fill(
+    "The school is leaving this council after its current assessment participation has ended."
+  );
+  await affiliationRow.getByRole("button", { name: "End affiliation" }).click();
+  await platformPage.waitForURL("**/workspace/platform?affiliationEnded=1");
+  await platformPage.getByRole("status").filter({ hasText: "School-council affiliation ended" }).waitFor();
+  const endedAffiliation = await database.query(
+    "SELECT id, status, starts_at, ends_at FROM public.council_school WHERE id = $1",
+    [affiliationId]
+  );
+  assert.equal(endedAffiliation.rows[0].status, "INACTIVE");
+  assert.ok(endedAffiliation.rows[0].ends_at, "ending an affiliation records an effective end date");
+  const affiliationEndAudit = await database.query(
+    "SELECT action, reason FROM public.audit_event WHERE resource_type = 'COUNCIL_SCHOOL' AND resource_id = $1 AND action = 'SCHOOL_COUNCIL_AFFILIATION_ENDED'",
+    [affiliationId]
+  );
+  assert.equal(affiliationEndAudit.rowCount, 1, "affiliation end is audited with its reason");
+
+  affiliationRow = platformPage.getByRole("row").filter({ hasText: councilName }).filter({ hasText: schoolName });
+  await affiliationRow.locator('input[name="reason"]').fill(
+    "The council and school have agreed to resume their affiliation for a new period."
+  );
+  await affiliationRow.getByRole("button", { name: "Reactivate affiliation" }).click();
+  await platformPage.waitForURL("**/workspace/platform?affiliationReactivated=1");
+  await platformPage.getByRole("status").filter({ hasText: "affiliation reactivated with a new effective start date" }).waitFor();
+  const reactivatedAffiliation = await database.query(
+    "SELECT id, status, starts_at, ends_at FROM public.council_school WHERE id = $1",
+    [affiliationId]
+  );
+  assert.equal(reactivatedAffiliation.rows[0].status, "ACTIVE");
+  assert.ok(reactivatedAffiliation.rows[0].starts_at > endedAffiliation.rows[0].ends_at,
+    "reactivation starts a new effective period after the previous end");
+  assert.equal(reactivatedAffiliation.rows[0].ends_at, null);
+  const affiliationReactivationAudit = await database.query(
+    "SELECT action, reason FROM public.audit_event WHERE resource_type = 'COUNCIL_SCHOOL' AND resource_id = $1 AND action = 'SCHOOL_COUNCIL_AFFILIATION_REACTIVATED'",
+    [affiliationId]
+  );
+  assert.equal(affiliationReactivationAudit.rowCount, 1, "affiliation reactivation is audited with its reason");
+
+
+
+  await platformPage.goto(`${baseUrl}/workspace/platform/geography`);
+  await platformPage.getByRole("heading", { name: "Administrative geography" }).waitFor();
+  const geographyCsvInput = platformPage.locator("#geographyCsv");
+  await geographyCsvInput.setInputFiles({ name: "invalid-geography.csv", mimeType: "text/csv", buffer: Buffer.from("not,a,valid,geography,header") });
+  await platformPage.getByRole("heading", { name: "Import preview" }).waitFor();
+  await waitForBeforeUnload(platformPage, true);
+  await geographyCsvInput.setInputFiles([]);
+  await platformPage.locator('section[aria-labelledby="geography-preview-title"]').waitFor({ state: "detached" });
+  await waitForBeforeUnload(platformPage, false);
+  await platformPage.locator("#manual-school-code").fill(schoolCode);
+  await waitForBeforeUnload(platformPage, true);
+  await platformPage.locator("#manual-school-code").fill("");
+  await waitForBeforeUnload(platformPage, false);
+  const geographySearchForm = platformPage.getByRole("search", { name: "Search school geography assignments" });
+  await geographySearchForm.locator("#geographySchoolSearch").fill(schoolName);
+  await geographySearchForm.locator('button[type="submit"]').click();
+  await platformPage.waitForURL(url => url.pathname === "/workspace/platform/geography" && url.searchParams.get("search") === schoolName);
+  await platformPage.getByRole("row").filter({ hasText: schoolName }).waitFor();
+  assert.equal(await platformPage.getByRole("row").filter({ hasText: schoolCode }).count(), 1,
+    "platform geography search finds the approved school by its name");
+  await geographySearchForm.locator("#geographySchoolSearch").fill(schoolCode);
+  await geographySearchForm.locator('button[type="submit"]').click();
+  await platformPage.waitForURL(url => url.searchParams.get("search") === schoolCode);
+  await platformPage.getByRole("row").filter({ hasText: schoolCode }).waitFor();
+
+  await platformPage.goto(`${baseUrl}/workspace/platform`);
+  await platformPage.locator("#affiliationCouncilId").selectOption(councilId);
+  await platformPage.locator("#affiliationSchoolId").selectOption(schoolId);
+  await platformPage.getByRole("button", { name: "Link school to council" }).click();
+  await platformPage.getByRole("status").filter({ hasText: "School linked to the council." }).waitFor();
+  assert.equal(await platformPage.locator("#affiliationCouncilId").inputValue(), "", "successful affiliation clears the council selection");
+  await platformPage.locator("#affiliationCouncilId").selectOption(councilId);
+  await platformPage.locator("#affiliationSchoolId").selectOption(schoolId);
+  await platformPage.getByRole("button", { name: "Link school to council" }).click();
+  await platformPage.getByRole("alert").filter({ hasText: "already linked to that council" }).waitFor();
+  assert.equal(await platformPage.locator("#affiliationSchoolId").inputValue(), schoolId, "rejected duplicate affiliation retains the school selection");
+  await platformPage.locator("#affiliationCouncilId").selectOption("");
+  await platformPage.locator("#affiliationSchoolId").selectOption("");
+  await waitForBeforeUnload(platformPage, false);
+  const affiliationSearchForm = platformPage.getByRole("search", { name: "Search council affiliations" });
+  await affiliationSearchForm.locator("#affiliationSearch").fill(schoolName);
+  await affiliationSearchForm.locator('button[type="submit"]').click();
+  await platformPage.waitForURL(url => url.searchParams.get("affiliationSearch") === schoolName);
+  await platformPage.getByRole("row").filter({ hasText: schoolName }).filter({ hasText: councilName }).waitFor({ state: "visible" });
+  await affiliationSearchForm.locator("#affiliationSearch").fill(councilName);
+  await affiliationSearchForm.locator('button[type="submit"]').click();
+  await platformPage.waitForURL(url => url.searchParams.get("affiliationSearch") === councilName);
+  await platformPage.getByRole("row").filter({ hasText: schoolName }).filter({ hasText: councilName }).waitFor({ state: "visible" });
+  await affiliationSearchForm.getByRole("link", { name: "Clear search" }).click();
+  await platformPage.waitForURL(url => !url.searchParams.has("affiliationSearch"));
+
+  const councilSchoolResult = await database.query(
+    "SELECT id FROM public.council_school WHERE council_id = $1 AND school_id = $2 AND status = 'ACTIVE'",
+    [councilId, schoolId]
+  );
+  assert.equal(councilSchoolResult.rowCount, 1, "school has one active council affiliation");
+  const councilSchoolId = councilSchoolResult.rows[0].id;
+
+  const approved = await database.query(
+    `SELECT s.status AS school_status, m.status AS membership_status, r.code AS role_code,
+            cs.status AS affiliation_status
+     FROM public.school s
+     JOIN public.membership m ON m.school_id = s.id AND m.scope = 'SCHOOL'
+     JOIN public.membership_role mr ON mr.membership_id = m.id
+     JOIN public.role r ON r.id = mr.role_id
+     JOIN public.council_school cs ON cs.school_id = s.id
+     WHERE s.id = $1 AND r.code = 'SCHOOL_ADMIN'`,
+    [schoolId]
+  );
+  assert.equal(approved.rowCount, 1);
+  assert.deepEqual(approved.rows[0], {
+    school_status: "ACTIVE", membership_status: "ACTIVE", role_code: "SCHOOL_ADMIN", affiliation_status: "ACTIVE"
+  });
+
+  // One person may receive invitations from multiple organisations. The link
+  // they accept must activate only the membership identified by that link.
+  const multiInviteEmail = `multi-invite-${suffix}@example.com`;
+  const multiInvitePassword = `E2e-${randomUUID()}-Ff6!`;
+  const multiInviteName = "Disposable Multi-Organisation Invitee";
+  const multiInviteAuthId = await createIdentity(multiInviteEmail, multiInvitePassword, multiInviteName);
+  const multiInviteProfile = await database.query(
+    `INSERT INTO public.app_user (auth_user_id, display_name, email_snapshot, status, updated_at)
+     VALUES ($1, $2, $3, 'ACTIVE', now()) RETURNING id`,
+    [multiInviteAuthId, multiInviteName, multiInviteEmail]
+  );
+  const multiInviteRoles = await database.query(
+    "SELECT id, code FROM public.role WHERE code IN ('SCHOOL_TEACHER', 'COUNCIL_ADMIN')"
+  );
+  const schoolTeacherRoleId = multiInviteRoles.rows.find((role) => role.code === "SCHOOL_TEACHER")?.id;
+  const councilAdminRoleId = multiInviteRoles.rows.find((role) => role.code === "COUNCIL_ADMIN")?.id;
+  assert.ok(schoolTeacherRoleId && councilAdminRoleId, "both organisation roles are seeded");
+
+  const pendingSchoolMembership = await database.query(
+    `INSERT INTO public.membership (app_user_id, scope, school_id, status)
+     VALUES ($1, 'SCHOOL', $2, 'INVITED') RETURNING id`,
+    [multiInviteProfile.rows[0].id, schoolId]
+  );
+  const pendingCouncilMembership = await database.query(
+    `INSERT INTO public.membership (app_user_id, scope, council_id, status)
+     VALUES ($1, 'COUNCIL', $2, 'INVITED') RETURNING id`,
+    [multiInviteProfile.rows[0].id, councilId]
+  );
+  await database.query(
+    "INSERT INTO public.membership_role (membership_id, role_id) VALUES ($1, $2), ($3, $4)",
+    [pendingSchoolMembership.rows[0].id, schoolTeacherRoleId, pendingCouncilMembership.rows[0].id, councilAdminRoleId]
+  );
+
+  const schoolInvitationId = randomUUID();
+  const councilInvitationId = randomUUID();
+  await database.query(
+    `INSERT INTO public.identity_invitation
+      (id, email, normalized_email, display_name, scope, council_id, school_id, role_id, membership_id,
+       invited_by_app_user_id, auth_user_id, status, expires_at, updated_at)
+     VALUES
+      ($1, $2, lower($2), $3, 'SCHOOL', NULL, $4, $5, $6, $7, $8, 'PENDING', date_trunc('milliseconds', now()) + interval '1 hour' + interval '789 microseconds', now()),
+      ($9, $2, lower($2), $3, 'COUNCIL', $10, NULL, $11, $12, $7, $8, 'PENDING', date_trunc('milliseconds', now()) + interval '1 hour' + interval '789 microseconds', now())`,
+    [
+      schoolInvitationId, multiInviteEmail, multiInviteName, schoolId, schoolTeacherRoleId,
+      pendingSchoolMembership.rows[0].id, platformProfile.rows[0].id, multiInviteAuthId,
+      councilInvitationId, councilId, councilAdminRoleId, pendingCouncilMembership.rows[0].id
+    ]
+  );
+
+  const multiInviteLink = await supabaseAdmin.auth.admin.generateLink({
+    type: "recovery",
+    email: multiInviteEmail,
+    options: { redirectTo: `${baseUrl}/auth/accept-invite?next=/reset-password&invitation_id=${schoolInvitationId}` }
+  });
+  assert.ifError(multiInviteLink.error);
+  assert.ok(multiInviteLink.data.properties?.hashed_token);
+  const multiInviteContext = await browser.newContext();
+  const multiInvitePage = await multiInviteContext.newPage();
+  await multiInvitePage.goto(
+    `${baseUrl}/auth/accept-invite?token_hash=${encodeURIComponent(multiInviteLink.data.properties.hashed_token)}&type=recovery&next=%2Freset-password&invitation_id=${schoolInvitationId}`
+  );
+  await multiInvitePage.getByRole("button", { name: "Continue to password setup" }).click();
+  await multiInvitePage.waitForURL((url) => url.pathname === "/reset-password" && url.searchParams.get("invitation_id") === schoolInvitationId);
+  await multiInvitePage.locator("#password").fill(multiInvitePassword + "Changed");
+  await multiInvitePage.locator("#confirmation").fill(multiInvitePassword + "Changed");
+  await multiInvitePage.getByRole("button", { name: "Save password" }).click();
+  await multiInvitePage.waitForURL("**/workspace");
+  const multiInviteMemberships = await database.query(
+    "SELECT scope, status FROM public.membership WHERE app_user_id = $1 ORDER BY scope",
+    [multiInviteProfile.rows[0].id]
+  );
+  assert.deepEqual(multiInviteMemberships.rows, [
+    { scope: "COUNCIL", status: "INVITED" },
+    { scope: "SCHOOL", status: "ACTIVE" }
+  ], "accepting one organisation invitation must not activate another pending membership");
+  await multiInviteContext.close();
+
+  // Platform administrators can inspect invitation history and revoke only a
+  // still-pending invitation without affecting another organisation's access.
+  await platformPage.goto(`${baseUrl}/workspace/platform?invitationSearch=${encodeURIComponent(multiInviteEmail)}&invitationStatus=PENDING`);
+  await platformPage.getByRole("heading", { name: "Administrator invitations" }).waitFor();
+  const invitationRegister = platformPage.getByRole("region", { name: "Administrator invitations" });
+  const pendingCouncilInvitationRow = invitationRegister.getByRole("row")
+    .filter({ hasText: multiInviteEmail })
+    .filter({ hasText: councilName });
+  await pendingCouncilInvitationRow.getByText("pending", { exact: true }).waitFor();
+  await pendingCouncilInvitationRow.locator('input[name="reason"]').fill(
+    "The council administrator appointment was withdrawn before invitation acceptance."
+  );
+  await pendingCouncilInvitationRow.getByRole("button", { name: "Revoke invitation" }).click();
+  await platformPage.waitForURL("**/workspace/platform?invitationRevoked=1");
+  await platformPage.getByRole("status").filter({ hasText: "Pending invitation revoked" }).waitFor();
+  const revokedInvitation = await database.query(
+    `SELECT i.status AS invitation_status, m.status AS membership_status
+     FROM public.identity_invitation i
+     JOIN public.membership m ON m.id = i.membership_id
+     WHERE i.id = $1`,
+    [councilInvitationId]
+  );
+  assert.deepEqual(revokedInvitation.rows, [
+    { invitation_status: "REVOKED", membership_status: "REVOKED" }
+  ], "revoking a pending invitation also revokes only its unaccepted membership");
+  const revocationAudit = await database.query(
+    `SELECT action, reason FROM public.audit_event
+     WHERE resource_type = 'IDENTITY_INVITATION' AND resource_id = $1
+       AND action = 'IDENTITY_INVITATION_REVOKED'`,
+    [councilInvitationId]
+  );
+  assert.equal(revocationAudit.rowCount, 1, "invitation revocation is audited with its reason");
+
+  const reissueState = await database.query(
+    `SELECT i.status AS invitation_status, m.status AS membership_status,
+            (i.auth_user_id = u.auth_user_id) AS auth_identity_matches,
+            (i.normalized_email = lower(u.email_snapshot)) AS email_matches,
+            (i.scope = m.scope) AS scope_matches,
+            (i.council_id IS NOT DISTINCT FROM m.council_id) AS council_matches,
+            (i.school_id IS NOT DISTINCT FROM m.school_id) AS school_matches,
+            r.code AS invitation_role,
+            ((EXTRACT(MICROSECONDS FROM i.expires_at)::bigint % 1000)::int) AS expires_at_submillisecond_micros,
+            EXISTS (
+              SELECT 1 FROM public.membership_role mr
+              JOIN public.role assigned_role ON assigned_role.id = mr.role_id
+              WHERE mr.membership_id = m.id AND assigned_role.code = r.code
+            ) AS membership_role_matches
+     FROM public.identity_invitation i
+     JOIN public.membership m ON m.id = i.membership_id
+     JOIN public.app_user u ON u.id = m.app_user_id
+     JOIN public.role r ON r.id = i.role_id
+     WHERE i.id = $1`,
+    [councilInvitationId]
+  );
+  console.log("INVITATION_REISSUE_STATE", JSON.stringify(reissueState.rows));
+  assert.equal(reissueState.rows[0]?.expires_at_submillisecond_micros, 789, "fixture exercises PostgreSQL sub-millisecond expiry precision");
+
+  // A deliberate new appointment can reuse the revoked invitation record,
+  // retain its audit history and require fresh verification before access.
+
+
   await platformPage.goto(`${baseUrl}/workspace/platform/geography`);
   await platformPage.getByRole("heading", { name: "Administrative geography" }).waitFor();
   const geographyCsvInput = platformPage.locator("#geographyCsv");
