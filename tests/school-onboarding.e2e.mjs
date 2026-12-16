@@ -584,7 +584,15 @@ try {
     "The council has approved a new appointment for this administrator."
   );
   await platformPage.getByRole("button", { name: "Assign or invite council administrator" }).click();
-  await platformPage.getByRole("status").filter({ hasText: "A fresh setup link has been requested" }).waitFor();
+  const councilInvitePanel = platformPage.locator("#councilInviteEmail").locator("xpath=../..");
+  const reissueFeedback = councilInvitePanel.locator('[role="alert"], [role="status"]');
+  await reissueFeedback.waitFor({ state: "visible" });
+  const reissueFeedbackText = (await reissueFeedback.textContent())?.trim() ?? "";
+  assert.match(
+    reissueFeedbackText,
+    /A fresh setup link has been requested/,
+    `Invitation reissue did not succeed: ${reissueFeedbackText}`
+  );
   const reissuedInvitation = await database.query(
     `SELECT i.status AS invitation_status, m.status AS membership_status
      FROM public.identity_invitation i
