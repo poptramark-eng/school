@@ -389,7 +389,7 @@ try {
   );
   assert.deepEqual(protectedAdminMembership.rows, [{ status: "ACTIVE" }], "last active organisation administrator retains access");
   // Account-level suspension must preserve the last effective organisation admin too.
-  const soleCouncilAccountControl = soleCouncilAdminRow.locator("td").nth(1);
+  const soleCouncilAccountControl = soleCouncilAdminRow.locator("td").nth(0);
   await soleCouncilAccountControl.getByLabel("Account action").selectOption("SUSPEND");
   await soleCouncilAccountControl.locator('input[name="reason"]').fill(
     "Attempt to suspend the only council administrator account must be blocked."
@@ -407,7 +407,7 @@ try {
     { account_status: "ACTIVE", membership_status: "ACTIVE" }
   ], "account suspension cannot strand an organisation without an effective administrator");
 
-  const soleCouncilAdminAccount = soleCouncilAdminRow.locator("td").nth(1);
+  const soleCouncilAdminAccount = soleCouncilAdminRow.locator("td").nth(0);
   await soleCouncilAdminAccount.getByLabel("Account action").selectOption("OFFBOARD");
   await soleCouncilAdminAccount.locator('input[name="reason"]').fill(
     "Permanent offboarding must be blocked while this person is the only council administrator."
