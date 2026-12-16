@@ -201,6 +201,13 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
         });
         return { ok: false, code: "reissue_failed" };
       }
+      if (existingAuthUser.data.user.email?.trim().toLowerCase() !== reissue.email.trim().toLowerCase()) {
+        await prisma.identityInvitation.updateMany({
+          where: { id: reissue.invitationId, status: "PENDING", expiresAt: reissue.expiresAt },
+          data: { status: reissue.previousStatus, expiresAt: reissue.previousExpiresAt }
+        });
+        return { ok: false, code: "invitation_identity_mismatch" };
+      }
 
       let deliveryError: unknown = null;
       if (existingAuthUser.data.user.email_confirmed_at) {
@@ -210,25 +217,13 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
         deliveryError = recovery.error;
         if (!deliveryError) reissueProviderAccepted = true;
       } else {
-        const resent = await admin.auth.admin.inviteUserByEmail(reissue.email, {
-          data: {
-            display_name: reissue.displayName,
-            organisation_name: preflight.organisationName,
-            role_name: scope === "SCHOOL" ? "School administrator" : "Council administrator"
-          },
-          redirectTo: invitationRedirectUrl(reissue.invitationId)
+        const resent = await admin.auth.resend({
+          type: "signup",
+          email: reissue.email,
+          options: { emailRedirectTo: invitationRedirectUrl(reissue.invitationId) }
         });
         deliveryError = resent.error;
-        if (!deliveryError && resent.data.user?.id === reissue.authUserId) {
-          reissueProviderAccepted = true;
-        } else if (resent.data.user && resent.data.user.id !== reissue.authUserId) {
-          await admin.auth.admin.deleteUser(resent.data.user.id).catch(() => undefined);
-          await prisma.identityInvitation.updateMany({
-            where: { id: reissue.invitationId, status: "PENDING", expiresAt: reissue.expiresAt },
-            data: { status: reissue.previousStatus, expiresAt: reissue.previousExpiresAt }
-          });
-          return { ok: false, code: "invitation_identity_mismatch" };
-        }
+        if (!deliveryError) reissueProviderAccepted = true;
       }
 
       if (deliveryError || !reissueProviderAccepted) {
