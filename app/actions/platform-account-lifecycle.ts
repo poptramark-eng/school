@@ -29,8 +29,10 @@ export async function updatePlatformAccountStatus(formData: FormData): Promise<P
   const appUserId = String(formData.get("appUserId") ?? "").trim();
   const transition = String(formData.get("transition") ?? "");
   const reason = String(formData.get("reason") ?? "").trim();
-  if (!UUID_PATTERN.test(appUserId) || !["SUSPEND", "REACTIVATE"].includes(transition) ||
-      reason.length < 8 || reason.length > 500) {
+  const confirmation = String(formData.get("confirmation") ?? "").trim();
+  if (!UUID_PATTERN.test(appUserId) || !["SUSPEND", "REACTIVATE", "OFFBOARD"].includes(transition) ||
+      reason.length < 8 || reason.length > 500 ||
+      (transition === "OFFBOARD" && confirmation !== "OFFBOARD")) {
     return { ok: false, code: "invalid_account_lifecycle_input" };
   }
 
@@ -77,24 +79,36 @@ export async function updatePlatformAccountStatus(formData: FormData): Promise<P
         select: {
           id: true, authUserId: true, status: true,
           memberships: {
-            where: {
-              scope: "PLATFORM", status: "ACTIVE",
-              roles: { some: { role: { code: "PLATFORM_ADMIN" } } },
-              AND: [
-                { OR: [{ startsAt: null }, { startsAt: { lte: new Date() } }] },
-                { OR: [{ endsAt: null }, { endsAt: { gt: new Date() } }] }
-              ]
-            },
-            select: { id: true }
+            select: {
+              id: true, scope: true, councilId: true, schoolId: true, status: true,
+              startsAt: true, endsAt: true,
+              roles: { select: { role: { select: { code: true } } } },
+              council: { select: { status: true } },
+              school: { select: { status: true } }
+            }
           }
         }
       });
       if (!target) return "account_not_found" as const;
-      const expectedStatus = transition === "SUSPEND" ? "ACTIVE" : "SUSPENDED";
-      if (target.status !== expectedStatus) return transition === "SUSPEND" ? "account_not_active" as const : "account_not_suspended" as const;
+      if (transition === "OFFBOARD") {
+        if (target.status !== "ACTIVE" && target.status !== "SUSPENDED") return "account_not_offboardable" as const;
+      } else {
+        const expectedStatus = transition === "SUSPEND" ? "ACTIVE" : "SUSPENDED";
+        if (target.status !== expectedStatus) return transition === "SUSPEND" ? "account_not_active" as const : "account_not_suspended" as const;
+      }
 
-      if (transition === "SUSPEND" && target.memberships.length > 0) {
-        const now = new Date();
+      const now = new Date();
+      const effectiveMemberships = target.memberships.filter((membership) =>
+        membership.status === "ACTIVE" &&
+        (!membership.startsAt || membership.startsAt <= now) &&
+        (!membership.endsAt || membership.endsAt > now) &&
+        (membership.scope === "PLATFORM" ||
+          (membership.scope === "COUNCIL" && membership.council?.status === "ACTIVE") ||
+          (membership.scope === "SCHOOL" && membership.school?.status === "ACTIVE"))
+      );
+      if (target.status === "ACTIVE" && transition === "SUSPEND" &&
+          effectiveMemberships.some((membership) => membership.scope === "PLATFORM" &&
+            membership.roles.some((item) => item.role.code === "PLATFORM_ADMIN"))) {
         const remainingPlatformAdmins = await tx.membership.count({
           where: {
             scope: "PLATFORM", status: "ACTIVE", appUserId: { not: target.id },
@@ -109,14 +123,91 @@ export async function updatePlatformAccountStatus(formData: FormData): Promise<P
         if (remainingPlatformAdmins < 1) return "last_active_platform_admin" as const;
       }
 
-      const nextStatus = transition === "SUSPEND" ? "SUSPENDED" : "ACTIVE";
+      if (transition === "OFFBOARD" && target.status === "ACTIVE") {
+        for (const membership of effectiveMemberships) {
+          const adminRoleCode = membership.scope === "PLATFORM" ? "PLATFORM_ADMIN" :
+            membership.scope === "COUNCIL" ? "COUNCIL_ADMIN" :
+            membership.scope === "SCHOOL" ? "SCHOOL_ADMIN" : null;
+          if (!adminRoleCode || !membership.roles.some((item) => item.role.code === adminRoleCode)) continue;
+          const remainingAdmins = await tx.membership.count({
+            where: {
+              id: { not: membership.id },
+              appUserId: { not: target.id },
+              scope: membership.scope,
+              councilId: membership.councilId,
+              schoolId: membership.schoolId,
+              status: "ACTIVE",
+              roles: { some: { role: { code: adminRoleCode } } },
+              user: { is: { status: "ACTIVE" } },
+              AND: [
+                { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
+                { OR: [{ endsAt: null }, { endsAt: { gt: now } }] }
+              ]
+            }
+          });
+          if (remainingAdmins < 1) {
+            return membership.scope === "PLATFORM" ? "last_active_platform_admin" as const : "last_active_organisation_admin" as const;
+          }
+        }
+      }
+
+      if (transition === "OFFBOARD") {
+        const membershipsToRevoke = target.memberships.filter((membership) =>
+          membership.status === "ACTIVE" || membership.status === "SUSPENDED" || membership.status === "INVITED"
+        );
+        const membershipIds = membershipsToRevoke.map((membership) => membership.id);
+        const pendingInvitations = membershipIds.length
+          ? await tx.identityInvitation.findMany({
+              where: { membershipId: { in: membershipIds }, status: "PENDING" },
+              select: { id: true, membershipId: true, email: true, scope: true, councilId: true, schoolId: true }
+            })
+          : [];
+
+        for (const invitation of pendingInvitations) {
+          await tx.identityInvitation.update({ where: { id: invitation.id }, data: { status: "REVOKED" } });
+          await tx.auditEvent.create({
+            data: {
+              actorUserId: actor.id,
+              scopeType: invitation.scope,
+              scopeId: invitation.councilId ?? invitation.schoolId,
+              action: "IDENTITY_INVITATION_REVOKED",
+              resourceType: "IDENTITY_INVITATION",
+              resourceId: invitation.id,
+              reason,
+              beforeRef: { status: "PENDING" },
+              afterRef: { status: "REVOKED", email: invitation.email, offboardedAppUserId: target.id }
+            }
+          });
+        }
+
+        for (const membership of membershipsToRevoke) {
+          await tx.membership.update({ where: { id: membership.id }, data: { status: "REVOKED" } });
+          await tx.auditEvent.create({
+            data: {
+              actorUserId: actor.id,
+              scopeType: membership.scope,
+              scopeId: membership.councilId ?? membership.schoolId,
+              action: "MEMBERSHIP_REVOKED",
+              resourceType: "MEMBERSHIP",
+              resourceId: membership.id,
+              reason,
+              beforeRef: { status: membership.status, roleCodes: membership.roles.map((item) => item.role.code) },
+              afterRef: { status: "REVOKED", roleCodes: membership.roles.map((item) => item.role.code), accountOffboarding: true }
+            }
+          });
+        }
+      }
+
+      const nextStatus = transition === "SUSPEND" ? "SUSPENDED" :
+        transition === "OFFBOARD" ? "INACTIVE" : "ACTIVE";
       await tx.appUser.update({ where: { id: target.id }, data: { status: nextStatus } });
       await tx.auditEvent.create({
         data: {
           actorUserId: actor.id,
           scopeType: "PLATFORM",
           scopeId: null,
-          action: transition === "SUSPEND" ? "APPLICATION_ACCOUNT_SUSPENDED" : "APPLICATION_ACCOUNT_REACTIVATED",
+          action: transition === "SUSPEND" ? "APPLICATION_ACCOUNT_SUSPENDED" :
+            transition === "OFFBOARD" ? "APPLICATION_ACCOUNT_OFFBOARDED" : "APPLICATION_ACCOUNT_REACTIVATED",
           resourceType: "APP_USER",
           resourceId: target.id,
           reason,
@@ -128,7 +219,7 @@ export async function updatePlatformAccountStatus(formData: FormData): Promise<P
     }, { isolationLevel: "Serializable" });
 
     if (outcome !== "success") return { ok: false, code: outcome };
-    if (transition === "SUSPEND") {
+    if (transition === "SUSPEND" || transition === "OFFBOARD") {
       const targetForBan = await prisma.appUser.findUnique({
         where: { id: appUserId },
         select: { authUserId: true }
@@ -136,7 +227,7 @@ export async function updatePlatformAccountStatus(formData: FormData): Promise<P
       if (!targetForBan?.authUserId) {
         return {
           ok: true,
-          message: "account_suspended",
+          message: transition === "OFFBOARD" ? "account_offboarded" : "account_suspended",
           warning: "Application access is blocked, but the identity provider could not be updated because the profile disappeared."
         };
       }
@@ -149,13 +240,14 @@ export async function updatePlatformAccountStatus(formData: FormData): Promise<P
         console.error("Platform account Auth ban failed; application access remains blocked", { code: banned.error.code ?? "UNKNOWN" });
         return {
           ok: true,
-          message: "account_suspended",
+          message: transition === "OFFBOARD" ? "account_offboarded" : "account_suspended",
           warning: "Application access is blocked. The identity provider could not apply its sign-in ban; existing sessions are still denied by application authorization."
         };
       }
     }
 
-    return { ok: true, message: transition === "SUSPEND" ? "account_suspended" : "account_reactivated" };
+    return { ok: true, message: transition === "SUSPEND" ? "account_suspended" :
+      transition === "OFFBOARD" ? "account_offboarded" : "account_reactivated" };
   } catch (caught) {
     const code = caught && typeof caught === "object" ? (caught as { code?: unknown }).code : undefined;
     console.error("Platform account lifecycle action failed", { code: typeof code === "string" ? code : "UNKNOWN" });
