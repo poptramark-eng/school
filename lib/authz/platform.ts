@@ -188,7 +188,7 @@ export async function getPlatformWorkspace(options: { userPage?: unknown; userSe
         orderBy: [{ council: { name: "asc" } }, { school: { name: "asc" } }, { id: "asc" }],
         skip: (affiliationPage - 1) * SCHOOL_LEARNER_PAGE_SIZE,
         take: SCHOOL_LEARNER_PAGE_SIZE,
-        select: { id: true, council: { select: { name: true } }, school: { select: { name: true } } }
+        select: { id: true, status: true, startsAt: true, endsAt: true, council: { select: { name: true } }, school: { select: { name: true } } }
       }),
       prisma.identityInvitation.findMany({
         where: invitationWhere,
