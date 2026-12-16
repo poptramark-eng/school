@@ -36,7 +36,7 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
 
   const prisma = createApplicationPrisma();
   let invitedAuthUserId: string | null = null;
-  let reissueClaim: { invitationId: string; expiresAt: Date } | null = null;
+  let reissueClaim: { invitationId: string; expiresAt: Date; previousStatus: "PENDING" | "REVOKED" | "EXPIRED"; previousExpiresAt: Date } | null = null;
   let reissueProviderAccepted = false;
   try {
     const preflight = await prisma.$transaction(async (tx) => {
@@ -136,12 +136,6 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
             data: { status: "PENDING", expiresAt: reservedUntil }
           });
           if (claimed.count !== 1) return { error: "membership_not_active" as const };
-          const membershipClaimed = await tx.membership.updateMany({
-            where: { id: membership.id, status: membership.status },
-            data: { status: "INVITED" }
-          });
-          if (membershipClaimed.count !== 1) throw new Error("invitation_claim_race");
-
           return {
             actorId: actor.id,
             roleId: role.id,
@@ -155,7 +149,9 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
               email: current.email,
               displayName: current.displayName,
               expiresAt: reservedUntil,
-              previousExpiresAt: current.expiresAt
+              previousExpiresAt: current.expiresAt,
+              previousStatus: current.status,
+              previousMembershipStatus: membership.status
             }
           } as const;
         }
@@ -195,13 +191,13 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
 
     if ("reissue" in preflight && preflight.reissue) {
       const reissue = preflight.reissue;
-      reissueClaim = { invitationId: reissue.invitationId, expiresAt: reissue.expiresAt };
+      reissueClaim = { invitationId: reissue.invitationId, expiresAt: reissue.expiresAt, previousStatus: reissue.previousStatus, previousExpiresAt: reissue.previousExpiresAt };
       const admin = createSupabaseAdminClient();
       const existingAuthUser = await admin.auth.admin.getUserById(reissue.authUserId);
       if (existingAuthUser.error || !existingAuthUser.data.user) {
         await prisma.identityInvitation.updateMany({
           where: { id: reissue.invitationId, status: "PENDING", expiresAt: reissue.expiresAt },
-          data: { status: "EXPIRED", expiresAt: new Date() }
+          data: { status: reissue.previousStatus, expiresAt: reissue.previousExpiresAt }
         });
         return { ok: false, code: "reissue_failed" };
       }
@@ -229,7 +225,7 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
           await admin.auth.admin.deleteUser(resent.data.user.id).catch(() => undefined);
           await prisma.identityInvitation.updateMany({
             where: { id: reissue.invitationId, status: "PENDING", expiresAt: reissue.expiresAt },
-            data: { status: "EXPIRED", expiresAt: new Date() }
+            data: { status: reissue.previousStatus, expiresAt: reissue.previousExpiresAt }
           });
           return { ok: false, code: "invitation_identity_mismatch" };
         }
@@ -238,7 +234,7 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
       if (deliveryError || !reissueProviderAccepted) {
         await prisma.identityInvitation.updateMany({
           where: { id: reissue.invitationId, status: "PENDING", expiresAt: reissue.expiresAt },
-          data: { status: "EXPIRED", expiresAt: new Date() }
+          data: { status: reissue.previousStatus, expiresAt: reissue.previousExpiresAt }
         });
         const failure = getInvitationFailureCode(deliveryError);
         return { ok: false, code: failure === "email_rate_limited" ? failure : "reissue_failed" };
@@ -259,6 +255,11 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
           select: { id: true }
         });
         if (!current) return false;
+        const membershipReactivated = await tx.membership.updateMany({
+          where: { id: reissue.membershipId, status: reissue.previousMembershipStatus },
+          data: { status: "INVITED" }
+        });
+        if (membershipReactivated.count !== 1) return false;
         await tx.auditEvent.create({
           data: {
             actorUserId: actor.id,
@@ -273,6 +274,8 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
               membershipId: reissue.membershipId,
               roleCode: preflight.roleCode,
               email: reissue.email,
+              previousInvitationStatus: reissue.previousStatus,
+              previousMembershipStatus: reissue.previousMembershipStatus,
               previousExpiresAt: reissue.previousExpiresAt.toISOString(),
               expiresAt: reissue.expiresAt.toISOString()
             }
@@ -284,7 +287,7 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
       if (!completed) {
         await prisma.identityInvitation.updateMany({
           where: { id: reissue.invitationId, status: "PENDING", expiresAt: reissue.expiresAt },
-          data: { status: "EXPIRED", expiresAt: new Date() }
+          data: { status: reissue.previousStatus, expiresAt: reissue.previousExpiresAt }
         }).catch(() => undefined);
         return { ok: false, code: "reissue_failed" };
       }
@@ -448,10 +451,10 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
     return { ok: true, message: "invitation_sent" };
   } catch (caught) {
     if (caught && typeof caught === "object" && "digest" in caught) throw caught;
-    if (reissueClaim && !reissueProviderAccepted) {
+    if (reissueClaim) {
       await prisma.identityInvitation.updateMany({
         where: { id: reissueClaim.invitationId, status: "PENDING", expiresAt: reissueClaim.expiresAt },
-        data: { status: "EXPIRED", expiresAt: new Date() }
+        data: { status: reissueClaim.previousStatus, expiresAt: reissueClaim.previousExpiresAt }
       }).catch(() => undefined);
     }
     if (invitedAuthUserId) {
