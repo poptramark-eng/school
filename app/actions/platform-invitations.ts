@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { createClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -9,6 +10,17 @@ import { hasPermission, resolveAccessContext } from "@/lib/authz/access";
 import { findAccessProfile, toAccessUser } from "@/lib/authz/repository";
 import { getApplicationUrl } from "@/lib/app-url";
 import { getInvitationFailureCode } from "@/lib/auth/invitation-errors";
+
+function createUnauthenticatedSupabaseClient() {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!supabaseUrl || !publishableKey) {
+    throw new Error("Public Supabase configuration is missing for invitation recovery.");
+  }
+  return createClient(supabaseUrl, publishableKey, {
+    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false }
+  });
+}
 
 function invitationRedirectUrl(invitationId: string): string {
   const url = new URL("/auth/accept-invite?next=/reset-password", getApplicationUrl());
@@ -204,7 +216,8 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
 
       let deliveryError: unknown = null;
       if (existingAuthUser.data.user.email_confirmed_at) {
-        const recovery = await supabase.auth.resetPasswordForEmail(reissue.email, {
+        const recoveryClient = createUnauthenticatedSupabaseClient();
+        const recovery = await recoveryClient.auth.resetPasswordForEmail(reissue.email, {
           redirectTo: invitationRedirectUrl(reissue.invitationId)
         });
         deliveryError = recovery.error;
