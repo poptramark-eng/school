@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
 import { approveSchoolRegistration } from "@/app/actions/platform-organisations";
 import { revokePendingAdministratorInvitation } from "@/app/actions/platform-invitations";
+import { updateSchoolCouncilAffiliation } from "@/app/actions/platform-affiliations";
 import { PlatformLifecycleForm } from "./PlatformLifecycleForm";
 import { getPlatformWorkspace } from "@/lib/authz/platform";
 import { PlatformAdministrationForms } from "./PlatformAdministrationForms";
@@ -52,14 +53,22 @@ const errorMessages: Record<string, string> = {
   invitation_not_pending: "Only a pending invitation can be revoked. Refresh the invitation list.",
   invitation_state_conflict: "The invitation and membership are no longer in a consistent pending state. No change was made.",
   invitation_expired: "This invitation had already expired. Its pending membership has been marked expired.",
-  invitation_revocation_failed: "The invitation could not be revoked. Refresh and try again."
+  invitation_revocation_failed: "The invitation could not be revoked. Refresh and try again.",
+  invalid_affiliation_lifecycle: "Provide a valid affiliation and a reason of at least eight characters.",
+  affiliation_not_found: "The school-council affiliation could not be found.",
+  affiliation_not_active: "Only an active affiliation can be ended. Refresh the page.",
+  affiliation_not_inactive: "Only an ended affiliation can be reactivated. Refresh the page.",
+  affiliation_outside_effective_period: "This affiliation is outside its effective period.",
+  active_assessment_participation: "This school has an invited, accepted or active participation in an assessment that is not yet published or archived. Complete or withdraw that participation before ending the affiliation.",
+  organisation_unavailable: "The council and school must both be active before an affiliation can be reactivated.",
+  affiliation_lifecycle_failed: "The affiliation could not be updated. Refresh and try again."
 };
 
 export default async function PlatformWorkspacePage({
   searchParams
-}: { searchParams: Promise<{ error?: string; provisioned?: string; schoolProvisioned?: string; councilCreated?: string; schoolApproved?: string; affiliationCreated?: string; invitationSent?: string; invitationResent?: string; invitationRevoked?: string; administratorAssigned?: string; invitationScope?: string; userPage?: string; userSearch?: string; pendingSchoolPage?: string; pendingSchoolSearch?: string; affiliationPage?: string; affiliationSearch?: string; invitationPage?: string; invitationSearch?: string; invitationStatus?: string }> }) {
+}: { searchParams: Promise<{ error?: string; provisioned?: string; schoolProvisioned?: string; councilCreated?: string; schoolApproved?: string; affiliationCreated?: string; invitationSent?: string; invitationResent?: string; invitationRevoked?: string; administratorAssigned?: string; invitationScope?: string; userPage?: string; userSearch?: string; pendingSchoolPage?: string; pendingSchoolSearch?: string; affiliationPage?: string; affiliationSearch?: string; affiliationStatus?: string; affiliationEnded?: string; affiliationReactivated?: string; invitationPage?: string; invitationSearch?: string; invitationStatus?: string }> }) {
   const query = await searchParams;
-  const result = await getPlatformWorkspace({ userPage: query.userPage, userSearch: query.userSearch, pendingSchoolPage: query.pendingSchoolPage, pendingSchoolSearch: query.pendingSchoolSearch, affiliationPage: query.affiliationPage, affiliationSearch: query.affiliationSearch, invitationPage: query.invitationPage, invitationSearch: query.invitationSearch, invitationStatus: query.invitationStatus });
+  const result = await getPlatformWorkspace({ userPage: query.userPage, userSearch: query.userSearch, pendingSchoolPage: query.pendingSchoolPage, pendingSchoolSearch: query.pendingSchoolSearch, affiliationPage: query.affiliationPage, affiliationSearch: query.affiliationSearch, affiliationStatus: query.affiliationStatus, invitationPage: query.invitationPage, invitationSearch: query.invitationSearch, invitationStatus: query.invitationStatus });
   if (result.kind === "unauthenticated") redirect("/login");
   if (result.kind === "forbidden") notFound();
 
@@ -86,6 +95,8 @@ export default async function PlatformWorkspacePage({
           {query.schoolApproved === "1" ? <p className="form-notice" role="status">School approved. Its initial administrator can now access the school workspace.</p> : null}
           {query.affiliationCreated === "1" ? <p className="form-notice" role="status">School affiliated with the council.</p> : null}
           {query.invitationRevoked === "1" ? <p className="form-notice" role="status">Pending invitation revoked. Its unaccepted organisation membership is also inactive.</p> : null}
+          {query.affiliationEnded === "1" ? <p className="form-notice" role="status">School-council affiliation ended. Its record and historical assessment data remain available.</p> : null}
+          {query.affiliationReactivated === "1" ? <p className="form-notice" role="status">School-council affiliation reactivated with a new effective start date.</p> : null}
           {query.administratorAssigned === "1" ? <p className="form-notice" role="status">The existing account was assigned the {query.invitationScope === "school" ? "School Administrator" : "Council Administrator"} role. Access is available on the next sign-in. The assignment was recorded in the audit log.</p> : null}
           {query.invitationSent === "1" ? <p className="form-notice" role="status">{query.invitationResent === "1" ? "A fresh account setup email has been sent for the existing pending " + (query.invitationScope === "school" ? "school" : "council") + " administrator account. If the previous invitation was already verified, this will be a password setup link." : query.invitationScope === "school" ? "School administrator invitation request submitted." : "Council administrator invitation request submitted."} The email service accepted the request, but this does not confirm delivery to the invitee’s inbox. The invitee must verify the address and set a password before access becomes active.</p> : null}
           {query.error && errorMessages[query.error] ? <p className="form-alert" role="alert">{errorMessages[query.error]}</p> : null}
@@ -126,25 +137,60 @@ export default async function PlatformWorkspacePage({
           <PlatformAdministrationForms councils={result.councils} schools={result.schools} />
 
           <section className="workspace-section workspace-section--spaced" aria-labelledby="active-affiliations-title">
-            <div className="section-heading"><h2 id="active-affiliations-title">Active council affiliations</h2><p>{result.affiliationCount.toLocaleString("en-KE")} active links</p></div>
+            <div className="section-heading"><h2 id="active-affiliations-title">School-council affiliations</h2><p>{result.affiliationCount.toLocaleString("en-KE")} records</p></div>
             <form className="inline-admin-form" method="get" role="search" aria-label="Search council affiliations">
               <label htmlFor="affiliationSearch">Search by council, school or official code</label>
               <input id="affiliationSearch" name="affiliationSearch" maxLength={100} defaultValue={result.affiliationSearch} placeholder="Enter a council, school or code" autoComplete="off" />
+              <label htmlFor="affiliationStatus">Status</label>
+              <select id="affiliationStatus" name="affiliationStatus" defaultValue={result.affiliationStatus}>
+                <option value="ALL">All statuses</option>
+                <option value="ACTIVE">Active</option>
+                <option value="INACTIVE">Ended</option>
+                <option value="SUSPENDED">Suspended</option>
+              </select>
               <button className="secondary-button" type="submit">Search</button>
-              {result.affiliationSearch ? <Link className="text-button" href="/workspace/platform">Clear search</Link> : null}
+              {result.affiliationSearch || result.affiliationStatus !== "ALL" ? <Link className="text-button" href="/workspace/platform">Clear search</Link> : null}
             </form>
-            <p className="field-hint">Showing {result.affiliationCount === 0 ? 0 : (result.affiliationPage - 1) * result.affiliationPageSize + 1}–{Math.min(result.affiliationPage * result.affiliationPageSize, result.affiliationCount)} of {result.affiliationCount} active affiliations.</p>
+            <p className="field-hint">Showing {result.affiliationCount === 0 ? 0 : (result.affiliationPage - 1) * result.affiliationPageSize + 1}–{Math.min(result.affiliationPage * result.affiliationPageSize, result.affiliationCount)} of {result.affiliationCount} affiliations. Effective dates are shown in East Africa Time.</p>
             {result.affiliations.length ? (
               <div className="table-scroll"><table>
-                <thead><tr><th scope="col">Council</th><th scope="col">Affiliated school</th></tr></thead>
-                <tbody>{result.affiliations.map((item) => <tr key={item.id}><th scope="row">{item.councilName}</th><td>{item.schoolName}</td></tr>)}</tbody>
+                <thead><tr><th scope="col">Council</th><th scope="col">Affiliated school</th><th scope="col">Status</th><th scope="col">Effective period</th><th scope="col">Action</th></tr></thead>
+                <tbody>{result.affiliations.map((item) => (
+                  <tr key={item.id}>
+                    <th scope="row">{item.councilName}</th>
+                    <td>{item.schoolName}</td>
+                    <td>{item.status === "INACTIVE" ? "Ended" : item.status.toLowerCase()}</td>
+                    <td>{item.startsAt ? new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeZone: "Africa/Nairobi" }).format(item.startsAt) : "Start not recorded"}
+                      <span className="table-secondary">{item.endsAt ? "Ended " + new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeZone: "Africa/Nairobi" }).format(item.endsAt) : "No end date"}</span>
+                    </td>
+                    <td>
+                      {item.status === "ACTIVE" ? (
+                        <form action={updateSchoolCouncilAffiliation} className="inline-admin-form">
+                          <input type="hidden" name="affiliationId" value={item.id} />
+                          <input type="hidden" name="transition" value="END" />
+                          <label htmlFor={"affiliation-end-reason-" + item.id}>Reason for ending</label>
+                          <input id={"affiliation-end-reason-" + item.id} name="reason" required minLength={8} maxLength={500} placeholder="Record the reason" />
+                          <button className="secondary-button" type="submit">End affiliation</button>
+                        </form>
+                      ) : item.status === "INACTIVE" ? (
+                        <form action={updateSchoolCouncilAffiliation} className="inline-admin-form">
+                          <input type="hidden" name="affiliationId" value={item.id} />
+                          <input type="hidden" name="transition" value="REACTIVATE" />
+                          <label htmlFor={"affiliation-reactivate-reason-" + item.id}>Reason for reactivation</label>
+                          <input id={"affiliation-reactivate-reason-" + item.id} name="reason" required minLength={8} maxLength={500} placeholder="Record the reason" />
+                          <button className="secondary-button" type="submit">Reactivate affiliation</button>
+                        </form>
+                      ) : <span className="muted-line">No action available</span>}
+                    </td>
+                  </tr>
+                ))}</tbody>
               </table></div>
-            ) : <p className="empty-state">{result.affiliationSearch ? "No active affiliations match that search." : "No active school affiliations yet."}</p>}
+            ) : <p className="empty-state">{result.affiliationSearch || result.affiliationStatus !== "ALL" ? "No affiliations match those filters." : "No school-council affiliations yet."}</p>}
             {result.affiliationPageCount > 1 ? (
               <nav className="inline-admin-form" aria-label="Council affiliation pages">
-                {result.affiliationPage > 1 ? <Link className="secondary-button" href={"/workspace/platform?" + new URLSearchParams({ ...(result.affiliationSearch ? { affiliationSearch: result.affiliationSearch } : {}), affiliationPage: String(result.affiliationPage - 1) }).toString()}>Previous</Link> : <span className="muted-line">Previous</span>}
+                {result.affiliationPage > 1 ? <Link className="secondary-button" href={"/workspace/platform?" + new URLSearchParams({ ...(result.affiliationSearch ? { affiliationSearch: result.affiliationSearch } : {}), ...(result.affiliationStatus !== "ALL" ? { affiliationStatus: result.affiliationStatus } : {}), affiliationPage: String(result.affiliationPage - 1) }).toString()}>Previous</Link> : <span className="muted-line">Previous</span>}
                 <span aria-current="page">Page {result.affiliationPage} of {result.affiliationPageCount}</span>
-                {result.affiliationPage < result.affiliationPageCount ? <Link className="secondary-button" href={"/workspace/platform?" + new URLSearchParams({ ...(result.affiliationSearch ? { affiliationSearch: result.affiliationSearch } : {}), affiliationPage: String(result.affiliationPage + 1) }).toString()}>Next</Link> : <span className="muted-line">Next</span>}
+                {result.affiliationPage < result.affiliationPageCount ? <Link className="secondary-button" href={"/workspace/platform?" + new URLSearchParams({ ...(result.affiliationSearch ? { affiliationSearch: result.affiliationSearch } : {}), ...(result.affiliationStatus !== "ALL" ? { affiliationStatus: result.affiliationStatus } : {}), affiliationPage: String(result.affiliationPage + 1) }).toString()}>Next</Link> : <span className="muted-line">Next</span>}
               </nav>
             ) : null}
           </section>
