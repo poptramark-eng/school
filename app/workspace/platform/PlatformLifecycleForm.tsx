@@ -85,7 +85,7 @@ export function PlatformLifecycleForm(props: Props) {
             {pending ? "Saving…" : accountTransition === "SUSPEND" ? "Suspend account" : "Reactivate account"}
           </button>
         </form>
-        {feedback ? <p className={feedback.kind === "error" ? "form-alert" : "form-notice"} role={feedback.kind === "error" ? "alert" : "status"}>{feedback.text}</p> : null}
+        {feedback ? <p className={feedback.kind === "success" ? "form-notice" : "form-alert"} role={feedback.kind === "success" ? "status" : "alert"}>{feedback.text}</p> : null}
       </div>
     );
   }
@@ -106,7 +106,7 @@ export function PlatformLifecycleForm(props: Props) {
         <input id={"membership-reason-" + props.membershipId} name="reason" required minLength={8} maxLength={500} placeholder="Record the reason" disabled={pending} />
         <button className="secondary-button" type="submit" disabled={pending}>{pending ? "Saving…" : "Apply access change"}</button>
       </form>
-      {feedback ? <p className={feedback.kind === "error" ? "form-alert" : "form-notice"} role={feedback.kind === "error" ? "alert" : "status"}>{feedback.text}</p> : null}
+      {feedback ? <p className={feedback.kind === "success" ? "form-notice" : "form-alert"} role={feedback.kind === "success" ? "status" : "alert"}>{feedback.text}</p> : null}
     </div>
   );
 }
