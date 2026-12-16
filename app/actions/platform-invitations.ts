@@ -506,10 +506,14 @@ export async function revokePendingAdministratorInvitation(formData: FormData): 
         select: {
           id: true, email: true, scope: true, councilId: true, schoolId: true,
           status: true, expiresAt: true, membershipId: true,
+          role: { select: { code: true } },
           membership: { select: { id: true, status: true, scope: true, councilId: true, schoolId: true } }
         }
       });
       if (!invitation) return "invitation_not_found" as const;
+      const expectedRoleCode = invitation.scope === "COUNCIL" ? "COUNCIL_ADMIN" :
+        invitation.scope === "SCHOOL" ? "SCHOOL_ADMIN" : null;
+      if (!expectedRoleCode || invitation.role.code !== expectedRoleCode) return "invitation_not_administrator" as const;
       if (invitation.status !== "PENDING") return "invitation_not_pending" as const;
       if (!invitation.membership || invitation.membership.status !== "INVITED" ||
           invitation.membership.scope !== invitation.scope ||
