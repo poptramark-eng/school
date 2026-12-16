@@ -271,7 +271,13 @@ async function inviteOrganisationAdministrator(formData: FormData, scope: "COUNC
         return true;
       }, { isolationLevel: "Serializable" });
 
-      if (!completed) return { ok: false, code: "reissue_failed" };
+      if (!completed) {
+        await prisma.identityInvitation.updateMany({
+          where: { id: reissue.invitationId, status: "PENDING", expiresAt: reissue.expiresAt },
+          data: { status: "EXPIRED", expiresAt: new Date() }
+        }).catch(() => undefined);
+        return { ok: false, code: "reissue_failed" };
+      }
       revalidatePath("/workspace/platform");
       revalidatePath("/workspace");
       return { ok: true, message: "invitation_sent" };
