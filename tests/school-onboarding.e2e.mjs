@@ -1031,6 +1031,31 @@ try {
     "a previously unrecorded gender can be captured for an existing enrolment");
   assert.equal(finalDemographics.rows.find((row) => row.learner_identifier === learnerIdentifier)?.gender_code, "FEMALE",
     "a recorded gender value cannot be overwritten by a later school submission");
+
+  const learnerRegisterImportWorkbook = zipSync({
+    "xl/workbook.xml": strToU8('<workbook xmlns:r="r"><sheets><sheet name="Register" sheetId="1" r:id="rId1"/></sheets></workbook>'),
+    "xl/_rels/workbook.xml.rels": strToU8('<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>'),
+    "xl/worksheets/sheet1.xml": strToU8('<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Learner Identifier</t></is></c><c r="B1" t="inlineStr"><is><t>Learner Name</t></is></c><c r="C1" t="inlineStr"><is><t>Gender (optional)</t></is></c></row><row r="2"><c r="A2" t="inlineStr"><is><t>' + secondLearnerIdentifier + '</t></is></c><c r="B2" t="inlineStr"><is><t>' + secondLearnerName + '</t></is></c><c r="C2" t="inlineStr"><is><t>OTHER</t></is></c></row></sheetData></worksheet>')
+  });
+  await schoolPage.locator("#learner-register-workbook").setInputFiles({
+    name: "existing-learner-register.xlsx",
+    mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    buffer: Buffer.from(learnerRegisterImportWorkbook)
+  });
+  await schoolPage.getByRole("heading", { name: "Validation preview" }).waitFor();
+  await schoolPage.getByText("Already enrolled", { exact: true }).waitFor();
+  await schoolPage.getByRole("button", { name: "Commit learner register" }).click();
+  await schoolPage.getByRole("status").filter({ hasText: "Import completed." }).waitFor();
+  const bulkRetryIntegrity = await database.query(
+    `SELECT l.gender_code, count(e.id)::int AS enrolments
+     FROM public.learner l
+     LEFT JOIN public.school_enrolment e ON e.learner_id = l.id
+     WHERE l.learner_identifier = $1
+     GROUP BY l.id, l.gender_code`,
+    [secondLearnerIdentifier]
+  );
+  assert.deepEqual(bulkRetryIntegrity.rows, [{ gender_code: "MALE", enrolments: 1 }],
+    "bulk import retry recognises the existing enrolment and never overwrites a recorded demographic value");
   const genderAudit = await database.query(
     "SELECT count(*)::int AS count FROM public.audit_event WHERE action = 'SCHOOL_LEARNER_GENDER_RECORDED' AND resource_id = (SELECT id FROM public.learner WHERE learner_identifier = $1)",
     [secondLearnerIdentifier]

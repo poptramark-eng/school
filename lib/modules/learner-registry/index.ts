@@ -24,3 +24,15 @@ export type {
   LearnerEnrolmentSnapshot,
   LearnerEnrolmentDecision
 } from "./domain/enrolment.ts";
+
+export {
+  LEARNER_REGISTER_IMPORT_MAX_ROWS,
+  previewLearnerRegisterImport
+} from "./domain/register-import.ts";
+export type {
+  LearnerRegisterImportRowInput,
+  ExistingLearnerIdentity,
+  LearnerRegisterImportRowStatus,
+  LearnerRegisterImportPreviewRow,
+  LearnerRegisterImportPreview
+} from "./domain/register-import.ts";
