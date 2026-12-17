@@ -186,27 +186,7 @@ export async function commitSchoolLearnerRegisterImport(
 
       for (const row of preview.rows) {
         if (!row.included || row.status === "EXCLUDED") continue;
-        if (row.status === "ALREADY_ENROLLED") {
-          alreadyEnrolled++;
-          const learner = row.normalizedIdentifier ? existingByIdentifier.get(row.normalizedIdentifier) : null;
-          if (learner && learner.genderCode === null && row.genderCode) {
-            const updated = await tx.learner.updateMany({
-              where: { id: learner.id, genderCode: null },
-              data: { genderCode: row.genderCode }
-            });
-            if (updated.count === 1) {
-              await tx.auditEvent.create({
-                data: {
-                  actorUserId: access.actor.id, scopeType: "SCHOOL", scopeId: schoolId,
-                  action: "SCHOOL_LEARNER_GENDER_RECORDED", resourceType: "LEARNER", resourceId: learner.id,
-                  reason: "School administrator recorded a previously unrecorded learner gender value through a validated register import.",
-                  beforeRef: { genderCode: null }, afterRef: { genderCode: row.genderCode }
-                }
-              });
-            }
-          }
-          continue;
-        }
+        if (row.status === "ALREADY_ENROLLED") alreadyEnrolled++;
 
         const identifier = row.normalizedIdentifier!;
         let learner = existingByIdentifier.get(identifier);
@@ -227,7 +207,24 @@ export async function commitSchoolLearnerRegisterImport(
           created++;
         } else {
           matched++;
+          if (learner.genderCode === null && row.genderCode) {
+            const updated = await tx.learner.updateMany({
+              where: { id: learner.id, genderCode: null },
+              data: { genderCode: row.genderCode }
+            });
+            if (updated.count === 1) {
+              await tx.auditEvent.create({
+                data: {
+                  actorUserId: access.actor.id, scopeType: "SCHOOL", scopeId: schoolId,
+                  action: "SCHOOL_LEARNER_GENDER_RECORDED", resourceType: "LEARNER", resourceId: learner.id,
+                  reason: "School administrator recorded a previously unrecorded learner gender value through a validated register import.",
+                  beforeRef: { genderCode: null }, afterRef: { genderCode: row.genderCode }
+                }
+              });
+            }
+          }
         }
+        if (row.status === "ALREADY_ENROLLED") continue;
 
         const enrolment = await tx.schoolEnrolment.create({
           data: { learnerId: learner.id, schoolId, startsOn: today, status: "ACTIVE" }
