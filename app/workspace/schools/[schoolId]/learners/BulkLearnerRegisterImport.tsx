@@ -4,7 +4,6 @@ import { useState, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   commitSchoolLearnerRegisterImport,
-  parseSchoolLearnerRegisterWorkbook,
   previewSchoolLearnerRegisterImport
 } from "@/app/actions/school-learner-register-import";
 import type {
@@ -48,10 +47,19 @@ export function BulkLearnerRegisterImport({ schoolId }: { schoolId: string }) {
     setRows([]);
     setFileName(file.name);
     try {
-      const parsed = await parseSchoolLearnerRegisterWorkbook(schoolId, file);
-      if (!parsed.ok) {
-        if (parsed.code === "unauthenticated") router.push("/login");
-        setError(parsed.message);
+      const formData = new FormData();
+      formData.set("schoolId", schoolId);
+      formData.set("file", file);
+      const response = await fetch("/api/school-learners/register-import/preview", {
+        method: "POST",
+        body: formData
+      });
+      const parsed = await response.json() as
+        | { ok: true; rows: LearnerRegisterImportRowInput[] }
+        | { ok: false; code: string; message: string };
+      if (!response.ok || !parsed.ok) {
+        if (!parsed.ok && parsed.code === "unauthenticated") router.push("/login");
+        setError(parsed.ok ? "The workbook could not be processed." : parsed.message);
         return;
       }
       setRows(parsed.rows);
