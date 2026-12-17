@@ -1043,7 +1043,7 @@ try {
     buffer: Buffer.from(learnerRegisterImportWorkbook)
   });
   await schoolPage.getByRole("heading", { name: "Validation preview" }).waitFor();
-  await schoolPage.getByText("Already enrolled", { exact: false }).waitFor();
+  await schoolPage.getByText("Already enrolled", { exact: true }).waitFor();
   await schoolPage.getByRole("button", { name: "Commit learner register" }).click();
   await schoolPage.getByRole("status").filter({ hasText: "Import completed." }).waitFor();
   const bulkRetryIntegrity = await database.query(
