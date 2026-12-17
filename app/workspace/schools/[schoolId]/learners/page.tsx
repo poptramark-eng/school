@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
 import { SchoolLearnerRegistrationForm } from "@/app/workspace/schools/[schoolId]/learners/SchoolLearnerRegistrationForm";
+import { BulkLearnerRegisterImport } from "@/app/workspace/schools/[schoolId]/learners/BulkLearnerRegisterImport";
 import { getSchoolLearnersWorkspace } from "@/lib/schools/learner-workspace";
 
 export const metadata: Metadata = { title: "School learner register" };
@@ -59,6 +60,7 @@ export default async function SchoolLearnersPage({
             <p className="field-hint">Enter the learner identifier and exact registered name. If the learner is already enrolled here, this form can record gender only when it is currently missing; it will not create a duplicate enrolment or change an existing value.</p>
             <SchoolLearnerRegistrationForm schoolId={schoolId} />
           </section>
+          <BulkLearnerRegisterImport schoolId={schoolId} />
           <section className="workspace-section workspace-section--spaced" aria-labelledby="register-title">
             <div className="section-heading"><h2 id="register-title">Active learners</h2><p>{result.total} learner record{result.total === 1 ? "" : "s"}</p></div>
             <form className="inline-admin-form" method="get" role="search" aria-label="Search learner register">
