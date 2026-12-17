@@ -206,7 +206,7 @@ export async function commitSchoolLearnerRegisterImport(
           existingByIdentifier.set(identifier, learner);
           created++;
         } else {
-          matched++;
+          if (row.status !== "ALREADY_ENROLLED") matched++;
           if (learner.genderCode === null && row.genderCode) {
             const updated = await tx.learner.updateMany({
               where: { id: learner.id, genderCode: null },
