@@ -12,10 +12,8 @@ import {
   type LearnerRegisterImportRowInput,
   type LearnerRegisterImportPreview
 } from "@/lib/modules/learner-registry";
-import { parseLearnerRegisterWorkbook, LearnerRegisterWorkbookError } from "@/lib/schools/learner-register-workbook";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 
 function nairobiToday(): Date {
   const parts = new Intl.DateTimeFormat("en-GB", {
@@ -71,37 +69,6 @@ function validateRows(rows: unknown): rows is LearnerRegisterImportRowInput[] {
     rowNumbers.add(row.rowNumber);
   }
   return true;
-}
-
-export type LearnerRegisterWorkbookParseResult =
-  | { ok: true; rows: LearnerRegisterImportRowInput[] }
-  | { ok: false; code: string; message: string };
-
-export async function parseSchoolLearnerRegisterWorkbook(
-  schoolId: string,
-  file: File
-): Promise<LearnerRegisterWorkbookParseResult> {
-  if (!UUID.test(schoolId) || !file || file.size < 22 || file.size > MAX_UPLOAD_BYTES ||
-      !file.name.toLowerCase().endsWith(".xlsx")) {
-    return { ok: false, code: "invalid_file", message: "Choose an XLSX workbook no larger than 8 MiB." };
-  }
-  const authUserId = await authenticatedUserId();
-  if (!authUserId) return { ok: false, code: "unauthenticated", message: "Sign in again before importing a register." };
-  const prisma = createApplicationPrisma();
-  try {
-    const access = await prisma.$transaction((tx) => getSchoolImportActor(tx, authUserId, schoolId));
-    if (!access) return { ok: false, code: "forbidden", message: "You do not have permission to manage this school's learner register." };
-    const rows = parseLearnerRegisterWorkbook(new Uint8Array(await file.arrayBuffer()));
-    return { ok: true, rows };
-  } catch (error) {
-    if (error instanceof LearnerRegisterWorkbookError) {
-      return { ok: false, code: error.code.toLowerCase(), message: error.message };
-    }
-    console.error("Learner register workbook parsing failed", { code: error instanceof Error ? error.name : "UNKNOWN" });
-    return { ok: false, code: "workbook_unavailable", message: "The workbook could not be processed. Check the file and try again." };
-  } finally {
-    await prisma.$disconnect().catch(() => undefined);
-  }
 }
 
 export type LearnerRegisterImportPreviewResult =
