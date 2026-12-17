@@ -136,7 +136,7 @@ export async function commitSchoolLearnerRegisterImport(
       const included = rows.filter((row) => row.included !== false);
       const identifiers = [...new Set(included.map((row) => normalizeLearnerIdentifier(String(row.learnerIdentifier))).filter(Boolean))].sort();
       for (const identifier of identifiers) {
-        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended('learner_register_import:' || ${identifier}, 0))`;
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended('learner_register_import:' || ${identifier}, 0)) IS NULL AS lock_acquired`;
       }
       const today = nairobiToday();
       const learners = identifiers.length ? await tx.learner.findMany({
