@@ -227,7 +227,14 @@ export async function commitSchoolLearnerRegisterImport(
     revalidatePath("/workspace/schools/" + schoolId + "/learners");
     return { ok: true, created: outcome.created, enrolled: outcome.enrolled, matched: outcome.matched, alreadyEnrolled: outcome.alreadyEnrolled, excluded: outcome.excluded };
   } catch (error) {
-    console.error("Bulk learner register commit failed", { code: error instanceof Error ? error.name : "UNKNOWN" });
+    const prismaCode = error && typeof error === "object" && "code" in error ? (error as { code?: unknown }).code : undefined;
+    const meta = error && typeof error === "object" && "meta" in error ? (error as { meta?: { code?: unknown; target?: unknown } }).meta : undefined;
+    console.error("Bulk learner register commit failed", {
+      errorType: error instanceof Error ? error.name : "UNKNOWN",
+      prismaCode: typeof prismaCode === "string" ? prismaCode : "UNKNOWN",
+      databaseCode: typeof meta?.code === "string" ? meta.code : "UNKNOWN",
+      target: Array.isArray(meta?.target) ? meta.target.filter((value): value is string => typeof value === "string") : undefined
+    });
     return { ok: false, code: "commit_failed", message: "The import was not committed. No partial enrolment changes were saved; review the register and try again." };
   } finally {
     await prisma.$disconnect().catch(() => undefined);
