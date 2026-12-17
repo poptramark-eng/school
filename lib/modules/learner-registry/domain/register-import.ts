@@ -148,7 +148,7 @@ export function previewLearnerRegisterImport(input: {
   });
 
   for (const row of rows) {
-    if (!row.included && row.status !== "INVALID") row.status = "EXCLUDED";
+    if (!row.included) row.status = "EXCLUDED";
   }
   const counts = { ...EMPTY_COUNTS };
   for (const row of rows) counts[row.status]++;
