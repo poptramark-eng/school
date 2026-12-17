@@ -94,7 +94,7 @@ export function previewLearnerRegisterImport(input: {
         normalizedIdentifier,
         displayName: parsed.displayName,
         genderCode: parsed.genderCode,
-        included: source.included !== false,
+        included: true,
         status: "DUPLICATE_IDENTIFIER",
         learnerId: null,
         message: "This identifier appears more than once in the uploaded register."
