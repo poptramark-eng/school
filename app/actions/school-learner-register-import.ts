@@ -51,6 +51,10 @@ async function getSchoolImportActor(
   return school ? { actor, school } : null;
 }
 
+function publicPreview(preview: LearnerRegisterImportPreview): LearnerRegisterImportPreview {
+  return { ...preview, rows: preview.rows.map((row) => ({ ...row, learnerId: null })) };
+}
+
 function validateRows(rows: unknown): rows is LearnerRegisterImportRowInput[] {
   return Array.isArray(rows) && rows.length > 0 && rows.length <= 1_000 &&
     rows.every((row) => row && typeof row === "object" &&
@@ -130,7 +134,7 @@ export async function previewSchoolLearnerRegisterImport(
       const existingByIdentifier = new Map(learners.map((learner) => [learner.normalizedIdentifier, learner]));
       return previewLearnerRegisterImport({ rows, existingByIdentifier, schoolId, effectiveDate: today });
     }, { isolationLevel: "Serializable" });
-    return result ? { ok: true, preview: result } :
+    return result ? { ok: true, preview: publicPreview(result) } :
       { ok: false, code: "forbidden", message: "You do not have permission to manage this school's learner register." };
   } catch (error) {
     console.error("Learner register preview failed", { code: error instanceof Error ? error.name : "UNKNOWN" });
@@ -182,7 +186,7 @@ export async function commitSchoolLearnerRegisterImport(
       let enrolled = 0;
       let matched = 0;
       let alreadyEnrolled = 0;
-      let excluded = rows.filter((row) => row.included === false).length;
+      const excluded = rows.filter((row) => row.included === false).length;
 
       for (const row of preview.rows) {
         if (!row.included || row.status === "EXCLUDED") continue;
@@ -246,7 +250,7 @@ export async function commitSchoolLearnerRegisterImport(
       return { ok: false, code: "forbidden", message: "You do not have permission to manage this school's learner register." };
     }
     if (outcome.kind === "invalid") {
-      return { ok: false, code: "validation_failed", message: "The register changed or contains rows that need correction. Review the refreshed validation before committing.", preview: outcome.preview };
+      return { ok: false, code: "validation_failed", message: "The register changed or contains rows that need correction. Review the refreshed validation before committing.", preview: publicPreview(outcome.preview) };
     }
     revalidatePath("/workspace/schools/" + schoolId);
     revalidatePath("/workspace/schools/" + schoolId + "/learners");
