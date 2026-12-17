@@ -65,33 +65,6 @@ function validateRows(rows: unknown): rows is LearnerRegisterImportRowInput[] {
        typeof (row as LearnerRegisterImportRowInput).included === "boolean"));
 }
 
-async function loadExistingLearners(
-  tx: Prisma.TransactionClient,
-  rows: LearnerRegisterImportRowInput[],
-  today: Date
-) {
-  const identifiers = [...new Set(rows
-    .filter((row) => row.included !== false)
-    .map((row) => normalizeLearnerIdentifier(String(row.learnerIdentifier ?? "")))
-    .filter(Boolean))];
-  const learners = identifiers.length ? await tx.learner.findMany({
-    where: { normalizedIdentifier: { in: identifiers } },
-    select: {
-      id: true, displayName: true, genderCode: true,
-      enrolments: {
-        where: { OR: [{ endsOn: null }, { endsOn: { gt: today } }] },
-        select: { id: true, schoolId: true, startsOn: true, status: true }
-      }
-    }
-  }) : [];
-  return new Map(learners.map((learner) => [ 
-    learners.length ? normalizeLearnerIdentifier(
-      // The unique identifier is not exposed in this projection yet; use the row-to-ID map below.
-      ""
-    ) : "", learner
-  ]));
-}
-
 export type LearnerRegisterWorkbookParseResult =
   | { ok: true; rows: LearnerRegisterImportRowInput[] }
   | { ok: false; code: string; message: string };
