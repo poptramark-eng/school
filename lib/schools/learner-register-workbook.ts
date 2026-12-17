@@ -1,6 +1,6 @@
-import { parseXlsxWorkbook, WorkbookParseError, type WorkbookCell } from "@/lib/modules/intake-imports";
+import { parseXlsxWorkbook, WorkbookParseError, type WorkbookCell } from "../modules/intake-imports/index.ts";
 import { strToU8, zipSync } from "fflate";
-import { LEARNER_REGISTER_IMPORT_MAX_ROWS, type LearnerRegisterImportRowInput } from "@/lib/modules/learner-registry";
+import { LEARNER_REGISTER_IMPORT_MAX_ROWS, type LearnerRegisterImportRowInput } from "../modules/learner-registry/index.ts";
 
 export class LearnerRegisterWorkbookError extends Error {
   readonly code: string;
