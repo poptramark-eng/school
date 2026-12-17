@@ -87,7 +87,7 @@ export function previewLearnerRegisterImport(input: {
     }
 
     const normalizedIdentifier = normalizeLearnerIdentifier(parsed.learnerIdentifier);
-    if (seen.has(normalizedIdentifier)) {
+    if (source.included !== false && seen.has(normalizedIdentifier)) {
       return {
         rowNumber: source.rowNumber,
         learnerIdentifier: parsed.learnerIdentifier,
@@ -100,7 +100,7 @@ export function previewLearnerRegisterImport(input: {
         message: "This identifier appears more than once in the uploaded register."
       };
     }
-    seen.add(normalizedIdentifier);
+    if (source.included !== false) seen.add(normalizedIdentifier);
 
     const existing = input.existingByIdentifier.get(normalizedIdentifier);
     if (!existing) {
