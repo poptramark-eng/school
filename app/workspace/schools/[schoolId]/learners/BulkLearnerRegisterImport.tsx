@@ -38,7 +38,8 @@ export function BulkLearnerRegisterImport({ schoolId }: { schoolId: string }) {
   const [fileName, setFileName] = useState("");
 
   async function upload(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.currentTarget.files?.[0];
+    const input = event.currentTarget;
+    const file = input.files?.[0];
     if (!file) return;
     setPending(true);
     setError("");
@@ -63,7 +64,7 @@ export function BulkLearnerRegisterImport({ schoolId }: { schoolId: string }) {
       setError("The workbook could not be processed. Check the file and try again.");
     } finally {
       setPending(false);
-      event.currentTarget.value = "";
+      input.value = "";
     }
   }
 
