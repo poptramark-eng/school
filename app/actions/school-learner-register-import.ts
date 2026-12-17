@@ -91,7 +91,7 @@ export async function previewSchoolLearnerRegisterImport(
       if (!access) return null;
       const today = nairobiToday();
       const identifiers = [...new Set(rows.filter((row) => row.included !== false)
-        .map((row) => normalizeLearnerIdentifier(row.learnerIdentifier)).filter(Boolean))];
+        .map((row) => normalizeLearnerIdentifier(String(row.learnerIdentifier))).filter(Boolean))];
       const learners = identifiers.length ? await tx.learner.findMany({
         where: { normalizedIdentifier: { in: identifiers } },
         select: {
@@ -134,7 +134,7 @@ export async function commitSchoolLearnerRegisterImport(
       const access = await getSchoolImportActor(tx, authUserId, schoolId);
       if (!access) return { kind: "forbidden" as const };
       const included = rows.filter((row) => row.included !== false);
-      const identifiers = [...new Set(included.map((row) => normalizeLearnerIdentifier(row.learnerIdentifier)).filter(Boolean))].sort();
+      const identifiers = [...new Set(included.map((row) => normalizeLearnerIdentifier(String(row.learnerIdentifier))).filter(Boolean))].sort();
       for (const identifier of identifiers) {
         await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended('learner_register_import:' || ${identifier}, 0))`;
       }
