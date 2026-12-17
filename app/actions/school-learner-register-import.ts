@@ -56,17 +56,21 @@ function publicPreview(preview: LearnerRegisterImportPreview): LearnerRegisterIm
 }
 
 function validateRows(rows: unknown): rows is LearnerRegisterImportRowInput[] {
-  return Array.isArray(rows) && rows.length > 0 && rows.length <= 1_000 &&
-    rows.every((row) => row && typeof row === "object" &&
-      Number.isSafeInteger((row as LearnerRegisterImportRowInput).rowNumber) &&
-      (row as LearnerRegisterImportRowInput).rowNumber > 0 &&
-      typeof (row as LearnerRegisterImportRowInput).learnerIdentifier === "string" &&
-      typeof (row as LearnerRegisterImportRowInput).displayName === "string" &&
-      ((row as LearnerRegisterImportRowInput).genderCode === undefined ||
-       (row as LearnerRegisterImportRowInput).genderCode === null ||
-       typeof (row as LearnerRegisterImportRowInput).genderCode === "string") &&
-      ((row as LearnerRegisterImportRowInput).included === undefined ||
-       typeof (row as LearnerRegisterImportRowInput).included === "boolean"));
+  if (!Array.isArray(rows) || rows.length === 0 || rows.length > 1_000) return false;
+  const rowNumbers = new Set<number>();
+  for (const value of rows) {
+    if (!value || typeof value !== "object") return false;
+    const row = value as LearnerRegisterImportRowInput;
+    if (!Number.isSafeInteger(row.rowNumber) || row.rowNumber < 2 || row.rowNumber > 10_000 ||
+        rowNumbers.has(row.rowNumber) ||
+        typeof row.learnerIdentifier !== "string" || row.learnerIdentifier.length > 64 ||
+        typeof row.displayName !== "string" || row.displayName.length > 160 ||
+        (row.genderCode !== undefined && row.genderCode !== null &&
+          (typeof row.genderCode !== "string" || row.genderCode.length > 16)) ||
+        (row.included !== undefined && typeof row.included !== "boolean")) return false;
+    rowNumbers.add(row.rowNumber);
+  }
+  return true;
 }
 
 export type LearnerRegisterWorkbookParseResult =
