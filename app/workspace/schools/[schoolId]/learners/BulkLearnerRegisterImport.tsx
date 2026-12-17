@@ -50,12 +50,14 @@ export function BulkLearnerRegisterImport({ schoolId }: { schoolId: string }) {
     try {
       const parsed = await parseSchoolLearnerRegisterWorkbook(schoolId, file);
       if (!parsed.ok) {
+        if (parsed.code === "unauthenticated") router.push("/login");
         setError(parsed.message);
         return;
       }
       setRows(parsed.rows);
       const checked = await previewSchoolLearnerRegisterImport(schoolId, parsed.rows);
       if (!checked.ok) {
+        if (checked.code === "unauthenticated") router.push("/login");
         setError(checked.message);
         return;
       }
@@ -81,6 +83,7 @@ export function BulkLearnerRegisterImport({ schoolId }: { schoolId: string }) {
     try {
       const checked = await previewSchoolLearnerRegisterImport(schoolId, rows);
       if (!checked.ok) {
+        if (checked.code === "unauthenticated") router.push("/login");
         setError(checked.message);
         return;
       }
