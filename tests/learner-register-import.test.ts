@@ -52,3 +52,22 @@ test("does not commit an empty or fully excluded register", () => {
   assert.equal(preview([]).canCommit, false);
   assert.equal(preview([{ rowNumber: 2, learnerIdentifier: "ID-1", displayName: "Valid Name", included: false }]).canCommit, false);
 });
+
+test("a retry after a successful enrolment is classified as already enrolled", () => {
+  const first = preview([{ rowNumber: 2, learnerIdentifier: "RETRY-1", displayName: "Diana Njeri" }]);
+  assert.equal(first.rows[0].status, "NEW_LEARNER");
+  const afterCommit = new Map(lookup);
+  afterCommit.set("RETRY-1", {
+    id: "learner-retry",
+    displayName: "Diana Njeri",
+    genderCode: null,
+    enrolments: [{ id: "retry-enrolment", schoolId, startsOn: new Date("2026-12-17"), status: "ACTIVE" }]
+  });
+  const retry = previewLearnerRegisterImport({
+    rows: [{ rowNumber: 2, learnerIdentifier: "RETRY-1", displayName: "Diana Njeri" }],
+    existingByIdentifier: afterCommit,
+    schoolId,
+    effectiveDate: new Date("2026-12-17")
+  });
+  assert.equal(retry.rows[0].status, "ALREADY_ENROLLED");
+});
