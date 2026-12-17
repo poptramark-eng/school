@@ -35,3 +35,8 @@ test("rejects missing required headers and formula cells", () => {
   assert.throws(() => parseLearnerRegisterWorkbook(formula), (error) =>
     error instanceof LearnerRegisterWorkbookError && error.code === "FORMULA_CELL");
 });
+
+test("rejects a truncated or invalid workbook before any learner rows are produced", () => {
+  assert.throws(() => parseLearnerRegisterWorkbook(new Uint8Array([0x50, 0x4b, 0x03])), (error) =>
+    error instanceof LearnerRegisterWorkbookError && error.code === "FILE_SIZE");
+});
