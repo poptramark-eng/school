@@ -243,10 +243,12 @@ export default async function SchoolAssessmentPage({
               <p className="empty-state">No draft submission exists yet. Saving the first result starts a draft; submit becomes available after every selected learner has complete required results.</p>
             )}
           </section>
-          <section className="workspace-message workspace-message--subtle">
-            <h2>Submission boundary</h2>
-            <p>Manual intake writes only to the current DRAFT revision. It does not submit, verify, approve, publish or expose results to council analytics. Workbook upload, import staging and batch commit remain separate workflows. Published data is not changed by these actions.</p>
-          </section>
+          <details className="workspace-message workspace-message--subtle workspace-disclosure">
+            <summary>How draft submissions work</summary>
+            <div className="workspace-disclosure-body">
+              <p>Manual intake writes only to the current DRAFT revision. It does not submit, verify, approve, publish or expose results to council analytics. Workbook upload, import staging and batch commit remain separate workflows. Published data is not changed by these actions.</p>
+            </div>
+          </details>
         </>
       )}
       <footer className="page-footer"><span>Softflix Assessment Platform</span><Link href={"/workspace/schools/" + schoolId}>Back to school workspace</Link></footer>
