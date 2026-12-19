@@ -909,7 +909,9 @@ try {
   const learnerName = "Disposable Assessment Candidate";
   await schoolPage.getByRole("link", { name: "Manage learner register" }).click();
   await schoolPage.getByRole("heading", { name: "Add a learner" }).waitFor();
-  await schoolPage.getByText("Optional details · gender").click();
+  const optionalGenderDetails = schoolPage.locator("details.form-optional-fields");
+  await optionalGenderDetails.locator("summary").click();
+  await optionalGenderDetails.locator("#genderCode").waitFor({ state: "visible" });
   await schoolPage.locator("#learnerIdentifier").fill(learnerIdentifier);
   await schoolPage.locator("#displayName").fill(learnerName);
   await schoolPage.locator("#genderCode").selectOption("FEMALE");
@@ -952,7 +954,9 @@ try {
   const conflictingLearnerName = "Conflicting Learner Name";
   await schoolPage.locator("#learnerIdentifier").fill(learnerIdentifier);
   await schoolPage.locator("#displayName").fill(conflictingLearnerName);
-  await schoolPage.getByText("Optional details · gender").click();
+  const optionalGenderDetails = schoolPage.locator("details.form-optional-fields");
+  await optionalGenderDetails.locator("summary").click();
+  await optionalGenderDetails.locator("#genderCode").waitFor({ state: "visible" });
   await schoolPage.locator("#genderCode").selectOption("MALE");
   await schoolPage.getByRole("button", { name: "Add learner" }).click();
   await schoolPage.getByRole("alert").filter({ hasText: "different learner name" }).waitFor();
