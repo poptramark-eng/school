@@ -954,8 +954,9 @@ try {
   const conflictingLearnerName = "Conflicting Learner Name";
   await schoolPage.locator("#learnerIdentifier").fill(learnerIdentifier);
   await schoolPage.locator("#displayName").fill(conflictingLearnerName);
-  const optionalGenderDetails = schoolPage.locator("details.form-optional-fields");
-  await optionalGenderDetails.locator("summary").click();
+  if (!(await optionalGenderDetails.evaluate(details => details.open))) {
+    await optionalGenderDetails.locator("summary").click();
+  }
   await optionalGenderDetails.locator("#genderCode").waitFor({ state: "visible" });
   await schoolPage.locator("#genderCode").selectOption("MALE");
   await schoolPage.getByRole("button", { name: "Add learner" }).click();
