@@ -2,17 +2,19 @@ name: Deploy school Worker
 
 on:
   workflow_dispatch:
-  workflow_run:
-    workflows: ["CI"]
-    types: [completed]
-    branches: [main]
+    inputs:
+      apply_production_migrations:
+        description: "Explicitly approve applying all pending production database migrations before deployment"
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   deploy:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_sha == github.sha)
+    if: inputs.apply_production_migrations == true
     runs-on: ubuntu-latest
     env:
       NEXT_PUBLIC_SUPABASE_URL: https://riairnyburqtgiyowubm.supabase.co
@@ -21,7 +23,7 @@ jobs:
       - name: Check out verified commit
         uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ github.sha }}
       - name: Set up Node.js
         uses: actions/setup-node@v5
         with:
