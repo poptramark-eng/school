@@ -49,15 +49,15 @@ export default async function SchoolLearnersPage({
           <section className="page-heading">
             <p className="eyebrow">SCHOOL LEARNER REGISTER</p>
             <h1>{result.school.name}</h1>
-            <p className="intro">Maintain the school&apos;s active learner register. Learner identities are shared system-wide by identifier; each school sees only its own active enrolments.</p>
+            <p className="intro">Add learners individually or import a register. Only this school’s active enrolments are shown.</p>
           </section>
           {query.result === "success" ? <p className="form-notice" role="status">Learner added to the active school register. The action was recorded in the audit log.</p> : null}
           {query.result === "already_enrolled" ? <p className="form-notice" role="status">This learner is already actively enrolled at this school.</p> : null}
           {query.result === "gender_recorded" ? <p className="form-notice" role="status">The learner was already enrolled. Their previously unrecorded gender has now been recorded and audited; existing recorded values cannot be changed here.</p> : null}
           {query.error && errors[query.error] ? <p className="form-alert" role="alert">{errors[query.error]}</p> : null}
           <section className="workspace-section" aria-labelledby="add-learner-title">
-            <div className="section-heading"><h2 id="add-learner-title">Add or complete learner details</h2><p>New enrolment or missing gender</p></div>
-            <p className="field-hint">Enter the learner identifier and exact registered name. If the learner is already enrolled here, this form can record gender only when it is currently missing; it will not create a duplicate enrolment or change an existing value.</p>
+            <div className="section-heading"><h2 id="add-learner-title">Add a learner</h2><p>Individual registration</p></div>
+            
             <SchoolLearnerRegistrationForm schoolId={schoolId} />
           </section>
           <BulkLearnerRegisterImport schoolId={schoolId} />
