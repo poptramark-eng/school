@@ -177,6 +177,7 @@
 
 /* Native disclosure keeps advanced guidance and optional controls out of the primary path. */
 .workspace-disclosure { min-width: 0; }
+.workspace-message.workspace-disclosure { padding: 0; }
 .workspace-disclosure > summary {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   min-height: 48px; padding: 12px 16px; cursor: pointer; list-style: none;
