@@ -16,6 +16,7 @@ export {
   createAssessmentRubricOverride,
   KJSEA_2026_NUMERIC_BANDS
 } from "./domain/rubrics.ts";
+export { isCurriculumSourceRightsApproved } from "./domain/source-rights.ts";
 export type {
   RubricProvenance,
   RubricCriterion,

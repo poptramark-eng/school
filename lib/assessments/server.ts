@@ -44,7 +44,7 @@ export type CouncilAssessmentWorkspace =
         id: string; title: string; periodLabel: string; status: string;
         startsAt: Date | null; closesAt: Date | null;
         grades: Array<{ id: string; gradeCode: string; gradeLabel: string; areas: Array<{ id: string; code: string; name: string; displayOrder: number; maxMark: string; required: boolean; rubricCatalogue: Array<{
-          id: string; curriculumVersion: string; gradeCode: string; learningAreaCode: string; version: number;
+          id: string; curriculumVersion: string; gradeCode: string; learningAreaCode: string; version: number; rightsStatus: string;
           provenance: string; title: string; sourceTitle: string; sourceUrl: string; sourcePage: string | null;
           verifiedAt: Date | null; effectiveFrom: Date | null; effectiveTo: Date | null;
           criteriaCount: number; performanceLevelCount: number; numericBandCount: number;
@@ -52,7 +52,7 @@ export type CouncilAssessmentWorkspace =
           performanceLevels: Array<{ code: string; label: string; displayOrder: number }>;
           descriptors: Array<{ criterionCode: string; performanceLevelCode: string; descriptor: string }>;
           numericBands: Array<{ code: string; label: string; lowerBound: string; upperBound: string | null; displayOrder: number }>;
-        }>; rubricHistory: Array<{ id: string; version: number; source: string; reason: string | null; createdAt: Date; curriculumTitle: string | null; curriculumVersion: number | null; provenance: string | null; creatorName: string; criterionCodes: string[] }> }> }>;
+        }>; rubricRightsStatus: string; rubricHistory: Array<{ id: string; version: number; source: string; reason: string | null; createdAt: Date; curriculumTitle: string | null; curriculumVersion: number | null; provenance: string | null; creatorName: string; criterionCodes: string[] }> }> }>;
         participations: Array<{ id: string; councilSchoolId: string; schoolName: string; status: string; geographySnapshotStatus: string | null; geographyMissingLevels: string[]; geographySnapshotIssues: string[]; grades: Array<{ assessmentGradeId: string }>; submission: { id: string; status: string; revisionId: string | null; revisionNumber: number | null; revisionStatus: string | null; submittedAt: Date | null; candidateCount: number; incompleteCandidateCount: number } | null }>;
       };
       schools: Array<{ id: string; schoolName: string; officialCode: string | null }>;
@@ -121,35 +121,30 @@ export async function getCouncilAssessmentWorkspace(councilId: string, assessmen
     if (!assessment) return { kind: "not_found" };
 
     const rubricPairs = assessment.grades.flatMap((grade) => grade.areas.map((area) => ({ gradeCode: grade.gradeCode, learningAreaCode: area.code })));
-    const curriculumRubrics = rubricPairs.length ? await prisma.curriculumRubricVersion.findMany({
-      where: {
-        verified: true,
-        OR: rubricPairs,
-        AND: [
-          { OR: [{ effectiveFrom: null }, { effectiveFrom: { lte: new Date() } }] },
-          { OR: [{ effectiveTo: null }, { effectiveTo: { gt: new Date() } }] }
-        ]
-      },
+    const rubricMetadata = rubricPairs.length ? await prisma.curriculumRubricVersion.findMany({
+      where: { verified: true, OR: rubricPairs, AND: [
+        { OR: [{ effectiveFrom: null }, { effectiveFrom: { lte: new Date() } }] },
+        { OR: [{ effectiveTo: null }, { effectiveTo: { gt: new Date() } }] }
+      ] },
+      orderBy: [{ gradeCode: "asc" }, { learningAreaCode: "asc" }, { version: "desc" }],
+      select: { id: true, gradeCode: true, learningAreaCode: true, version: true,
+        rightsReviews: { orderBy: { reviewSequence: "desc" }, take: 1,
+          select: { status: true, evidenceReference: true, reviewedAt: true, reviewSequence: true } } }
+    }) : [];
+    const rightsClearedRubricIds = rubricMetadata.filter((rubric) =>
+      ["PERMISSION_GRANTED", "OPEN_LICENSE"].includes(rubric.rightsReviews[0]?.status ?? "NOT_REVIEWED")
+    ).map((rubric) => rubric.id);
+    const curriculumRubrics = rightsClearedRubricIds.length ? await prisma.curriculumRubricVersion.findMany({
+      where: { id: { in: rightsClearedRubricIds } },
       orderBy: [{ gradeCode: "asc" }, { learningAreaCode: "asc" }, { version: "desc" }],
       select: {
         id: true, curriculumVersion: true, gradeCode: true, learningAreaCode: true, version: true,
         provenance: true, title: true, sourceTitle: true, sourceUrl: true, sourcePage: true,
         verifiedAt: true, effectiveFrom: true, effectiveTo: true,
-        criteria: {
-          orderBy: { displayOrder: "asc" },
-          select: { code: true, title: true, description: true, strand: true, subStrand: true, learningOutcome: true, displayOrder: true }
-        },
-        performanceLevels: {
-          orderBy: { displayOrder: "asc" },
-          select: {
-            code: true, label: true, displayOrder: true,
-            descriptors: { select: { descriptor: true, criterion: { select: { code: true } } } }
-          }
-        },
-        numericBands: {
-          orderBy: { displayOrder: "asc" },
-          select: { code: true, label: true, lowerBound: true, upperBound: true, displayOrder: true }
-        }
+        criteria: { orderBy: { displayOrder: "asc" }, select: { code: true, title: true, description: true, strand: true, subStrand: true, learningOutcome: true, displayOrder: true } },
+        performanceLevels: { orderBy: { displayOrder: "asc" }, select: { code: true, label: true, displayOrder: true,
+          descriptors: { select: { descriptor: true, criterion: { select: { code: true } } } } } },
+        numericBands: { orderBy: { displayOrder: "asc" }, select: { code: true, label: true, lowerBound: true, upperBound: true, displayOrder: true } }
       }
     }) : [];
 
@@ -205,7 +200,7 @@ export async function getCouncilAssessmentWorkspace(councilId: string, assessmen
           id: grade.id, gradeCode: grade.gradeCode, gradeLabel: grade.gradeLabel,
           areas: grade.areas.map((area) => ({ ...area, maxMark: area.maxMark.toString(), rubricCatalogue: curriculumRubrics.filter((rubric) => rubric.gradeCode === grade.gradeCode && rubric.learningAreaCode === area.code).map((rubric) => ({
               id: rubric.id, curriculumVersion: rubric.curriculumVersion, gradeCode: rubric.gradeCode, learningAreaCode: rubric.learningAreaCode,
-              version: rubric.version, provenance: rubric.provenance, title: rubric.title, sourceTitle: rubric.sourceTitle,
+              version: rubric.version, rightsStatus: rubricMetadata.find((item) => item.id === rubric.id)?.rightsReviews[0]?.status ?? "NOT_REVIEWED", provenance: rubric.provenance, title: rubric.title, sourceTitle: rubric.sourceTitle,
               sourceUrl: rubric.sourceUrl, sourcePage: rubric.sourcePage, verifiedAt: rubric.verifiedAt,
               effectiveFrom: rubric.effectiveFrom, effectiveTo: rubric.effectiveTo,
               criteriaCount: rubric.criteria.length, performanceLevelCount: rubric.performanceLevels.length, numericBandCount: rubric.numericBands.length,
@@ -218,7 +213,7 @@ export async function getCouncilAssessmentWorkspace(councilId: string, assessmen
                 code: band.code, label: band.label, lowerBound: band.lowerBound.toString(),
                 upperBound: band.upperBound?.toString() ?? null, displayOrder: band.displayOrder
               }))
-            })), rubricHistory: area.rubricVersions.map((item) => ({ id: item.id, version: item.version, source: item.source, reason: item.reason, createdAt: item.createdAt, curriculumTitle: item.curriculumRubricVersion?.title ?? null, curriculumVersion: item.curriculumRubricVersion?.version ?? null, provenance: item.curriculumRubricVersion?.provenance ?? null, creatorName: item.creator.displayName, criterionCodes: rubricSnapshotCriterionCodes(item.definitionSnapshot) })) }))
+            })), rubricRightsStatus: rubricMetadata.find((rubric) => rubric.gradeCode === grade.gradeCode && rubric.learningAreaCode === area.code)?.rightsReviews[0]?.status ?? "NOT_REVIEWED", rubricHistory: area.rubricVersions.map((item) => ({ id: item.id, version: item.version, source: item.source, reason: item.reason, createdAt: item.createdAt, curriculumTitle: item.curriculumRubricVersion?.title ?? null, curriculumVersion: item.curriculumRubricVersion?.version ?? null, provenance: item.curriculumRubricVersion?.provenance ?? null, creatorName: item.creator.displayName, criterionCodes: rubricSnapshotCriterionCodes(item.definitionSnapshot) })) }))
         })),
         participations: assessment.participations.map((participation) => {
           const snapshot = participation.geographySnapshot && typeof participation.geographySnapshot === "object" && !Array.isArray(participation.geographySnapshot)

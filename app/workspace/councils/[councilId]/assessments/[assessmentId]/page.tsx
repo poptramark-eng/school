@@ -55,6 +55,7 @@ const messages: Record<string, string> = {
   close_failed: "The assessment could not be closed. No success was recorded; check the application logs.",
   save_failed: "The change could not be saved. No success was recorded; check the application logs.",
   rubric_source_unavailable: "That curriculum rubric is no longer verified, effective or valid for this grade and learning area.",
+  rubric_source_rights_unapproved: "This curriculum source has not been cleared for reuse. Choose a rights-cleared source or create a council rubric from scratch.",
   invalid_rubric_scope: "Select at least one valid curriculum criterion. Duplicate or unknown criteria are not accepted.",
   rubric_source_invalid: "The verified curriculum rubric contains inconsistent criterion descriptors or numeric bands and cannot be selected.",
   invalid_rubric_definition: "The override is incomplete or invalid. Check criterion codes, performance levels, descriptor matrix and numeric bands.",
@@ -100,10 +101,10 @@ export default async function AssessmentConfigurationPage({
           </section>
           <section className="workspace-section workspace-section--spaced" aria-labelledby="rubric-catalogue-title">
             <div className="section-heading"><h2 id="rubric-catalogue-title">Curriculum rubrics</h2><p>Verified source catalogue and assessment history</p></div>
-            <p className="form-help">A curriculum rubric is available only when its official source has been verified for the exact grade and learning-area code and is within its effective dates. No generic scale is substituted when a source is missing. Rubric versions already attached to an assessment are immutable.</p>
+            <p className="form-help">A curriculum rubric is available only when its source is verified, rights-cleared for reuse, matches the exact grade and learning-area code, and is within its effective dates. No generic scale is substituted when a source is missing. Rubric versions already attached to an assessment are immutable.</p>
             {result.assessment.grades.map((grade) => (
               <details className="grade-config" key={grade.id} aria-labelledby={`rubric-grade-${grade.id}`} open={grade.id === result.assessment.grades[0]?.id}>
-                <summary className="grade-config-heading"><h3 id={`rubric-grade-${grade.id}`}>{grade.gradeLabel}</h3><span>{grade.areas.length} learning areas · {grade.areas.filter((area) => Boolean(area.rubricCatalogue[0])).length} verified defaults</span></summary>
+                <summary className="grade-config-heading"><h3 id={`rubric-grade-${grade.id}`}>{grade.gradeLabel}</h3><span>{grade.areas.length} learning areas · {grade.areas.filter((area) => Boolean(area.rubricCatalogue[0])).length} rights-cleared defaults</span></summary>
                 {grade.areas.length ? (
                   <div className="table-scroll"><table>
                     <thead><tr><th scope="col">Learning area</th><th scope="col">Verified curriculum default</th><th scope="col">Rubric structure</th><th scope="col">Assessment versions</th><th scope="col">Draft configuration</th></tr></thead>
@@ -118,8 +119,8 @@ export default async function AssessmentConfigurationPage({
                       }
                       return <tr key={area.id}>
                         <th scope="row">{area.name}<span className="status-text"> · {area.code}</span></th>
-                        <td>{rubric ? <><strong>{rubric.title}</strong><span className="status-text">Curriculum {rubric.curriculumVersion} · v{rubric.version}</span><a className="table-link" href={rubric.sourceUrl} target="_blank" rel="noreferrer">{rubric.sourceTitle}{rubric.sourcePage ? ` · page ${rubric.sourcePage}` : ""}</a><span className="status-text">Verified {rubric.verifiedAt ? new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeZone: result.council.timezone }).format(rubric.verifiedAt) : "date not recorded"}</span></> : <span className="status-text">No verified current default loaded</span>}</td>
-                        <td>{rubric ? <span>{rubric.criteriaCount} criteria · {rubric.performanceLevelCount} performance levels · {rubric.numericBandCount} numeric bands</span> : "Not available"}</td>
+                        <td>{rubric ? <><strong>{rubric.title}</strong><span className="status-text">Curriculum {rubric.curriculumVersion} · v{rubric.version}</span><a className="table-link" href={rubric.sourceUrl} target="_blank" rel="noreferrer">{rubric.sourceTitle}{rubric.sourcePage ? ` · page ${rubric.sourcePage}` : ""}</a><span className="status-text">Rights: {rubric.rightsStatus.toLowerCase().replaceAll("_", " ")}</span><span className="status-text">Content verified {rubric.verifiedAt ? new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeZone: result.council.timezone }).format(rubric.verifiedAt) : "date not recorded"}</span></> : <span className="status-text">No verified current default loaded</span>}</td>
+                        <td>{rubric ? <span>{rubric.criteriaCount} criteria · {rubric.performanceLevelCount} performance levels · {rubric.numericBandCount} numeric bands</span> : <span>Not available · rights status: {area.rubricRightsStatus.toLowerCase().replaceAll("_", " ")}</span>}</td>
                         <td>{area.rubricHistory.length ? <div className="admin-form-wrap">{area.rubricHistory.map((entry) => <div key={entry.id}><strong>v{entry.version} · {entry.source === "CURRICULUM_DEFAULT" ? "Curriculum default" : "Council override"}</strong><span className="status-text">{entry.curriculumTitle ? `${entry.curriculumTitle} · curriculum v${entry.curriculumVersion}` : entry.reason ?? "No reason recorded"}</span>{entry.criterionCodes.length ? <span className="status-text">Criteria: {entry.criterionCodes.join(", ")}</span> : null}<span className="status-text">{new Intl.DateTimeFormat("en-KE", { dateStyle: "medium", timeStyle: "short", timeZone: result.council.timezone }).format(entry.createdAt)} · {entry.creatorName}</span></div>)}</div> : <span className="status-text">No rubric version selected</span>}</td>
                         <td>{result.assessment.status === "DRAFT" && result.canConfigure ? (
                           <div className="admin-form-wrap">
@@ -150,7 +151,7 @@ export default async function AssessmentConfigurationPage({
                                 </fieldset>
                                 <button className="secondary-button" type="submit">Use current curriculum criteria</button>
                               </form>
-                            ) : rubric ? <p className="status-text">This verified catalogue entry has no selectable criteria yet.</p> : <p className="status-text">No verified curriculum default to select.</p>}
+                            ) : rubric ? <p className="status-text">This verified catalogue entry has no selectable criteria yet.</p> : <p className="status-text">No rights-cleared curriculum default to select. Current source-rights status: {area.rubricRightsStatus.toLowerCase().replaceAll("_", " ")}.</p>}
                             <RubricOverrideEditor
                               councilId={councilId}
                               assessmentId={assessmentId}
