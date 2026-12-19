@@ -28,7 +28,7 @@ export function SchoolLearnerRegistrationForm({ schoolId }: { schoolId: string }
   const previousNormalizedIdentifier = useRef("");
 
   useEffect(() => {
-    const normalizedIdentifier = learnerIdentifier.replace(/\\s+/g, "").toUpperCase();
+    const normalizedIdentifier = learnerIdentifier.replace(/\s+/g, "").toUpperCase();
     if (normalizedIdentifier !== previousNormalizedIdentifier.current) {
       setGenderCode("");
       previousNormalizedIdentifier.current = normalizedIdentifier;
