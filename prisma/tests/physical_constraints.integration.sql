@@ -10,7 +10,7 @@ BEGIN
     THEN RAISE NOTICE 'PASS: %', label;
   END;
 END;
-$;
+$$;
 
 INSERT INTO council (id,name,slug) VALUES
  ('10000000-0000-0000-0000-000000000001','Council A','council-a'),
@@ -99,14 +99,14 @@ SELECT pg_temp.expect_rejected($q$INSERT INTO assessment_learning_area_rubric_ve
 VALUES ('17400000-0000-0000-0000-000000000003','70000000-0000-0000-0000-000000000001',3,'CURRICULUM_DEFAULT','17000000-0000-0000-0000-000000000001','{"schemaVersion":1}'::jsonb,'11000000-0000-0000-0000-000000000001')$q$,'latest rights decision overrides an earlier grant');
 -- All four decisions share this transaction timestamp. UUID order deliberately differs from insertion order:
 -- the older OPEN_LICENSE row has the greatest UUID, while the newest PERMISSION_REQUIRED row has a lower UUID.
-DO $
+DO $$
 BEGIN
   IF (SELECT status FROM curriculum_rubric_source_rights_review
       WHERE curriculum_rubric_version_id='17000000-0000-0000-0000-000000000001'
       ORDER BY review_sequence DESC LIMIT 1) <> 'PERMISSION_REQUIRED'::curriculum_source_rights_status THEN
     RAISE EXCEPTION 'Latest rights decision must follow review_sequence, not timestamp or UUID order';
   END IF;
-END $;
+END $$;
 SELECT pg_temp.expect_rejected($q$INSERT INTO assessment_learning_area_rubric_version(id,assessment_learning_area_id,version,source,curriculum_rubric_version_id,reason,definition_snapshot,created_by)
 VALUES ('17400000-0000-0000-0000-000000000004','70000000-0000-0000-0000-000000000001',3,'ASSESSMENT_OVERRIDE','17000000-0000-0000-0000-000000000001','Base from protected catalogue','{"schemaVersion":1}'::jsonb,'11000000-0000-0000-0000-000000000001')$q$,'override base from restricted source is rejected');
 INSERT INTO assessment_learning_area_rubric_version(id,assessment_learning_area_id,version,source,curriculum_rubric_version_id,reason,definition_snapshot,created_by)
