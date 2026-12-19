@@ -145,12 +145,10 @@ export function BulkLearnerRegisterImport({ schoolId }: { schoolId: string }) {
   }
 
   return (
-    <section className="workspace-section" aria-labelledby="bulk-register-import-title">
-      <div className="section-heading">
-        <h2 id="bulk-register-import-title">Import learner register</h2>
-        <p>Optional bulk onboarding</p>
-      </div>
-      <p className="field-hint">Use the XLSX template. Required columns are Learner Identifier and Learner Name; Gender is optional. Imports are limited to 1,000 learner rows and 8 MiB. Formula cells are not accepted.</p>
+    <details className="workspace-section workspace-disclosure" open={Boolean(preview || error || notice)}>
+      <summary>Import learners from Excel <span className="workspace-disclosure-meta">Optional · XLSX · up to 1,000 rows</span></summary>
+      <div className="workspace-disclosure-body">
+      <p className="field-hint">Use the template. Required columns: Learner Identifier and Learner Name. Gender is optional; formula cells are not accepted.</p>
       <p><a className="text-button" href="/api/school-learners/template">Download XLSX template</a></p>
       <label htmlFor="learner-register-workbook">Choose learner register workbook</label>
       <input
@@ -214,6 +212,7 @@ export function BulkLearnerRegisterImport({ schoolId }: { schoolId: string }) {
           {dirty ? <p className="field-hint" role="status">You have unsaved preview edits. Revalidate before committing.</p> : null}
         </>
       ) : null}
-    </section>
+      </div>
+    </details>
   );
 }
