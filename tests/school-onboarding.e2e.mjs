@@ -952,6 +952,7 @@ try {
   const conflictingLearnerName = "Conflicting Learner Name";
   await schoolPage.locator("#learnerIdentifier").fill(learnerIdentifier);
   await schoolPage.locator("#displayName").fill(conflictingLearnerName);
+  await schoolPage.getByText("Optional details · gender").click();
   await schoolPage.locator("#genderCode").selectOption("MALE");
   await schoolPage.getByRole("button", { name: "Add learner" }).click();
   await schoolPage.getByRole("alert").filter({ hasText: "different learner name" }).waitFor();
