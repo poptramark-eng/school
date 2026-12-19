@@ -70,3 +70,64 @@
 @keyframes workspace-shimmer{to{background-position:-220% 0}}
 @media(prefers-reduced-motion:reduce){.workspace-skeleton{animation:none;background:#edf2f6}}
 @media(max-width:640px){.workspace-loading,.workspace-error{margin:20px auto}.workspace-loading-heading,.workspace-error{padding:22px}.workspace-skeleton--title{height:28px}.workspace-error-actions{align-items:stretch;flex-direction:column}.workspace-error-actions>*{width:100%;justify-content:center}}
+
+
+/* Two-column EduAdmin-inspired shell, retaining real permission-aware routes. */
+.workspace-app-shell { grid-template-columns: 260px minmax(0,1fr); background: #F4F6F9; }
+.app-sidebar {
+  padding: 24px 16px 18px;
+  background: #1E3A5F;
+  color: #fff;
+}
+.sidebar-brand { gap: 12px; padding: 2px 8px 28px; color: #fff; }
+.brand-mark { border-radius: 8px; background: #0EA5A4; color: #fff; }
+.sidebar-brand strong { color: #fff; font-family: Inter,ui-sans-serif,system-ui,sans-serif; font-size: 14px; letter-spacing: 0; }
+.sidebar-brand small { color: rgba(255,255,255,.72); font-size: 10px; letter-spacing: .04em; }
+.sidebar-caption { color: rgba(255,255,255,.58); }
+.sidebar-nav { gap: 5px; }
+.sidebar-nav a {
+  min-height: 42px;
+  border-radius: 8px;
+  color: rgba(255,255,255,.82);
+  font-size: 14px;
+  font-weight: 500;
+}
+.sidebar-nav a:hover { background: rgba(255,255,255,.09); color: #fff; }
+.sidebar-nav a[aria-current=page] {
+  background: #0EA5A4;
+  color: #fff;
+  box-shadow: none;
+  font-weight: 650;
+}
+.nav-symbol { color: rgba(255,255,255,.86); }
+.sidebar-nav a[aria-current=page] .nav-symbol { color: #fff; }
+.sidebar-note { border-color: rgba(255,255,255,.14); border-radius: 8px; background: rgba(255,255,255,.06); }
+.sidebar-note-dot { background: #0EA5A4; box-shadow: none; }
+.sidebar-bottom { color: rgba(255,255,255,.58); }
+.sidebar-bottom a { color: rgba(255,255,255,.88); }
+.app-topbar {
+  min-height: 72px;
+  padding-inline: 24px;
+  border-bottom: 1px solid rgba(30,58,95,.10);
+  background: #fff;
+  backdrop-filter: none;
+}
+.app-topbar strong { color: #1E3A5F; font-family: Inter,ui-sans-serif,system-ui,sans-serif; font-size: 14px; }
+.topbar-kicker { color: rgba(30,58,95,.62); }
+.signout-button { min-height: 38px; }
+.workspace-content { width: 100%; max-width: 1480px; padding: 0 24px; }
+.workspace-content>.page-shell { padding-bottom: 28px; }
+.workspace-content>.page-shell>.page-heading { padding-top: 24px; }
+.workspace-action-feedback { color: #1E3A5F; }
+@media(max-width:900px) {
+  .workspace-app-shell { display: block; }
+  .app-sidebar { min-height: 64px; padding: 10px 16px; }
+  .sidebar-nav a[aria-current=page] { background: #0EA5A4; box-shadow: none; }
+  .workspace-content { padding: 0 18px; }
+}
+@media(max-width:640px) {
+  .app-sidebar { padding: 9px 12px; }
+  .app-topbar { min-height: 56px; padding: 8px 14px; }
+  .workspace-content { padding: 0 14px; }
+  .workspace-content>.page-shell>.page-heading { padding-top: 20px; }
+}
