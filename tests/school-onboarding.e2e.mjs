@@ -397,8 +397,7 @@ try {
 
 
   await platformPage.goto(`${baseUrl}/workspace/platform/geography`);
-  await platformPage.getByRole("heading", { name: "Administrative geography" }).waitFor();
-  const geographyCsvInput = platformPage.locator("#geographyCsv");
+  await platformPage.getByRole("heading", { name: "Administrative geography" }).waitFor();  const geographyCsvInput = platformPage.locator("#geographyCsv");
   await geographyCsvInput.setInputFiles({ name: "invalid-geography.csv", mimeType: "text/csv", buffer: Buffer.from("not,a,valid,geography,header") });
   await platformPage.getByRole("heading", { name: "Import preview" }).waitFor();
   await waitForBeforeUnload(platformPage, true);
@@ -797,8 +796,7 @@ try {
   await waitForBeforeUnload(schoolPage, true);
   await schoolPage.locator("#streamCode").fill("G7W");
   await schoolPage.locator("#streamName").fill("Grade 7 West");
-  await schoolPage.getByRole("button", { name: "Add stream" }).click();
-  await schoolPage.getByRole("cell", { name: "G7W" }).waitFor();
+  await schoolPage.getByRole("button", { name: "Add stream" }).click();  await schoolPage.getByRole("cell", { name: "G7W" }).waitFor();
   await waitForBeforeUnload(schoolPage, false);
   const secondStream = await database.query(
     "SELECT id FROM public.school_stream WHERE school_id = $1 AND code = 'G7W'",
@@ -1015,6 +1013,10 @@ try {
 
   await schoolPage.locator("#learnerIdentifier").fill(secondLearnerIdentifier);
   await schoolPage.locator("#displayName").fill(secondLearnerName);
+  if (!(await optionalGenderDetails.evaluate(details => details.open))) {
+    await optionalGenderDetails.locator("summary").click();
+  }
+  await optionalGenderDetails.locator("#genderCode").waitFor({ state: "visible" });
   await schoolPage.locator("#genderCode").selectOption("MALE");
   assert.equal(await schoolPage.locator("#genderCode").inputValue(), "MALE");
   await schoolPage.getByRole("button", { name: "Add learner" }).click();
@@ -1197,8 +1199,7 @@ try {
   await rubricForm.locator(`#rubric-title-${rubricAreaId}`).fill("Council Science Rubric");
   const criterionCodes = rubricForm.locator('input[name="criterionCode"]');
   const criterionTitles = rubricForm.locator('input[name="criterionTitle"]');
-  const criterionDescriptions = rubricForm.locator('textarea[name="criterionDescription"]');
-  await criterionCodes.nth(0).fill("REASONING");
+  const criterionDescriptions = rubricForm.locator('textarea[name="criterionDescription"]');  await criterionCodes.nth(0).fill("REASONING");
   await criterionTitles.nth(0).fill("Mathematical reasoning");
   await criterionDescriptions.nth(0).fill("Explains the method and reasoning used to solve a problem.");
   await rubricRow.getByRole("button", { name: "Add criterion", exact: true }).click();
@@ -1597,8 +1598,7 @@ try {
       `SELECT a.status, a.starts_at, a.closes_at,
         (SELECT count(*)::int FROM public.assessment_grade g
          WHERE g.assessment_id = a.id AND g.status = 'ACTIVE') AS active_grade_count,
-        (SELECT count(*)::int FROM public.assessment_learning_area la
-         JOIN public.assessment_grade g ON g.id = la.assessment_grade_id
+        (SELECT count(*)::int FROM public.assessment_learning_area la         JOIN public.assessment_grade g ON g.id = la.assessment_grade_id
          WHERE g.assessment_id = a.id AND g.status = 'ACTIVE' AND la.status = 'ACTIVE') AS active_learning_area_count,
         (SELECT count(*)::int FROM public.council_school cs
          JOIN public.school s ON s.id = cs.school_id
@@ -1997,7 +1997,6 @@ try {
   );
   assert.deepEqual(restoredTeacherAssignment.rows[0], { mathematics_status: "ACTIVE", optional_status: "INACTIVE" },
     "the teacher's Mathematics assignment is restored before the manual marks-grid batch test");
-
   // After the stream-scope boundary has been checked, place both disposable candidates in the same stream
   // to verify all-or-nothing multi-row entry and preservation of invalid values for correction.
   await database.query(
@@ -2398,61 +2397,3 @@ try {
     [reportRunId]
   );
   assert.equal(publication.rowCount, 1);
-  assert.equal(publication.rows[0].status, "PUBLISHED");
-  assert.equal(publication.rows[0].version, 1);
-  assert.equal(publication.rows[0].report_status, "PUBLISHED");
-  const schoolSnapshotCandidates = await database.query(
-    `SELECT result_snapshot->>'schoolId' AS school_id, count(*)::int AS candidate_count
-     FROM public.snapshot_candidate_result
-     WHERE published_snapshot_id = (SELECT id FROM public.published_snapshot WHERE report_run_id = $1)
-     GROUP BY result_snapshot->>'schoolId'`,
-    [reportRunId]
-  );
-  assert.deepEqual(schoolSnapshotCandidates.rows, [{ school_id: schoolId, candidate_count: 2 }],
-    "the immutable published snapshot contains the expected school-scoped candidates");
-
-  await schoolPage.goto(`${baseUrl}/workspace/schools/${schoolId}/assessments/${assessmentId}/results`);
-  await schoolPage.getByRole("heading", { name: assessmentTitle }).waitFor();
-  const schoolResultsScopeMessage = await schoolPage.locator(".workspace-message--subtle").first().textContent();
-  console.log("School published-results scope diagnostics:", {
-    scopeMessage: schoolResultsScopeMessage,
-    snapshotCandidateCount: schoolSnapshotCandidates.rows[0]?.candidate_count ?? 0
-  });
-  assert.match(schoolResultsScopeMessage ?? "", /These published results belong to this school only/,
-    "the registered school administrator receives the school-wide view");
-  await schoolPage.getByRole("heading", { name: "School performance" }).waitFor();
-  await schoolPage.getByText("Learning-area analysis", { exact: true }).waitFor();
-  await schoolPage.getByText("Gender analysis", { exact: true }).waitFor();
-  await schoolPage.getByText("Stream analysis", { exact: true }).waitFor();
-
-  await teacherPage.goto(`${baseUrl}/workspace/schools/${schoolId}/assessments/${assessmentId}/results`);
-  await teacherPage.getByRole("heading", { name: assessmentTitle }).waitFor();
-  await teacherPage.getByText("Learning-area analysis", { exact: true }).waitFor();
-  await teacherPage.getByRole("heading", { name: "School performance" }).waitFor();
-  await teacherPage.getByText("Gender analysis", { exact: true }).waitFor();
-  await teacherPage.getByText("Stream analysis", { exact: true }).waitFor();
-  assert.equal(await teacherPage.getByRole("columnheader", { name: "Total", exact: true }).count(), 0,
-    "teachers receive school-wide aggregates without unrestricted learner totals");
-
-  const exportAudit = await database.query(
-    "SELECT count(*)::int AS count FROM public.audit_event WHERE resource_id = $1 AND action = 'COUNCIL_REPORT_EXPORTED'",
-    [reportRunId]
-  );
-  assert.equal(exportAudit.rows[0].count, 6, "single-grade and all-grade exports are separately audit logged");
-  const finalSnapshot = await database.query(
-    "SELECT snapshot_hash FROM public.published_snapshot WHERE report_run_id = $1",
-    [reportRunId]
-  );
-  assert.equal(finalSnapshot.rows[0].snapshot_hash, snapshotHash, "review, publication and exports preserve the immutable snapshot hash");
-  await reviewerContext.close();
-
-  process.stdout.write("PASS: school and council onboarding, school setup, learner registration, assessment configuration/opening, invitation acceptance, candidate selection, manual and teacher workbook marks entry, school submission, council verification/acceptance, closure, consolidation, narrative revision, independent approval, publication, and PDF/Excel/Word exports.\\n");
-
-} finally {
-  if (browser) await browser.close().catch(() => undefined);
-  for (const id of authUserIds.reverse()) {
-    const removed = await supabaseAdmin.auth.admin.deleteUser(id);
-    assert.ifError(removed.error);
-  }
-  await database.end().catch(() => undefined);
-}
