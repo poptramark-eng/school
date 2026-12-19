@@ -204,6 +204,15 @@
   .workspace-content .section-heading { padding: 11px 13px; }
   .workspace-content th, .workspace-content td { padding: 8px 10px; }
   .workspace-form .form-field--wide { grid-column: auto; }
+  .workspace-content .admin-form input,
+  .workspace-content .admin-form select,
+  .workspace-content .workspace-form input,
+  .workspace-content .workspace-form select,
+  .workspace-content .inline-admin-form input,
+  .workspace-content .inline-admin-form select { min-height: 44px; }
+  .workspace-content .primary-button,
+  .workspace-content .secondary-button,
+  .workspace-content .primary-link { min-height: 44px; }
   .workspace-disclosure > summary { min-height: 46px; padding: 11px 13px; }
   .workspace-disclosure-body { padding: 0 13px 13px; }
 }
