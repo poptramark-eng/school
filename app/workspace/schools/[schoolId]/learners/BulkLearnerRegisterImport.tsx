@@ -145,7 +145,7 @@ export function BulkLearnerRegisterImport({ schoolId }: { schoolId: string }) {
   }
 
   return (
-    <details className="workspace-section workspace-disclosure" open={Boolean(preview || error || notice)}>
+    <details className="workspace-section workspace-disclosure">
       <summary>Import learners from Excel <span className="workspace-disclosure-meta">Optional · XLSX · up to 1,000 rows</span></summary>
       <div className="workspace-disclosure-body">
       <p className="field-hint">Use the template. Required columns: Learner Identifier and Learner Name. Gender is optional; formula cells are not accepted.</p>
