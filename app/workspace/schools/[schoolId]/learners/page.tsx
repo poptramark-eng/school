@@ -86,10 +86,12 @@ export default async function SchoolLearnersPage({
               </nav>
             ) : null}
           </section>
-          <section className="workspace-message workspace-message--subtle">
-            <h2>Identity and enrolment rules</h2>
-            <p>Learner identifiers are unique across the platform. A matching existing learner is reused only when the name also matches; existing learner details are not overwritten here. A learner cannot have overlapping school enrolments. Gender is optional because some schools may not have a verified value at registration. A recorded value is shared with the learner identity and is never overwritten by another school. Date of birth and guardian details are not collected because they are not currently needed for assessment workflows.</p>
-          </section>
+          <details className="workspace-message workspace-message--subtle workspace-disclosure">
+            <summary>How learner identity and enrolment work</summary>
+            <div className="workspace-disclosure-body">
+              <p>Learner identifiers are unique across the platform. Existing identities are reused only when the name matches; recorded details are not overwritten. A learner cannot have overlapping active school enrolments. Gender is optional and is recorded only when verified. Date of birth and guardian details are not collected because they are not needed for current assessment workflows.</p>
+            </div>
+          </details>
         </>
       )}
       <footer className="page-footer"><span>Softflix Assessment Platform</span><Link href={"/workspace/schools/" + schoolId}>Back to school workspace</Link></footer>
