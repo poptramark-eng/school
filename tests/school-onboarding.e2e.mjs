@@ -908,12 +908,13 @@ try {
   const learnerIdentifier = `LEARNER-${suffix.slice(0, 10)}`.toUpperCase();
   const learnerName = "Disposable Assessment Candidate";
   await schoolPage.getByRole("link", { name: "Manage learner register" }).click();
-  await schoolPage.getByRole("heading", { name: "Add or complete learner details" }).waitFor();
+  await schoolPage.getByRole("heading", { name: "Add a learner" }).waitFor();
+  await schoolPage.getByText("Optional details · gender").click();
   await schoolPage.locator("#learnerIdentifier").fill(learnerIdentifier);
   await schoolPage.locator("#displayName").fill(learnerName);
   await schoolPage.locator("#genderCode").selectOption("FEMALE");
   await waitForBeforeUnload(schoolPage, true);
-  await schoolPage.getByRole("button", { name: "Add to school register" }).click();
+  await schoolPage.getByRole("button", { name: "Add learner" }).click();
   await schoolPage.waitForTimeout(1500);
   const learnerFormState = await schoolPage.locator("form.workspace-form").evaluate(form => ({
     valid: form.checkValidity(),
@@ -929,7 +930,7 @@ try {
   const learnerFormFeedback = {
     status: await schoolPage.locator('[role="status"]').allTextContents(),
     alerts: await schoolPage.locator('[role="alert"]').allTextContents(),
-    button: await schoolPage.getByRole("button").filter({ hasText: /Add to school register|Adding learner/ }).first().innerText(),
+    button: await schoolPage.getByRole("button").filter({ hasText: /Add learner|Adding learner/ }).first().innerText(),
     identifier: await schoolPage.locator("#learnerIdentifier").inputValue(),
     displayName: await schoolPage.locator("#displayName").inputValue(),
     form: learnerFormState,
@@ -952,7 +953,7 @@ try {
   await schoolPage.locator("#learnerIdentifier").fill(learnerIdentifier);
   await schoolPage.locator("#displayName").fill(conflictingLearnerName);
   await schoolPage.locator("#genderCode").selectOption("MALE");
-  await schoolPage.getByRole("button", { name: "Add to school register" }).click();
+  await schoolPage.getByRole("button", { name: "Add learner" }).click();
   await schoolPage.getByRole("alert").filter({ hasText: "different learner name" }).waitFor();
   assert.equal(await schoolPage.locator("#learnerIdentifier").inputValue(), learnerIdentifier,
     "the learner identifier remains in the form after an identity conflict");
