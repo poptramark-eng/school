@@ -991,7 +991,7 @@ try {
   assert.equal(await schoolPage.locator("#genderCode").inputValue(), "",
     "changing learner identity clears demographic values selected for the previous identity");
   await schoolPage.locator("#displayName").fill(secondLearnerName);
-  await schoolPage.getByRole("button", { name: "Add to school register" }).click();
+  await schoolPage.getByRole("button", { name: "Add learner" }).click();
   await schoolPage.getByText(secondLearnerIdentifier, { exact: true }).waitFor();
   await learnerRegisterSearch.locator("#learnerIdentifierSearch").fill(learnerName);
   await learnerRegisterSearch.locator('button[type="submit"]').click();
@@ -1017,14 +1017,14 @@ try {
   await schoolPage.locator("#displayName").fill(secondLearnerName);
   await schoolPage.locator("#genderCode").selectOption("MALE");
   assert.equal(await schoolPage.locator("#genderCode").inputValue(), "MALE");
-  await schoolPage.getByRole("button", { name: "Add to school register" }).click();
+  await schoolPage.getByRole("button", { name: "Add learner" }).click();
   await schoolPage.waitForURL((url) => url.searchParams.get("result") === "gender_recorded");
   await schoolPage.getByText("previously unrecorded gender has now been recorded", { exact: false }).waitFor();
   await schoolPage.locator("#learnerIdentifier").fill(learnerIdentifier);
   await schoolPage.locator("#displayName").fill(learnerName);
   await schoolPage.locator("#genderCode").selectOption("OTHER");
   await waitForBeforeUnload(schoolPage, true);
-  await schoolPage.getByRole("button", { name: "Add to school register" }).click();
+  await schoolPage.getByRole("button", { name: "Add learner" }).click();
   await schoolPage.getByText("already actively enrolled", { exact: false }).waitFor();
   await waitForBeforeUnload(schoolPage, false);
   assert.equal(await schoolPage.locator("#learnerIdentifier").inputValue(), "");
