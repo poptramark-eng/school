@@ -908,12 +908,15 @@ try {
   const learnerIdentifier = `LEARNER-${suffix.slice(0, 10)}`.toUpperCase();
   const learnerName = "Disposable Assessment Candidate";
   await schoolPage.getByRole("link", { name: "Manage learner register" }).click();
-  await schoolPage.getByRole("heading", { name: "Add or complete learner details" }).waitFor();
+  await schoolPage.getByRole("heading", { name: "Add a learner" }).waitFor();
+  const optionalGenderDetails = schoolPage.locator("details.form-optional-fields");
+  await optionalGenderDetails.locator("summary").click();
+  await optionalGenderDetails.locator("#genderCode").waitFor({ state: "visible" });
   await schoolPage.locator("#learnerIdentifier").fill(learnerIdentifier);
   await schoolPage.locator("#displayName").fill(learnerName);
   await schoolPage.locator("#genderCode").selectOption("FEMALE");
   await waitForBeforeUnload(schoolPage, true);
-  await schoolPage.getByRole("button", { name: "Add to school register" }).click();
+  await schoolPage.getByRole("button", { name: "Add learner" }).click();
   await schoolPage.waitForTimeout(1500);
   const learnerFormState = await schoolPage.locator("form.workspace-form").evaluate(form => ({
     valid: form.checkValidity(),
@@ -929,7 +932,7 @@ try {
   const learnerFormFeedback = {
     status: await schoolPage.locator('[role="status"]').allTextContents(),
     alerts: await schoolPage.locator('[role="alert"]').allTextContents(),
-    button: await schoolPage.getByRole("button").filter({ hasText: /Add to school register|Adding learner/ }).first().innerText(),
+    button: await schoolPage.getByRole("button").filter({ hasText: /Add learner|Adding learner/ }).first().innerText(),
     identifier: await schoolPage.locator("#learnerIdentifier").inputValue(),
     displayName: await schoolPage.locator("#displayName").inputValue(),
     form: learnerFormState,
@@ -951,8 +954,12 @@ try {
   const conflictingLearnerName = "Conflicting Learner Name";
   await schoolPage.locator("#learnerIdentifier").fill(learnerIdentifier);
   await schoolPage.locator("#displayName").fill(conflictingLearnerName);
+  if (!(await optionalGenderDetails.evaluate(details => details.open))) {
+    await optionalGenderDetails.locator("summary").click();
+  }
+  await optionalGenderDetails.locator("#genderCode").waitFor({ state: "visible" });
   await schoolPage.locator("#genderCode").selectOption("MALE");
-  await schoolPage.getByRole("button", { name: "Add to school register" }).click();
+  await schoolPage.getByRole("button", { name: "Add learner" }).click();
   await schoolPage.getByRole("alert").filter({ hasText: "different learner name" }).waitFor();
   assert.equal(await schoolPage.locator("#learnerIdentifier").inputValue(), learnerIdentifier,
     "the learner identifier remains in the form after an identity conflict");
@@ -977,14 +984,14 @@ try {
   assert.equal(await schoolPage.locator("#displayName").inputValue(), conflictingLearnerName,
     "cancelling learner search preserves the entered learner name");
   await waitForBeforeUnload(schoolPage, true);
-  const secondLearnerIdentifier = `LEARNER-${suffix.slice(0, 8)}-B`.toUpperCase();
+  const secondLearnerIdentifier = `LEARNER-${suffix.slice(0, 8)}-SECOND`.toUpperCase();
   const secondLearnerName = "Disposable Manual Correction Candidate";
   await schoolPage.locator("#learnerIdentifier").fill(secondLearnerIdentifier);
   await schoolPage.waitForFunction(() => document.querySelector("#genderCode")?.value === "");
   assert.equal(await schoolPage.locator("#genderCode").inputValue(), "",
     "changing learner identity clears demographic values selected for the previous identity");
   await schoolPage.locator("#displayName").fill(secondLearnerName);
-  await schoolPage.getByRole("button", { name: "Add to school register" }).click();
+  await schoolPage.getByRole("button", { name: "Add learner" }).click();
   await schoolPage.getByText(secondLearnerIdentifier, { exact: true }).waitFor();
   await learnerRegisterSearch.locator("#learnerIdentifierSearch").fill(learnerName);
   await learnerRegisterSearch.locator('button[type="submit"]').click();
@@ -1008,16 +1015,20 @@ try {
 
   await schoolPage.locator("#learnerIdentifier").fill(secondLearnerIdentifier);
   await schoolPage.locator("#displayName").fill(secondLearnerName);
+  if (!(await optionalGenderDetails.evaluate(details => details.open))) {
+    await optionalGenderDetails.locator("summary").click();
+  }
+  await optionalGenderDetails.locator("#genderCode").waitFor({ state: "visible" });
   await schoolPage.locator("#genderCode").selectOption("MALE");
   assert.equal(await schoolPage.locator("#genderCode").inputValue(), "MALE");
-  await schoolPage.getByRole("button", { name: "Add to school register" }).click();
+  await schoolPage.getByRole("button", { name: "Add learner" }).click();
   await schoolPage.waitForURL((url) => url.searchParams.get("result") === "gender_recorded");
   await schoolPage.getByText("previously unrecorded gender has now been recorded", { exact: false }).waitFor();
   await schoolPage.locator("#learnerIdentifier").fill(learnerIdentifier);
   await schoolPage.locator("#displayName").fill(learnerName);
   await schoolPage.locator("#genderCode").selectOption("OTHER");
   await waitForBeforeUnload(schoolPage, true);
-  await schoolPage.getByRole("button", { name: "Add to school register" }).click();
+  await schoolPage.getByRole("button", { name: "Add learner" }).click();
   await schoolPage.getByText("already actively enrolled", { exact: false }).waitFor();
   await waitForBeforeUnload(schoolPage, false);
   assert.equal(await schoolPage.locator("#learnerIdentifier").inputValue(), "");
@@ -1037,6 +1048,7 @@ try {
     "xl/_rels/workbook.xml.rels": strToU8('<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>'),
     "xl/worksheets/sheet1.xml": strToU8('<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Learner Identifier</t></is></c><c r="B1" t="inlineStr"><is><t>Learner Name</t></is></c><c r="C1" t="inlineStr"><is><t>Gender (optional)</t></is></c></row><row r="2"><c r="A2" t="inlineStr"><is><t>' + secondLearnerIdentifier + '</t></is></c><c r="B2" t="inlineStr"><is><t>' + secondLearnerName + '</t></is></c><c r="C2" t="inlineStr"><is><t>OTHER</t></is></c></row></sheetData></worksheet>')
   });
+  await schoolPage.getByText("Import learners from Excel", { exact: false }).click();
   await schoolPage.locator("#learner-register-workbook").setInputFiles({
     name: "existing-learner-register.xlsx",
     mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

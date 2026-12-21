@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useUnsavedChangesGuard } from "@/lib/client/use-unsaved-changes-guard";
 
 const errorMessages: Record<string, string> = {
@@ -25,15 +25,6 @@ export function SchoolLearnerRegistrationForm({ schoolId }: { schoolId: string }
   const [learnerIdentifier, setLearnerIdentifier] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [genderCode, setGenderCode] = useState("");
-  const previousNormalizedIdentifier = useRef("");
-
-  useEffect(() => {
-    const normalizedIdentifier = learnerIdentifier.replace(/\s+/g, "").toUpperCase();
-    if (normalizedIdentifier !== previousNormalizedIdentifier.current) {
-      setGenderCode("");
-      previousNormalizedIdentifier.current = normalizedIdentifier;
-    }
-  }, [learnerIdentifier]);
   const dirty = Boolean(learnerIdentifier || displayName || genderCode);
 
   useUnsavedChangesGuard(dirty, pending, {
@@ -75,46 +66,63 @@ export function SchoolLearnerRegistrationForm({ schoolId }: { schoolId: string }
       {error ? <p className="form-alert" role="alert">{error}</p> : null}
       <form className="workspace-form school-learner-registration-form" onSubmit={submit} aria-busy={pending}>
         <input type="hidden" name="schoolId" value={schoolId} />
-        <label htmlFor="learnerIdentifier">Learner identifier</label>
-        <input
-          id="learnerIdentifier"
-          name="learnerIdentifier"
-          value={learnerIdentifier}
-          onChange={(event) => setLearnerIdentifier(event.currentTarget.value)}
-          required
-          maxLength={64}
-          autoComplete="off"
-          disabled={pending}
-        />
-        <p className="field-hint">Whitespace is removed for matching. Changing the identifier clears the selected gender so one learner’s demographic value is not carried to another record.</p>
-        <label htmlFor="displayName">Learner full name</label>
-        <input
-          id="displayName"
-          name="displayName"
-          value={displayName}
-          onChange={(event) => setDisplayName(event.currentTarget.value)}
-          required
-          minLength={2}
-          maxLength={160}
-          autoComplete="off"
-          disabled={pending}
-        />
-        <label htmlFor="genderCode">Gender <span className="muted-line">(optional)</span></label>
-        <select
-          id="genderCode"
-          name="genderCode"
-          value={genderCode}
-          onChange={(event) => setGenderCode(event.currentTarget.value)}
-          disabled={pending}
-        >
-          <option value="">Not recorded</option>
-          <option value="FEMALE">Female</option>
-          <option value="MALE">Male</option>
-          <option value="OTHER">Other</option>
-        </select>
-        <p className="field-hint">Record only information confirmed by the learner or their authorised representative. Existing recorded values are never overwritten.</p>
-        <button className="primary-button" type="submit" disabled={pending}>
-          {pending ? "Adding learner…" : "Add to school register"}
+        <div className="form-field">
+          <label htmlFor="learnerIdentifier">Learner identifier</label>
+          <input
+            id="learnerIdentifier"
+            name="learnerIdentifier"
+            value={learnerIdentifier}
+            onChange={(event) => {
+              const nextIdentifier = event.currentTarget.value;
+              if (nextIdentifier.replace(/\s+/g, "").toUpperCase() !== learnerIdentifier.replace(/\s+/g, "").toUpperCase()) {
+                setGenderCode("");
+              }
+              setLearnerIdentifier(nextIdentifier);
+            }}
+            required
+            maxLength={64}
+            autoComplete="off"
+            disabled={pending}
+            placeholder="Enter the official learner identifier"
+          />
+        </div>
+        <div className="form-field">
+          <label htmlFor="displayName">Learner full name</label>
+          <input
+            id="displayName"
+            name="displayName"
+            value={displayName}
+            onChange={(event) => setDisplayName(event.currentTarget.value)}
+            required
+            minLength={2}
+            maxLength={160}
+            autoComplete="off"
+            disabled={pending}
+            placeholder="Enter the registered name"
+          />
+        </div>
+        <p className="field-hint form-field--wide">Identifiers are matched without whitespace and must belong to the learner’s registered name.</p>
+        <details className="form-optional-fields">
+          <summary>Optional details · gender</summary>
+          <div className="form-field">
+            <label htmlFor="genderCode">Gender</label>
+            <select
+              id="genderCode"
+              name="genderCode"
+              value={genderCode}
+              onChange={(event) => setGenderCode(event.currentTarget.value)}
+              disabled={pending}
+            >
+              <option value="">Not recorded</option>
+              <option value="FEMALE">Female</option>
+              <option value="MALE">Male</option>
+              <option value="OTHER">Other</option>
+            </select>
+            <p className="field-hint">Record only a verified value. Existing recorded values are never overwritten.</p>
+          </div>
+        </details>
+        <button className="primary-button form-field--wide" type="submit" disabled={pending}>
+          {pending ? "Adding learner…" : "Add learner"}
         </button>
       </form>
     </>
