@@ -1048,6 +1048,7 @@ try {
     "xl/_rels/workbook.xml.rels": strToU8('<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>'),
     "xl/worksheets/sheet1.xml": strToU8('<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Learner Identifier</t></is></c><c r="B1" t="inlineStr"><is><t>Learner Name</t></is></c><c r="C1" t="inlineStr"><is><t>Gender (optional)</t></is></c></row><row r="2"><c r="A2" t="inlineStr"><is><t>' + secondLearnerIdentifier + '</t></is></c><c r="B2" t="inlineStr"><is><t>' + secondLearnerName + '</t></is></c><c r="C2" t="inlineStr"><is><t>OTHER</t></is></c></row></sheetData></worksheet>')
   });
+  await schoolPage.getByText("Import learners from Excel", { exact: false }).click();
   await schoolPage.locator("#learner-register-workbook").setInputFiles({
     name: "existing-learner-register.xlsx",
     mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
