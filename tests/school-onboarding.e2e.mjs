@@ -987,7 +987,15 @@ try {
   const secondLearnerIdentifier = `LEARNER-${suffix.slice(0, 8)}-B`.toUpperCase();
   const secondLearnerName = "Disposable Manual Correction Candidate";
   await schoolPage.locator("#learnerIdentifier").fill(secondLearnerIdentifier);
-  await schoolPage.waitForFunction(() => document.querySelector("#genderCode")?.value === "");
+  const learnerIdentityChangeState = await schoolPage.evaluate(() => ({
+    identifier: document.querySelector("#learnerIdentifier")?.value,
+    gender: document.querySelector("#genderCode")?.value,
+    optionalDetailsOpen: document.querySelector("details.form-optional-fields")?.open,
+    activeElement: document.activeElement instanceof HTMLElement ? document.activeElement.id : null,
+    formBusy: document.querySelector("form.school-learner-registration-form")?.getAttribute("aria-busy")
+  }));
+  console.log("LEARNER_IDENTITY_CHANGE_STATE", JSON.stringify(learnerIdentityChangeState));
+  await schoolPage.waitForFunction(() => document.querySelector("#genderCode")?.value === "", null, { timeout: 5000 });
   assert.equal(await schoolPage.locator("#genderCode").inputValue(), "",
     "changing learner identity clears demographic values selected for the previous identity");
   await schoolPage.locator("#displayName").fill(secondLearnerName);
